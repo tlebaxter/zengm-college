@@ -53,7 +53,7 @@ const generate = (
 
 	const ratingsArray: NonEmptyArray<MinimalPlayerRatings> = [ratings];
 
-	const p = {
+	const p: PlayerWithoutKey = {
 		awards: [],
 		born: {
 			year: g.get("season") - age,
@@ -106,6 +106,10 @@ const generate = (
 		valueFuzz: 0,
 		valueNoPotFuzz: 0,
 	};
+
+	if (g.get("collegiateMode")) {
+		p.highSchoolClassYear = draftYear;
+	}
 
 	return p;
 };

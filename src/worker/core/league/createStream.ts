@@ -52,7 +52,9 @@ import { getAutoTicketPriceByTid } from "../game/attendance.ts";
 import addRelatives from "../realRosters/addRelatives.ts";
 import loadDataBasketball from "../realRosters/loadData.basketball.ts";
 import addDraftProspects from "./create/addDraftProspects.ts";
-import createRandomPlayers from "./create/createRandomPlayers.ts";
+import createRandomPlayers, {
+	keepRosterWithinNilPool,
+} from "./create/createRandomPlayers.ts";
 import getRealTeamPlayerData from "./create/getRealTeamPlayerData.ts";
 import createGameAttributes from "./createGameAttributes.ts";
 import initRandomDebutsForRandomPlayersLeague from "./initRandomDebutsForRandomPlayersLeague.ts";
@@ -74,6 +76,7 @@ import { last } from "../../../common/utils.ts";
 import { newLeagueGodModeLimits } from "../../util/newLeagueGodModeLimits.ts";
 import { choice, shuffle } from "../../../common/random.ts";
 import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 
 export type TeamInfo = TeamBasic & {
 	disabled?: boolean;
@@ -1081,6 +1084,31 @@ const finalizeActivePlayers = async ({
 	// WHY IS THIS NEEDED? Can't use players0 because the addRelatives call above might make a copy of a player object and write it to the cache, in which case the prior objects for those players in players0 will be stale.
 	const players = await idb.cache.players.getAll();
 
+	if (!fileHasPlayers && g.get("collegiateMode")) {
+		const teams = await idb.cache.teams.getAll();
+		for (const t of teams) {
+			if (t.disabled || t.collegiateTier === undefined) {
+				continue;
+			}
+
+			const roster = players.filter((p) => p.tid === t.tid);
+			const previousContractAmounts = new Map(
+				roster.map((p) => [p.pid, p.contract.amount]),
+			);
+			const teamSeason = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[t.tid, g.get("season")],
+			);
+			keepRosterWithinNilPool(roster, getTeamNilPoolLimit(t, teamSeason));
+
+			for (const p of roster) {
+				if (p.contract.amount !== previousContractAmounts.get(p.pid)) {
+					await idb.cache.players.put(p);
+				}
+			}
+		}
+	}
+
 	// Adjustment for hard cap - lower contracts for teams above cap
 	if (!fileHasPlayers && g.get("salaryCapType") === "hard") {
 		const minContract = g.get("minContract");
@@ -1486,6 +1514,7 @@ const afterDBStream = async ({
 				onlyFreeAgents: randomDebuts,
 				scoutingLevel,
 				teams,
+				teamSeasons,
 			});
 
 	// If players are specified for some team on import (from CustomizeTeams), replace the randomly generated players

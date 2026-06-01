@@ -10,6 +10,7 @@ import {
 import playThroughInjuriesFactor from "../../../common/playThroughInjuriesFactor.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
+import { shouldPreserveCollegiateEligibility } from "../../../common/collegiateEligibility.ts";
 
 const MAX_NUM_PLAYERS_PACE = 7;
 
@@ -96,6 +97,7 @@ export const getActualPlayThroughInjuries = (
 
 export const processTeam = async (
 	teamInput: {
+		collegiateTier?: unknown;
 		tid: number;
 		playThroughInjuries: [number, number];
 		depth?: any;
@@ -151,6 +153,11 @@ export const processTeam = async (
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
 
 	const actualPlayThroughInjuries = getActualPlayThroughInjuries(teamInput);
+	const preserveEligibility =
+		isSport("football") &&
+		g.get("collegiateMode") &&
+		(g.get("spectator") || !g.get("userTids").includes(teamInput.tid)) &&
+		teamInput.collegiateTier !== undefined;
 
 	// Injury-adjusted ovr
 	const playersCurrent = players.map((p) => {
@@ -226,6 +233,9 @@ export const processTeam = async (
 			},
 			injured: p.injury.gamesRemaining > playThroughInjuries,
 			jerseyNumber,
+			preserveEligibility: preserveEligibility
+				? shouldPreserveCollegiateEligibility(p, g.get("season"))
+				: false,
 			ptModifier: p.ptModifier,
 			ovrs: rating.ovrs,
 		};

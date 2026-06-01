@@ -10,8 +10,8 @@ import { toWorker } from "../../util/toWorker.ts";
 import { getCols } from "../../../common/getCols.ts";
 import { useLocal } from "../../util/local.ts";
 import PlayingTime, { ptModifiers, ptStyles } from "./PlayingTime.tsx";
-import Redshirt from "./Redshirt.tsx";
 import TopStuff from "./TopStuff.tsx";
+import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 import type {
 	GameAttributesLeague,
 	Phase,
@@ -88,37 +88,18 @@ const handleRelease = async (
 };
 
 const renderClass = (p: View<"roster">["players"][number], season: number) => {
-	const seasonsSinceDraft = season - p.draft.year;
-	let redshirtSeasonsCount = 0;
-	if (p.stats) {
-		const statsRows = Array.isArray(p.stats) ? p.stats : [p.stats];
-		for (const row of statsRows) {
-			if (
-				row &&
-				row.season <= season &&
-				(row.gp === 0 ||
-					row.redshirt === "normal" ||
-					row.redshirt === "medical")
-			) {
-				redshirtSeasonsCount++;
-			}
-		}
+	return getCollegiateEligibilityInfo(p, season).collegiateClass;
+};
+
+const getCollegiateEligibilityRemaining = (
+	p: View<"roster">["players"][number],
+	season: number,
+) => {
+	if (typeof p.collegiateEligibilityRemaining === "number") {
+		return p.collegiateEligibilityRemaining;
 	}
-	const isCurrentRedshirt = p.redshirt === "normal" || p.redshirt === "medical";
-	const hasRedshirted = redshirtSeasonsCount > 0 || isCurrentRedshirt;
-	const eligibilityUsed = Math.max(
-		0,
-		seasonsSinceDraft - (hasRedshirted ? 1 : 0),
-	);
-	if (eligibilityUsed >= 4) {
-		return "Grad";
-	}
-	const classes = ["Fr", "So", "Jr", "Sr"];
-	const classBase = classes[eligibilityUsed] || "Sr";
-	if (hasRedshirted) {
-		return `R-${classBase}`;
-	}
-	return classBase;
+
+	return getCollegiateEligibilityInfo(p, season).eligibilityRemaining;
 };
 
 const Roster = ({
@@ -203,7 +184,6 @@ const Roster = ({
 			"Pos",
 			collegiateMode ? "Class" : "Age",
 			...(collegiateMode ? ["Elig"] : []),
-			...(collegiateMode && editable ? ["Redshirt"] : []),
 			"Ovr",
 			"Pot",
 			...(season === currentSeason ? ["Contract"] : []),
@@ -219,15 +199,11 @@ const Roster = ({
 		{
 			Class: {
 				title: "Class",
-				desc: "Collegiate eligibility class (Freshman, Sophomore, Junior, Senior, or Redshirt/Grad transfer variants)",
+				desc: "Collegiate eligibility class (Freshman, Sophomore, Junior, Senior, or Graduate)",
 			},
 			Elig: {
 				title: "Elig",
 				desc: "Collegiate eligibility seasons remaining",
-			},
-			Redshirt: {
-				title: "Redshirt",
-				desc: "Apply a standard (0 GP) or medical (<= 4 GP with injury) redshirt to preserve eligibility for this season.",
 			},
 			Country: {
 				title: "",
@@ -355,9 +331,8 @@ const Roster = ({
 				}),
 				p.ratings.pos,
 				collegiateMode ? renderClass(p, season) : p.age,
-				...(collegiateMode ? [p.collegiateEligibilityRemaining ?? null] : []),
-				...(collegiateMode && editable
-					? [<Redshirt p={p} userTid={userTid} season={season} />]
+				...(collegiateMode
+					? [getCollegiateEligibilityRemaining(p, season)]
 					: []),
 				showRatings
 					? wrappedRatingWithChange(p.ratings.ovr, p.ratings.dovr)

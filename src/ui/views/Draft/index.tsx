@@ -36,6 +36,7 @@ const Draft = ({
 }: View<"draft">) => {
 	const {
 		challengeNoRatings,
+		collegiateMode,
 		draftType,
 		godMode,
 		phase,
@@ -46,6 +47,7 @@ const Draft = ({
 		userTids,
 	} = useLocal([
 		"challengeNoRatings",
+		"collegiateMode",
 		"draftType",
 		"godMode",
 		"phase",
@@ -309,7 +311,7 @@ const Draft = ({
 					>
 						Sim to pick
 					</button>
-					{!fantasyDraft && !expansionDraft && !spectator ? (
+					{!collegiateMode && !fantasyDraft && !expansionDraft && !spectator ? (
 						userTid === p.draft.tid ? (
 							<button
 								className="btn btn-xs btn-light-bordered ms-2"

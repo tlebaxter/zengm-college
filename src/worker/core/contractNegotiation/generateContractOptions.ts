@@ -79,6 +79,15 @@ export const generateContractOptions = async (
 		return contractOption.amount * 1000 <= g.get("maxContract");
 	});
 
+	if (g.get("collegiateMode") && !possible.some((row) => row.amount === 0)) {
+		const preferred = contractOptions[found]!;
+		possible.unshift({
+			...preferred,
+			amount: 0,
+			smallestAmount: false,
+		});
+	}
+
 	for (const row of possible) {
 		const disabledReason = await accept({
 			negotiation,

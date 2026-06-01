@@ -1253,52 +1253,79 @@ class GameSim extends GameSimBase {
 				// Not sure why this adjustment is needed, but without it, basically only the top 3 WR play. Maybe because formations with fewer than 3 WR let some of them rest, so you'd need 3 WR sets called very frequently to ever get them all tired.
 				const FATIGUE_MODIFIER = pos === "WR" ? 0.75 : 1;
 
-				const players = this.team[t].depth[pos]
-					.filter((p) => !p.injured)
-					.filter((p) => !pidsUsed.has(p.id))
-					.filter((p) => {
-						if (!FATIGUE_POS.has(pos)) {
-							return true;
-						}
+				const getAvailablePlayers = ({
+					allowFatigued,
+					allowInjured,
+					allowProtected,
+				}: {
+					allowFatigued: boolean;
+					allowInjured: boolean;
+					allowProtected: boolean;
+				}) =>
+					this.team[t].depth[pos]
+						.filter((p) => allowInjured || !p.injured)
+						.filter((p) => allowProtected || !p.preserveEligibility)
+						.filter((p) => !pidsUsed.has(p.id))
+						.filter((p) => {
+							if (allowFatigued || !FATIGUE_POS.has(pos)) {
+								return true;
+							}
 
-						return (
-							Math.random() <
-							FATIGUE_MODIFIER * fatigue(p.stat.energy, p.injured)
-						);
-					});
-				this.playersOnField[t][pos] = players.slice(0, numPlayers);
-				for (const p of this.playersOnField[t][pos]) {
-					pidsUsed.add(p.id);
-				}
-
-				if (this.playersOnField[t][pos].length < numPlayers) {
-					// Retry without ignoring fatigued players
-					const players = this.team[t].depth[pos]
-						.filter((p) => !p.injured)
-						.filter((p) => !pidsUsed.has(p.id));
-					this.playersOnField[t][pos].push(
-						...players.slice(
-							0,
-							numPlayers - this.playersOnField[t][pos].length,
-						),
+							return (
+								Math.random() <
+								FATIGUE_MODIFIER * fatigue(p.stat.energy, p.injured)
+							);
+						});
+				this.playersOnField[t][pos] = [];
+				const playersOnFieldAtPos = this.playersOnField[t][pos];
+				const addPlayers = (
+					players: ReturnType<typeof getAvailablePlayers>,
+				) => {
+					playersOnFieldAtPos.push(
+						...players.slice(0, numPlayers - playersOnFieldAtPos.length),
 					);
-					for (const p of this.playersOnField[t][pos]) {
+					for (const p of playersOnFieldAtPos) {
 						pidsUsed.add(p.id);
 					}
+				};
 
-					// Retry without ignoring injured players
-					if (this.playersOnField[t][pos].length < numPlayers) {
-						const players = this.team[t].depth[pos].filter(
-							(p) => !pidsUsed.has(p.id),
+				addPlayers(
+					getAvailablePlayers({
+						allowFatigued: false,
+						allowInjured: false,
+						allowProtected: false,
+					}),
+				);
+
+				if (playersOnFieldAtPos.length < numPlayers) {
+					// Retry without ignoring fatigued players
+					addPlayers(
+						getAvailablePlayers({
+							allowFatigued: true,
+							allowInjured: false,
+							allowProtected: false,
+						}),
+					);
+
+					if (playersOnFieldAtPos.length < numPlayers) {
+						// Retry without preserving eligibility
+						addPlayers(
+							getAvailablePlayers({
+								allowFatigued: true,
+								allowInjured: false,
+								allowProtected: true,
+							}),
 						);
-						this.playersOnField[t][pos].push(
-							...players.slice(
-								0,
-								numPlayers - this.playersOnField[t][pos].length,
-							),
-						);
-						for (const p of this.playersOnField[t][pos]) {
-							pidsUsed.add(p.id);
+
+						// Retry without ignoring injured players
+						if (playersOnFieldAtPos.length < numPlayers) {
+							addPlayers(
+								getAvailablePlayers({
+									allowFatigued: true,
+									allowInjured: true,
+									allowProtected: true,
+								}),
+							);
 						}
 					}
 				}

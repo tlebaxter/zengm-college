@@ -1608,8 +1608,8 @@ const NewLeague = (props: View<"newLeague">) => {
 								</label>
 								<div className="text-body-secondary small">
 									Enable realistic college sports dynamics including eligibility
-									clock, redshirting, dynamic booster NIL budgets, transfer
-									portals, and walk-ons.
+									clock, four-game eligibility preservation, dynamic booster NIL
+									budgets, transfer portals, and walk-ons.
 								</div>
 							</div>
 

@@ -334,9 +334,11 @@ const TopStuff = ({
 		player.tid !== PLAYER.RETIRED;
 	const showTradeFor = player.tid !== userTid && player.tid >= 0;
 	const showTradingBlock = player.tid === userTid;
+	const showTradeActions =
+		!collegiateMode && (showTradeFor || showTradingBlock);
 
 	let draftInfo: ReactNode = null;
-	if (player.draft.round > 0) {
+	if (!collegiateMode && player.draft.round > 0) {
 		draftInfo = (
 			<>
 				Draft:{" "}
@@ -355,7 +357,7 @@ const TopStuff = ({
 				<br />
 			</>
 		);
-	} else {
+	} else if (!collegiateMode) {
 		draftInfo = (
 			<>
 				Undrafted:{" "}
@@ -451,7 +453,7 @@ const TopStuff = ({
 
 	const buttonsAvailableOutsideGodMode = (
 		<>
-			{!spectator && (showTradeFor || showTradingBlock) ? (
+			{!spectator && showTradeActions ? (
 				<button
 					className="btn btn-light-bordered"
 					disabled={player.untradable}
@@ -576,37 +578,6 @@ const TopStuff = ({
 													<br />
 												</>
 											) : null}
-											Redshirt:{" "}
-											{(() => {
-												const redshirtYears: string[] = [];
-												if (player.stats) {
-													for (const row of player.stats) {
-														if (
-															row &&
-															!row.playoffs &&
-															row.redshirt &&
-															row.redshirt !== "none"
-														) {
-															const typeStr =
-																row.redshirt === "medical"
-																	? "Medical"
-																	: "Normal";
-															redshirtYears.push(`${row.season} (${typeStr})`);
-														}
-													}
-												}
-												if (player.redshirt && player.redshirt !== "none") {
-													const typeStr =
-														player.redshirt === "medical"
-															? "Medical"
-															: "Normal";
-													redshirtYears.push(`${currentSeason} (${typeStr})`);
-												}
-												return redshirtYears.length > 0
-													? redshirtYears.join(", ")
-													: "None";
-											})()}
-											<br />
 										</>
 									) : null}
 								</>

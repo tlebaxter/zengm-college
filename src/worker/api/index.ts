@@ -4294,31 +4294,6 @@ const updatePlayingTime = async ({
 		throw new Error("Invalid pid");
 	}
 	p.ptModifier = ptModifier;
-	if (g.get("collegiateMode") && ptModifier > 0 && p.redshirt === "normal") {
-		p.redshirt = "none";
-	}
-	await idb.cache.players.put(p);
-};
-
-const updateRedshirt = async ({
-	pid,
-	redshirt,
-}: {
-	pid: number;
-	redshirt: "normal" | "medical" | "none";
-}) => {
-	const p = await idb.cache.players.get(pid);
-	if (!p) {
-		throw new Error("Invalid pid");
-	}
-	p.redshirt = redshirt;
-	if (g.get("collegiateMode")) {
-		if (redshirt === "normal") {
-			p.ptModifier = 0;
-		} else if (redshirt === "none") {
-			p.ptModifier = 1;
-		}
-	}
 	await idb.cache.players.put(p);
 };
 
@@ -5352,7 +5327,6 @@ export default {
 		updatePlayerWatch,
 		updatePlayersWatch,
 		updatePlayingTime,
-		updateRedshirt,
 		updatePlayoffTeams,
 		updateTeamInfo,
 		updateTrade,

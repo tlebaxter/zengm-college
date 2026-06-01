@@ -9,6 +9,7 @@ import type {
 	PlayerWithoutKey,
 	PlayerContract,
 	Team,
+	TeamSeasonWithoutKey,
 } from "../../../../common/types.ts";
 import { g, helpers } from "../../../util/index.ts";
 import { shuffle } from "../../../../common/random.ts";
@@ -23,11 +24,61 @@ export const getNumPlayersPerTeam = () => {
 	return Math.max(g.get("maxRosterSize") - 2, g.get("minRosterSize"));
 };
 
+type NilRosterPlayer = Pick<PlayerWithoutKey, "contract" | "value">;
+
+export const keepRosterWithinNilPool = <T extends NilRosterPlayer>(
+	roster: T[],
+	nilPoolLimit: number,
+) => {
+	let payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	if (payroll <= 0 || payroll <= nilPoolLimit) {
+		return;
+	}
+
+	if (nilPoolLimit <= 0) {
+		for (const p of roster) {
+			p.contract.amount = 0;
+		}
+		return;
+	}
+
+	const scale = (nilPoolLimit * 0.95) / payroll;
+	for (const p of roster) {
+		if (p.contract.amount <= 0) {
+			continue;
+		}
+
+		p.contract.amount = Math.max(
+			0,
+			helpers.roundContract(p.contract.amount * scale),
+		);
+	}
+
+	payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	if (payroll <= nilPoolLimit) {
+		return;
+	}
+
+	for (const p of orderBy(
+		roster.filter((p) => p.contract.amount > 0),
+		["value", (p) => p.contract.amount],
+		["asc", "asc"],
+	)) {
+		payroll -= p.contract.amount;
+		p.contract.amount = 0;
+
+		if (payroll <= nilPoolLimit) {
+			break;
+		}
+	}
+};
+
 const createRandomPlayers = async ({
 	activeTids,
 	onlyFreeAgents,
 	scoutingLevel,
 	teams,
+	teamSeasons,
 }: {
 	activeTids: number[];
 	onlyFreeAgents: boolean;
@@ -36,6 +87,15 @@ const createRandomPlayers = async ({
 		Partial<
 			Pick<Team, "retiredJerseyNumbers" | "region" | "collegiateTier">
 		>)[];
+	teamSeasons?: Pick<
+		TeamSeasonWithoutKey,
+		| "tid"
+		| "nilPoolBase"
+		| "nilPoolLimit"
+		| "prestige"
+		| "alumniWealth"
+		| "boosterStrength"
+	>[];
 }) => {
 	const players: PlayerWithoutKey[] = [];
 
@@ -94,6 +154,7 @@ const createRandomPlayers = async ({
 		numYearsAgo > seasonOffset;
 		numYearsAgo--
 	) {
+		const playerClassYear = g.get("season") - numYearsAgo;
 		let draftClass = await draft.genPlayersWithoutSaving(
 			g.get("season"),
 			scoutingLevel,
@@ -142,50 +203,65 @@ const createRandomPlayers = async ({
 			await player.develop(p, numYearsAgo, true);
 
 			if (g.get("collegiateMode")) {
+				p.highSchoolClassYear = playerClassYear;
 				p.stats = [];
-				p.redshirt = "none";
 				const currentSeason = g.get("season");
 
-				// Determine redshirt status/prob
-				let hasRedshirted = false;
+				// Some veteran college players preserved eligibility in a past
+				// low-usage season, letting them stay within the five-year clock.
+				let hasPreservedEligibility = false;
 				if (numYearsAgo === 4) {
-					hasRedshirted = true; // MUST redshirt once to play 5th year
+					hasPreservedEligibility = true;
 				} else if (numYearsAgo > 0) {
-					hasRedshirted = Math.random() < 0.25; // 25% chance of redshirting in the past
+					hasPreservedEligibility = Math.random() < 0.25;
 				}
 
-				// Pick exactly 1 season index to be the redshirt season
-				let redshirtSeasonIndex = -1;
-				if (hasRedshirted && numYearsAgo > 0) {
-					redshirtSeasonIndex = Math.floor(Math.random() * numYearsAgo);
+				let preservedEligibilitySeasonIndex = -1;
+				if (hasPreservedEligibility && numYearsAgo > 0) {
+					preservedEligibilitySeasonIndex = Math.floor(
+						Math.random() * numYearsAgo,
+					);
 				}
 
 				// Populate past stats rows
 				for (let yearIdx = 0; yearIdx < numYearsAgo; yearIdx++) {
 					const pastSeason = currentSeason - numYearsAgo + yearIdx;
-					const isRedshirt = yearIdx === redshirtSeasonIndex;
+					const preservedEligibility =
+						yearIdx === preservedEligibilitySeasonIndex;
 
 					p.stats.push({
 						season: pastSeason,
 						tid: PLAYER.UNDRAFTED, // Will be overridden or set correctly later in addPlayerToTeam
-						gp: isRedshirt ? 0 : 10,
+						gp: preservedEligibility ? 3 : 10,
 						playoffs: false,
-						redshirt: isRedshirt ? "normal" : "none",
 					});
 				}
 			}
 
 			// Do this before developing, to save ratings
-			p.draft = {
-				round,
-				pick,
-				tid: round === 0 ? -1 : tids[pick - 1]!,
-				year: g.get("season") - numYearsAgo,
-				originalTid: round === 0 ? -1 : tids[pick - 1]!,
-				pot,
-				ovr,
-				skills,
-			};
+			if (g.get("collegiateMode")) {
+				p.draft = {
+					round: 0,
+					pick: 0,
+					tid: -1,
+					year: playerClassYear,
+					originalTid: -1,
+					pot,
+					ovr,
+					skills,
+				};
+			} else {
+				p.draft = {
+					round,
+					pick,
+					tid: round === 0 ? -1 : tids[pick - 1]!,
+					year: playerClassYear,
+					originalTid: round === 0 ? -1 : tids[pick - 1]!,
+					pot,
+					ovr,
+					skills,
+				};
+			}
 
 			if (round === 0) {
 				// Guaranteed contracts for undrafted players are overwritten below
@@ -244,6 +320,7 @@ const createRandomPlayers = async ({
 	const teamJerseyNumbers: Record<number, string[]> = {};
 
 	const teamsByTid = groupByUnique(teams, "tid");
+	const teamSeasonsByTid = teamSeasons ? groupByUnique(teamSeasons, "tid") : {};
 
 	const addPlayerToTeam = async (p: PlayerWithoutKey, tid2: number) => {
 		if (!teamJerseyNumbers[tid2]) {
@@ -285,7 +362,8 @@ const createRandomPlayers = async ({
 	const probStillOnDraftTeam = (p: PlayerWithoutKey) => {
 		let prob = 0; // Probability a player is still on his draft team
 
-		const numYearsAgo = g.get("season") - p.draft.year;
+		const numYearsAgo =
+			g.get("season") - (p.highSchoolClassYear ?? p.draft.year);
 
 		if (typeof p.draft.round === "number") {
 			if (numYearsAgo < 8) {
@@ -380,26 +458,14 @@ const createRandomPlayers = async ({
 			}
 
 			const roster = players.filter((p) => p.tid === tid);
-			const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
-			const nilPoolLimit = getTeamNilPoolLimit({
-				region: t.region,
-				collegiateTier: t.collegiateTier,
-			});
-			if (payroll <= 0 || payroll <= nilPoolLimit) {
-				continue;
-			}
-
-			const scale = (nilPoolLimit * 0.95) / payroll;
-			for (const p of roster) {
-				if (p.contract.amount <= 0) {
-					continue;
-				}
-
-				p.contract.amount = Math.max(
-					g.get("minContract"),
-					helpers.roundContract(p.contract.amount * scale),
-				);
-			}
+			const nilPoolLimit = getTeamNilPoolLimit(
+				{
+					region: t.region,
+					collegiateTier: t.collegiateTier,
+				},
+				teamSeasonsByTid[tid],
+			);
+			keepRosterWithinNilPool(roster, nilPoolLimit);
 		}
 	}
 

@@ -1168,18 +1168,9 @@ export type PlayerAward = {
 
 export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	proximityWeight?: number;
-	redshirt?: "normal" | "medical" | "none";
-	collegiateClass?:
-		| "Fr"
-		| "R-Fr"
-		| "So"
-		| "R-So"
-		| "Jr"
-		| "R-Jr"
-		| "Sr"
-		| "R-Sr"
-		| "Grad";
+	collegiateClass?: "Fr" | "So" | "Jr" | "Sr" | "Grad";
 	collegiateEligibilityRemaining?: number;
+	highSchoolClassYear?: number;
 	collegiateSeasonsUsed?: number;
 	awards: PlayerAward[];
 	born: {

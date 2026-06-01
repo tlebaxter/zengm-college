@@ -44,6 +44,7 @@ const updateNegotiationList = async () => {
 				"collegiateClass",
 				"collegiateEligibilityRemaining",
 				"collegiateSeasonsUsed",
+				"highSchoolClassYear",
 				"injury",
 				"jerseyNumber",
 				"watch",

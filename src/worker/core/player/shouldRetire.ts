@@ -7,34 +7,35 @@ import realRosters from "../realRosters/index.ts";
 import { idb } from "../../db/index.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { gauss } from "../../../common/random.ts";
+import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 
 const checkForceRetireSeasons = (p: Player) => {
-	// No redshirt seasons before league was created, since we have no stats then
-	const firstPossibleRedshirtSeason = Math.max(
+	// No zero-game seasons before league was created, since we have no stats then
+	const firstPossibleZeroGameSeason = Math.max(
 		g.get("startingSeason"),
 		p.draft.year + 1,
 	);
 
 	// Initialize with all possible seasons played, in case a player was unsigned an entire year so there is no entry in p.stats
-	const redshirtSeasons = new Set(
-		range(firstPossibleRedshirtSeason, g.get("season") + 1),
+	const zeroGameSeasons = new Set(
+		range(firstPossibleZeroGameSeason, g.get("season") + 1),
 	);
 
-	// If a season has games played, it can't be a redshirt season
+	// If a season has games played, it can't be a zero-game season
 	for (const row of p.stats) {
 		if (row.gp > 0) {
-			redshirtSeasons.delete(row.season);
+			zeroGameSeasons.delete(row.season);
 		}
 	}
 
-	const NUM_REDSHIRT_YEARS_ALLOWED = 1;
-	const numRedshirtSeasons = Math.min(
-		NUM_REDSHIRT_YEARS_ALLOWED,
-		redshirtSeasons.size,
+	const NUM_ZERO_GAME_YEARS_ALLOWED = 1;
+	const numZeroGameSeasons = Math.min(
+		NUM_ZERO_GAME_YEARS_ALLOWED,
+		zeroGameSeasons.size,
 	);
 	const numSeasonsInLeague = g.get("season") - p.draft.year;
 
-	return numSeasonsInLeague - numRedshirtSeasons >= g.get("forceRetireSeasons");
+	return numSeasonsInLeague - numZeroGameSeasons >= g.get("forceRetireSeasons");
 };
 
 // retire -> Real player has no ratings for the season where he is one year older than he is now, so retire him
@@ -98,29 +99,9 @@ const shouldRetire = async (p: Player): Promise<boolean> => {
 	const age = season - p.born.year;
 
 	if (g.get("collegiateMode")) {
-		const statsRows = Array.isArray(p.stats) ? p.stats : [];
-		let redshirtSeasonsCount = 0;
-		for (const row of statsRows) {
-			if (
-				row &&
-				row.season <= season &&
-				(row.gp === 0 ||
-					row.redshirt === "normal" ||
-					row.redshirt === "medical")
-			) {
-				redshirtSeasonsCount++;
-			}
-		}
-		const isCurrentRedshirt =
-			p.redshirt === "normal" || p.redshirt === "medical";
-		const hasRedshirted = redshirtSeasonsCount > 0 || isCurrentRedshirt;
-		const seasonsSinceDraft = season - p.draft.year;
-		const eligibilityUsed = Math.max(
-			0,
-			seasonsSinceDraft - (hasRedshirted ? 1 : 0),
-		);
+		const eligibilityInfo = getCollegiateEligibilityInfo(p, season);
 
-		if (eligibilityUsed >= 4 || seasonsSinceDraft >= 5) {
+		if (eligibilityInfo.outOfEligibility) {
 			return true; // Graduate / Out of eligibility
 		}
 

@@ -311,7 +311,7 @@ export const settings: Setting[] = (
 			showOnlyIf: ({ newLeague }) => newLeague,
 			type: "bool",
 			description:
-				"Enable realistic college sports dynamics including eligibility clock, redshirting, dynamic booster NIL budgets, transfer portals, and walk-ons.",
+				"Enable realistic college sports dynamics including eligibility clock, four-games-played eligibility preservation, dynamic booster NIL budgets, transfer portals, and walk-ons.",
 		},
 		{
 			category: "Schedule",
@@ -1113,7 +1113,7 @@ export const settings: Setting[] = (
 			godModeRequired: "always",
 			type: "int",
 			description:
-				'Players who have played this many seasons will retire at the end of the season. A value of 0 will disable this setting. There can be up to 1 "redshirt" year that does not count towards this limit if the player played no games for an entire season.',
+				"Players who have played this many seasons will retire at the end of the season. A value of 0 will disable this setting. In college mode, eligibility is handled separately as four seasons in five years, with seasons under 4 games played not counting as used eligibility.",
 		},
 		{
 			category: "Events",

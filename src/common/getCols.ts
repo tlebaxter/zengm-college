@@ -3020,7 +3020,10 @@ const cols: {
 	},
 	Actions: {},
 	Class: {},
-	Redshirt: {},
+	Elig: {
+		desc: "Collegiate eligibility seasons remaining",
+		sortType: "number",
+	},
 	Age: {
 		sortType: "number",
 	},

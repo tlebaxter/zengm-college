@@ -29,6 +29,7 @@ import { env } from "../../util/env.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import { updateAlumniWealth } from "../collegiate/updateAlumniWealth.ts";
 import { computeStarBoosts } from "../collegiate/computeStarBoosts.ts";
+import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -612,26 +613,6 @@ const newPhaseBeforeDraft = async (
 			}
 
 			if (isCollegePlayer) {
-				const currentStats = p.stats.find(
-					(row) => row.season === g.get("season") && !row.playoffs,
-				);
-				if (currentStats) {
-					let finalRedshirtStatus: "normal" | "medical" | "none" =
-						p.redshirt ?? "none";
-					if (p.redshirt === undefined || p.redshirt === "none") {
-						if (currentStats.gp === 0) {
-							finalRedshirtStatus = "normal";
-						} else if (
-							currentStats.gp <=
-								Math.max(4, Math.floor(g.get("numGames") * 0.3)) &&
-							(p.injury.gamesRemaining > 0 || p.injury.type !== "Healthy")
-						) {
-							finalRedshirtStatus = "medical";
-						}
-					}
-					currentStats.redshirt = finalRedshirtStatus;
-				}
-				p.redshirt = "none";
 				update = true;
 			}
 
@@ -642,7 +623,6 @@ const newPhaseBeforeDraft = async (
 					if (handleAsProTransition) {
 						p.tid = PLAYER.UNDRAFTED;
 						p.draft.year = g.get("season");
-						p.redshirt = "none";
 						p.contract = {
 							amount: g.get("minContract"),
 							exp: g.get("season"),
@@ -682,37 +662,18 @@ const newPhaseBeforeDraft = async (
 					const currentStats = p.stats.find(
 						(row) => row.season === g.get("season") && !row.playoffs,
 					);
-					const statsRows = Array.isArray(p.stats) ? p.stats : [];
-					let redshirtSeasonsCount = 0;
-					for (const row of statsRows) {
-						if (
-							row &&
-							row.season <= g.get("season") &&
-							(row.gp === 0 ||
-								row.redshirt === "normal" ||
-								row.redshirt === "medical")
-						) {
-							redshirtSeasonsCount++;
-						}
-					}
-					const eligibilityUsed = Math.max(
-						0,
-						g.get("season") - p.draft.year - (redshirtSeasonsCount > 0 ? 1 : 0),
+					const eligibilityInfo = getCollegiateEligibilityInfo(
+						p,
+						g.get("season"),
 					);
-					const classes = ["Fr", "So", "Jr", "Sr"] as const;
-					const classBase = classes[Math.min(eligibilityUsed, 3)]!;
-					const hasRedshirted = redshirtSeasonsCount > 0;
-					p.collegiateSeasonsUsed = eligibilityUsed;
-					p.collegiateEligibilityRemaining = Math.max(0, 4 - eligibilityUsed);
-					p.collegiateClass =
-						eligibilityUsed >= 4
-							? "Grad"
-							: hasRedshirted
-								? `R-${classBase}`
-								: classBase;
+					p.collegiateSeasonsUsed = eligibilityInfo.seasonsUsed;
+					p.collegiateEligibilityRemaining =
+						eligibilityInfo.eligibilityRemaining;
+					p.collegiateClass = eligibilityInfo.collegiateClass;
 					const mood = await player.moodInfo(p, p.tid);
 					const lowPlayingTime = currentStats && currentStats.gp < 3;
-					const isGradTransfer = eligibilityUsed === 3 && p.stats.length >= 3;
+					const isGradTransfer =
+						eligibilityInfo.seasonsUsed === 3 && p.stats.length >= 3;
 
 					if (
 						mood.probWilling < 0.3 ||

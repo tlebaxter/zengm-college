@@ -375,15 +375,8 @@ const moodComponents = async (
 
 	{
 		// PLAYING TIME
-		if (
-			g.get("collegiateMode") &&
-			(p.redshirt === "normal" || p.redshirt === "medical")
-		) {
-			components.playingTime = 0;
-		} else {
-			const diff = await getMinFractionDiff(p.pid, tid);
-			components.playingTime = diff * 10;
-		}
+		const diff = await getMinFractionDiff(p.pid, tid);
+		components.playingTime = diff * 10;
 	}
 
 	{

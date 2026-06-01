@@ -1,4 +1,5 @@
 import { idb } from "../../db/index.ts";
+import { g } from "../../util/index.ts";
 import genDepth from "./genDepth.football.ts";
 import type { Position } from "../../../common/types.football.ts";
 
@@ -36,6 +37,9 @@ const rosterAutoSort = async (
 		},
 		onlyNewPlayers,
 		pos,
+		g.get("collegiateMode") &&
+			!g.get("userTids").includes(tid) &&
+			t.collegiateTier !== undefined,
 	);
 
 	await idb.cache.teams.put(t);
