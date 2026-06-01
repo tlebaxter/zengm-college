@@ -117,13 +117,22 @@ const updatePlayoffSeries = async (
 				loserWon = series.away.won;
 			}
 
+			if ((g as any).collegiateMode === true && (series as any).name) {
+				(series as any).done = true;
+				(series as any).homeScore = series.home.pts;
+				(series as any).awayScore = series.away.pts;
+			}
+
 			const playoffsByConf = await season.getPlayoffsByConf(g.get("season"));
 			const numPlayoffRounds = g.get("numGamesPlayoffSeries", "current").length;
-			const currentRoundText = helpers.playoffRoundName(
+			let currentRoundText = helpers.playoffRoundName(
 				playoffSeries.currentRound,
 				numPlayoffRounds,
 				playoffsByConf,
 			);
+			if ((g as any).collegiateMode === true && (series as any).name) {
+				currentRoundText = (series as any).name;
+			}
 
 			// Not needed, because individual game event in writeGameStats will cover this round
 			const saveToDb =

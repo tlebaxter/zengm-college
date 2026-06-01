@@ -4,6 +4,7 @@ import { idb } from "../db/index.ts";
 import { g } from "../util/index.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { addMood, freeAgentStats } from "./freeAgents.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 export const getNegotiationPids = async (tid: number) => {
 	const negotiations = await idb.cache.negotiations.getAll();
@@ -40,6 +41,9 @@ const updateNegotiationList = async () => {
 				"firstName",
 				"lastName",
 				"age",
+				"collegiateClass",
+				"collegiateEligibilityRemaining",
+				"collegiateSeasonsUsed",
 				"injury",
 				"jerseyNumber",
 				"watch",
@@ -65,7 +69,18 @@ const updateNegotiationList = async () => {
 	sumContracts /= 1000;
 
 	const payroll = await team.getPayroll(userTid);
-	const capSpace = (g.get("salaryCap") - payroll) / 1000;
+	let capSpace = (g.get("salaryCap") - payroll) / 1000;
+	if (g.get("collegiateMode")) {
+		const t = await idb.cache.teams.get(userTid);
+		if (t) {
+			const ts = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[t.tid, g.get("season")],
+			);
+			const nilPool = getTeamNilPoolLimit(t, ts);
+			capSpace = (nilPool - payroll) / 1000;
+		}
+	}
 
 	const userPlayers = await idb.getCopies.playersPlus(userPlayersAll, {
 		attrs: [],

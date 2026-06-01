@@ -98,10 +98,13 @@ const NegotiationHeader = ({
 	| "salaryCapType"
 	| "t"
 >) => {
-	const { gender } = useLocal(["gender"]);
+	const { gender, collegiateMode } = useLocal(["gender", "collegiateMode"]);
 
 	let message;
-	if (salaryCapType === "soft") {
+	if (collegiateMode) {
+		message =
+			"You are not allowed to exceed your school's Booster NIL Pool to sign recruits or transfers, except to offer a walk-on ($0 contract).";
+	} else if (salaryCapType === "soft") {
 		if (resigning) {
 			message = (
 				<>
@@ -162,20 +165,44 @@ const NegotiationHeader = ({
 							: null}
 					</div>
 					<div>
-						{resigning ? "Re-signing" : "Free Agent"}
+						{collegiateMode
+							? resigning
+								? "Re-signing"
+								: "Transfer Portal"
+							: resigning
+								? "Re-signing"
+								: "Free Agent"}
 						{message ? (
 							<HelpPopover className="ms-1">{message}</HelpPopover>
 						) : null}
 					</div>
 				</div>
 				<div className="ms-auto d-none d-sm-flex flex-column justify-content-end align-items-end text-nowrap">
-					<div>Payroll: {helpers.formatCurrency(payroll, "M")}</div>
-					{salaryCapType !== "none" ? (
+					{collegiateMode ? (
 						<>
-							<div>Salary Cap: {helpers.formatCurrency(salaryCap, "M")}</div>
-							<div>Cap Space: {helpers.formatCurrency(capSpace, "M")}</div>
+							<div>
+								Roster NIL Payroll: {helpers.formatCurrency(payroll, "M")}
+							</div>
+							<div>
+								Booster NIL Pool: {helpers.formatCurrency(salaryCap, "M")}
+							</div>
+							<div>
+								Available NIL Space: {helpers.formatCurrency(capSpace, "M")}
+							</div>
 						</>
-					) : null}
+					) : (
+						<>
+							<div>Payroll: {helpers.formatCurrency(payroll, "M")}</div>
+							{salaryCapType !== "none" ? (
+								<>
+									<div>
+										Salary Cap: {helpers.formatCurrency(salaryCap, "M")}
+									</div>
+									<div>Cap Space: {helpers.formatCurrency(capSpace, "M")}</div>
+								</>
+							) : null}
+						</>
+					)}
 				</div>
 			</div>
 		</>

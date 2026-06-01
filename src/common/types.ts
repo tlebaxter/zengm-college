@@ -501,7 +501,11 @@ export type NamesLegacy = {
 	};
 };
 
-export type Conf = { cid: number; name: string };
+export type Conf = {
+	cid: number;
+	name: string;
+	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+};
 export type Div = { cid: number; did: number; name: string };
 
 export type InjuriesSetting = {
@@ -518,6 +522,7 @@ export type TragicDeaths = {
 type FootballOvertime = "suddenDeath" | "exceptFg" | "bothPossess";
 
 export type GameAttributesLeague = {
+	collegiateMode: boolean;
 	aiJerseyRetirement: boolean;
 	aiTradesFactor: number;
 	allStarGame: number | null;
@@ -877,7 +882,8 @@ export type LogEventType =
 	| "upgrade"
 	| "luxuryTax"
 	| "luxuryTaxDist"
-	| "minPayroll";
+	| "minPayroll"
+	| "playerMovement";
 
 // https://stackoverflow.com/a/57103940/786644
 export type DistributiveOmit<T, K extends keyof T> = T extends any
@@ -924,6 +930,7 @@ export type MenuItemLink = {
 	active?: (pageID?: string, pathname?: string) => boolean;
 	league?: true;
 	godMode?: true;
+	hideIfCollegiate?: true;
 	nonLeague?: true;
 	commandPalette?: true;
 	commandPaletteOnly?: true;
@@ -942,6 +949,7 @@ export type MenuItemHeader = {
 	type: "header";
 	long: string;
 	short: string;
+	hideIfCollegiate?: true;
 	league?: true;
 	nonLeague?: true;
 	commandPalette?: true;
@@ -1159,6 +1167,20 @@ export type PlayerAward = {
 };
 
 export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
+	proximityWeight?: number;
+	redshirt?: "normal" | "medical" | "none";
+	collegiateClass?:
+		| "Fr"
+		| "R-Fr"
+		| "So"
+		| "R-So"
+		| "Jr"
+		| "R-Jr"
+		| "Sr"
+		| "R-Sr"
+		| "Grad";
+	collegiateEligibilityRemaining?: number;
+	collegiateSeasonsUsed?: number;
 	awards: PlayerAward[];
 	born: {
 		year: number;
@@ -1442,6 +1464,16 @@ export type PlayInTournament =
 
 export type ByConf = number | false;
 
+export type BowlMatchup = {
+	name: string;
+	home: PlayoffSeriesTeam;
+	away: PlayoffSeriesTeam;
+	homeScore?: number;
+	awayScore?: number;
+	done?: boolean;
+	gids?: number[];
+};
+
 export type PlayoffSeries = {
 	byConf?: ByConf; // undefined is for upgraded leagues and real players leagues
 	currentRound: number;
@@ -1454,6 +1486,12 @@ export type PlayoffSeries = {
 
 	// undefined means no play-in tournament
 	playIns?: PlayInTournament[];
+	bowls?: BowlMatchup[];
+	extraSeries?: {
+		home: PlayoffSeriesTeam;
+		away?: PlayoffSeriesTeam;
+		gids?: number[];
+	}[][];
 };
 
 export type ContractInfo = {
@@ -1510,6 +1548,9 @@ export type SortType =
 	| "pos";
 
 export type Team = {
+	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+	schoolSize?: number;
+	alumniSize?: number;
 	tid: number;
 	cid: number;
 	did: number;
@@ -1679,11 +1720,26 @@ export type TeamBasic = {
 	imgURLSmall?: string;
 	colors: [string, string, string];
 	jersey?: string;
+	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
 };
 
 export type TeamStatType = "perGame" | "totals";
 
 export type TeamSeasonWithoutKey = {
+	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+	prestige?: number;
+	schoolSize?: number;
+	alumniSize?: number;
+	alumniWealth?: number;
+	alumniWealthBaseline?: number;
+	boosterStrength?: number;
+	nilPoolBase?: number;
+	nilPoolLimit?: number;
+	uefaCoefficient?: number;
+	draftPipeline?: number;
+	historyAlumniSuccess?: number[];
+	historyUEFA?: number[];
+	historyDraft?: number[];
 	rid?: number;
 	tid: number;
 	season: number;

@@ -345,7 +345,8 @@ const useJerseyNumberConflictInfo = (
 };
 
 const CustomizePlayer = (props: View<"customizePlayer">) => {
-	const { godMode, minContract, phase, season } = useLocal([
+	const { collegiateMode, godMode, minContract, phase, season } = useLocal([
+		"collegiateMode",
 		"godMode",
 		"minContract",
 		"phase",
@@ -872,44 +873,46 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 									</button>
 								</div>
 							</div>
-							<div className="col-6 mb-3">
-								<label className="form-label">College</label>
-								<div className="input-group">
-									<input
-										type="text"
-										className="form-control"
-										onChange={handleChange.bind(null, "root", "college")}
-										value={p.college}
-									/>
-									<button
-										className="btn btn-secondary"
-										type="button"
-										onClick={async (event) => {
-											event.preventDefault();
+							{collegiateMode ? null : (
+								<div className="col-6 mb-3">
+									<label className="form-label">College</label>
+									<div className="input-group">
+										<input
+											type="text"
+											className="form-control"
+											onChange={handleChange.bind(null, "root", "college")}
+											value={p.college}
+										/>
+										<button
+											className="btn btn-secondary"
+											type="button"
+											onClick={async (event) => {
+												event.preventDefault();
 
-											const college = await toWorker(
-												"main",
-												"getRandomCollege",
-												undefined,
-											);
+												const college = await toWorker(
+													"main",
+													"getRandomCollege",
+													undefined,
+												);
 
-											setState((prevState) => {
-												const p: any = {
-													...prevState.p,
-													college,
-												};
+												setState((prevState) => {
+													const p: any = {
+														...prevState.p,
+														college,
+													};
 
-												return {
-													...prevState,
-													p,
-												};
-											});
-										}}
-									>
-										Random
-									</button>
+													return {
+														...prevState,
+														p,
+													};
+												});
+											}}
+										>
+											Random
+										</button>
+									</div>
 								</div>
-							</div>
+							)}
 							<div className="col-3 mb-3">
 								<label className="form-label">Draft Class</label>
 								<input

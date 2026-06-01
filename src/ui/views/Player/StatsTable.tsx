@@ -14,6 +14,7 @@ import { useRangeFooter } from "./useRangeFooter.ts";
 import type { FooterRow } from "../../components/DataTable/Footer.tsx";
 import { wrappedTeamAbbrevLink } from "../../components/TeamAbbrevLink.tsx";
 import type { SuperCol } from "../../components/DataTable/index.tsx";
+import { useLocal } from "../../util/local.ts";
 
 const hasStats = (
 	careerStats: View<"player">["player"]["careerStats"],
@@ -56,6 +57,7 @@ export const StatsTable = ({
 	superCols?: SuperCol[];
 	leaders: View<"player">["leaders"];
 }) => {
+	const { collegiateMode } = useLocal(["collegiateMode"]);
 	const hasRegularSeasonStats = hasStats(p.careerStats, onlyShowIf);
 	const hasPlayoffStats = hasStats(p.careerStatsPlayoffs, onlyShowIf);
 
@@ -294,6 +296,22 @@ export const StatsTable = ({
 								awards={p.awards}
 								playoffs={playoffs === true}
 							/>
+							{collegiateMode && ps.redshirt && ps.redshirt !== "none" ? (
+								<span
+									className={clsx("badge ms-1", {
+										"bg-danger": ps.redshirt === "medical",
+										"bg-secondary": ps.redshirt === "normal",
+									})}
+									style={{ fontSize: "0.75em", verticalAlign: "middle" }}
+									title={
+										ps.redshirt === "medical"
+											? "Medical Redshirt"
+											: "Normal Redshirt"
+									}
+								>
+									{ps.redshirt === "medical" ? "Medical RS" : "Redshirt"}
+								</span>
+							) : null}
 						</>
 					),
 				},

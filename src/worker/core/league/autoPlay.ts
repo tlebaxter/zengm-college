@@ -66,6 +66,16 @@ const autoPlay = async (conditions: Conditions = {}) => {
 	// In case anything above changed it
 	currentPhase = g.get("phase");
 
+	if (
+		g.get("collegiateMode") &&
+		(currentPhase === PHASE.DRAFT_LOTTERY ||
+			currentPhase === PHASE.DRAFT ||
+			currentPhase === PHASE.AFTER_DRAFT)
+	) {
+		await phase.newPhase(PHASE.RESIGN_PLAYERS, conditions);
+		return;
+	}
+
 	if (currentPhase === PHASE.PRESEASON) {
 		await phase.newPhase(PHASE.REGULAR_SEASON, conditions);
 	} else if (

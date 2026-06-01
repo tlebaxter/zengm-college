@@ -10,8 +10,13 @@ import type {
 	PlayerContract,
 	Team,
 } from "../../../../common/types.ts";
-import { g } from "../../../util/index.ts";
+import { g, helpers } from "../../../util/index.ts";
 import { shuffle } from "../../../../common/random.ts";
+import { getTeamNilPoolLimit } from "../../../../common/collegiateNilPool.ts";
+import {
+	getCollegiateProgramProfiles,
+	getCollegiateRosterOrder,
+} from "../../../../common/collegiateProgramProfile.ts";
 
 export const getNumPlayersPerTeam = () => {
 	// 13 for basketball
@@ -27,40 +32,62 @@ const createRandomPlayers = async ({
 	activeTids: number[];
 	onlyFreeAgents: boolean;
 	scoutingLevel: number;
-	teams: Pick<Team, "tid" | "retiredJerseyNumbers">[];
+	teams: (Pick<Team, "tid"> &
+		Partial<
+			Pick<Team, "retiredJerseyNumbers" | "region" | "collegiateTier">
+		>)[];
 }) => {
 	const players: PlayerWithoutKey[] = [];
 
 	// Generate past 20 years of draft classes, unless forceRetireSeasons/forceRetireAge/draftAges make that infeasible
 	let seasonsSimmed = 20;
-	const forceRetireAge = g.get("forceRetireAge");
-	const draftAges = g.get("draftAges");
-	const forceRetireSeasons = g.get("forceRetireSeasons");
-	const averageDraftAge = Math.round((draftAges[0] + draftAges[1]) / 2);
-	const forceRetireAgeDiff = forceRetireAge - averageDraftAge;
-	let forceRetireDiff;
-	if (forceRetireSeasons > 0 && forceRetireAgeDiff > 0) {
-		forceRetireDiff = Math.min(forceRetireSeasons, forceRetireAgeDiff);
+	let seasonOffset = g.get("phase") >= PHASE.RESIGN_PLAYERS ? -1 : 0;
+	const draftAges = (
+		g.get("collegiateMode") ? [18, 19] : g.get("draftAges")
+	) as [number, number];
+
+	if (g.get("collegiateMode")) {
+		seasonsSimmed = 5;
+		seasonOffset = -1;
 	} else {
-		forceRetireDiff = Math.max(forceRetireSeasons, forceRetireAgeDiff);
-	}
-	if (forceRetireDiff > 0 && forceRetireDiff < seasonsSimmed) {
-		seasonsSimmed = forceRetireDiff;
-	} else {
-		// Maybe add some extra seasons, for leagues when players start young
-		const estimatedRetireAge = forceRetireDiff > 0 ? forceRetireAge : 35;
-		const estimatedRetireAgeDiff = estimatedRetireAge - averageDraftAge;
-		if (estimatedRetireAgeDiff > seasonsSimmed) {
-			seasonsSimmed = estimatedRetireAgeDiff;
+		const forceRetireAge = g.get("forceRetireAge");
+		const forceRetireSeasons = g.get("forceRetireSeasons");
+		const averageDraftAge = Math.round((draftAges[0] + draftAges[1]) / 2);
+		const forceRetireAgeDiff = forceRetireAge - averageDraftAge;
+		let forceRetireDiff;
+		if (forceRetireSeasons > 0 && forceRetireAgeDiff > 0) {
+			forceRetireDiff = Math.min(forceRetireSeasons, forceRetireAgeDiff);
+		} else {
+			forceRetireDiff = Math.max(forceRetireSeasons, forceRetireAgeDiff);
+		}
+		if (forceRetireDiff > 0 && forceRetireDiff < seasonsSimmed) {
+			seasonsSimmed = forceRetireDiff;
+		} else {
+			// Maybe add some extra seasons, for leagues when players start young
+			const estimatedRetireAge = forceRetireDiff > 0 ? forceRetireAge : 35;
+			const estimatedRetireAgeDiff = estimatedRetireAge - averageDraftAge;
+			if (estimatedRetireAgeDiff > seasonsSimmed) {
+				seasonsSimmed = estimatedRetireAgeDiff;
+			}
 		}
 	}
 
-	const seasonOffset = g.get("phase") >= PHASE.RESIGN_PLAYERS ? -1 : 0;
 	const NUM_PAST_SEASONS = seasonsSimmed + seasonOffset;
 
 	// Keep synced with Dropdown.js seasonsAndOldDrafts and addRelatives
 	const rookieSalaries = draft.getRookieSalaries();
 	let keptPlayers: PlayerWithoutKey[] = [];
+	const collegiateProgramProfiles = g.get("collegiateMode")
+		? getCollegiateProgramProfiles(
+				teams.filter(
+					(
+						t,
+					): t is Pick<Team, "tid" | "region"> & {
+						collegiateTier: NonNullable<Team["collegiateTier"]>;
+					} => t.region !== undefined && t.collegiateTier !== undefined,
+				),
+			)
+		: undefined;
 
 	for (
 		let numYearsAgo = NUM_PAST_SEASONS;
@@ -83,8 +110,16 @@ const createRandomPlayers = async ({
 
 		// Very rough simulation of a draft
 		draftClass = orderBy(draftClass, "value", "desc");
-		const tids = [...activeTids];
-		shuffle(tids);
+		const tids = collegiateProgramProfiles
+			? getCollegiateRosterOrder(
+					activeTids,
+					collegiateProgramProfiles,
+					numYearsAgo,
+				)
+			: [...activeTids];
+		if (!collegiateProgramProfiles) {
+			shuffle(tids);
+		}
 
 		for (const [i, p] of draftClass.entries()) {
 			let round = 0;
@@ -105,6 +140,40 @@ const createRandomPlayers = async ({
 			// Develop player and see if he is still non-retired
 
 			await player.develop(p, numYearsAgo, true);
+
+			if (g.get("collegiateMode")) {
+				p.stats = [];
+				p.redshirt = "none";
+				const currentSeason = g.get("season");
+
+				// Determine redshirt status/prob
+				let hasRedshirted = false;
+				if (numYearsAgo === 4) {
+					hasRedshirted = true; // MUST redshirt once to play 5th year
+				} else if (numYearsAgo > 0) {
+					hasRedshirted = Math.random() < 0.25; // 25% chance of redshirting in the past
+				}
+
+				// Pick exactly 1 season index to be the redshirt season
+				let redshirtSeasonIndex = -1;
+				if (hasRedshirted && numYearsAgo > 0) {
+					redshirtSeasonIndex = Math.floor(Math.random() * numYearsAgo);
+				}
+
+				// Populate past stats rows
+				for (let yearIdx = 0; yearIdx < numYearsAgo; yearIdx++) {
+					const pastSeason = currentSeason - numYearsAgo + yearIdx;
+					const isRedshirt = yearIdx === redshirtSeasonIndex;
+
+					p.stats.push({
+						season: pastSeason,
+						tid: PLAYER.UNDRAFTED, // Will be overridden or set correctly later in addPlayerToTeam
+						gp: isRedshirt ? 0 : 10,
+						playoffs: false,
+						redshirt: isRedshirt ? "normal" : "none",
+					});
+				}
+			}
 
 			// Do this before developing, to save ratings
 			p.draft = {
@@ -187,6 +256,11 @@ const createRandomPlayers = async ({
 
 		numPlayersByTid[tid2]! += 1;
 		p.tid = tid2;
+		if (g.get("collegiateMode") && p.stats) {
+			for (const row of p.stats) {
+				row.tid = tid2;
+			}
+		}
 		player.setJerseyNumber(
 			p,
 			await player.genJerseyNumber(
@@ -257,10 +331,20 @@ const createRandomPlayers = async ({
 	keptPlayers = keptPlayers.filter((p) => !playersStayedOnOwnTeam.has(p));
 
 	// Then add other players, up to the limit
+	let rosterFillRound = 0;
 	while (true) {
-		// Random order tids, so no team is a superpower
-		const tids = [...activeTids];
-		shuffle(tids);
+		const tids = collegiateProgramProfiles
+			? getCollegiateRosterOrder(
+					activeTids,
+					collegiateProgramProfiles,
+					rosterFillRound,
+				)
+			: [...activeTids];
+		if (!collegiateProgramProfiles) {
+			// Random order tids, so no team is a superpower
+			shuffle(tids);
+		}
+		rosterFillRound += 1;
 		let numTeamsDone = 0;
 
 		for (const currentTid of tids) {
@@ -288,6 +372,37 @@ const createRandomPlayers = async ({
 		}
 	}
 
+	if (g.get("collegiateMode") && !onlyFreeAgents) {
+		for (const tid of activeTids) {
+			const t = teamsByTid[tid];
+			if (!t || t.collegiateTier === undefined || t.region === undefined) {
+				continue;
+			}
+
+			const roster = players.filter((p) => p.tid === tid);
+			const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+			const nilPoolLimit = getTeamNilPoolLimit({
+				region: t.region,
+				collegiateTier: t.collegiateTier,
+			});
+			if (payroll <= 0 || payroll <= nilPoolLimit) {
+				continue;
+			}
+
+			const scale = (nilPoolLimit * 0.95) / payroll;
+			for (const p of roster) {
+				if (p.contract.amount <= 0) {
+					continue;
+				}
+
+				p.contract.amount = Math.max(
+					g.get("minContract"),
+					helpers.roundContract(p.contract.amount * scale),
+				);
+			}
+		}
+	}
+
 	// Assume this is all 0 for a new league
 	const numPlayersTradedAwayNormalized: Record<number, number> = {};
 	for (const tid of activeTids) {
@@ -299,6 +414,12 @@ const createRandomPlayers = async ({
 		if (p) {
 			// So half will be eligible to retire after the first season
 			p.yearsFreeAgent = Math.random() > 0.5 ? 1 : 0;
+
+			if (g.get("collegiateMode") && p.stats) {
+				for (const row of p.stats) {
+					row.tid = PLAYER.FREE_AGENT;
+				}
+			}
 
 			player.setContract(
 				p,

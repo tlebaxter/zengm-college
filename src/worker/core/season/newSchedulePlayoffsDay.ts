@@ -1,7 +1,10 @@
 import setSchedule from "./setSchedule.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, local, lock } from "../../util/index.ts";
-import type { PlayoffSeriesTeam } from "../../../common/types.ts";
+import type {
+	PlayoffSeries,
+	PlayoffSeriesTeam,
+} from "../../../common/types.ts";
 import { season } from "../index.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { chunk, groupByUnique } from "../../../common/utils.ts";
@@ -32,6 +35,51 @@ const seriesIsNotOver = (
 	numGamesToWin: number,
 ): away is PlayoffSeriesTeam =>
 	!!(away && home.won < numGamesToWin && away.won < numGamesToWin);
+
+const advanceSubdivisionSeries = (
+	series: PlayoffSeries["series"],
+	rnd: number,
+	numGamesToWin: number,
+) => {
+	const teamsWon: PlayoffSeriesTeam[] = [];
+	for (const { home, away } of series[rnd]!) {
+		let teamWon;
+		if (home.won >= numGamesToWin || !away) {
+			teamWon = helpers.deepCopy(home);
+		} else {
+			teamWon = helpers.deepCopy(away);
+		}
+		teamsWon.push(teamWon);
+	}
+
+	if (!series[rnd + 1]) {
+		series[rnd + 1] = [];
+	}
+
+	for (let i = 0; i < teamsWon.length; i += 2) {
+		const team1 = teamsWon[i]!;
+		const team2 = teamsWon[i + 1]!;
+
+		const firstTeamHome = team1.seed < team2.seed;
+
+		const matchup = firstTeamHome
+			? {
+					home: team1,
+					away: team2,
+				}
+			: {
+					home: team2,
+					away: team1,
+				};
+		matchup.home.pts = undefined;
+		matchup.away.pts = undefined;
+		matchup.home.sPts = undefined;
+		matchup.away.sPts = undefined;
+		matchup.home.won = 0;
+		matchup.away.won = 0;
+		series[rnd + 1]![i / 2] = matchup;
+	}
+};
 
 const getTeamsForOrderTeams = async () => {
 	return idb.getCopies.teamsPlus(
@@ -147,6 +195,20 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 			}
 		}
 	}
+	if (
+		g.get("collegiateMode") &&
+		playoffSeries.extraSeries &&
+		playoffSeries.extraSeries[rnd]
+	) {
+		for (const { away, home } of playoffSeries.extraSeries[rnd]!) {
+			if (seriesIsNotOver(home, away, numGamesToWin)) {
+				const numGames = home.won + away.won;
+				if (numGames < minGamesPlayedThisRound) {
+					minGamesPlayedThisRound = numGames;
+				}
+			}
+		}
+	}
 
 	// Try to schedule games if there are active series
 	for (const { away, home } of series[rnd]!) {
@@ -168,6 +230,44 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 				tids.push([home.tid, away.tid]);
 			} else {
 				tids.push([away.tid, home.tid]);
+			}
+		}
+	}
+
+	if (
+		g.get("collegiateMode") &&
+		playoffSeries.extraSeries &&
+		playoffSeries.extraSeries[rnd]
+	) {
+		for (const { away, home } of playoffSeries.extraSeries[rnd]!) {
+			if (seriesIsNotOver(home, away, numGamesToWin)) {
+				const numGames = home.won + away.won;
+				if (numGames > minGamesPlayedThisRound) {
+					continue;
+				}
+				if (
+					betterSeedHome(
+						g.get("numGamesPlayoffSeries", "current")[rnd]!,
+						numGames,
+					)
+				) {
+					tids.push([home.tid, away.tid]);
+				} else {
+					tids.push([away.tid, home.tid]);
+				}
+			}
+		}
+	}
+
+	if (
+		g.get("collegiateMode") &&
+		rnd === 0 &&
+		minGamesPlayedThisRound === 0 &&
+		playoffSeries.bowls
+	) {
+		for (const bowl of playoffSeries.bowls) {
+			if (!bowl.done) {
+				tids.push([bowl.home.tid, bowl.away.tid]);
 			}
 		}
 	}
@@ -363,6 +463,14 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 		matchup.home.won = 0;
 		matchup.away.won = 0;
 		series[rnd + 1]![i / 2] = matchup;
+	}
+
+	if (
+		g.get("collegiateMode") &&
+		playoffSeries.extraSeries &&
+		playoffSeries.extraSeries[rnd]
+	) {
+		advanceSubdivisionSeries(playoffSeries.extraSeries, rnd, numGamesToWin);
 	}
 
 	// Previously was just `playoffSeries.currentRound += 1` but some people reported that playoffSeries.currentRound was somehow getting too high, resulting in errors in other parts of the code. Not sure how that happened, but maybe this fixes it? I don't see anywhere else where playoffSeries.currentRound is updated.

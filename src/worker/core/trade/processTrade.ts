@@ -17,6 +17,10 @@ const processTrade = async (
 	pids: [number[], number[]],
 	dpids: [number[], number[]],
 ) => {
+	if (g.get("collegiateMode")) {
+		throw new Error("Trades are not allowed in collegiate leagues.");
+	}
+
 	const teams: TradeEventTeams = [
 		{
 			assets: [],

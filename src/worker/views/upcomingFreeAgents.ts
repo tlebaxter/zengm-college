@@ -5,6 +5,7 @@ import { g } from "../util/index.ts";
 import type { ViewInput } from "../../common/types.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { bySport } from "../../common/sportFunctions.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 const updateUpcomingFreeAgents = async (
 	inputs: ViewInput<"upcomingFreeAgents">,
@@ -73,7 +74,18 @@ const updateUpcomingFreeAgents = async (
 		g.get("userTid"),
 		inputs.season,
 	);
-	const projectedCapSpace = g.get("salaryCap") - projectedPayroll;
+	let budgetLimit = g.get("salaryCap");
+	if (g.get("collegiateMode")) {
+		const t = await idb.cache.teams.get(g.get("userTid"));
+		if (t) {
+			const ts = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[t.tid, inputs.season],
+			);
+			budgetLimit = getTeamNilPoolLimit(t, ts);
+		}
+	}
+	const projectedCapSpace = budgetLimit - projectedPayroll;
 
 	return {
 		players,

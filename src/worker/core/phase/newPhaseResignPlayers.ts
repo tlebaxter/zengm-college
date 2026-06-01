@@ -14,6 +14,7 @@ import { last, orderBy } from "../../../common/utils.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 
 export const FREE_AGENCY_DAYS = 30;
 
@@ -106,14 +107,26 @@ const newPhaseResignPlayers = async (
 	}
 
 	const payrollsByTid = new Map<number, number>();
+	const nilPoolByTid = new Map<number, number>();
 
-	if (g.get("salaryCapType") === "hard") {
+	if (g.get("salaryCapType") === "hard" || g.get("collegiateMode")) {
 		for (let tid = 0; tid < g.get("numTeams"); tid++) {
 			const payroll = await team.getPayroll(tid);
 			const expiringPayroll = players
 				.filter((p) => p.tid === tid && p.contract.exp <= g.get("season"))
 				.reduce((total, p) => total + p.contract.amount, 0);
 			payrollsByTid.set(tid, payroll - expiringPayroll);
+
+			if (g.get("collegiateMode")) {
+				const t = await idb.cache.teams.get(tid);
+				if (t) {
+					const ts = await idb.cache.teamSeasons.indexGet(
+						"teamSeasonsByTidSeason",
+						[tid, g.get("season")],
+					);
+					nilPoolByTid.set(tid, getTeamNilPoolLimit(t, ts));
+				}
+			}
 		}
 	}
 
@@ -208,13 +221,19 @@ const newPhaseResignPlayers = async (
 			const positionInfo = positionInfoByTid.get(p.tid);
 			const pos = last(p.ratings).pos;
 
-			if (g.get("salaryCapType") === "hard") {
+			if (g.get("salaryCapType") === "hard" || g.get("collegiateMode")) {
 				if (payroll === undefined) {
 					throw new Error(
-						"Payroll should always be defined if there is a hard cap",
+						"Payroll should always be defined when checking a roster budget",
 					);
 				}
-				if (contract.amount + payroll > g.get("salaryCap")) {
+				const budgetLimit = g.get("collegiateMode")
+					? nilPoolByTid.get(p.tid)
+					: g.get("salaryCap");
+				if (
+					budgetLimit !== undefined &&
+					contract.amount + payroll > budgetLimit
+				) {
 					reSignPlayer = false;
 				}
 
@@ -307,12 +326,11 @@ const newPhaseResignPlayers = async (
 		}
 	}
 
-	const draftProspects = await idb.cache.players.indexGetAll(
-		"playersByTid",
-		PLAYER.UNDRAFTED,
-	);
+	const draftProspects = g.get("collegiateMode")
+		? []
+		: await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED);
 
-	if (repeatSeasonType === "players") {
+	if (!g.get("collegiateMode") && repeatSeasonType === "players") {
 		// Bump up age of draft prospects, so they stay the same
 		for (const p of draftProspects) {
 			p.draft.year += 1;
@@ -321,7 +339,7 @@ const newPhaseResignPlayers = async (
 			await player.updateValues(p);
 			await idb.cache.players.put(p);
 		}
-	} else {
+	} else if (!g.get("collegiateMode")) {
 		// Bump up future draft classes (not simultaneous so tid updates don't cause race conditions)
 		for (const p of draftProspects) {
 			if (p.draft.year !== g.get("season") + 1) {

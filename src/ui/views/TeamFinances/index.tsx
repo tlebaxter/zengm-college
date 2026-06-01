@@ -575,12 +575,14 @@ const FinancesForm = ({
 const PayrollInfo = ({
 	luxuryTaxAmount,
 	minPayrollAmount,
+	nilPoolLimit,
 	payroll,
 }: Pick<
 	View<"teamFinances">,
-	"luxuryTaxAmount" | "minPayrollAmount" | "payroll"
+	"luxuryTaxAmount" | "minPayrollAmount" | "nilPoolLimit" | "payroll"
 >) => {
 	const {
+		collegiateMode,
 		luxuryPayroll,
 		luxuryTax,
 		minContract,
@@ -588,6 +590,7 @@ const PayrollInfo = ({
 		salaryCap,
 		salaryCapType,
 	} = useLocal([
+		"collegiateMode",
 		"luxuryPayroll",
 		"luxuryTax",
 		"minContract",
@@ -595,6 +598,28 @@ const PayrollInfo = ({
 		"salaryCap",
 		"salaryCapType",
 	]);
+
+	if (collegiateMode && nilPoolLimit !== undefined) {
+		const availableNil = nilPoolLimit - payroll;
+		return (
+			<p>
+				The current roster NIL payroll (
+				<b>{helpers.formatCurrency(payroll, "M")}</b>) is{" "}
+				{availableNil >= 0 ? "below" : "above"} the booster NIL pool (
+				<b>{helpers.formatCurrency(nilPoolLimit, "M")}</b>). Available NIL
+				space:{" "}
+				<span className={availableNil < 0 ? "text-danger" : undefined}>
+					{helpers.formatCurrency(availableNil, "M")}
+				</span>
+				.{" "}
+				<HelpPopover title="Booster NIL Pool">
+					Each school's NIL pool is set before the season from its Sideline
+					baseline, program prestige, decade-long alumni donor base, and
+					prior-season booster momentum.
+				</HelpPopover>
+			</p>
+		);
+	}
 
 	const parts = [
 		<>
@@ -727,6 +752,7 @@ const TeamFinances = ({
 	luxuryTaxAmount,
 	maxStadiumCapacity,
 	minPayrollAmount,
+	nilPoolLimit,
 	otherTeamTicketPrices,
 	payroll,
 	salariesSeasons,
@@ -742,6 +768,7 @@ const TeamFinances = ({
 
 	const {
 		budget,
+		collegiateMode,
 		gameSimInProgress,
 		luxuryPayroll,
 		numGames,
@@ -749,6 +776,7 @@ const TeamFinances = ({
 		salaryCapType,
 	} = useLocal([
 		"budget",
+		"collegiateMode",
 		"gameSimInProgress",
 		"luxuryPayroll",
 		"numGames",
@@ -756,7 +784,12 @@ const TeamFinances = ({
 		"salaryCapType",
 	]);
 
-	const cols = getCols(["Pos", "Name", "Cap%"]).concat(
+	const cols = getCols(["Pos", "Name"]).concat(
+		{
+			title: collegiateMode ? "NIL%" : "Cap%",
+			sortSequence: ["desc", "asc"],
+			sortType: "number",
+		},
 		salariesSeasons.map((season) => {
 			return {
 				title: String(season),
@@ -822,19 +855,26 @@ const TeamFinances = ({
 		},
 		{
 			data:
-				salaryCapType === "none"
-					? ["", "Under Luxury Tax", ""].concat(
+				collegiateMode && nilPoolLimit !== undefined
+					? ["", "Available NIL Space", ""].concat(
 							// @ts-expect-error
 							contractTotals.map((amount) =>
-								highlightZeroNegative(luxuryPayroll / 1000 - amount),
+								highlightZeroNegative(nilPoolLimit - amount),
 							),
 						)
-					: ["", "Free Cap Space", ""].concat(
-							// @ts-expect-error
-							contractTotals.map((amount) =>
-								highlightZeroNegative(salaryCap / 1000 - amount),
+					: salaryCapType === "none"
+						? ["", "Under Luxury Tax", ""].concat(
+								// @ts-expect-error
+								contractTotals.map((amount) =>
+									highlightZeroNegative(luxuryPayroll / 1000 - amount),
+								),
+							)
+						: ["", "Free Cap Space", ""].concat(
+								// @ts-expect-error
+								contractTotals.map((amount) =>
+									highlightZeroNegative(salaryCap / 1000 - amount),
+								),
 							),
-						),
 		},
 	];
 
@@ -853,6 +893,7 @@ const TeamFinances = ({
 			<PayrollInfo
 				luxuryTaxAmount={luxuryTaxAmount}
 				minPayrollAmount={minPayrollAmount}
+				nilPoolLimit={nilPoolLimit}
 				payroll={payroll}
 			/>
 

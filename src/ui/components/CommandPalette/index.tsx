@@ -91,12 +91,14 @@ type Mode = (typeof MODES)[number];
 const baseSort = () => 0;
 
 const getResultsGroupedDefault = ({
+	collegiateMode,
 	godMode,
 	inLeague,
 	onHide,
 	playMenuOptions,
 	searchText,
 }: {
+	collegiateMode: boolean;
 	godMode: boolean;
 	inLeague: boolean;
 	onHide: () => void;
@@ -121,6 +123,10 @@ const getResultsGroupedDefault = ({
 		}
 
 		if (menuItem.godMode && !godMode) {
+			return false;
+		}
+
+		if (collegiateMode && menuItem.hideIfCollegiate) {
 			return false;
 		}
 
@@ -155,7 +161,12 @@ const getResultsGroupedDefault = ({
 		.flat()
 		.map(({ category, menuItem }) => {
 			const anchorProps = makeAnchorProps(menuItem, onHide, true);
-			const text = getText(menuItem.text);
+			const text =
+				collegiateMode &&
+				Array.isArray(menuItem.path) &&
+				menuItem.path[0] === "free_agents"
+					? "Transfer Portal"
+					: getText(menuItem.text);
 			const prefix =
 				menuItem.prefix ??
 				(menuItem.godMode ? (
@@ -431,6 +442,7 @@ const getResultsGroupedPlayers = async ({
 
 const getResultsGrouped = async ({
 	challengeNoRatings,
+	collegiateMode,
 	godMode,
 	hideDisabledTeams,
 	inLeague,
@@ -441,6 +453,7 @@ const getResultsGrouped = async ({
 	teamInfoCache,
 }: {
 	challengeNoRatings: LocalStateUI["challengeNoRatings"];
+	collegiateMode: LocalStateUI["collegiateMode"];
 	godMode: boolean;
 	hideDisabledTeams: LocalStateUI["hideDisabledTeams"];
 	inLeague: boolean;
@@ -480,6 +493,7 @@ const getResultsGrouped = async ({
 		});
 	} else {
 		resultsGrouped = getResultsGroupedDefault({
+			collegiateMode,
 			godMode,
 			inLeague,
 			onHide,
@@ -754,6 +768,7 @@ const CommandPaletteInner = ({
 
 	const {
 		challengeNoRatings,
+		collegiateMode,
 		godMode,
 		hideDisabledTeams,
 		lid,
@@ -761,6 +776,7 @@ const CommandPaletteInner = ({
 		teamInfoCache,
 	} = useLocal([
 		"challengeNoRatings",
+		"collegiateMode",
 		"godMode",
 		"hideDisabledTeams",
 		"lid",
@@ -786,6 +802,7 @@ const CommandPaletteInner = ({
 		const update = async () => {
 			const newResults = await getResultsGrouped({
 				challengeNoRatings,
+				collegiateMode,
 				godMode,
 				hideDisabledTeams,
 				inLeague,
@@ -808,6 +825,7 @@ const CommandPaletteInner = ({
 		};
 	}, [
 		challengeNoRatings,
+		collegiateMode,
 		godMode,
 		hideDisabledTeams,
 		inLeague,

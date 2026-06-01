@@ -114,6 +114,7 @@ const makeAnchorProps = (menuItem: MenuItemLink) => {
 };
 
 const MenuItem = ({
+	collegiateMode,
 	godMode,
 	hideTitle,
 	inLeague,
@@ -123,6 +124,7 @@ const MenuItem = ({
 	onToggle,
 	root,
 }: {
+	collegiateMode?: boolean;
 	godMode?: boolean;
 	hideTitle?: boolean;
 	inLeague: boolean | undefined;
@@ -134,6 +136,10 @@ const MenuItem = ({
 }) => {
 	if (menuItem.type === "text") {
 		return <Dropdown.Header>{menuItem.text}</Dropdown.Header>;
+	}
+
+	if (collegiateMode && menuItem.hideIfCollegiate) {
+		return null;
 	}
 
 	if (!menuItem.league && inLeague) {
@@ -174,12 +180,19 @@ const MenuItem = ({
 			anchorProps.onClick = menuItem.onClick;
 		}
 
+		const text =
+			collegiateMode &&
+			Array.isArray(menuItem.path) &&
+			menuItem.path[0] === "free_agents"
+				? "Transfer Portal"
+				: getText(menuItem.text);
+
 		if (root) {
 			return (
 				<Nav.Item>
 					<Nav.Link {...anchorProps}>
 						{menuItem.prefix}
-						{getText(menuItem.text)}
+						{text}
 					</Nav.Link>
 				</Nav.Item>
 			);
@@ -193,7 +206,7 @@ const MenuItem = ({
 				})}
 			>
 				{menuItem.prefix}
-				{getText(menuItem.text)}
+				{text}
 			</Dropdown.Item>
 		);
 	}
@@ -202,6 +215,7 @@ const MenuItem = ({
 		const children = menuItem.children
 			.map((child, i) => (
 				<MenuItem
+					collegiateMode={collegiateMode}
 					godMode={godMode}
 					lid={lid}
 					inLeague={inLeague}
@@ -236,6 +250,7 @@ const MenuItem = ({
 
 type DropdownLinksProps = {
 	className?: string;
+	collegiateMode?: boolean;
 	godMode?: boolean;
 	hideTitle?: boolean;
 	inLeague: boolean | undefined;
@@ -246,6 +261,7 @@ type DropdownLinksProps = {
 const DropdownLinks = memo(
 	({
 		className,
+		collegiateMode,
 		godMode,
 		hideTitle,
 		inLeague,
@@ -267,6 +283,7 @@ const DropdownLinks = memo(
 			<Nav navbar className={clsx(className, "dropdown-links navbar-nav")}>
 				{menuItems.map((menuItem, i) => (
 					<MenuItem
+						collegiateMode={collegiateMode}
 						godMode={godMode}
 						lid={lid}
 						hideTitle={hideTitle}

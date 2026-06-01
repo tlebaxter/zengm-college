@@ -27,6 +27,7 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 		salaryCapType,
 		season: currentSeason,
 		userTid,
+		collegiateMode,
 	} = useLocal([
 		"budget",
 		"luxuryPayroll",
@@ -36,13 +37,16 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 		"salaryCapType",
 		"season",
 		"userTid",
+		"collegiateMode",
 	]);
 
 	const showCapSpaceForReal = salaryCapType !== "none";
 
 	let capSpaceColNames: string[] = [];
 	if (showCapSpaceForReal) {
-		capSpaceColNames = ["Cap Space"];
+		capSpaceColNames = collegiateMode
+			? ["NIL Pool Limit", "Available NIL Space"]
+			: ["Cap Space"];
 	} else {
 		capSpaceColNames = [];
 	}
@@ -63,8 +67,8 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 				...capSpaceColNames,
 				"Roster Spots",
 				"Strategy",
-				"Trade",
-				"Scouting",
+				...(collegiateMode ? [] : ["Trade"]),
+				collegiateMode ? "Recruiting" : "Scouting",
 				"Coaching",
 				"Health",
 				"Facilities",
@@ -77,7 +81,7 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 				...capSpaceColNames,
 				"Roster Spots",
 				"Strategy",
-				"Trade",
+				...(collegiateMode ? [] : ["Trade"]),
 			]);
 
 	const rows = teams.map((t) => {
@@ -105,28 +109,40 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 			wrappedCurrency(payroll, "M"),
 		];
 
-		// Since we don't store historical salary cap data, only show cap space for current season
-		if (season === currentSeason) {
-			if (showCapSpaceForReal) {
+		if (showCapSpaceForReal) {
+			if (collegiateMode) {
+				data.push(
+					wrappedCurrency(t.nilPoolLimit / 1000, "M"),
+					wrappedCurrency(t.nilPoolLimit / 1000 - payroll, "M"),
+				);
+			} else if (season === currentSeason) {
 				data.push(wrappedCurrency(salaryCap / 1000 - payroll, "M"));
-			}
-			data.push(t.rosterSpots, helpers.upperCaseFirstLetter(t.strategy));
-		} else {
-			if (showCapSpaceForReal) {
+			} else {
 				data.push(null);
 			}
+		}
+
+		if (season === currentSeason) {
+			data.push(t.rosterSpots, helpers.upperCaseFirstLetter(t.strategy));
+		} else {
 			data.push(null, null);
 		}
 
 		data.push(
-			<button
-				className="btn btn-light-bordered btn-xs"
-				onClick={async () => {
-					await toWorker("actions", "tradeFor", { tid: t.seasonAttrs.tid });
-				}}
-			>
-				Trade With
-			</button>,
+			...(collegiateMode
+				? []
+				: [
+						<button
+							className="btn btn-light-bordered btn-xs"
+							onClick={async () => {
+								await toWorker("actions", "tradeFor", {
+									tid: t.seasonAttrs.tid,
+								});
+							}}
+						>
+							Trade With
+						</button>,
+					]),
 			t.seasonAttrs.expenseLevels.scouting,
 			t.seasonAttrs.expenseLevels.coaching,
 			t.seasonAttrs.expenseLevels.health,
@@ -145,7 +161,14 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 	return (
 		<>
 			<p>
-				{salaryCapType !== "none" ? (
+				{collegiateMode ? (
+					<>
+						Each school has its own booster-funded NIL pool limit, set before
+						the season from its Sideline baseline, program prestige, donor base,
+						and prior-season booster momentum.
+						<br />
+					</>
+				) : salaryCapType !== "none" ? (
 					<>
 						Salary cap: <b>{helpers.formatCurrency(salaryCap / 1000, "M")}</b>{" "}
 						(teams over this amount cannot sign{" "}
@@ -154,11 +177,15 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 						<br />
 					</>
 				) : null}
-				Minimum payroll limit:{" "}
-				<b>{helpers.formatCurrency(minPayroll / 1000, "M")}</b> (teams with
-				payrolls below this limit will be assessed a fine equal to the
-				difference at the end of the season)
-				{salaryCapType !== "hard" ? (
+				{collegiateMode ? null : (
+					<>
+						Minimum payroll limit:{" "}
+						<b>{helpers.formatCurrency(minPayroll / 1000, "M")}</b> (teams with
+						payrolls below this limit will be assessed a fine equal to the
+						difference at the end of the season)
+					</>
+				)}
+				{!collegiateMode && salaryCapType !== "hard" ? (
 					<>
 						<br />
 						{luxuryTax === 0 ? (

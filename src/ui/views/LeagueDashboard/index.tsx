@@ -43,12 +43,29 @@ const LeagueDashboard = ({
 	tied,
 	usePts,
 	won,
+	alumniWealth,
+	boosterStrength,
+	nilPoolLimit,
+	nilPoolLimitDelta,
+	prestige,
 }: View<"leagueDashboard">) => {
 	useTitleBar({ title: `${region} ${name} Dashboard` });
 
-	const { luxuryPayroll, salaryCap, salaryCapType, season, userTid } = useLocal(
-		["luxuryPayroll", "salaryCap", "salaryCapType", "season", "userTid"],
-	);
+	const {
+		luxuryPayroll,
+		salaryCap,
+		salaryCapType,
+		season,
+		userTid,
+		collegiateMode,
+	} = useLocal([
+		"luxuryPayroll",
+		"salaryCap",
+		"salaryCapType",
+		"season",
+		"userTid",
+		"collegiateMode",
+	]);
 
 	return (
 		<>
@@ -158,17 +175,47 @@ const LeagueDashboard = ({
 										<br />
 										Cash: {helpers.formatCurrency(cash / 1000, "M")}
 										<br />
-										Payroll: {helpers.formatCurrency(payroll / 1000, "M")}
-										<br />
-										{salaryCapType === "none" ? (
+										{collegiateMode ? (
 											<>
-												Luxury Tax:{" "}
-												{helpers.formatCurrency(luxuryPayroll / 1000, "M")}
+												Roster NIL Payroll:{" "}
+												{helpers.formatCurrency(payroll / 1000, "M")}
+												<br />
+												Booster NIL Pool:{" "}
+												{helpers.formatCurrency(
+													(nilPoolLimit ?? 0) / 1000,
+													"M",
+												)}
+												{nilPoolLimitDelta !== undefined ? (
+													<>
+														{" "}
+														({nilPoolLimitDelta >= 0 ? "+" : ""}
+														{helpers.formatCurrency(
+															nilPoolLimitDelta / 1000,
+															"M",
+														)}{" "}
+														vs last season)
+													</>
+												) : null}
+												<br />
+												Prestige: {Math.round(prestige)} | Alumni Wealth:{" "}
+												{Math.round(alumniWealth)} | Booster Momentum:{" "}
+												{Math.round(boosterStrength)}
 											</>
 										) : (
 											<>
-												Salary Cap:{" "}
-												{helpers.formatCurrency(salaryCap / 1000, "M")}
+												Payroll: {helpers.formatCurrency(payroll / 1000, "M")}
+												<br />
+												{salaryCapType === "none" ? (
+													<>
+														Luxury Tax:{" "}
+														{helpers.formatCurrency(luxuryPayroll / 1000, "M")}
+													</>
+												) : (
+													<>
+														Salary Cap:{" "}
+														{helpers.formatCurrency(salaryCap / 1000, "M")}
+													</>
+												)}
 											</>
 										)}
 										<br />

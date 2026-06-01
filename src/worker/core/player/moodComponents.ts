@@ -129,6 +129,79 @@ const moodComponents = async (
 		}
 	}
 
+	if (g.get("collegiateMode") && t.collegiateTier !== undefined) {
+		if (p.proximityWeight === undefined) {
+			p.proximityWeight = Math.random() * 3 - 1; // uniform(-1, 2)
+		}
+
+		if (p.proximityWeight !== 0) {
+			const stateMap: Record<string, string> = {
+				Boston: "MA",
+				"New York": "NY",
+				Brooklyn: "NY",
+				Philadelphia: "PA",
+				Toronto: "Canada",
+				Chicago: "IL",
+				Cleveland: "OH",
+				Detroit: "MI",
+				Indiana: "IN",
+				Milwaukee: "WI",
+				Atlanta: "GA",
+				Charlotte: "NC",
+				Miami: "FL",
+				Orlando: "FL",
+				Washington: "DC",
+				Denver: "CO",
+				Minnesota: "MN",
+				"Oklahoma City": "OK",
+				Portland: "OR",
+				Utah: "UT",
+				"Golden State": "CA",
+				"Los Angeles": "CA",
+				Phoenix: "AZ",
+				Sacramento: "CA",
+				Seattle: "WA",
+				Dallas: "TX",
+				Houston: "TX",
+				Memphis: "TN",
+				"New Orleans": "LA",
+				"San Antonio": "TX",
+			};
+			const tState = stateMap[t.region] || "Other";
+			const isClose = p.born.loc === tState;
+
+			if (!components.custom) {
+				components.custom = [];
+			}
+
+			if (p.proximityWeight > 0) {
+				if (isClose) {
+					components.custom.push({
+						amount: p.proximityWeight * 2.5,
+						text: "Desires to play close to home",
+					});
+				} else {
+					components.custom.push({
+						amount: -p.proximityWeight * 1.5,
+						text: "Prefers to be closer to home state",
+					});
+				}
+			} else {
+				if (isClose) {
+					components.custom.push({
+						amount: p.proximityWeight * 2.5,
+						text: "Wants to play far from home state",
+					});
+				} else {
+					components.custom.push({
+						amount: -p.proximityWeight * 1.5,
+						text: "Desires independence / new market",
+					});
+				}
+			}
+		}
+	}
+
 	{
 		// MARKET SIZE: -2 to 2, based on population rank
 		const marketSize0to1 = (teams.length - t.popRank) / (teams.length - 1);
@@ -302,8 +375,15 @@ const moodComponents = async (
 
 	{
 		// PLAYING TIME
-		const diff = await getMinFractionDiff(p.pid, tid);
-		components.playingTime = diff * 10;
+		if (
+			g.get("collegiateMode") &&
+			(p.redshirt === "normal" || p.redshirt === "medical")
+		) {
+			components.playingTime = 0;
+		} else {
+			const diff = await getMinFractionDiff(p.pid, tid);
+			components.playingTime = diff * 10;
+		}
 	}
 
 	{

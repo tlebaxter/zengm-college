@@ -10,6 +10,7 @@ import { toWorker } from "../../util/toWorker.ts";
 import { getCols } from "../../../common/getCols.ts";
 import { useLocal } from "../../util/local.ts";
 import PlayingTime, { ptModifiers, ptStyles } from "./PlayingTime.tsx";
+import Redshirt from "./Redshirt.tsx";
 import TopStuff from "./TopStuff.tsx";
 import type {
 	GameAttributesLeague,
@@ -86,6 +87,40 @@ const handleRelease = async (
 	}
 };
 
+const renderClass = (p: View<"roster">["players"][number], season: number) => {
+	const seasonsSinceDraft = season - p.draft.year;
+	let redshirtSeasonsCount = 0;
+	if (p.stats) {
+		const statsRows = Array.isArray(p.stats) ? p.stats : [p.stats];
+		for (const row of statsRows) {
+			if (
+				row &&
+				row.season <= season &&
+				(row.gp === 0 ||
+					row.redshirt === "normal" ||
+					row.redshirt === "medical")
+			) {
+				redshirtSeasonsCount++;
+			}
+		}
+	}
+	const isCurrentRedshirt = p.redshirt === "normal" || p.redshirt === "medical";
+	const hasRedshirted = redshirtSeasonsCount > 0 || isCurrentRedshirt;
+	const eligibilityUsed = Math.max(
+		0,
+		seasonsSinceDraft - (hasRedshirted ? 1 : 0),
+	);
+	if (eligibilityUsed >= 4) {
+		return "Grad";
+	}
+	const classes = ["Fr", "So", "Jr", "Sr"];
+	const classBase = classes[eligibilityUsed] || "Sr";
+	if (hasRedshirted) {
+		return `R-${classBase}`;
+	}
+	return classBase;
+};
+
 const Roster = ({
 	abbrev,
 	editable,
@@ -116,6 +151,7 @@ const Roster = ({
 		salaryCapType,
 		season: currentSeason,
 		userTid,
+		collegiateMode,
 	} = useLocal([
 		"challengeNoRatings",
 		"gender",
@@ -123,6 +159,7 @@ const Roster = ({
 		"salaryCapType",
 		"season",
 		"userTid",
+		"collegiateMode",
 	]);
 
 	useTitleBar({
@@ -157,12 +194,16 @@ const Roster = ({
 	const profit = t.seasonAttrs !== undefined ? t.seasonAttrs.profit : 0;
 
 	const showMood = season === currentSeason;
+	const showTradeActions =
+		!collegiateMode && (showTradeFor || showTradingBlock);
 
 	const cols = getCols(
 		[
 			"Name",
 			"Pos",
-			"Age",
+			collegiateMode ? "Class" : "Age",
+			...(collegiateMode ? ["Elig"] : []),
+			...(collegiateMode && editable ? ["Redshirt"] : []),
 			"Ovr",
 			"Pot",
 			...(season === currentSeason ? ["Contract"] : []),
@@ -172,10 +213,22 @@ const Roster = ({
 			...(editable ? ["PT"] : []),
 			...(showMood ? ["Mood"] : []),
 			...(showRelease ? ["Release"] : []),
-			...(showTradeFor || showTradingBlock ? ["Trade"] : []),
+			...(showTradeActions ? ["Trade"] : []),
 			"Acquired",
 		],
 		{
+			Class: {
+				title: "Class",
+				desc: "Collegiate eligibility class (Freshman, Sophomore, Junior, Senior, or Redshirt/Grad transfer variants)",
+			},
+			Elig: {
+				title: "Elig",
+				desc: "Collegiate eligibility seasons remaining",
+			},
+			Redshirt: {
+				title: "Redshirt",
+				desc: "Apply a standard (0 GP) or medical (<= 4 GP with injury) redshirt to preserve eligibility for this season.",
+			},
 			Country: {
 				title: "",
 				desc: "Country",
@@ -301,7 +354,11 @@ const Roster = ({
 					neverShowCountry: true,
 				}),
 				p.ratings.pos,
-				p.age,
+				collegiateMode ? renderClass(p, season) : p.age,
+				...(collegiateMode ? [p.collegiateEligibilityRemaining ?? null] : []),
+				...(collegiateMode && editable
+					? [<Redshirt p={p} userTid={userTid} season={season} />]
+					: []),
 				showRatings
 					? wrappedRatingWithChange(p.ratings.ovr, p.ratings.dovr)
 					: null,
@@ -350,7 +407,7 @@ const Roster = ({
 							</button>,
 						]
 					: []),
-				...(showTradeFor || showTradingBlock
+				...(showTradeActions
 					? [
 							<button
 								className="btn btn-light-bordered btn-xs"
@@ -460,7 +517,7 @@ const Roster = ({
 								},
 							] as BulkAction[])
 						: []),
-					...(showTradeFor || showTradingBlock
+					...(showTradeActions
 						? ([
 								{
 									onClick: (selectedRows) => {

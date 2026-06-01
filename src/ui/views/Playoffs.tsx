@@ -22,8 +22,10 @@ const Playoffs = ({
 	playoffsByConf,
 	season,
 	series,
+	extraSeries,
 	teamsToEdit,
-}: View<"playoffs">) => {
+	bowls,
+}: View<"playoffs"> & { bowls?: any[] }) => {
 	useTitleBar({
 		title: "Playoffs",
 		jumpTo: true,
@@ -33,19 +35,29 @@ const Playoffs = ({
 			seasons: season,
 		},
 	});
-	const { userTid } = useLocal(["userTid"]);
+	const { userTid, collegiateMode } = useLocal(["userTid", "collegiateMode"]);
 
 	const [editing, setEditing] = useState(false);
 	const [teamsEdited, setTeamsEdited] = useState(teamsToEdit);
+	const [selectedSubdivision, setSelectedSubdivision] = useState<
+		"main" | "extra"
+	>("main");
 	const actuallyEditing = canEdit && editing;
 
-	const numRounds = series.length;
+	const userTeam = teamsEdited.find((t) => t.tid === userTid);
+	const userCid = userTeam ? userTeam.cid : 0;
+	const userIsFcs = userCid >= 10 && userCid <= 22 && userCid !== 13;
+
+	const currentDisplaySeries =
+		selectedSubdivision === "main" ? series : (extraSeries ?? series);
+
+	const numRounds = currentDisplaySeries.length;
 
 	const numGamesPlayoffSeriesReflected: (number | undefined)[] = [
 		...numGamesPlayoffSeries,
 		...[...numGamesPlayoffSeries].reverse().slice(1),
 	];
-	for (const [i, row] of series.entries()) {
+	for (const [i, row] of currentDisplaySeries.entries()) {
 		if (row.length === 0) {
 			numGamesPlayoffSeriesReflected[i] = undefined;
 			numGamesPlayoffSeriesReflected[
@@ -113,6 +125,86 @@ const Playoffs = ({
 
 	return (
 		<div style={{ maxWidth }}>
+			{collegiateMode && extraSeries && (
+				<>
+					<style
+						dangerouslySetInnerHTML={{
+							__html: `
+						.playoff-tabs {
+							display: flex;
+							gap: 0.5rem;
+							margin-bottom: 2rem;
+							background: rgba(255, 255, 255, 0.03);
+							border: 1px solid rgba(255, 255, 255, 0.08);
+							padding: 0.4rem;
+							border-radius: 12px;
+							width: fit-content;
+							backdrop-filter: blur(10px);
+							-webkit-backdrop-filter: blur(10px);
+						}
+						.theme-light .playoff-tabs {
+							background: rgba(0, 0, 0, 0.02);
+							border: 1px solid rgba(0, 0, 0, 0.06);
+						}
+						.playoff-tab-btn {
+							background: transparent;
+							border: none;
+							color: var(--bs-body-color);
+							opacity: 0.6;
+							padding: 0.6rem 1.5rem;
+							font-weight: 700;
+							font-size: 0.9rem;
+							border-radius: 8px;
+							cursor: pointer;
+							transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+							display: flex;
+							align-items: center;
+							gap: 0.5rem;
+						}
+						.playoff-tab-btn:hover {
+							opacity: 0.9;
+							background: rgba(255, 255, 255, 0.05);
+							transform: translateY(-1px);
+						}
+						.theme-light .playoff-tab-btn:hover {
+							background: rgba(0, 0, 0, 0.03);
+						}
+						.playoff-tab-btn.active {
+							opacity: 1;
+							background: linear-gradient(135deg, #1e3c72, #2a5298);
+							color: #fff !important;
+							box-shadow: 0 4px 15px rgba(30, 60, 114, 0.4);
+						}
+						.theme-light .playoff-tab-btn.active {
+							background: linear-gradient(135deg, #0052d4, #4364f7);
+							box-shadow: 0 4px 15px rgba(67, 100, 247, 0.3);
+						}
+					`,
+						}}
+					/>
+					<div className="playoff-tabs">
+						<button
+							className={clsx(
+								"playoff-tab-btn",
+								selectedSubdivision === "main" && "active",
+							)}
+							onClick={() => setSelectedSubdivision("main")}
+						>
+							{userIsFcs ? "FCS Playoffs" : "FBS Postseason"}
+						</button>
+						<button
+							className={clsx(
+								"playoff-tab-btn",
+								selectedSubdivision === "extra" && "active",
+							)}
+							onClick={() => setSelectedSubdivision("extra")}
+						>
+							{userIsFcs ? "FBS Postseason" : "FCS Playoffs"}
+						</button>
+					</div>
+				</>
+			)}
+
 			{!finalMatchups ? (
 				<p>
 					This is what the playoff matchups would be if the season ended right
@@ -169,7 +261,9 @@ const Playoffs = ({
 											<PlayoffMatchup
 												numGamesToWinSeries={numGamesToWinSeries[m.matchup[0]]}
 												season={season}
-												series={series[m.matchup[0]]![m.matchup[1]]}
+												series={
+													currentDisplaySeries[m.matchup[0]]![m.matchup[1]]
+												}
 												userTid={userTid}
 												editing={editingInfo}
 											/>
@@ -227,7 +321,7 @@ const Playoffs = ({
 						{helpers.plural("winner", playIns.length)} of the{" "}
 						{playIns[0]![1].home.seed}/{playIns[0]![1].away.seed}{" "}
 						{helpers.plural("game", playIns.length)} for the final playoffs{" "}
-						{helpers.plural("spot", playIns.length)}.
+						spot.
 					</p>
 					{[...playIns].reverse().map((playIn, i) => {
 						return (
@@ -278,6 +372,197 @@ const Playoffs = ({
 					})}
 				</>
 			) : null}
+
+			{collegiateMode && bowls && bowls.length > 0 && (
+				<div className="mt-5 mb-5">
+					<style
+						dangerouslySetInnerHTML={{
+							__html: `
+						.bowl-grid {
+							display: grid;
+							grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+							gap: 1.5rem;
+						}
+						.bowl-card {
+							background: rgba(255, 255, 255, 0.04);
+							border: 1px solid rgba(255, 255, 255, 0.08);
+							backdrop-filter: blur(12px);
+							-webkit-backdrop-filter: blur(12px);
+							transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+							box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+							border-radius: 14px;
+							padding: 1.25rem;
+						}
+						.bowl-card:hover {
+							transform: translateY(-4px);
+							border-color: rgba(255, 255, 255, 0.2);
+							box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+						}
+						.theme-light .bowl-card {
+							background: rgba(0, 0, 0, 0.03);
+							border: 1px solid rgba(0, 0, 0, 0.08);
+							box-shadow: 0 4px 30px rgba(0, 0, 0, 0.05);
+						}
+						.theme-light .bowl-card:hover {
+							border-color: rgba(0, 0, 0, 0.15);
+							box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+						}
+						.champ-badge {
+							background: linear-gradient(135deg, #ffd700, #ffa500);
+							color: #000 !important;
+							font-weight: 800;
+							font-size: 0.65rem;
+							padding: 0.15rem 0.45rem;
+							border-radius: 4px;
+							text-transform: uppercase;
+							letter-spacing: 0.05em;
+							display: inline-flex;
+							align-items: center;
+							margin-left: 0.5rem;
+							vertical-align: middle;
+							box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+						}
+					`,
+						}}
+					/>
+					<h2
+						className="mb-4"
+						style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
+					>
+						Postseason Bowl Games
+					</h2>
+					<div className="bowl-grid">
+						{bowls.map((bowl, idx) => {
+							const homeWinner = bowl.done && bowl.homeScore > bowl.awayScore;
+							const awayWinner = bowl.done && bowl.awayScore > bowl.homeScore;
+
+							const formatRecord = (team: any) => {
+								if (!team.regularSeason) return "";
+								const { won, lost, tied } = team.regularSeason;
+								return `${won}-${lost}${tied ? `-${tied}` : ""}`;
+							};
+
+							return (
+								<div
+									key={idx}
+									className="bowl-card d-flex flex-column justify-content-between"
+								>
+									<div>
+										<div className="d-flex justify-content-between align-items-center mb-3">
+											<span
+												style={{
+													fontSize: "0.8rem",
+													fontWeight: 700,
+													opacity: 0.6,
+													letterSpacing: "0.05em",
+													textTransform: "uppercase",
+												}}
+											>
+												{bowl.name}
+											</span>
+											{bowl.done ? (
+												<span
+													className="badge bg-success"
+													style={{ fontSize: "0.7rem", fontWeight: 600 }}
+												>
+													FINAL
+												</span>
+											) : (
+												<span
+													className="badge bg-secondary"
+													style={{ fontSize: "0.7rem", fontWeight: 600 }}
+												>
+													SCHEDULED
+												</span>
+											)}
+										</div>
+
+										{/* Away Team */}
+										<div className="d-flex align-items-center justify-content-between mb-2">
+											<div className="d-flex align-items-center">
+												{bowl.away.imgURLSmall && (
+													<img
+														src={bowl.away.imgURLSmall}
+														alt={bowl.away.region}
+														style={{
+															width: 28,
+															height: 28,
+															marginRight: "0.75rem",
+															objectFit: "contain",
+														}}
+													/>
+												)}
+												<div>
+													<span style={{ fontWeight: awayWinner ? 800 : 500 }}>
+														{bowl.away.region} {bowl.away.name}
+													</span>
+													<span
+														className="ms-2"
+														style={{ fontSize: "0.8rem", opacity: 0.6 }}
+													>
+														({formatRecord(bowl.away)})
+													</span>
+													{awayWinner && (
+														<span className="champ-badge">CHAMP</span>
+													)}
+												</div>
+											</div>
+											<div
+												style={{
+													fontSize: "1.1rem",
+													fontWeight: awayWinner ? 800 : 500,
+												}}
+											>
+												{bowl.done ? bowl.awayScore : ""}
+											</div>
+										</div>
+
+										{/* Home Team */}
+										<div className="d-flex align-items-center justify-content-between">
+											<div className="d-flex align-items-center">
+												{bowl.home.imgURLSmall && (
+													<img
+														src={bowl.home.imgURLSmall}
+														alt={bowl.home.region}
+														style={{
+															width: 28,
+															height: 28,
+															marginRight: "0.75rem",
+															objectFit: "contain",
+														}}
+													/>
+												)}
+												<div>
+													<span style={{ fontWeight: homeWinner ? 800 : 500 }}>
+														{bowl.home.region} {bowl.home.name}
+													</span>
+													<span
+														className="ms-2"
+														style={{ fontSize: "0.8rem", opacity: 0.6 }}
+													>
+														({formatRecord(bowl.home)})
+													</span>
+													{homeWinner && (
+														<span className="champ-badge">CHAMP</span>
+													)}
+												</div>
+											</div>
+											<div
+												style={{
+													fontSize: "1.1rem",
+													fontWeight: homeWinner ? 800 : 500,
+												}}
+											>
+												{bowl.done ? bowl.homeScore : ""}
+											</div>
+										</div>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			)}
 		</div>
 	);
 };

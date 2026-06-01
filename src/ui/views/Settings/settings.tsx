@@ -52,6 +52,7 @@ type Setting = {
 
 	// showOnlyIf is for hiding form elements that only make sense in some situations (like when creating a new league). hidden is for a setting where we're merging it with some other setting in the UI (probably with customForm) but still want to track it here so it gets updated properly.
 	showOnlyIf?: (params: {
+		collegiateMode?: boolean;
 		hasPlayers?: boolean;
 		newLeague?: boolean;
 		realPlayers?: boolean;
@@ -302,6 +303,15 @@ export const settings: Setting[] = (
 			type: "bool",
 			description:
 				"This swaps your roster with the roster of the worst team in the league, based on team ovr rating.",
+		},
+		{
+			category: "New League",
+			key: "collegiateMode",
+			name: "Collegiate Mode",
+			showOnlyIf: ({ newLeague }) => newLeague,
+			type: "bool",
+			description:
+				"Enable realistic college sports dynamics including eligibility clock, redshirting, dynamic booster NIL budgets, transfer portals, and walk-ons.",
 		},
 		{
 			category: "Schedule",
@@ -722,6 +732,7 @@ export const settings: Setting[] = (
 			category: "Finances",
 			key: "salaryCap",
 			name: "Salary Cap",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "float1000",
 			decoration: "currency",
@@ -735,6 +746,7 @@ export const settings: Setting[] = (
 			category: "Finances",
 			key: "minPayroll",
 			name: "Minimum Payroll",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "float1000",
 			decoration: "currency",
@@ -743,6 +755,7 @@ export const settings: Setting[] = (
 			category: "Finances",
 			key: "luxuryPayroll",
 			name: "Luxury Tax Threshold",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "float1000",
 			decoration: "currency",
@@ -751,6 +764,7 @@ export const settings: Setting[] = (
 			category: "Finances",
 			key: "luxuryTax",
 			name: "Luxury Tax",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "float",
 			description:
@@ -862,6 +876,7 @@ export const settings: Setting[] = (
 			category: "Finances",
 			key: "salaryCapType",
 			name: "Salary Cap Type",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "string",
 			values: [
@@ -936,6 +951,7 @@ export const settings: Setting[] = (
 			category: "Finances",
 			key: "softCapTradeSalaryMatch",
 			name: "Trade Salary Match",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "float",
 			decoration: "percent",
@@ -962,6 +978,7 @@ export const settings: Setting[] = (
 			category: "Events",
 			key: "aiTradesFactor",
 			name: "AI-to-AI Trades Factor",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			type: "float",
 			description:

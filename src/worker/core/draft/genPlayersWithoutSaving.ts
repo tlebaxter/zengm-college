@@ -64,18 +64,26 @@ const genPlayersWithoutSaving = async (
 	);
 
 	// Based on draftAges, forceRetireAge, and forceRetireSeasons settings, check how many players we need per draft class to fill the league. KEEP IN SYNC WITH LEAGUE CREATION seasonsSimmed
-	const draftAges = g.get("draftAges");
+	const draftAges = (
+		g.get("collegiateMode") ? [18, 19] : g.get("draftAges")
+	) as [number, number];
 	const forceRetireAge = g.get("forceRetireAge");
 	const forceRetireSeasons = g.get("forceRetireSeasons");
 	const averageDraftAge = Math.round((draftAges[0] + draftAges[1]) / 2); // Ideally this would be more intelligently determined, based on getFractionPerYear
 	const forceRetireAgeDiff = forceRetireAge - averageDraftAge;
 	let forceRetireDiff = 0;
-	if (forceRetireAgeDiff > 0 && forceRetireSeasons > 0) {
+	if (g.get("collegiateMode")) {
+		forceRetireDiff = 4;
+	} else if (forceRetireAgeDiff > 0 && forceRetireSeasons > 0) {
 		forceRetireDiff = Math.min(forceRetireAgeDiff, forceRetireSeasons);
 	} else {
 		forceRetireDiff = Math.max(forceRetireAgeDiff, forceRetireSeasons);
 	}
-	if (forceRetireAgeDiff > 0 || forceRetireSeasons > 0) {
+	if (
+		g.get("collegiateMode") ||
+		forceRetireAgeDiff > 0 ||
+		forceRetireSeasons > 0
+	) {
 		const numActivePlayers =
 			(g.get("maxRosterSize") + 1) * g.get("numActiveTeams");
 		const numSeasonsPerPlayer = forceRetireDiff;
@@ -213,10 +221,10 @@ const genPlayersWithoutSaving = async (
 		delete p.fudgeFactor; // Update player values after ratings changes
 	}
 
-	// No college for players 18 or younger
+	// No college for players 18 or younger, or all players in collegiate mode
 	for (const p of enteringDraft) {
 		const ageAtDraft = p.draft.year - p.born.year;
-		if (ageAtDraft <= 18) {
+		if (ageAtDraft <= 18 || g.get("collegiateMode")) {
 			p.college = "";
 		}
 	}

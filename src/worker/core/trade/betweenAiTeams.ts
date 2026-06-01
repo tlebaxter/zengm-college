@@ -146,7 +146,7 @@ const attempt = async (valueChangeCalculator: ValueChangeCalculator) => {
 const DEFAULT_NUM_TEAMS = 30;
 
 const betweenAiTeams = async () => {
-	if (g.get("forceHistoricalRosters")) {
+	if (g.get("collegiateMode") || g.get("forceHistoricalRosters")) {
 		return false;
 	}
 

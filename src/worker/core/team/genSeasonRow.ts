@@ -5,12 +5,33 @@ import type {
 	TeamSeasonWithoutKey,
 } from "../../../common/types.ts";
 import { DEFAULT_JERSEY } from "../../../common/constants.ts";
+import {
+	computeNilPoolLimit,
+	getTeamNilPoolBase,
+} from "../../../common/collegiateNilPool.ts";
+import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
+import { randInt } from "../../../common/random.ts";
+
+const getInitialAlumniWealth = (collegiateTier: Team["collegiateTier"]) => {
+	if (collegiateTier === "P4") {
+		return randInt(65, 90);
+	}
+	if (collegiateTier === "G6") {
+		return randInt(40, 60);
+	}
+	if (collegiateTier === "Ivy") {
+		return randInt(90, 100);
+	}
+
+	return randInt(20, 45);
+};
 
 const genSeasonRow = (
 	t: Team | TeamBasic,
 	prevSeason?: TeamSeasonWithoutKey,
 	season: number = g.get("season"),
 	defaultStadiumCapacity: number = g.get("defaultStadiumCapacity"),
+	initialPrestige?: number,
 ) => {
 	const newSeason: TeamSeasonWithoutKey = {
 		tid: t.tid,
@@ -117,6 +138,52 @@ const genSeasonRow = (
 				newSeason.ownerMood = (g as any).ownerMood;
 			}
 		}
+
+		if (t.collegiateTier !== undefined) {
+			newSeason.alumniWealth = prevSeason.alumniWealth;
+			newSeason.alumniWealthBaseline =
+				prevSeason.alumniWealthBaseline ?? prevSeason.alumniWealth;
+			newSeason.boosterStrength = Math.floor(
+				(prevSeason.boosterStrength ?? 0) * 0.85,
+			);
+			newSeason.draftPipeline = prevSeason.draftPipeline;
+			newSeason.historyAlumniSuccess = prevSeason.historyAlumniSuccess
+				? [...prevSeason.historyAlumniSuccess]
+				: undefined;
+			newSeason.historyDraft = prevSeason.historyDraft
+				? [...prevSeason.historyDraft]
+				: undefined;
+			newSeason.historyUEFA = prevSeason.historyUEFA
+				? [...prevSeason.historyUEFA]
+				: undefined;
+			newSeason.nilPoolBase = prevSeason.nilPoolBase ?? getTeamNilPoolBase(t);
+			newSeason.prestige = prevSeason.prestige;
+			newSeason.uefaCoefficient = prevSeason.uefaCoefficient;
+			newSeason.nilPoolLimit = computeNilPoolLimit({
+				nilPoolBase: newSeason.nilPoolBase,
+				prestige: newSeason.prestige ?? 50,
+				alumniWealth: newSeason.alumniWealth ?? 50,
+				boosterStrength: newSeason.boosterStrength,
+			});
+		}
+	}
+
+	if (t.collegiateTier !== undefined && newSeason.nilPoolLimit === undefined) {
+		newSeason.alumniWealth ??= getInitialAlumniWealth(t.collegiateTier);
+		newSeason.alumniWealthBaseline ??= newSeason.alumniWealth;
+		newSeason.boosterStrength ??= 0;
+		newSeason.historyAlumniSuccess ??= [];
+		newSeason.nilPoolBase ??= getTeamNilPoolBase(t);
+		newSeason.prestige ??=
+			initialPrestige ??
+			getCollegiateProgramProfiles([t]).get(t.tid)?.initialPrestige ??
+			50;
+		newSeason.nilPoolLimit = computeNilPoolLimit({
+			nilPoolBase: newSeason.nilPoolBase,
+			prestige: newSeason.prestige,
+			alumniWealth: newSeason.alumniWealth,
+			boosterStrength: newSeason.boosterStrength,
+		});
 	}
 
 	return newSeason;

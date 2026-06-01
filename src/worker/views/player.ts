@@ -45,7 +45,8 @@ export const getPlayer = async (
 		age: number;
 		playoffs: boolean;
 		jerseyNumber: string;
-	} & Record<string, number>;
+		redshirt?: "normal" | "medical" | "none";
+	} & Record<string, any>;
 
 	const stats = getPlayerProfileStats();
 
@@ -67,6 +68,7 @@ export const getPlayer = async (
 				| "relatives"
 				| "awards"
 				| "srID"
+				| "redshirt"
 		  > & {
 				age: number;
 				ageAtDeath: number | null;
@@ -130,6 +132,10 @@ export const getPlayer = async (
 			"experience",
 			"note",
 			"srID",
+			"redshirt",
+			"collegiateClass",
+			"collegiateEligibilityRemaining",
+			"collegiateSeasonsUsed",
 		],
 		ratings: [
 			"season",
@@ -143,7 +149,15 @@ export const getPlayer = async (
 			"pos",
 			"injuryIndex",
 		],
-		stats: ["season", "tid", "abbrev", "age", "jerseyNumber", ...stats],
+		stats: [
+			"season",
+			"tid",
+			"abbrev",
+			"age",
+			"jerseyNumber",
+			"redshirt",
+			...stats,
+		],
 		playoffs: true,
 		combined: true,
 		showRookies: true,

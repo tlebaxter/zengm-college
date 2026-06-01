@@ -74,7 +74,12 @@ const updatePlayoffs = async (
 				home: SeriesTeam;
 				away?: SeriesTeam;
 			}[][];
+			extraSeries?: {
+				home: SeriesTeam;
+				away?: SeriesTeam;
+			}[][];
 			teamsToEdit: TeamToEdit[];
+			bowls?: any[];
 	  }
 	| undefined
 > => {
@@ -87,6 +92,8 @@ const updatePlayoffs = async (
 		let finalMatchups = false;
 		let series: PlayoffSeries["series"];
 		let playIns: PlayoffSeries["playIns"];
+		let bowls: PlayoffSeries["bowls"];
+		let extraSeries: PlayoffSeries["series"] | undefined;
 
 		const playoffSeries = await idb.getCopy.playoffSeries({
 			season: inputs.season,
@@ -95,17 +102,29 @@ const updatePlayoffs = async (
 		if (playoffSeries) {
 			series = playoffSeries.series;
 			playIns = playoffSeries.playIns;
+			bowls = playoffSeries.bowls;
+			extraSeries = playoffSeries.extraSeries;
 			finalMatchups = true;
 		} else {
 			const result = await season.genPlayoffSeries();
 			series = result.series;
 			playIns = result.playIns;
+			bowls = result.bowls;
+			extraSeries = result.extraSeries;
 		}
 
 		await helpers.augmentSeries(series, inputs.season);
 
+		if (extraSeries) {
+			await helpers.augmentSeries(extraSeries, inputs.season);
+		}
+
 		if (playIns) {
 			await helpers.augmentSeries(playIns, inputs.season);
+		}
+
+		if (bowls) {
+			await helpers.augmentSeries([bowls], inputs.season);
 		}
 
 		// Because augmentSeries mutates series, this is for TypeScript
@@ -113,6 +132,12 @@ const updatePlayoffs = async (
 			home: SeriesTeam;
 			away?: SeriesTeam;
 		}[][];
+		const extraSeries2 = extraSeries as
+			| {
+					home: SeriesTeam;
+					away?: SeriesTeam;
+			  }[][]
+			| undefined;
 		const playIns2 = playIns as PlayIns;
 
 		// Formatting for the table in playoffs.html
@@ -261,7 +286,9 @@ const updatePlayoffs = async (
 			playoffsByConf,
 			season: inputs.season,
 			series: series2,
+			extraSeries: extraSeries2,
 			teamsToEdit,
+			bowls,
 		};
 	}
 };

@@ -27,6 +27,15 @@ const g: GameAttributes & {
 	lid: undefined,
 
 	get: (key, season = Infinity) => {
+		if ((g as any).collegiateMode === true) {
+			if (key === "numGamesPlayoffSeries") {
+				return [1, 1, 1, 1, 1] as any;
+			}
+			if (key === "numPlayoffByes") {
+				return 8 as any;
+			}
+		}
+
 		if (Object.hasOwn(g, key)) {
 			// @ts-expect-error
 			const gameAttribute = g[key];

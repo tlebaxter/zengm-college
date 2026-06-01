@@ -161,6 +161,7 @@ type Key =
 	| "minRetireAge"
 	| "numWatchColors"
 	| "giveMeWorstRoster"
+	| "collegiateMode"
 	| "groupScheduleSeries"
 	| "autoExpandProb"
 	| "autoExpandNumTeams"
@@ -410,6 +411,7 @@ const updateSettings = async (inputs: unknown, updateEvents: UpdateEvents) => {
 			randomization: "none",
 			realStats: "none",
 			giveMeWorstRoster: false,
+			collegiateMode: g.get("collegiateMode"),
 		};
 
 		return {

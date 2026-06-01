@@ -488,6 +488,125 @@ const getTopPlayers = (
 	return players.slice(0, actualAmount);
 };
 
+function getCollegiateAwardName(type: string): string {
+	// Common mappings
+	let mapped = type;
+
+	if (isSport("football")) {
+		if (type === "Most Valuable Player") {
+			mapped = "Heisman Trophy";
+		} else if (type === "Offensive Player of the Year") {
+			mapped = "Maxwell Award";
+		} else if (type === "Defensive Player of the Year") {
+			mapped = "Bronko Nagurski Trophy";
+		} else if (type === "Protector of the Year") {
+			mapped = "Outland Trophy";
+		} else if (type === "Offensive Rookie of the Year") {
+			mapped = "Freshman Offensive Player of the Year";
+		} else if (type === "Defensive Rookie of the Year") {
+			mapped = "Freshman Defensive Player of the Year";
+		} else if (type === "Rookie of the Year") {
+			mapped = "Freshman of the Year";
+		} else if (type === "Finals MVP") {
+			mapped = "National Championship MVP";
+		} else if (type === "All-League") {
+			mapped = "All-American";
+		} else if (type === "First Team All-League") {
+			mapped = "First Team All-American";
+		} else if (type === "Second Team All-League") {
+			mapped = "Second Team All-American";
+		} else if (type === "Third Team All-League") {
+			mapped = "Third Team All-American";
+		} else if (type === "All-Rookie Team") {
+			mapped = "Freshman All-American Team";
+		}
+	} else if (isSport("basketball")) {
+		if (type === "Most Valuable Player") {
+			mapped = "Naismith Trophy";
+		} else if (type === "Rookie of the Year") {
+			mapped = "Freshman of the Year";
+		} else if (type === "Defensive Player of the Year") {
+			mapped = "Naismith Defensive Player of the Year";
+		} else if (type === "Sixth Man of the Year") {
+			mapped = "Sixth Man of the Year";
+		} else if (type === "Most Improved Player") {
+			mapped = "Most Improved Player";
+		} else if (type === "Finals MVP") {
+			mapped = "Tournament Most Outstanding Player";
+		} else if (type === "Semifinals MVP") {
+			mapped = "Regional Most Outstanding Player";
+		} else if (type === "All-League") {
+			mapped = "All-American";
+		} else if (type === "First Team All-League") {
+			mapped = "First Team All-American";
+		} else if (type === "Second Team All-League") {
+			mapped = "Second Team All-American";
+		} else if (type === "Third Team All-League") {
+			mapped = "Third Team All-American";
+		} else if (type === "All-Defensive") {
+			mapped = "All-Defensive All-American";
+		} else if (type === "First Team All-Defensive") {
+			mapped = "First Team All-Defensive All-American";
+		} else if (type === "Second Team All-Defensive") {
+			mapped = "Second Team All-Defensive All-American";
+		} else if (type === "Third Team All-Defensive") {
+			mapped = "Third Team All-Defensive All-American";
+		} else if (type === "All-Rookie Team") {
+			mapped = "Freshman All-American Team";
+		} else if (type === "Slam Dunk Contest Winner") {
+			mapped = "College Slam Dunk Champion";
+		} else if (type === "Three-Point Contest Winner") {
+			mapped = "College Three-Point Champion";
+		}
+	} else if (isSport("baseball")) {
+		if (type === "Most Valuable Player") {
+			mapped = "Golden Spikes Award";
+		} else if (type === "Rookie of the Year") {
+			mapped = "Freshman of the Year";
+		} else if (type === "Defensive Player of the Year") {
+			mapped = "Defensive Player of the Year";
+		} else if (type === "Most Improved Player") {
+			mapped = "Most Improved Player";
+		} else if (type === "Finals MVP") {
+			mapped = "College World Series MOP";
+		} else if (type === "All-League") {
+			mapped = "All-American";
+		} else if (type === "First Team All-League") {
+			mapped = "First Team All-American";
+		} else if (type === "Second Team All-League") {
+			mapped = "Second Team All-American";
+		} else if (type === "Third Team All-League") {
+			mapped = "Third Team All-American";
+		} else if (type === "All-Rookie Team") {
+			mapped = "Freshman All-American Team";
+		}
+	} else if (isSport("hockey")) {
+		if (type === "Most Valuable Player") {
+			mapped = "Hobey Baker Award";
+		} else if (type === "Rookie of the Year") {
+			mapped = "Freshman of the Year";
+		} else if (type === "Defensive Player of the Year") {
+			mapped = "Defensive Player of the Year";
+		} else if (type === "Most Improved Player") {
+			mapped = "Most Improved Player";
+		} else if (type === "Finals MVP") {
+			mapped = "Frozen Four MOP";
+		} else if (type === "All-League") {
+			mapped = "All-American";
+		} else if (type === "First Team All-League") {
+			mapped = "First Team All-American";
+		} else if (type === "Second Team All-League") {
+			mapped = "Second Team All-American";
+		} else if (type === "Third Team All-League") {
+			mapped = "Third Team All-American";
+		} else if (type === "All-Rookie Team") {
+			mapped = "Freshman All-American Team";
+		}
+	}
+
+	return mapped;
+}
+
 const saveAwardsByPlayer = async (
 	awardsByPlayer: AwardsByPlayer,
 	conditions: Conditions,
@@ -497,6 +616,12 @@ const saveAwardsByPlayer = async (
 ) => {
 	if (awardsByPlayer.length === 0) {
 		return;
+	}
+
+	if (g.get("collegiateMode")) {
+		for (const p of awardsByPlayer) {
+			p.type = getCollegiateAwardName(p.type);
+		}
 	}
 
 	// None of this stuff needs to block, it's just notifications
@@ -510,7 +635,7 @@ const saveAwardsByPlayer = async (
 		])}">${g.get("teamInfoCache")[p.tid]?.abbrev}</a>) `;
 		let score;
 
-		if (p.type.includes("Team")) {
+		if (p.type.includes("Team") || p.type.includes("All-American")) {
 			text += `made the ${p.type}.`;
 			score = 10;
 		} else if (p.type.includes("Leader")) {

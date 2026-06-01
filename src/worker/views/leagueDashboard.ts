@@ -8,6 +8,7 @@ import { getMaxPlayoffSeed } from "./standings.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
 import { orderTeams } from "../util/orderTeams.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 const updateInbox = async (inputs: unknown, updateEvents: UpdateEvents) => {
 	if (updateEvents.includes("firstRun") || updateEvents.includes("newPhase")) {
@@ -36,10 +37,14 @@ const updateTeam = async (inputs: unknown, updateEvents: UpdateEvents) => {
 		updateEvents.includes("playerMovement") ||
 		updateEvents.includes("newPhase")
 	) {
-		const [t, latestSeason] = await Promise.all([
+		const [t, latestSeason, previousSeason] = await Promise.all([
 			idb.cache.teams.get(g.get("userTid")),
 			idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
 				g.get("season"),
+				g.get("userTid"),
+			]),
+			idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
+				g.get("season") - 1,
 				g.get("userTid"),
 			]),
 		]);
@@ -65,6 +70,17 @@ const updateTeam = async (inputs: unknown, updateEvents: UpdateEvents) => {
 			cash: latestSeason ? latestSeason.cash : 0,
 			playoffRoundsWon,
 			roundsWonText,
+			collegiateTier: t?.collegiateTier,
+			alumniWealth: latestSeason?.alumniWealth ?? 50,
+			boosterStrength: latestSeason?.boosterStrength ?? 0,
+			nilPoolLimit:
+				t && latestSeason ? getTeamNilPoolLimit(t, latestSeason) : undefined,
+			nilPoolLimitDelta:
+				t && latestSeason && previousSeason
+					? getTeamNilPoolLimit(t, latestSeason) -
+						getTeamNilPoolLimit(t, previousSeason)
+					: undefined,
+			prestige: latestSeason?.prestige ?? 50,
 		};
 	}
 };

@@ -15,6 +15,10 @@ type TradeForOptions = {
 };
 
 const tradeFor = async (arg: TradeForOptions, conditions: Conditions) => {
+	if (g.get("collegiateMode")) {
+		return;
+	}
+
 	let teams: TradeTeams | undefined;
 
 	if (arg.pid !== undefined) {
@@ -120,6 +124,10 @@ export const runDraft = async (
 	action: Parameters<typeof draft.runPicks>[0],
 	conditions: Conditions,
 ) => {
+	if (g.get("collegiateMode")) {
+		return;
+	}
+
 	if (
 		g.get("phase") === PHASE.DRAFT ||
 		g.get("phase") === PHASE.FANTASY_DRAFT ||
@@ -152,6 +160,10 @@ const addToTradingBlock = async (
 		  },
 	conditions: Conditions,
 ) => {
+	if (g.get("collegiateMode")) {
+		return;
+	}
+
 	toUI(
 		"realtimeUpdate",
 		[[], helpers.leagueUrl(["trading_block"]), param],

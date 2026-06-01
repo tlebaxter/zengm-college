@@ -859,10 +859,273 @@ const newScheduleGood = (
 	return tids;
 };
 
+const generateCollegiateSchedule = (teams: MyTeam[]): [number, number][] => {
+	const fbsTeams = teams.filter(
+		(t) => t.seasonAttrs.cid >= 0 && t.seasonAttrs.cid <= 9,
+	);
+	const fcsTeams = teams.filter(
+		(t) => t.seasonAttrs.cid >= 10 && t.seasonAttrs.cid <= 22,
+	);
+
+	const matches: [number, number][] = [];
+
+	const getTargetConfGames = (cid: number, confSize: number): number => {
+		let target = 8;
+		if (cid === 0)
+			target = 9; // SEC
+		else if (cid === 1)
+			target = 9; // Big Ten
+		else if (cid === 3)
+			target = 9; // Big 12
+		else if (cid === 2)
+			target = 8; // ACC
+		else if (cid === 5)
+			target = 9; // Pac-12
+		else if (cid === 13) target = 7; // Ivy League
+		return Math.min(target, confSize - 1);
+	};
+
+	const allConfs = Array.from(new Set(teams.map((t) => t.seasonAttrs.cid)));
+
+	const adj = new Map<number, Set<number>>();
+	for (const t of teams) {
+		adj.set(t.tid, new Set<number>());
+	}
+
+	const addMatch = (u: number, v: number) => {
+		adj.get(u)!.add(v);
+		adj.get(v)!.add(u);
+		matches.push([u, v]);
+	};
+
+	for (const cid of allConfs) {
+		const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
+		if (confTeams.length <= 1) continue;
+
+		const targetConf = getTargetConfGames(cid, confTeams.length);
+
+		const n = confTeams.length;
+		const degrees = Array(n).fill(targetConf);
+		if ((targetConf * n) % 2 !== 0) {
+			degrees[0] = targetConf - 1;
+		}
+
+		let success = false;
+		for (let attempt = 0; attempt < 2000; attempt++) {
+			const tempAdj = new Map<number, Set<number>>();
+			for (const t of confTeams) {
+				tempAdj.set(t.tid, new Set<number>());
+			}
+
+			const degRemaining = [...degrees];
+			let failed = false;
+
+			while (true) {
+				let maxDeg = -1;
+				let uIdx = -1;
+				for (let i = 0; i < n; i++) {
+					if (degRemaining[i] > maxDeg) {
+						maxDeg = degRemaining[i];
+						uIdx = i;
+					}
+				}
+
+				if (maxDeg <= 0) {
+					break;
+				}
+
+				const u = confTeams[uIdx]!.tid;
+
+				const candidates: number[] = [];
+				for (let vIdx = 0; vIdx < n; vIdx++) {
+					if (vIdx === uIdx) continue;
+					if (degRemaining[vIdx] <= 0) continue;
+					const v = confTeams[vIdx]!.tid;
+					if (tempAdj.get(u)!.has(v)) continue;
+					candidates.push(vIdx);
+				}
+
+				if (candidates.length === 0) {
+					failed = true;
+					break;
+				}
+
+				shuffle(candidates);
+				candidates.sort((a, b) => degRemaining[b] - degRemaining[a]);
+				const vIdx = candidates[0]!;
+				const v = confTeams[vIdx]!.tid;
+
+				tempAdj.get(u)!.add(v);
+				tempAdj.get(v)!.add(u);
+				degRemaining[uIdx]--;
+				degRemaining[vIdx]--;
+			}
+
+			if (!failed) {
+				for (let i = 0; i < n; i++) {
+					const u = confTeams[i]!.tid;
+					for (const v of tempAdj.get(u)!) {
+						if (u < v) {
+							addMatch(u, v);
+						}
+					}
+				}
+				success = true;
+				break;
+			}
+		}
+
+		if (!success) {
+			for (let i = 0; i < n; i++) {
+				for (let j = i + 1; j < n; j++) {
+					const u = confTeams[i]!.tid;
+					const v = confTeams[j]!.tid;
+					if (adj.get(u)!.size < targetConf && adj.get(v)!.size < targetConf) {
+						addMatch(u, v);
+					}
+				}
+			}
+		}
+	}
+
+	// Pair FBS and non-Ivy FCS teams for exactly one cross-subdivision non-conference game
+	const fcsTeamsNoIvy = fcsTeams.filter((t) => t.seasonAttrs.cid !== 13);
+	const shuffledFbs = [...fbsTeams];
+	shuffle(shuffledFbs);
+	const shuffledFcs = [...fcsTeamsNoIvy];
+	shuffle(shuffledFcs);
+	const numPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
+	for (let i = 0; i < numPairs; i++) {
+		addMatch(shuffledFbs[i]!.tid, shuffledFcs[i]!.tid);
+	}
+
+	const solveNonConfForSubdivision = (subTeams: MyTeam[]) => {
+		if (subTeams.length <= 1) return;
+
+		let success = false;
+		for (let attempt = 0; attempt < 500; attempt++) {
+			const tempMatches: [number, number][] = [];
+			const tempAdj = new Map<number, Set<number>>();
+			for (const t of subTeams) {
+				tempAdj.set(t.tid, new Set<number>());
+			}
+
+			const degRemaining = new Map<number, number>();
+			for (const t of subTeams) {
+				const confGames = adj.get(t.tid)!.size;
+				degRemaining.set(t.tid, 12 - confGames);
+			}
+
+			let failed = false;
+			while (true) {
+				let maxDeg = 0;
+				let uT: MyTeam | null = null;
+				for (const t of subTeams) {
+					const deg = degRemaining.get(t.tid)!;
+					if (deg > maxDeg) {
+						maxDeg = deg;
+						uT = t;
+					}
+				}
+
+				if (maxDeg === 0) {
+					break;
+				}
+
+				const u = uT!.tid;
+				const uCid = uT!.seasonAttrs.cid;
+
+				const candidates: MyTeam[] = [];
+				for (const t of subTeams) {
+					if (t.tid === u) continue;
+					if (t.seasonAttrs.cid === uCid) continue;
+					if (degRemaining.get(t.tid)! <= 0) continue;
+					if (adj.get(u)!.has(t.tid) || tempAdj.get(u)!.has(t.tid)) continue;
+					candidates.push(t);
+				}
+
+				if (candidates.length === 0) {
+					failed = true;
+					break;
+				}
+
+				shuffle(candidates);
+				candidates.sort(
+					(a, b) => degRemaining.get(b.tid)! - degRemaining.get(a.tid)!,
+				);
+				const vT = candidates[0]!;
+				const v = vT.tid;
+
+				tempAdj.get(u)!.add(v);
+				tempAdj.get(v)!.add(u);
+				degRemaining.set(u, degRemaining.get(u)! - 1);
+				degRemaining.set(v, degRemaining.get(v)! - 1);
+				tempMatches.push([u, v]);
+			}
+
+			if (!failed) {
+				for (const [u, v] of tempMatches) {
+					addMatch(u, v);
+				}
+				success = true;
+				break;
+			}
+		}
+
+		if (!success) {
+			for (let i = 0; i < subTeams.length; i++) {
+				for (let j = i + 1; j < subTeams.length; j++) {
+					const uT = subTeams[i]!;
+					const vT = subTeams[j]!;
+					if (uT.seasonAttrs.cid === vT.seasonAttrs.cid) continue;
+					const u = uT.tid;
+					const v = vT.tid;
+					const uTotal = adj.get(u)!.size;
+					const vTotal = adj.get(v)!.size;
+					if (uTotal < 12 && vTotal < 12 && !adj.get(u)!.has(v)) {
+						addMatch(u, v);
+					}
+				}
+			}
+		}
+	};
+
+	solveNonConfForSubdivision(fbsTeams);
+	solveNonConfForSubdivision(fcsTeams);
+
+	const homeCount = new Map<number, number>();
+	for (const t of teams) {
+		homeCount.set(t.tid, 0);
+	}
+
+	const finalMatches: [number, number][] = [];
+	for (const [u, v] of matches) {
+		const hu = homeCount.get(u)!;
+		const hv = homeCount.get(v)!;
+		if (hu <= hv) {
+			finalMatches.push([u, v]);
+			homeCount.set(u, hu + 1);
+		} else {
+			finalMatches.push([v, u]);
+			homeCount.set(v, hv + 1);
+		}
+	}
+
+	return finalMatches;
+};
+
 const newSchedule = (
 	teams: MyTeam[],
 	settingsInput?: NewScheduleGoodSettings,
 ) => {
+	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
+		const tids = generateCollegiateSchedule(teams);
+		return {
+			tids,
+			warning: undefined,
+		};
+	}
+
 	const settings = settingsInput ?? {
 		divs: g.get("divs"),
 		numGames: g.get("numGames"),
@@ -876,7 +1139,9 @@ const newSchedule = (
 	if (teams.length >= TOO_MANY_TEAMS_TOO_SLOW) {
 		tids = newScheduleGood(teams, settings, true);
 
-		warning = "Too many teams to generate a good schedule.";
+		if (!Object.hasOwn(g, "collegiateMode") || !g.get("collegiateMode")) {
+			warning = "Too many teams to generate a good schedule.";
+		}
 	} else {
 		tids = newScheduleGood(teams, settings);
 

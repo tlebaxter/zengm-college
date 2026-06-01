@@ -12,26 +12,31 @@ const genRandomFreeAgent = async (): Promise<Player> => {
 	let minAge = 25;
 	let maxAge = 31;
 
-	// Adjust for age limits
-	const forceRetireAge = g.get("forceRetireAge");
-	const draftAges = g.get("draftAges");
+	if (g.get("collegiateMode")) {
+		minAge = 18;
+		maxAge = 22;
+	} else {
+		// Adjust for age limits
+		const forceRetireAge = g.get("forceRetireAge");
+		const draftAges = g.get("draftAges");
 
-	const offset = g.get("phase") > PHASE.REGULAR_SEASON ? 0 : 1;
+		const offset = g.get("phase") > PHASE.REGULAR_SEASON ? 0 : 1;
 
-	if (
-		forceRetireAge > minAge ||
-		forceRetireAge > maxAge ||
-		(forceRetireAge < maxAge && forceRetireAge >= draftAges[1])
-	) {
-		minAge = draftAges[1] + offset;
-		maxAge = forceRetireAge - 1 + offset;
-	} else if (draftAges[0] > minAge) {
-		minAge = draftAges[0] + offset;
-		if (maxAge > forceRetireAge) {
+		if (
+			forceRetireAge > minAge ||
+			forceRetireAge > maxAge ||
+			(forceRetireAge < maxAge && forceRetireAge >= draftAges[1])
+		) {
+			minAge = draftAges[1] + offset;
 			maxAge = forceRetireAge - 1 + offset;
-		}
-		if (minAge > maxAge) {
-			maxAge = draftAges[1] + offset;
+		} else if (draftAges[0] > minAge) {
+			minAge = draftAges[0] + offset;
+			if (maxAge > forceRetireAge) {
+				maxAge = forceRetireAge - 1 + offset;
+			}
+			if (minAge > maxAge) {
+				maxAge = draftAges[1] + offset;
+			}
 		}
 	}
 

@@ -7,6 +7,7 @@ import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSett
 import { last, orderBy } from "../../../common/utils.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { choice, randInt, shuffle, uniform } from "../../../common/random.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 
 const TEMP = 0.35;
 const LEARNING_RATE = 0.5;
@@ -311,8 +312,19 @@ const normalizeContractDemands = async ({
 		maxContract !== minContract
 	) {
 		let totalCapSpace = 0;
-		for (const t of teams) {
-			totalCapSpace += helpers.bound(salaryCap - t.payroll, 0, Infinity);
+		if (g.get("collegiateMode")) {
+			for (const t of teams) {
+				const ts = await idb.cache.teamSeasons.indexGet(
+					"teamSeasonsByTidSeason",
+					[t.tid, season],
+				);
+				const nilPool = getTeamNilPoolLimit(t, ts);
+				totalCapSpace += helpers.bound(nilPool - t.payroll, 0, Infinity);
+			}
+		} else {
+			for (const t of teams) {
+				totalCapSpace += helpers.bound(salaryCap - t.payroll, 0, Infinity);
+			}
 		}
 
 		if (totalCapSpace === 0) {

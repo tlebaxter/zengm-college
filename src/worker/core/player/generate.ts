@@ -59,7 +59,7 @@ const generate = (
 			year: g.get("season") - age,
 			loc: country,
 		},
-		college,
+		college: g.get("collegiateMode") ? "" : college,
 		contract: {
 			amount: g.get("minContract"),
 			exp: g.get("season") + 1,

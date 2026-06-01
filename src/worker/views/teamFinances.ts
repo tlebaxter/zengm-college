@@ -9,6 +9,7 @@ import type {
 } from "../../common/types.ts";
 import { getAutoTicketPriceByTid } from "../core/game/attendance.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 const updateTeamFinances = async (
 	inputs: ViewInput<"teamFinances">,
@@ -28,6 +29,18 @@ const updateTeamFinances = async (
 		const luxuryTaxAmount = finances.getLuxuryTaxAmount(payroll) / 1000;
 		const minPayrollAmount = finances.getMinPayrollAmount(payroll) / 1000;
 		payroll /= 1000;
+		let nilPoolLimit: number | undefined;
+		if (g.get("collegiateMode")) {
+			const t = await idb.cache.teams.get(inputs.tid);
+			if (t) {
+				const ts = await idb.cache.teamSeasons.indexGet(
+					"teamSeasonsByTidSeason",
+					[t.tid, g.get("season")],
+				);
+				nilPoolLimit = getTeamNilPoolLimit(t, ts) / 1000;
+			}
+		}
+		const budgetLimit = nilPoolLimit ?? g.get("salaryCap") / 1000;
 
 		let showInt;
 
@@ -79,7 +92,7 @@ const updateTeamFinances = async (
 					watch: contract.watch,
 					released: contract.released,
 					amounts,
-					capPct: (100 * contract.amount) / g.get("salaryCap"),
+					capPct: (100 * (contract.amount / 1000)) / budgetLimit,
 				};
 			}),
 		);
@@ -233,6 +246,7 @@ const updateTeamFinances = async (
 			tid: inputs.tid,
 			show: inputs.show,
 			minPayrollAmount,
+			nilPoolLimit,
 			luxuryTaxAmount,
 			maxStadiumCapacity,
 			t,

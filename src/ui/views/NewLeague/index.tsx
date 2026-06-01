@@ -10,6 +10,11 @@ import {
 	WEBSITE_ROOT,
 	LEAGUE_DATABASE_VERSION,
 } from "../../../common/constants.ts";
+import {
+	COLLEGIATE_CONFS,
+	COLLEGIATE_DIVS,
+	COLLEGIATE_TEAMS,
+} from "../../../common/collegeDefaultData.ts";
 import { ActionButton } from "../../components/ActionButton.tsx";
 import {
 	LeagueFileUpload,
@@ -291,6 +296,11 @@ type Action =
 			name: string;
 	  }
 	| {
+			type: "setCollegiateMode";
+			collegiateMode: boolean;
+			defaultSettings?: State["settings"];
+	  }
+	| {
 			type: "setSeason";
 			season: number;
 	  }
@@ -472,6 +482,52 @@ const reducer = (state: State, action: Action): State => {
 				...state,
 				name: action.name,
 			};
+
+		case "setCollegiateMode": {
+			const collegiate = action.collegiateMode;
+			const originalSettings = action.defaultSettings ?? state.settings;
+			const confs = collegiate ? COLLEGIATE_CONFS : DEFAULT_CONFS;
+			const divs = collegiate ? COLLEGIATE_DIVS : DEFAULT_DIVS;
+			const teams = collegiate
+				? helpers.addPopRank(COLLEGIATE_TEAMS)
+				: teamsDefault;
+			return {
+				...state,
+				confs,
+				divs,
+				teams,
+				tid: getNewTid(getTeamRegionName(state.teams, state.tid), teams),
+				settings: {
+					...state.settings,
+					collegiateMode: collegiate,
+					salaryCap: collegiate
+						? 15000
+						: originalSettings.salaryCap === 15000
+							? 150000
+							: originalSettings.salaryCap,
+					minPayroll: collegiate
+						? 0
+						: originalSettings.minPayroll === 0
+							? 95000
+							: originalSettings.minPayroll,
+					luxuryPayroll: collegiate
+						? 999999
+						: originalSettings.luxuryPayroll === 999999
+							? 168000
+							: originalSettings.luxuryPayroll,
+					minContract: collegiate
+						? 15
+						: originalSettings.minContract === 15
+							? 1200
+							: originalSettings.minContract,
+					maxContract: collegiate
+						? 2000
+						: originalSettings.maxContract === 2000
+							? 50000
+							: originalSettings.maxContract,
+				},
+			};
+		}
 
 		case "setSeason":
 			return {
@@ -1528,6 +1584,33 @@ const NewLeague = (props: View<"newLeague">) => {
 								<span className="text-body-secondary">
 									{descriptions.difficulty}
 								</span>
+							</div>
+
+							<div className="mb-3 form-check">
+								<input
+									id="new-league-collegiate-mode"
+									className="form-check-input"
+									type="checkbox"
+									checked={state.settings.collegiateMode ?? false}
+									onChange={(event) => {
+										dispatch({
+											type: "setCollegiateMode",
+											collegiateMode: event.target.checked,
+											defaultSettings: props.defaultSettings,
+										});
+									}}
+								/>
+								<label
+									className="form-check-label"
+									htmlFor="new-league-collegiate-mode"
+								>
+									<strong>Collegiate Mode</strong>
+								</label>
+								<div className="text-body-secondary small">
+									Enable realistic college sports dynamics including eligibility
+									clock, redshirting, dynamic booster NIL budgets, transfer
+									portals, and walk-ons.
+								</div>
 							</div>
 
 							<div className="mt-3 d-flex flex-wrap justify-content-center gap-2">

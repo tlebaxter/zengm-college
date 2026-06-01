@@ -1,9 +1,11 @@
 import { player, team } from "../index.ts";
 import cancel from "./cancel.ts";
 import { idb } from "../../db/index.ts";
-import { g } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import type { Negotiation, PlayerContract } from "../../../common/types.ts";
 import { PHASE } from "../../../common/constants.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 
 /**
  * Accept the player's offer.
@@ -27,7 +29,43 @@ const accept = async ({
 }) => {
 	const salaryCapType = g.get("salaryCapType");
 
-	if (salaryCapType !== "none") {
+	if (g.get("collegiateMode")) {
+		if (negotiation.resigning) {
+			if (g.get("phase") !== PHASE.RESIGN_PLAYERS) {
+				return "Returning players can only be re-signed during the re-signing phase.";
+			}
+		} else if (g.get("phase") !== PHASE.FREE_AGENCY) {
+			return "Transfers and recruits can only be signed while the transfer portal is open.";
+		}
+
+		const t = await idb.cache.teams.get(g.get("userTid"));
+		if (t && t.collegiateTier !== undefined) {
+			const ts = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[t.tid, g.get("season")],
+			);
+			const nilPool = getTeamNilPoolLimit(t, ts);
+			const payroll = await team.getPayroll(g.get("userTid"));
+			const rosterPlayers = await idb.cache.players.indexGetAll(
+				"playersByTid",
+				t.tid,
+			);
+			const scholarshipPlayers = rosterPlayers.filter(
+				(p) => p.contract.amount > 0,
+			);
+			const scholarshipLimit =
+				t.collegiateTier === "Ivy" ? 0 : isSport("football") ? 105 : 15;
+
+			if (amount > 0) {
+				if (scholarshipPlayers.length >= scholarshipLimit) {
+					return `You cannot offer any more scholarships. Your roster is limited to ${scholarshipLimit} scholarships. Any additional players must be signed as Walk-Ons ($0 NIL).`;
+				}
+				if (payroll + amount > nilPool) {
+					return `You cannot exceed your booster-funded NIL Pool of ${helpers.formatCurrency(nilPool / 1000, "M")} (current roster NIL: ${helpers.formatCurrency(payroll / 1000, "M")}). You can only sign Walk-Ons ($0 NIL) now.`;
+				}
+			}
+		}
+	} else if (salaryCapType !== "none") {
 		const payroll = await team.getPayroll(g.get("userTid"));
 		const birdException = negotiation.resigning && salaryCapType === "soft";
 

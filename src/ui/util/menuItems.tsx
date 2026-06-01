@@ -371,6 +371,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			{
 				type: "link",
 				active: (pageID) => pageID === "trade",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["trade"],
@@ -379,6 +380,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			{
 				type: "link",
 				active: (pageID) => pageID === "tradingBlock",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["trading_block"],
@@ -387,6 +389,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			{
 				type: "link",
 				active: (pageID) => pageID === "tradeProposals",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["trade_proposals"],
@@ -395,6 +398,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			{
 				type: "link",
 				active: (pageID) => pageID === "savedTrades",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["saved_trades"],
@@ -404,6 +408,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 				type: "link",
 				active: (pageID) =>
 					typeof pageID === "string" && pageID.startsWith("draft"),
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["draft"],
@@ -411,6 +416,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				commandPaletteOnly: true,
@@ -419,6 +425,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				commandPaletteOnly: true,
@@ -427,6 +434,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				commandPaletteOnly: true,
@@ -435,6 +443,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				commandPaletteOnly: true,
@@ -727,6 +736,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			{
 				type: "link",
 				active: (pageID) => pageID === "expansionDraft",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["expansion_draft"],
@@ -735,6 +745,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			{
 				type: "link",
 				active: (pageID) => pageID === "fantasyDraft",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				path: ["fantasy_draft"],

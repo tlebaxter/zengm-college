@@ -1,0 +1,268 @@
+import type { Team } from "./types.ts";
+import { getTeamNilPoolBase } from "./collegiateNilPool.ts";
+import { orderBy } from "./utils.ts";
+import { uniformSeed } from "./random.ts";
+
+type CollegiateTier = NonNullable<Team["collegiateTier"]>;
+type ProgramLevel = "high" | "mid" | "low";
+type ProgramGroup = "P4" | "G6" | "FCS";
+type NilSport = "football" | "basketball" | "baseball" | "hockey";
+
+export type CollegiateProgramBucket =
+	| "highP4"
+	| "midP4"
+	| "lowP4"
+	| "highG6"
+	| "midG6"
+	| "lowG6"
+	| "highFCS"
+	| "midFCS"
+	| "lowFCS";
+
+export type RosterThresholds = {
+	allTimeGreat: number;
+	mvpCandidate: number;
+	allLeague: number;
+	starter: number;
+	rolePlayer: number;
+};
+
+type TeamLike = Pick<Team, "tid" | "region"> & {
+	collegiateTier?: CollegiateTier;
+};
+
+export type CollegiateProgramProfile = {
+	tid: number;
+	sportBudget: number;
+	budgetRankWithinTier: number;
+	programBucket: CollegiateProgramBucket;
+	initialPrestige: number;
+	rosterThresholds: RosterThresholds;
+	rosterOrderScore: number;
+};
+
+export const COLLEGIATE_ROSTER_THRESHOLDS: Record<
+	CollegiateProgramBucket,
+	RosterThresholds
+> = {
+	highP4: {
+		allTimeGreat: 85,
+		mvpCandidate: 75,
+		allLeague: 65,
+		starter: 55,
+		rolePlayer: 45,
+	},
+	midP4: {
+		allTimeGreat: 80,
+		mvpCandidate: 70,
+		allLeague: 60,
+		starter: 50,
+		rolePlayer: 40,
+	},
+	lowP4: {
+		allTimeGreat: 75,
+		mvpCandidate: 65,
+		allLeague: 55,
+		starter: 45,
+		rolePlayer: 35,
+	},
+	highG6: {
+		allTimeGreat: 73,
+		mvpCandidate: 63,
+		allLeague: 53,
+		starter: 43,
+		rolePlayer: 33,
+	},
+	midG6: {
+		allTimeGreat: 68,
+		mvpCandidate: 58,
+		allLeague: 48,
+		starter: 38,
+		rolePlayer: 28,
+	},
+	lowG6: {
+		allTimeGreat: 63,
+		mvpCandidate: 53,
+		allLeague: 43,
+		starter: 33,
+		rolePlayer: 23,
+	},
+	highFCS: {
+		allTimeGreat: 61,
+		mvpCandidate: 51,
+		allLeague: 41,
+		starter: 31,
+		rolePlayer: 21,
+	},
+	midFCS: {
+		allTimeGreat: 55,
+		mvpCandidate: 45,
+		allLeague: 35,
+		starter: 25,
+		rolePlayer: 15,
+	},
+	lowFCS: {
+		allTimeGreat: 49,
+		mvpCandidate: 39,
+		allLeague: 29,
+		starter: 19,
+		rolePlayer: 9,
+	},
+};
+
+const PRESTIGE_BANDS: Record<CollegiateProgramBucket, [number, number]> = {
+	highP4: [82, 95],
+	midP4: [72, 84],
+	lowP4: [62, 76],
+	highG6: [58, 72],
+	midG6: [48, 62],
+	lowG6: [38, 52],
+	highFCS: [34, 48],
+	midFCS: [26, 40],
+	lowFCS: [18, 32],
+};
+
+const normalizeGroup = (collegiateTier: CollegiateTier): ProgramGroup => {
+	if (collegiateTier === "Ivy") {
+		return "FCS";
+	}
+
+	return collegiateTier;
+};
+
+const getProgramLevel = (rank: number, count: number): ProgramLevel => {
+	if (count <= 1) {
+		return "mid";
+	}
+
+	const percentile = (rank - 1) / (count - 1);
+	if (percentile <= 1 / 3) {
+		return "high";
+	}
+	if (percentile >= 2 / 3) {
+		return "low";
+	}
+	return "mid";
+};
+
+const getBucket = (
+	group: ProgramGroup,
+	level: ProgramLevel,
+): CollegiateProgramBucket => {
+	if (group === "P4") {
+		return level === "high" ? "highP4" : level === "mid" ? "midP4" : "lowP4";
+	}
+	if (group === "G6") {
+		return level === "high" ? "highG6" : level === "mid" ? "midG6" : "lowG6";
+	}
+	return level === "high" ? "highFCS" : level === "mid" ? "midFCS" : "lowFCS";
+};
+
+const getPrestige = (
+	bucket: CollegiateProgramBucket,
+	bucketRank: number,
+	bucketCount: number,
+) => {
+	const [min, max] = PRESTIGE_BANDS[bucket];
+	if (bucketCount <= 1) {
+		return Math.round((min + max) / 2);
+	}
+
+	const percentile = (bucketRank - 1) / (bucketCount - 1);
+	return Math.round(max - percentile * (max - min));
+};
+
+export const getCollegiateProgramProfiles = (
+	teams: TeamLike[],
+	sport?: NilSport,
+): Map<number, CollegiateProgramProfile> => {
+	const collegiateTeams = teams.filter(
+		(t): t is TeamLike & { collegiateTier: CollegiateTier } =>
+			t.collegiateTier !== undefined,
+	);
+	const teamsByGroup = Object.groupBy(collegiateTeams, (t) =>
+		normalizeGroup(t.collegiateTier),
+	);
+
+	const profiles = new Map<number, CollegiateProgramProfile>();
+
+	for (const group of ["P4", "G6", "FCS"] as const) {
+		const groupTeams = teamsByGroup[group];
+		if (!groupTeams) {
+			continue;
+		}
+
+		const rankedTeams = orderBy(
+			groupTeams.map((t) => ({
+				team: t,
+				sportBudget: getTeamNilPoolBase(t, sport) / 1000,
+			})),
+			[
+				(row) => row.sportBudget,
+				(row) => row.team.region,
+				(row) => row.team.tid,
+			],
+			["desc", "asc", "asc"],
+		);
+
+		const bucketCounts: Partial<Record<CollegiateProgramBucket, number>> = {};
+		for (const [i, row] of rankedTeams.entries()) {
+			const budgetRankWithinTier = i + 1;
+			const level = getProgramLevel(budgetRankWithinTier, rankedTeams.length);
+			const programBucket = getBucket(group, level);
+			bucketCounts[programBucket] = (bucketCounts[programBucket] ?? 0) + 1;
+
+			const profile = {
+				tid: row.team.tid,
+				sportBudget: row.sportBudget,
+				budgetRankWithinTier,
+				programBucket,
+				initialPrestige: 0,
+				rosterThresholds: COLLEGIATE_ROSTER_THRESHOLDS[programBucket],
+				rosterOrderScore:
+					COLLEGIATE_ROSTER_THRESHOLDS[programBucket].starter * 100 -
+					budgetRankWithinTier,
+			};
+			profiles.set(row.team.tid, profile);
+		}
+
+		const bucketRanks: Partial<Record<CollegiateProgramBucket, number>> = {};
+		for (const row of rankedTeams) {
+			const profile = profiles.get(row.team.tid);
+			if (!profile) {
+				continue;
+			}
+
+			const bucketRank = (bucketRanks[profile.programBucket] ?? 0) + 1;
+			bucketRanks[profile.programBucket] = bucketRank;
+			profile.initialPrestige = getPrestige(
+				profile.programBucket,
+				bucketRank,
+				bucketCounts[profile.programBucket] ?? 1,
+			);
+		}
+	}
+
+	return profiles;
+};
+
+export const getCollegiateRosterOrder = (
+	tids: number[],
+	profiles: Map<number, CollegiateProgramProfile>,
+	round: number,
+) => {
+	return orderBy(
+		tids,
+		[
+			(tid) => {
+				const profile = profiles.get(tid);
+				return profile
+					? profile.rosterOrderScore +
+							(uniformSeed((round + 1) * 1009 + tid) - 0.5) * 0.01
+					: 0;
+			},
+			(tid) => tid,
+		],
+		["desc", "asc"],
+	);
+};

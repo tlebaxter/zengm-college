@@ -119,6 +119,7 @@ export const makeAnchorProps = (
 
 const MenuItem = ({
 	godMode,
+	collegiateMode,
 	lid,
 	menuItem,
 	onMenuItemClick,
@@ -127,6 +128,7 @@ const MenuItem = ({
 	root,
 }: {
 	godMode: boolean;
+	collegiateMode: boolean;
 	lid?: number;
 	menuItem: MenuItemHeader | MenuItemLink | MenuItemText;
 	onMenuItemClick: () => void;
@@ -135,6 +137,10 @@ const MenuItem = ({
 	root: boolean;
 }) => {
 	if (menuItem.type === "text") {
+		return null;
+	}
+
+	if (collegiateMode && menuItem.hideIfCollegiate) {
 		return null;
 	}
 
@@ -156,6 +162,12 @@ const MenuItem = ({
 		}
 
 		const anchorProps = makeAnchorProps(menuItem, onMenuItemClick);
+		const text =
+			collegiateMode &&
+			Array.isArray(menuItem.path) &&
+			menuItem.path[0] === "free_agents"
+				? "Transfer Portal"
+				: getText(menuItem.text);
 
 		const item = (
 			<li className="nav-item">
@@ -166,7 +178,7 @@ const MenuItem = ({
 					})}
 					{...anchorProps}
 				>
-					{getText(menuItem.text)}
+					{text}
 				</a>
 			</li>
 		);
@@ -182,6 +194,7 @@ const MenuItem = ({
 			.map((child, i) => (
 				<MenuItem
 					godMode={godMode}
+					collegiateMode={collegiateMode}
 					key={i}
 					lid={lid}
 					menuItem={child}
@@ -213,10 +226,11 @@ export const SideBar = memo(({ pageID, pathname }: Props) => {
 	const [node, setNode] = useState<null | HTMLDivElement>(null);
 	const [nodeFade, setNodeFade] = useState<null | HTMLDivElement>(null);
 
-	const { godMode, lid, sidebarOpen } = useLocal([
+	const { godMode, lid, sidebarOpen, collegiateMode } = useLocal([
 		"godMode",
 		"lid",
 		"sidebarOpen",
+		"collegiateMode",
 	]);
 
 	const getNode = useCallback((node2: HTMLDivElement) => {
@@ -349,6 +363,7 @@ export const SideBar = memo(({ pageID, pathname }: Props) => {
 					{menuItems.map((menuItem, i) => (
 						<MenuItem
 							godMode={godMode}
+							collegiateMode={collegiateMode}
 							key={i}
 							lid={lid}
 							menuItem={menuItem}

@@ -3,6 +3,7 @@ export const gameAttributesSyncedToUi = [
 	"budget",
 	"challengeNoRatings",
 	"challengeNoTrades",
+	"collegiateMode",
 	"currencyFormat",
 	"draftType",
 	"fantasyPoints",

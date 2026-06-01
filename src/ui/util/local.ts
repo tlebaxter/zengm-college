@@ -53,6 +53,7 @@ const useLocalRaw = createWithEqualityFn<LocalStateWithActions>(
 		budget: defaultGameAttributes.budget,
 		challengeNoRatings: false,
 		challengeNoTrades: false,
+		collegiateMode: defaultGameAttributes.collegiateMode,
 		currencyFormat: defaultGameAttributes.currencyFormat,
 		customMenu: undefined,
 		draftType: defaultGameAttributes.draftType,

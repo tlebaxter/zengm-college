@@ -12,6 +12,7 @@ import { g } from "../util/index.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { loadAbbrevs } from "./gameLog.ts";
 import { bySport } from "../../common/sportFunctions.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 export const addMood = async (players: Player[]) => {
 	const moods: Awaited<ReturnType<(typeof player)["moodInfos"]>>[] = [];
@@ -154,7 +155,18 @@ const updateFreeAgents = async (
 
 		const payroll = await team.getPayroll(userTid);
 		const playersByType = await getPlayers(season, freeAgencySeason, type);
-		const capSpace = (g.get("salaryCap") - payroll) / 1000;
+		let capSpace = (g.get("salaryCap") - payroll) / 1000;
+		if (g.get("collegiateMode")) {
+			const t = await idb.cache.teams.get(userTid);
+			if (t) {
+				const ts = await idb.cache.teamSeasons.indexGet(
+					"teamSeasonsByTidSeason",
+					[t.tid, g.get("season")],
+				);
+				const nilPool = getTeamNilPoolLimit(t, ts);
+				capSpace = (nilPool - payroll) / 1000;
+			}
+		}
 
 		let players = addFirstNameShort(
 			await idb.getCopies.playersPlus(playersByType.freeAgents, {

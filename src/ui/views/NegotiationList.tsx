@@ -30,14 +30,21 @@ const NegotiationList = ({
 	sumContracts,
 	userPlayers,
 }: View<"negotiationList">) => {
-	const { challengeNoRatings, minContract, salaryCapType, spectator, season } =
-		useLocal([
-			"challengeNoRatings",
-			"minContract",
-			"salaryCapType",
-			"spectator",
-			"season",
-		]);
+	const {
+		challengeNoRatings,
+		collegiateMode,
+		minContract,
+		salaryCapType,
+		spectator,
+		season,
+	} = useLocal([
+		"challengeNoRatings",
+		"collegiateMode",
+		"minContract",
+		"salaryCapType",
+		"spectator",
+		"season",
+	]);
 
 	const title =
 		salaryCapType === "hard" || !draftPickAutoContract
@@ -52,19 +59,27 @@ const NegotiationList = ({
 		return <p>The AI will handle re-signing players in spectator mode.</p>;
 	}
 
-	const cols = getCols([
-		"Name",
-		"Pos",
-		"Age",
-		"Ovr",
-		"Pot",
-		...stats.map((stat) => `stat:${stat}`),
-		"Acquired",
-		"Mood",
-		"Asking For",
-		"Exp",
-		"Negotiate",
-	]);
+	const cols = getCols(
+		[
+			"Name",
+			"Pos",
+			collegiateMode ? "Class" : "Age",
+			"Ovr",
+			"Pot",
+			...stats.map((stat) => `stat:${stat}`),
+			"Acquired",
+			"Mood",
+			"Asking For",
+			"Exp",
+			"Negotiate",
+		],
+		{
+			Class: {
+				title: "Class",
+				desc: "Collegiate eligibility class",
+			},
+		},
+	);
 
 	const rows: DataTableRow[] = players.map((p) => {
 		const negotiateButtons = (
@@ -101,7 +116,7 @@ const NegotiationList = ({
 					lastName: p.lastName,
 				}),
 				p.ratings.pos,
-				p.age,
+				collegiateMode ? helpers.getCollegiateClass(p, season) : p.age,
 				!challengeNoRatings ? p.ratings.ovr : null,
 				!challengeNoRatings ? p.ratings.pot : null,
 				...stats.map((stat) => helpers.roundStat(p.stats[stat], stat)),
@@ -153,7 +168,7 @@ const NegotiationList = ({
 				</a>
 			</p>
 
-			{salaryCapType === "soft" ? (
+			{salaryCapType === "soft" && !collegiateMode ? (
 				<p>
 					You are allowed to go over the salary cap to re-sign your players
 					before they become free agents. If you do not re-sign them before free

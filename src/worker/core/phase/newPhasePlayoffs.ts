@@ -7,6 +7,13 @@ import type {
 	PlayoffSeries,
 } from "../../../common/types.ts";
 import { PHASE } from "../../../common/constants.ts";
+import loadTeams from "../game/loadTeams.ts";
+import writePlayerStats from "../game/writePlayerStats.ts";
+import writeTeamStats from "../game/writeTeamStats.ts";
+import writeGameStats from "../game/writeGameStats.ts";
+import { GameSim } from "../index.ts";
+import { orderTeams } from "../../util/orderTeams.ts";
+import getWinner from "../../../common/getWinner.ts";
 
 const newPhasePlayoffs = async (
 	conditions: Conditions,
@@ -17,8 +24,134 @@ const newPhasePlayoffs = async (
 	// In case this was somehow set already
 	local.playingUntilEndOfRound = false;
 
+	if (g.get("collegiateMode")) {
+		const teams = await idb.getCopies.teamsPlus(
+			{
+				attrs: ["tid", "abbrev", "name"],
+				seasonAttrs: [
+					"cid",
+					"did",
+					"won",
+					"lost",
+					"tied",
+					"otl",
+					"winp",
+					"pts",
+					"wonDiv",
+					"lostDiv",
+					"tiedDiv",
+					"otlDiv",
+					"wonConf",
+					"lostConf",
+					"tiedConf",
+					"otlConf",
+				],
+				stats: ["pts", "oppPts", "gp"],
+				season: g.get("season"),
+				showNoStats: true,
+			},
+			"noCopyCache",
+		);
+
+		const CONF_NAMES = [
+			"SEC",
+			"Big Ten",
+			"Big 12",
+			"ACC",
+			"Pac-12",
+			"AAC",
+			"Mountain West",
+			"Sun Belt",
+			"MAC",
+			"Conference USA",
+		];
+
+		for (let cid = 0; cid <= 9; cid++) {
+			const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
+			if (confTeams.length < 2) {
+				continue;
+			}
+			const sorted = await orderTeams(confTeams, teams);
+			const homeTeam = sorted[0];
+			const awayTeam = sorted[1];
+			if (!homeTeam || !awayTeam) {
+				continue;
+			}
+
+			// Create a temporary schedule game
+			const game = {
+				gid: undefined as any,
+				homeTid: homeTeam.tid,
+				awayTid: awayTeam.tid,
+				season: g.get("season"),
+				playoffs: false,
+				day: 0,
+			};
+			const gid = await idb.cache.schedule.add(game);
+			game.gid = gid;
+
+			const loadedTeams = await loadTeams(
+				[homeTeam.tid, awayTeam.tid],
+				conditions,
+			);
+
+			const result = new GameSim({
+				gid,
+				day: 0,
+				teams: [loadedTeams[homeTeam.tid], loadedTeams[awayTeam.tid]],
+				doPlayByPlay: false,
+				homeCourtFactor: 1,
+				neutralSite: true,
+				allStarGame: false,
+				baseInjuryRate: g.get("injuryRate"),
+				dh: false,
+			}).run();
+
+			await writePlayerStats([result], conditions);
+			const att = await writeTeamStats(result);
+			await writeGameStats(result, att, conditions);
+
+			// Delete temporary game from schedule
+			await idb.cache.schedule.delete(gid);
+
+			// Log CCG event to feed
+			const winnerIdx = getWinner([
+				result.team[0].stat,
+				result.team[1].stat,
+			]) as 0 | 1;
+			const loserIdx = winnerIdx === 0 ? 1 : 0;
+			const winnerTid = result.team[winnerIdx].id;
+			const loserTid = result.team[loserIdx].id;
+			const winnerScore = result.team[winnerIdx].stat.pts;
+			const loserScore = result.team[loserIdx].stat.pts;
+			const winnerName = g.get("teamInfoCache")[winnerTid]?.name;
+			const loserName = g.get("teamInfoCache")[loserTid]?.name;
+			const confName = CONF_NAMES[cid] ?? `Conference ${cid}`;
+
+			logEvent(
+				{
+					type: "playoffs",
+					text: `The <a href="${helpers.leagueUrl([
+						"roster",
+						`${g.get("teamInfoCache")[winnerTid]?.abbrev}_${winnerTid}`,
+						g.get("season"),
+					])}">${winnerName}</a> defeated the <a href="${helpers.leagueUrl([
+						"roster",
+						`${g.get("teamInfoCache")[loserTid]?.abbrev}_${loserTid}`,
+						g.get("season"),
+					])}">${loserName}</a> ${winnerScore}-${loserScore} in the ${confName} Championship Game.`,
+					showNotification:
+						winnerTid === g.get("userTid") || loserTid === g.get("userTid"),
+					tids: [winnerTid, loserTid],
+					score: 20,
+				},
+				conditions,
+			);
+		}
+	}
+
 	// Set playoff matchups
-	const { byConf, playIns, series, tidPlayIn, tidPlayoffs } =
+	const { byConf, playIns, series, tidPlayIn, tidPlayoffs, bowls } =
 		await season.genPlayoffSeries();
 
 	for (const type of ["playoffs", "play-in tournament"] as const) {
@@ -52,6 +185,7 @@ const newPhasePlayoffs = async (
 		season: g.get("season"),
 		currentRound: 0,
 		series,
+		bowls,
 	};
 	if (playIns) {
 		playoffSeries.currentRound = -1;

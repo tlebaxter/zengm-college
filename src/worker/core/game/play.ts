@@ -286,8 +286,8 @@ const play = async (
 			// Do this stuff after injuries, so autoSign knows the injury status of players for the next game
 			const phase = g.get("phase");
 			if (
-				phase === PHASE.REGULAR_SEASON ||
-				phase === PHASE.AFTER_TRADE_DEADLINE
+				!g.get("collegiateMode") &&
+				(phase === PHASE.REGULAR_SEASON || phase === PHASE.AFTER_TRADE_DEADLINE)
 			) {
 				await freeAgents.decreaseDemands();
 				await freeAgents.autoSign();

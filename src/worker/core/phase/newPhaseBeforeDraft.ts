@@ -27,6 +27,8 @@ import { genMessage } from "./genMessage.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { env } from "../../util/env.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
+import { updateAlumniWealth } from "../collegiate/updateAlumniWealth.ts";
+import { computeStarBoosts } from "../collegiate/computeStarBoosts.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -53,6 +55,10 @@ const upcomingScheduledEventBlocksInflation = async () => {
 };
 
 const doInflation = async (conditions: Conditions) => {
+	if (g.get("collegiateMode")) {
+		return;
+	}
+
 	if (await upcomingScheduledEventBlocksInflation()) {
 		return;
 	}
@@ -313,6 +319,172 @@ const doSisyphusMode = async (conditions: Conditions) => {
 	);
 };
 
+const updateCollegiateMetrics = async (conditions: Conditions) => {
+	if (!g.get("collegiateMode")) {
+		return;
+	}
+
+	const season = g.get("season");
+	const teams = await idb.cache.teams.getAll();
+	const activePlayers = await idb.cache.players.indexGetAll("playersByTid", [
+		PLAYER.FREE_AGENT,
+		Infinity,
+	]);
+	const awards = await idb.cache.awards.get(season);
+
+	const maxPop = Math.max(...teams.map((t) => t.pop));
+	const numPlayoffRounds = g.get("numGamesPlayoffSeries", "current").length;
+
+	for (const t of teams) {
+		if (t.collegiateTier === undefined) {
+			continue;
+		}
+
+		const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsByTidSeason", [
+			t.tid,
+			season,
+		]);
+		if (!ts) {
+			continue;
+		}
+
+		const prevTs = await idb.cache.teamSeasons.indexGet(
+			"teamSeasonsByTidSeason",
+			[t.tid, season - 1],
+		);
+		const prevPrevTs = await idb.cache.teamSeasons.indexGet(
+			"teamSeasonsByTidSeason",
+			[t.tid, season - 2],
+		);
+
+		ts.historyUEFA = prevTs?.historyUEFA ? [...prevTs.historyUEFA] : [];
+		ts.historyDraft = prevTs?.historyDraft ? [...prevTs.historyDraft] : [];
+		ts.alumniWealth =
+			prevTs?.alumniWealth !== undefined
+				? prevTs.alumniWealth
+				: (() => {
+						if (t.collegiateTier === "P4") {
+							return randInt(65, 90);
+						}
+						if (t.collegiateTier === "G6") {
+							return randInt(40, 60);
+						}
+						if (t.collegiateTier === "Ivy") {
+							return randInt(90, 100);
+						}
+						return randInt(20, 45);
+					})();
+
+		// A. SUCCESS SCORE (UEFA STYLE)
+		const winp =
+			ts.won + ts.lost + ts.tied + ts.otl > 0
+				? ts.won / (ts.won + ts.lost + ts.tied + ts.otl)
+				: 0.5;
+		let currentSeasonSuccessPoints = winp * 10;
+
+		const madePostseason =
+			ts.playoffRoundsWon >= 0 && (ts.won >= 6 || ts.playoffRoundsWon > 0);
+		if (madePostseason) {
+			currentSeasonSuccessPoints += 5;
+		}
+
+		if (ts.playoffRoundsWon > 0) {
+			currentSeasonSuccessPoints += ts.playoffRoundsWon * 10;
+		}
+
+		const wonTitle =
+			ts.playoffRoundsWon >= g.get("numGamesPlayoffSeries", "current").length;
+		if (wonTitle && ts.playoffRoundsWon > 0) {
+			currentSeasonSuccessPoints += 25;
+		}
+
+		ts.historyUEFA.push(currentSeasonSuccessPoints);
+		if (ts.historyUEFA.length > 5) {
+			ts.historyUEFA.shift();
+		}
+
+		const rollingUEFA = ts.historyUEFA.reduce((sum, val) => sum + val, 0);
+		const successScore = Math.min(100, rollingUEFA / 1.5);
+		ts.uefaCoefficient = successScore;
+
+		// B. DRAFT PIPELINE SCORE
+		let currentSeasonDraftPoints = 0;
+		const teamName = `${t.region} ${t.name}`;
+		for (const p of activePlayers) {
+			if (
+				p.college === teamName &&
+				p.draft &&
+				p.draft.year === season &&
+				p.draft.round > 0
+			) {
+				if (p.draft.round === 1) {
+					currentSeasonDraftPoints += 5;
+				} else if (p.draft.round === 2) {
+					currentSeasonDraftPoints += 2;
+				} else {
+					currentSeasonDraftPoints += 1;
+				}
+			}
+		}
+
+		ts.historyDraft.push(currentSeasonDraftPoints);
+		if (ts.historyDraft.length > 5) {
+			ts.historyDraft.shift();
+		}
+
+		const rollingDraftPoints = ts.historyDraft.reduce(
+			(sum, val) => sum + val,
+			0,
+		);
+		const draftScore = Math.min(100, rollingDraftPoints * 4);
+		ts.draftPipeline = draftScore;
+
+		// C. SCHOOL & CITY SIZE (MARKET WEIGHT)
+		const cityWeight =
+			maxPop > 0
+				? Math.min(100, Math.max(0, (Math.log(t.pop) / Math.log(maxPop)) * 100))
+				: 50;
+
+		ts.schoolSize = ts.schoolSize || randInt(15, 45) * 1000;
+		ts.alumniSize = ts.alumniSize || ts.schoolSize * 10;
+		const schoolWeight = Math.min(100, (ts.schoolSize / 65000) * 100);
+
+		// D. ALUMNI WEALTH (10-year rolling, gradual drift)
+		const alumniUpdate = updateAlumniWealth({
+			alumniWealth: ts.alumniWealth,
+			alumniWealthBaseline:
+				prevTs?.alumniWealthBaseline ?? ts.alumniWealthBaseline,
+			historyAlumniSuccess: prevTs?.historyAlumniSuccess,
+			initialAlumniWealth: ts.alumniWealth,
+			seasonScore: successScore,
+		});
+		ts.alumniWealth = alumniUpdate.alumniWealth;
+		ts.alumniWealthBaseline = alumniUpdate.alumniWealthBaseline;
+		ts.historyAlumniSuccess = alumniUpdate.historyAlumniSuccess;
+
+		// E. RESOLVE PRESTIGE (decoupled from alumni wealth)
+		const prestige =
+			0.35 * successScore +
+			0.25 * draftScore +
+			0.2 * cityWeight +
+			0.2 * schoolWeight;
+		ts.prestige = Math.round(helpers.bound(prestige, 15, 99));
+		ts.boosterStrength = computeStarBoosts({
+			team: t,
+			teamSeason: ts,
+			players: activePlayers,
+			awards,
+			season,
+			numPlayoffRounds,
+			recentTeamSeasons: [prevTs, prevPrevTs].filter(
+				(prev): prev is NonNullable<typeof prev> => prev !== undefined,
+			),
+		});
+
+		await idb.cache.teamSeasons.put(ts);
+	}
+};
+
 const newPhaseBeforeDraft = async (
 	conditions: Conditions,
 	liveGameInProgress: boolean = false,
@@ -422,19 +594,82 @@ const newPhaseBeforeDraft = async (
 			Infinity,
 		]);
 
+		const allTeams = await idb.cache.teams.getAll();
+
+		await updateCollegiateMetrics(conditions);
+
 		const retiredPlayersByTeam = new Map<number, Player[]>();
 
 		for (const p of players) {
 			let update = false;
 
+			let isCollegePlayer = false;
+			if (g.get("collegiateMode") && p.tid >= 0) {
+				const t2 = allTeams.find((team) => team.tid === p.tid);
+				if (t2 && t2.collegiateTier !== undefined) {
+					isCollegePlayer = true;
+				}
+			}
+
+			if (isCollegePlayer) {
+				const currentStats = p.stats.find(
+					(row) => row.season === g.get("season") && !row.playoffs,
+				);
+				if (currentStats) {
+					let finalRedshirtStatus: "normal" | "medical" | "none" =
+						p.redshirt ?? "none";
+					if (p.redshirt === undefined || p.redshirt === "none") {
+						if (currentStats.gp === 0) {
+							finalRedshirtStatus = "normal";
+						} else if (
+							currentStats.gp <=
+								Math.max(4, Math.floor(g.get("numGames") * 0.3)) &&
+							(p.injury.gamesRemaining > 0 || p.injury.type !== "Healthy")
+						) {
+							finalRedshirtStatus = "medical";
+						}
+					}
+					currentStats.redshirt = finalRedshirtStatus;
+				}
+				p.redshirt = "none";
+				update = true;
+			}
+
 			if (!repeatSeasonType) {
 				if (await player.shouldRetire(p)) {
-					if (p.tid >= 0) {
-						const retiredPlayers = retiredPlayersByTeam.getOrInsert(p.tid, []);
-						retiredPlayers.push(p);
+					const handleAsProTransition = false;
+
+					if (handleAsProTransition) {
+						p.tid = PLAYER.UNDRAFTED;
+						p.draft.year = g.get("season");
+						p.redshirt = "none";
+						p.contract = {
+							amount: g.get("minContract"),
+							exp: g.get("season"),
+						};
+						update = true;
+
+						logEvent(
+							{
+								type: "playerMovement",
+								text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${p.lastName}</a> has graduated/declared early from college and entered the Pro Draft pool.`,
+								showNotification: false,
+								pids: [p.pid],
+								tids: [p.tid],
+							},
+							conditions,
+						);
+					} else {
+						if (p.tid >= 0) {
+							const retiredPlayers = retiredPlayersByTeam.getOrInsert(
+								p.tid,
+								[],
+							);
+							retiredPlayers.push(p);
+						}
+						await player.retire(p, conditions);
+						update = true;
 					}
-					await player.retire(p, conditions);
-					update = true;
 				} else if (p.tid === PLAYER.FREE_AGENT) {
 					p.yearsFreeAgent += 1;
 					update = true;
@@ -442,12 +677,72 @@ const newPhaseBeforeDraft = async (
 					p.yearsFreeAgent = 0;
 					update = true;
 				}
+
+				if (isCollegePlayer && p.tid >= 0) {
+					const currentStats = p.stats.find(
+						(row) => row.season === g.get("season") && !row.playoffs,
+					);
+					const statsRows = Array.isArray(p.stats) ? p.stats : [];
+					let redshirtSeasonsCount = 0;
+					for (const row of statsRows) {
+						if (
+							row &&
+							row.season <= g.get("season") &&
+							(row.gp === 0 ||
+								row.redshirt === "normal" ||
+								row.redshirt === "medical")
+						) {
+							redshirtSeasonsCount++;
+						}
+					}
+					const eligibilityUsed = Math.max(
+						0,
+						g.get("season") - p.draft.year - (redshirtSeasonsCount > 0 ? 1 : 0),
+					);
+					const classes = ["Fr", "So", "Jr", "Sr"] as const;
+					const classBase = classes[Math.min(eligibilityUsed, 3)]!;
+					const hasRedshirted = redshirtSeasonsCount > 0;
+					p.collegiateSeasonsUsed = eligibilityUsed;
+					p.collegiateEligibilityRemaining = Math.max(0, 4 - eligibilityUsed);
+					p.collegiateClass =
+						eligibilityUsed >= 4
+							? "Grad"
+							: hasRedshirted
+								? `R-${classBase}`
+								: classBase;
+					const mood = await player.moodInfo(p, p.tid);
+					const lowPlayingTime = currentStats && currentStats.gp < 3;
+					const isGradTransfer = eligibilityUsed === 3 && p.stats.length >= 3;
+
+					if (
+						mood.probWilling < 0.3 ||
+						lowPlayingTime ||
+						(isGradTransfer && Math.random() < 0.7)
+					) {
+						p.tid = PLAYER.FREE_AGENT;
+						p.contract = {
+							amount: g.get("minContract"),
+							exp: g.get("season") + 1,
+						};
+						update = true;
+
+						logEvent(
+							{
+								type: "playerMovement",
+								text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${p.lastName}</a> has entered the Transfer Portal${isGradTransfer ? " as a Graduate Transfer" : ""}.`,
+								showNotification: p.tid === g.get("userTid"),
+								pids: [p.pid],
+								tids: [p.tid],
+							},
+							conditions,
+						);
+					}
+				}
 			}
 
 			// Heal injures - this happens for repeatSeasonType === "players" too!
 			if (p.injury.gamesRemaining > 0 || p.injury.type !== "Healthy") {
 				const numGames = defaultGameAttributes.numGames[0].value;
-				// This doesn't use g.get("numGames") because that would unfairly make injuries last longer if it was lower - if anything injury duration should be modulated based on that, but oh well
 				if (p.injury.gamesRemaining <= numGames) {
 					p.injury = {
 						type: "Healthy",
@@ -502,7 +797,7 @@ const newPhaseBeforeDraft = async (
 			await genMessage(response.deltas, response.cappedDeltas);
 		}
 
-		if (!repeatSeasonType) {
+		if (!repeatSeasonType && !g.get("collegiateMode")) {
 			if (
 				g.get("draftType") === "noLottery" ||
 				g.get("draftType") === "noLotteryReverse" ||

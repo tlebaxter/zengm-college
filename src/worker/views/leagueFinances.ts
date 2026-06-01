@@ -1,6 +1,7 @@
 import { idb } from "../db/index.ts";
 import { g } from "../util/index.ts";
 import type { UpdateEvents, ViewInput } from "../../common/types.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 const updateLeagueFinances = async (
 	inputs: ViewInput<"leagueFinances">,
@@ -22,7 +23,7 @@ const updateLeagueFinances = async (
 		const teams = (
 			await idb.getCopies.teamsPlus(
 				{
-					attrs: ["tid", "budget", "strategy"],
+					attrs: ["tid", "budget", "strategy", "collegiateTier"],
 					seasonAttrs: [
 						"att",
 						"revenue",
@@ -37,6 +38,11 @@ const updateLeagueFinances = async (
 						"imgURL",
 						"imgURLSmall",
 						"expenseLevels",
+						"alumniWealth",
+						"prestige",
+						"boosterStrength",
+						"nilPoolBase",
+						"nilPoolLimit",
 					],
 					season: inputs.season,
 				},
@@ -48,6 +54,13 @@ const updateLeagueFinances = async (
 
 			return {
 				...t,
+				nilPoolLimit: getTeamNilPoolLimit(
+					{
+						region: t.seasonAttrs.region,
+						collegiateTier: t.collegiateTier,
+					},
+					t.seasonAttrs,
+				),
 				rosterSpots,
 			};
 		});

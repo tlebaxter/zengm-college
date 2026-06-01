@@ -30,8 +30,16 @@ import type { Conditions, Phase } from "../../../common/types.ts";
  * @return {Promise}
  */
 const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
+	const targetPhase =
+		g.get("collegiateMode") &&
+		(phase === PHASE.DRAFT_LOTTERY ||
+			phase === PHASE.DRAFT ||
+			phase === PHASE.AFTER_DRAFT)
+			? PHASE.RESIGN_PLAYERS
+			: phase;
+
 	// Prevent at least some cases of code running twice
-	if (phase === g.get("phase")) {
+	if (targetPhase === g.get("phase")) {
 		return;
 	}
 
@@ -72,10 +80,10 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 				local.autoPlayUntil &&
 				(local.autoPlayUntil.season < g.get("season") ||
 					(local.autoPlayUntil.season === g.get("season") &&
-						local.autoPlayUntil.phase <= phase) ||
+						local.autoPlayUntil.phase <= targetPhase) ||
 					(local.autoPlayUntil.season === g.get("season") + 1 &&
 						local.autoPlayUntil.phase === PHASE.PRESEASON &&
-						phase === PHASE.PRESEASON))
+						targetPhase === PHASE.PRESEASON))
 			) {
 				console.log(
 					`Auto play done in ${
@@ -88,12 +96,17 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 			await updateStatus("Processing...");
 			await updatePlayMenu();
 
-			if (doPhaseChange[phase]) {
-				const result = await doPhaseChange[phase](conditions, extra);
+			if (g.get("collegiateMode") && phase === PHASE.DRAFT_LOTTERY) {
+				await newPhaseBeforeDraft(conditions, extra);
+				const result = await newPhaseResignPlayers(conditions);
 
-				await finalize(phase, conditions, result);
+				await finalize(targetPhase, conditions, result);
+			} else if (doPhaseChange[targetPhase]) {
+				const result = await doPhaseChange[targetPhase](conditions, extra);
+
+				await finalize(targetPhase, conditions, result);
 			} else {
-				throw new Error(`Unknown phase number ${phase}`);
+				throw new Error(`Unknown phase number ${targetPhase}`);
 			}
 		} catch (error) {
 			await lock.set("newPhase", false);

@@ -25,8 +25,9 @@ const Relatives = ({ pid, players, stats }: View<"relatives">) => {
 
 	useTitleBar({ title, customMenu: frivolitiesMenu });
 
-	const { challengeNoRatings, gender, userTid } = useLocal([
+	const { challengeNoRatings, collegiateMode, gender, userTid } = useLocal([
 		"challengeNoRatings",
+		"collegiateMode",
 		"gender",
 		"userTid",
 	]);
@@ -34,7 +35,7 @@ const Relatives = ({ pid, players, stats }: View<"relatives">) => {
 	const superCols = [
 		{
 			title: "",
-			colspan: 7,
+			colspan: collegiateMode ? 6 : 7,
 		},
 		{
 			title: "Relatives",
@@ -55,7 +56,7 @@ const Relatives = ({ pid, players, stats }: View<"relatives">) => {
 		"Pos",
 		"Drafted",
 		"Retired",
-		"College",
+		...(collegiateMode ? [] : ["College"]),
 		"Pick",
 		"Peak Ovr",
 		...(target !== undefined ? ["Relation"] : []),
@@ -98,16 +99,20 @@ const Relatives = ({ pid, players, stats }: View<"relatives">) => {
 				p.ratings.at(-1).pos,
 				p.draft.year,
 				p.retiredYear === Infinity ? null : p.retiredYear,
-				<a
-					href={helpers.leagueUrl([
-						"frivolities",
-						"most",
-						"college",
-						window.encodeURIComponent(college),
-					])}
-				>
-					{college}
-				</a>,
+				...(collegiateMode
+					? []
+					: [
+							<a
+								href={helpers.leagueUrl([
+									"frivolities",
+									"most",
+									"college",
+									window.encodeURIComponent(college),
+								])}
+							>
+								{college}
+							</a>,
+						]),
 				p.draft.round > 0 ? `${p.draft.round}-${p.draft.pick}` : "",
 				showRatings ? p.peakOvr : null,
 				...relationArray,

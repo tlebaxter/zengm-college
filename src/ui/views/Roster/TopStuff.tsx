@@ -11,6 +11,7 @@ import Note from "../Player/Note.tsx";
 import { RosterComposition } from "../../components/RosterComposition.tsx";
 import { PlusMinus } from "../../components/PlusMinus.tsx";
 import { useLocal } from "../../util/local.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 
 const fontSizeLarger = { fontSize: "larger" };
 
@@ -57,7 +58,12 @@ const PayrollAndPenalties = ({
 	isCurrentSeason: boolean;
 } & Pick<View<"roster">, "luxuryTaxAmount" | "minPayrollAmount" | "payroll"> &
 	Pick<LocalStateUI, "luxuryPayroll" | "minPayroll">) => {
+	const { collegiateMode } = useLocal(["collegiateMode"]);
 	const payrollString = helpers.formatCurrency(payroll ?? 0, "M");
+
+	if (collegiateMode) {
+		return payrollString;
+	}
 
 	if (luxuryTaxAmount === undefined || minPayrollAmount === undefined) {
 		return payrollString;
@@ -181,6 +187,7 @@ const TopStuff = ({
 		salaryCap,
 		salaryCapType,
 		userTid,
+		collegiateMode,
 	} = useLocal([
 		"budget",
 		"challengeNoRatings",
@@ -190,6 +197,7 @@ const TopStuff = ({
 		"salaryCap",
 		"salaryCapType",
 		"userTid",
+		"collegiateMode",
 	]);
 
 	const logoStyle: CSSProperties = {
@@ -297,7 +305,16 @@ const TopStuff = ({
 						) : null}
 						{payroll !== undefined ? (
 							<div>
-								{isCurrentSeason ? "Payroll" : "End of season payroll"}:{" "}
+								{collegiateMode ? (
+									<>
+										{isCurrentSeason
+											? "Roster NIL Payroll"
+											: "End of season NIL payroll"}
+										:{" "}
+									</>
+								) : (
+									<>{isCurrentSeason ? "Payroll" : "End of season payroll"}: </>
+								)}
 								<PayrollAndPenalties
 									isCurrentSeason={isCurrentSeason}
 									luxuryPayroll={luxuryPayroll / 1000}
@@ -318,7 +335,23 @@ const TopStuff = ({
 						) : null}
 						{isCurrentSeason && salaryCapType !== "none" ? (
 							<div>
-								Salary cap: {helpers.formatCurrency(salaryCap / 1000, "M")}
+								{collegiateMode ? (
+									<>
+										Booster NIL Pool:{" "}
+										{helpers.formatCurrency(
+											getTeamNilPoolLimit(t, t.seasonAttrs) / 1000,
+											"M",
+										)}{" "}
+										({Math.round(t.seasonAttrs.prestige ?? 50)} prestige,{" "}
+										{Math.round(t.seasonAttrs.alumniWealth ?? 50)} alumni
+										wealth, {Math.round(t.seasonAttrs.boosterStrength ?? 0)}{" "}
+										booster momentum)
+									</>
+								) : (
+									<>
+										Salary cap: {helpers.formatCurrency(salaryCap / 1000, "M")}
+									</>
+								)}
 							</div>
 						) : null}
 						{isCurrentSeason && budget ? (

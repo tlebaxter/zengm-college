@@ -143,6 +143,11 @@ const updateRoster = async (
 			"name",
 			"avgAge",
 			"note",
+			"alumniWealth",
+			"boosterStrength",
+			"nilPoolBase",
+			"nilPoolLimit",
+			"prestige",
 		];
 		const t = await idb.getCopy.teamsPlus(
 			{
@@ -155,6 +160,7 @@ const updateRoster = async (
 					"name",
 					"keepRosterSorted",
 					"playThroughInjuries",
+					"collegiateTier",
 				],
 				seasonAttrs,
 				stats: ["pts", "oppPts", "gp"],
@@ -190,6 +196,9 @@ const updateRoster = async (
 			"mood",
 			"value",
 			"awards",
+			"collegiateClass",
+			"collegiateEligibilityRemaining",
+			"collegiateSeasonsUsed",
 		]; // tid and draft are used for checking if a player can be released without paying his salary
 
 		const ratings = ["ovr", "pot", "dovr", "dpot", "skills", "pos", "ovrs"];

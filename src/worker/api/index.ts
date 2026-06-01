@@ -117,6 +117,7 @@ import {
 	orderBy,
 	range,
 } from "../../common/utils.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import {
 	finalizePlayersRelativesList,
 	formatPlayerRelativesList,
@@ -1818,6 +1819,16 @@ const getNegotiationProps = async (pid: number) => {
 		return negotiation;
 	}
 
+	if (g.get("collegiateMode")) {
+		if (negotiation.resigning) {
+			if (g.get("phase") !== PHASE.RESIGN_PLAYERS) {
+				return "Returning players can only be re-signed during the re-signing phase.";
+			}
+		} else if (g.get("phase") !== PHASE.FREE_AGENCY) {
+			return "Transfers and recruits can only be signed while the transfer portal is open.";
+		}
+	}
+
 	const p2 = await idb.cache.players.get(negotiation.pid);
 	let p;
 	if (p2) {
@@ -1873,15 +1884,30 @@ const getNegotiationProps = async (pid: number) => {
 		throw new Error("Should never happen");
 	}
 
+	let salaryCap = g.get("salaryCap");
+	let capSpace = (salaryCap - payroll) / 1000;
+	if (g.get("collegiateMode")) {
+		const teamObj = await idb.cache.teams.get(userTid);
+		if (teamObj) {
+			const ts = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[teamObj.tid, g.get("season")],
+			);
+			const nilPool = getTeamNilPoolLimit(teamObj, ts);
+			salaryCap = nilPool;
+			capSpace = (nilPool - payroll) / 1000;
+		}
+	}
+
 	return {
-		capSpace: (g.get("salaryCap") - payroll) / 1000,
+		capSpace,
 		challengeNoRatings: g.get("challengeNoRatings"),
 		contractOptions,
 		salaryCapType: g.get("salaryCapType"),
 		payroll: payroll / 1000,
 		p,
 		resigning: negotiation.resigning,
-		salaryCap: g.get("salaryCap") / 1000,
+		salaryCap: salaryCap / 1000,
 		t,
 	};
 };
@@ -4268,6 +4294,31 @@ const updatePlayingTime = async ({
 		throw new Error("Invalid pid");
 	}
 	p.ptModifier = ptModifier;
+	if (g.get("collegiateMode") && ptModifier > 0 && p.redshirt === "normal") {
+		p.redshirt = "none";
+	}
+	await idb.cache.players.put(p);
+};
+
+const updateRedshirt = async ({
+	pid,
+	redshirt,
+}: {
+	pid: number;
+	redshirt: "normal" | "medical" | "none";
+}) => {
+	const p = await idb.cache.players.get(pid);
+	if (!p) {
+		throw new Error("Invalid pid");
+	}
+	p.redshirt = redshirt;
+	if (g.get("collegiateMode")) {
+		if (redshirt === "normal") {
+			p.ptModifier = 0;
+		} else if (redshirt === "none") {
+			p.ptModifier = 1;
+		}
+	}
 	await idb.cache.players.put(p);
 };
 
@@ -5301,6 +5352,7 @@ export default {
 		updatePlayerWatch,
 		updatePlayersWatch,
 		updatePlayingTime,
+		updateRedshirt,
 		updatePlayoffTeams,
 		updateTeamInfo,
 		updateTrade,

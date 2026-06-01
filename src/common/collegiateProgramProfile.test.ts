@@ -1,0 +1,112 @@
+import { assert, describe, test } from "vitest";
+import {
+	type CollegiateProgramProfile,
+	COLLEGIATE_ROSTER_THRESHOLDS,
+	getCollegiateProgramProfiles,
+	getCollegiateRosterOrder,
+} from "./collegiateProgramProfile.ts";
+import type { Team } from "./types.ts";
+
+type TestTeam = Pick<Team, "tid" | "region" | "collegiateTier">;
+
+const getProfile = (
+	profiles: Map<number, CollegiateProgramProfile>,
+	tid: number,
+) => {
+	const profile = profiles.get(tid);
+	assert(profile !== undefined);
+	return profile;
+};
+
+describe("getCollegiateProgramProfiles", () => {
+	test("assigns P4 buckets and prestige from sport-specific budget rank", () => {
+		const profiles = getCollegiateProgramProfiles(
+			[
+				{ tid: 0, region: "Texas", collegiateTier: "P4" },
+				{ tid: 1, region: "Alabama", collegiateTier: "P4" },
+				{ tid: 2, region: "Vanderbilt", collegiateTier: "P4" },
+			],
+			"football",
+		);
+
+		const texas = getProfile(profiles, 0);
+		const alabama = getProfile(profiles, 1);
+		const vanderbilt = getProfile(profiles, 2);
+
+		assert.strictEqual(texas.programBucket, "highP4");
+		assert.strictEqual(alabama.programBucket, "midP4");
+		assert.strictEqual(vanderbilt.programBucket, "lowP4");
+		assert.strictEqual(texas.initialPrestige, 89);
+		assert.strictEqual(alabama.initialPrestige, 78);
+		assert.strictEqual(vanderbilt.initialPrestige, 69);
+		assert.deepStrictEqual(
+			texas.rosterThresholds,
+			COLLEGIATE_ROSTER_THRESHOLDS.highP4,
+		);
+	});
+
+	test("assigns G6 buckets from football budget rank", () => {
+		const profiles = getCollegiateProgramProfiles(
+			[
+				{ tid: 0, region: "Boise State", collegiateTier: "G6" },
+				{ tid: 1, region: "Memphis", collegiateTier: "G6" },
+				{ tid: 2, region: "New Mexico State", collegiateTier: "G6" },
+			],
+			"football",
+		);
+
+		assert.strictEqual(getProfile(profiles, 0).programBucket, "highG6");
+		assert.strictEqual(getProfile(profiles, 1).programBucket, "midG6");
+		assert.strictEqual(getProfile(profiles, 2).programBucket, "lowG6");
+		assert.deepStrictEqual(
+			getProfile(profiles, 2).rosterThresholds,
+			COLLEGIATE_ROSTER_THRESHOLDS.lowG6,
+		);
+	});
+
+	test("lets FCS contenders rank high within FCS and maps Ivy to low FCS", () => {
+		const profiles = getCollegiateProgramProfiles(
+			[
+				{ tid: 0, region: "North Dakota State", collegiateTier: "FCS" },
+				{ tid: 1, region: "Montana", collegiateTier: "FCS" },
+				{ tid: 2, region: "North Dakota", collegiateTier: "FCS" },
+				{ tid: 3, region: "Unmatched Ivy", collegiateTier: "Ivy" },
+			],
+			"football",
+		);
+
+		assert.strictEqual(getProfile(profiles, 0).programBucket, "highFCS");
+		assert.strictEqual(getProfile(profiles, 1).programBucket, "highFCS");
+		assert.strictEqual(getProfile(profiles, 2).programBucket, "lowFCS");
+		assert.strictEqual(getProfile(profiles, 3).programBucket, "lowFCS");
+		assert.deepStrictEqual(
+			getProfile(profiles, 0).rosterThresholds,
+			COLLEGIATE_ROSTER_THRESHOLDS.highFCS,
+		);
+	});
+
+	test("orders roster picks by roster tier before lower-budget programs", () => {
+		const teams: TestTeam[] = [
+			{ tid: 0, region: "Texas", collegiateTier: "P4" },
+			{ tid: 1, region: "Alabama", collegiateTier: "P4" },
+			{ tid: 2, region: "Vanderbilt", collegiateTier: "P4" },
+			{ tid: 3, region: "Boise State", collegiateTier: "G6" },
+			{ tid: 4, region: "Memphis", collegiateTier: "G6" },
+			{ tid: 5, region: "New Mexico State", collegiateTier: "G6" },
+			{ tid: 6, region: "North Dakota State", collegiateTier: "FCS" },
+			{ tid: 7, region: "Montana", collegiateTier: "FCS" },
+			{ tid: 8, region: "North Dakota", collegiateTier: "FCS" },
+		];
+		const profiles = getCollegiateProgramProfiles(teams, "football");
+		const order = getCollegiateRosterOrder(
+			teams.map((t) => t.tid),
+			profiles,
+			0,
+		);
+
+		assert.strictEqual(order[0], 0);
+		assert(order.indexOf(3) < order.indexOf(6));
+		assert(order.indexOf(6) < order.indexOf(8));
+		assert.strictEqual(order.at(-1), 8);
+	});
+});

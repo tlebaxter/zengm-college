@@ -6,6 +6,7 @@ import { g, local } from "../../util/index.ts";
 import { orderBy } from "../../../common/utils.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { shuffle } from "../../../common/random.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 
 /**
  * AI teams sign free agents.
@@ -73,7 +74,20 @@ const autoSign = async () => {
 
 		// Ignore roster size, will drop bad player if necessary in checkRosterSizes, and getBest won't sign min contract player unless under the roster limit
 		const payroll = await team.getPayroll(t.tid);
-		const p = getBest(playersOnRoster, playersSorted, payroll);
+		let salaryCapOverride: number | undefined;
+		if (g.get("collegiateMode")) {
+			const ts = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[t.tid, g.get("season")],
+			);
+			salaryCapOverride = getTeamNilPoolLimit(t, ts);
+		}
+		const p = getBest(
+			playersOnRoster,
+			playersSorted,
+			payroll,
+			salaryCapOverride,
+		);
 		if (p) {
 			// Remove from list of free agents
 			playersSorted = playersSorted.filter((p2) => p2 !== p);

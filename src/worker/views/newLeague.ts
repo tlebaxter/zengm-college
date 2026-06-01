@@ -366,6 +366,10 @@ export const getDefaultSettings = () => {
 			"numWatchColors",
 		),
 		giveMeWorstRoster: false,
+		collegiateMode: unwrapGameAttribute(
+			defaultGameAttributes,
+			"collegiateMode",
+		),
 		groupScheduleSeries: unwrapGameAttribute(
 			defaultGameAttributes,
 			"groupScheduleSeries",

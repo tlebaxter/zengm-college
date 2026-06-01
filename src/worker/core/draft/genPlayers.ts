@@ -71,7 +71,7 @@ const genPlayers = async (
 			);
 			p.born.year = draftYear - 48;
 			p.born.loc = "Los Angeles, CA";
-			p.college = "Washington State University";
+			p.college = g.get("collegiateMode") ? "" : "Washington State University";
 			p.firstName = "LaVar";
 			p.hgt = 78;
 			p.imgURL = "/img/lavar.jpg";
@@ -122,7 +122,7 @@ const genPlayers = async (
 			);
 			p.born.year = draftYear - 47;
 			p.born.loc = "Honolulu, HI";
-			p.college = "Columbia University";
+			p.college = g.get("collegiateMode") ? "" : "Columbia University";
 			p.firstName = "Barack";
 			p.hgt = 73;
 			p.imgURL = "/img/obama.jpg";

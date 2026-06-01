@@ -311,16 +311,23 @@ const TopStuff = ({
 	season?: number;
 	showRatings: boolean;
 }) => {
-	const { gender, godMode, phase, spectator, userTid } = useLocal([
-		"gender",
-		"godMode",
-		"phase",
-		"spectator",
-		"userTid",
-	]);
+	const { collegiateMode, gender, godMode, phase, spectator, userTid } =
+		useLocal([
+			"collegiateMode",
+			"gender",
+			"godMode",
+			"phase",
+			"spectator",
+			"userTid",
+		]);
 
 	const freeAgent = player.tid === PLAYER.FREE_AGENT;
 	const injured = player.injury.gamesRemaining > 0;
+	const collegiateEligibilityRemaining =
+		"collegiateEligibilityRemaining" in player &&
+		typeof player.collegiateEligibilityRemaining === "number"
+			? player.collegiateEligibilityRemaining
+			: undefined;
 	const showContract =
 		player.tid !== PLAYER.UNDRAFTED &&
 		player.tid !== PLAYER.UNDRAFTED_FANTASY_TEMP &&
@@ -555,8 +562,53 @@ const TopStuff = ({
 							<br />
 							{player.ageAtDeath === null || season !== undefined ? (
 								<>
-									Age: {player.age}
+									{collegiateMode ? "Class" : "Age"}:{" "}
+									{collegiateMode
+										? helpers.getCollegiateClass(player, currentSeason)
+										: player.age}
 									<br />
+									{collegiateMode ? (
+										<>
+											{collegiateEligibilityRemaining !== undefined ? (
+												<>
+													Eligibility Remaining:{" "}
+													{collegiateEligibilityRemaining}
+													<br />
+												</>
+											) : null}
+											Redshirt:{" "}
+											{(() => {
+												const redshirtYears: string[] = [];
+												if (player.stats) {
+													for (const row of player.stats) {
+														if (
+															row &&
+															!row.playoffs &&
+															row.redshirt &&
+															row.redshirt !== "none"
+														) {
+															const typeStr =
+																row.redshirt === "medical"
+																	? "Medical"
+																	: "Normal";
+															redshirtYears.push(`${row.season} (${typeStr})`);
+														}
+													}
+												}
+												if (player.redshirt && player.redshirt !== "none") {
+													const typeStr =
+														player.redshirt === "medical"
+															? "Medical"
+															: "Normal";
+													redshirtYears.push(`${currentSeason} (${typeStr})`);
+												}
+												return redshirtYears.length > 0
+													? redshirtYears.join(", ")
+													: "None";
+											})()}
+											<br />
+										</>
+									) : null}
 								</>
 							) : (
 								<>
@@ -570,7 +622,8 @@ const TopStuff = ({
 								relatives={player.relatives}
 							/>
 							{draftInfo}
-							{isSport("hockey") && college === "None" ? null : (
+							{collegiateMode ? null : isSport("hockey") &&
+							  college === "None" ? null : (
 								<>
 									College:{" "}
 									<a

@@ -1,3 +1,62 @@
+collegiate mode (college football)
+- verified in code
+  - [x] collegiateMode game attribute + settings toggle
+  - [x] college teams/confs/divs from Sideline data
+  - [x] new league collegiate checkbox + financial defaults
+  - [x] collegiate schedule constraints
+  - [x] bowl/CFP playoff structure
+  - [x] shared NIL pool calculator
+  - [x] Sideline-anchored nilPoolBase + tier fallbacks
+  - [x] NIL pool multipliers: prestige, alumniWealth, boosterStrength
+  - [x] season-frozen nilPoolLimit with booster decay
+  - [x] end-of-season collegiate metrics
+  - [x] decoupled 10-year alumni wealth drift
+  - [x] star-player booster boosts
+  - [x] NIL signing enforcement for accept, autoSign, resign, and normalizeContractDemands
+  - [x] initial roster payroll scaled to NIL pool
+  - [x] unit tests for NIL pool, alumni wealth, and star boosts
+  - [x] League Finances NIL Pool Limit + Available NIL Space columns
+  - [x] League Dashboard NIL pool/prestige/alumni/booster display
+  - [x] Roster TopStuff + RosterSalarySummary NIL labels
+  - [x] NegotiationModal Transfer Portal / NIL copy
+  - [x] Free Agents worker view uses per-team NIL cap space
+  - [x] 4-year / 5-year eligibility clock + early declare logic
+  - [x] year-end redshirt finalize + portal auto-entry
+  - [x] redshirt UI
+  - [x] class display on roster + player profile
+  - [x] stats table redshirt column
+- next features, prioritized
+  - [x] P0: disable all trades in collegiate mode
+    - block user trades in worker trade APIs
+    - block AI trades
+    - hide trade menu items
+    - hide League Finances "Trade With" button
+    - hide roster/trading-block trade actions
+  - [x] P0: eliminate draft phase and use transfer portal + HS signing class
+    - skip DRAFT_LOTTERY, DRAFT, and AFTER_DRAFT in collegiate mode
+    - move collegiate offseason logic out of draft-lottery-only flow
+    - generate freshmen/HS signing class at portal open
+    - no draft UI, lottery, draft picks, fantasy draft, or expansion draft for college leagues
+  - [x] P0: restrict player transfers/signings to the portal/free agency window
+    - gate user sign/negotiation APIs to RESIGN_PLAYERS or FREE_AGENCY as appropriate
+    - gate AI autoSign to the portal window
+    - stop mid-season absorption of portal leftovers
+    - relabel Free Agents as Transfer Portal
+  - [x] P1: remove salary cap from collegiate UI and show school NIL budgets
+    - pass nilPoolLimit, not salaryCap, to negotiation UI
+    - fix Trading Block, Team Finances, Upcoming FA, and Settings labels
+    - hide salary cap/min payroll/luxury tax in collegiate settings
+    - stop salary-cap inflation messages in collegiate mode
+  - [x] P2: harden retirement, eligibility, and class tracking
+    - add explicit persisted eligibility fields
+    - show eligibility remaining on roster/player profile/negotiation views
+    - pure college leagues should have players graduate/leave rather than enter a pro draft pool
+    - verify medical redshirt and grad-transfer rules
+  - [x] P3: polish
+    - Dashboard YoY NIL pool delta
+    - remove getCollegiateNILPool alias
+    - add integration tests for season row, phase flow, and portal window gating
+
 custom awards
 - fields
   - formula

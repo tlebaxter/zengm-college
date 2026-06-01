@@ -1,0 +1,6832 @@
+{
+	"data": [
+		{
+			"rank": 1,
+			"school": "Texas",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 72,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 40,
+					"note": "Projected first $40M roster in history"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 13,
+					"note": "Aggressive portal; confirmed top-5 CBB spend"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 7,
+					"note": "Elite program, consistent top-5 nationally"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 8,
+					"note": "Track, swimming, soccer, golf"
+				}
+			]
+		},
+		{
+			"rank": 2,
+			"school": "Ohio State",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 68,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 35,
+					"note": "Confirmed ~$35M; national leader in football alone"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 10
+				},
+				{
+					"sport": "Wrestling/Lacrosse",
+					"spend": 5
+				},
+				{
+					"sport": "Women's Sports",
+					"spend": 5
+				},
+				{
+					"sport": "Other Olympic",
+					"spend": 13,
+					"note": "Revenue sharing distributed broadly"
+				}
+			]
+		},
+		{
+			"rank": 3,
+			"school": "Texas A&M",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 66.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 38.9,
+					"note": "Updated actual estimated roster valuation"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 9
+				},
+				{
+					"sport": "Baseball",
+					"spend": 8,
+					"note": "Perennial CWS contender"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 7,
+					"note": "Track, swimming, soccer, etc."
+				}
+			]
+		},
+		{
+			"rank": 4,
+			"school": "Oregon",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 58,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 40,
+					"note": "Gundy-confirmed $40M; Knight-backed"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8
+				},
+				{
+					"sport": "Track & Field",
+					"spend": 5,
+					"note": "Nike flagship; meaningful NIL"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 5
+				}
+			]
+		},
+		{
+			"rank": 5,
+			"school": "Tennessee",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 58,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 35,
+					"note": "Revenue sharing + third-party NIL est. $35–37M annually per SI, On3"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 18,
+					"note": "On3-confirmed $18–20M available; Elite Eight"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 6,
+			"school": "Texas Tech",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 52,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 30,
+					"note": "Campbell-backed; $28M third-party + rev-share"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 12,
+					"note": "Tournament roster est. $10.5M; top-5 nationally"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 7,
+					"note": "Rev-share distributed"
+				}
+			]
+		},
+		{
+			"rank": 7,
+			"school": "Miami (FL)",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 50,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 30,
+					"note": "Nakos est.; Mensah ~$8–10M; Beck ~$4–6M"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 7
+				},
+				{
+					"sport": "Baseball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 8,
+					"note": "Miami market commercial NIL; no income tax"
+				}
+			]
+		},
+		{
+			"rank": 8,
+			"school": "Georgia",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 47,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 28
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8
+				},
+				{
+					"sport": "Baseball",
+					"spend": 5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 9,
+			"school": "Kentucky",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 46,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22,
+					"note": "Growing; JMI Sports partnership expanding"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 22,
+					"note": "Confirmed most expensive CBB roster in history"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Other Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 10,
+			"school": "USC",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 44,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Women's Sports",
+					"spend": 6,
+					"note": "LA market commercial advantage"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 7,
+					"note": "Track, swimming — Nike/LA adjacency"
+				}
+			]
+		},
+		{
+			"rank": 11,
+			"school": "LSU",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 42,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 24,
+					"note": "Kiffin arrival; elevated from prior ~$22M"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 7
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 6,
+					"note": "Flau'jae Johnson commercial NIL halo"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 12,
+			"school": "Michigan",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 41,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 10.5,
+					"note": "2026 national champions; est. $10.5M roster"
+				},
+				{
+					"sport": "Hockey",
+					"spend": 3,
+					"note": "Top program; meaningful above-sport NIL"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 5.5
+				}
+			]
+		},
+		{
+			"rank": 13,
+			"school": "Penn State",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 40,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 24
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Wrestling",
+					"spend": 4,
+					"note": "National leader; top NIL in sport"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 6
+				}
+			]
+		},
+		{
+			"rank": 14,
+			"school": "Alabama",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 38,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22,
+					"note": "SI reported ~$15–20M third-party; rev-share on top"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8,
+					"note": "Alabama, Arizona, Tennessee in $8–10M range per On3"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 4
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2,
+					"note": "Gymnastics; track"
+				}
+			]
+		},
+		{
+			"rank": 15,
+			"school": "Indiana",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 38,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 21,
+					"note": "NIL-NCAA est.; Cignetti confirmed <$27.5M"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 11,
+					"note": "Storied program; post-championship investment"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 6
+				}
+			]
+		},
+		{
+			"rank": 16,
+			"school": "Oklahoma",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 38,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Baseball",
+					"spend": 6,
+					"note": "Elite program; CWS regular"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 17,
+			"school": "North Carolina",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 37,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14,
+					"note": "ESPN confirmed; jumped from $4M pre-Belichick"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 12,
+					"note": "Rapid escalation; scaling toward top-10 CBB"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 11,
+					"note": "Soccer, lacrosse — national titles"
+				}
+			]
+		},
+		{
+			"rank": 18,
+			"school": "Auburn",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 36,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8
+				},
+				{
+					"sport": "Baseball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 19,
+			"school": "BYU",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 36,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 12,
+					"note": "Dybantsa ~$7M total package"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 6,
+					"note": "Track, volleyball, etc."
+				}
+			]
+		},
+		{
+			"rank": 20,
+			"school": "Duke",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 36,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12,
+					"note": "Mensah $8M deal over two years; landmark"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 14,
+					"note": "Flagg $28M portfolio; est. $12M tournament roster"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 10,
+					"note": "Strong academic commercial NIL"
+				}
+			]
+		},
+		{
+			"rank": 21,
+			"school": "Florida",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 35,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 20
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 10,
+					"note": "2025 national champions; $10M+ roster"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 22,
+			"school": "Ole Miss",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 35,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Baseball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 23,
+			"school": "Kansas",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 34,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 15
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 12,
+					"note": "Tournament roster est. $9.5M"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 7
+				}
+			]
+		},
+		{
+			"rank": 24,
+			"school": "Michigan State",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 33,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 9
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 6
+				}
+			]
+		},
+		{
+			"rank": 25,
+			"school": "Nebraska",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 33,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 21
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Volleyball",
+					"spend": 3,
+					"note": "National powerhouse program"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 26,
+			"school": "Notre Dame",
+			"conference": "Independent",
+			"tier": "G5",
+			"estimatedSpend": 33,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22,
+					"note": "CFP runner-up 2024 season"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Hockey",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 5
+				}
+			]
+		},
+		{
+			"rank": 27,
+			"school": "South Carolina",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 33,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 5,
+					"note": "Staley dynasty; elite NIL investment"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 28,
+			"school": "Louisville",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 32,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 10.5,
+					"note": "Tournament roster est. $10.5M"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 2.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 29,
+			"school": "Arkansas",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 31,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 11.5,
+					"note": "Calipari era; $11.5M tournament roster"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 4,
+					"note": "CWS regular"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 30,
+			"school": "Clemson",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 31,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 22
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 31,
+			"school": "NC State",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 30,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 32,
+			"school": "Wisconsin",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 30,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 7
+				},
+				{
+					"sport": "Hockey",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 33,
+			"school": "Florida State",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 29,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 20
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 34,
+			"school": "Iowa State",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 29,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 17
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8
+				},
+				{
+					"sport": "Wrestling",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 35,
+			"school": "UCLA",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 29,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 6,
+					"note": "LA market; gymnastics, soccer"
+				}
+			]
+		},
+		{
+			"rank": 36,
+			"school": "Iowa",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 28,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 17
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 2,
+					"note": "Clark-era brand halo"
+				},
+				{
+					"sport": "Wrestling",
+					"spend": 2,
+					"note": "National power"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 37,
+			"school": "Missouri",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 28,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 38,
+			"school": "Mississippi State",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 27,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.4,
+					"note": "2021 CWS champions"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 39,
+			"school": "TCU",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 27,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 18
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.25
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 40,
+			"school": "Vanderbilt",
+			"conference": "SEC",
+			"tier": "Power 4",
+			"estimatedSpend": 27,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 17,
+					"note": "Pavia-led rise; Nashville commercial NIL"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3.5,
+					"note": "Elite national program"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 41,
+			"school": "Arizona State",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 26,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16,
+					"note": "2024 Big 12 championship game"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 42,
+			"school": "Baylor",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 26,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 7,
+					"note": "2021 national champions"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 43,
+			"school": "Kansas State",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 26,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Baseball",
+					"spend": 2.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 44,
+			"school": "Illinois",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 25,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 45,
+			"school": "Purdue",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 25,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3.5
+				}
+			]
+		},
+		{
+			"rank": 46,
+			"school": "Stanford",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 25,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 8,
+					"note": "Swimming, golf, tennis, gymnastics, etc."
+				}
+			]
+		},
+		{
+			"rank": 47,
+			"school": "West Virginia",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 25,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 15
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3.5
+				}
+			]
+		},
+		{
+			"rank": 48,
+			"school": "Maryland",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 24,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4,
+					"note": "Lacrosse national power"
+				}
+			]
+		},
+		{
+			"rank": 49,
+			"school": "Minnesota",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 24,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Hockey",
+					"spend": 2
+				},
+				{
+					"sport": "Wrestling",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 50,
+			"school": "Oklahoma State",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 24,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Wrestling",
+					"spend": 3,
+					"note": "National dynasty"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 51,
+			"school": "Arizona",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 23,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8,
+					"note": "Top-tier CBB spend"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 52,
+			"school": "Georgia Tech",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 23,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 15
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 53,
+			"school": "Pittsburgh",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 23,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 15
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 54,
+			"school": "Utah",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 23,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 55,
+			"school": "Virginia Tech",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 23,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 16
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 56,
+			"school": "Cincinnati",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 22,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 57,
+			"school": "Colorado",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 22,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 14,
+					"note": "Deion Sanders elevated brand nationally"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 58,
+			"school": "Houston",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 22,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 11
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 8,
+					"note": "Final Four 2025"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 59,
+			"school": "Northwestern",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 22,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 60,
+			"school": "UCF",
+			"conference": "Big 12",
+			"tier": "Power 4",
+			"estimatedSpend": 22,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 61,
+			"school": "Virginia",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 22,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 4
+				}
+			]
+		},
+		{
+			"rank": 62,
+			"school": "USF",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12,
+					"note": "Primary investment focus"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Other Sports",
+					"spend": 4,
+					"note": "Volleyball, baseball, and other programs"
+				}
+			]
+		},
+		{
+			"rank": 63,
+			"school": "Boston College",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Hockey",
+					"spend": 3,
+					"note": "National power"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 64,
+			"school": "California",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 5,
+					"note": "Strong tradition"
+				}
+			]
+		},
+		{
+			"rank": 65,
+			"school": "Rutgers",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 13
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 66,
+			"school": "Syracuse",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 11
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Lacrosse",
+					"spend": 2,
+					"note": "National power"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 67,
+			"school": "UConn",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 14,
+					"note": "Back-to-back national champions"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 4,
+					"note": "Auriemma dynasty"
+				},
+				{
+					"sport": "Other",
+					"spend": 3
+				}
+			]
+		},
+		{
+			"rank": 68,
+			"school": "Wake Forest",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 21,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 69,
+			"school": "Gonzaga",
+			"conference": "WCC",
+			"tier": "Basketball",
+			"estimatedSpend": 19,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 16,
+					"note": "Premier no-football NIL program"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Other",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 70,
+			"school": "Villanova",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 18,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 15,
+					"note": "Multi-time national champions"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Other",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 71,
+			"school": "St. John's",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 16,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 13.5,
+					"note": "Pitino-led; $10.5M tournament roster"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Other",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 72,
+			"school": "Boise State",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 15,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 12,
+					"note": "CFP qualifier; Mountain West leader"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 73,
+			"school": "Marquette",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 15,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 13
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Other",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 74,
+			"school": "SMU",
+			"conference": "ACC",
+			"tier": "Power 4",
+			"estimatedSpend": 14.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 9.5,
+					"note": "Booster-backed portal war chest"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 75,
+			"school": "Fresno State",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 14,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 10,
+					"note": "Central Valley agribusiness backed"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 76,
+			"school": "Memphis",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 14,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 7.5,
+					"note": "Corporate-backed baseline"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 5.5,
+					"note": "Elite basketball collective footprint"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 77,
+			"school": "Tulane",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 14,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 10
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 2
+				}
+			]
+		},
+		{
+			"rank": 78,
+			"school": "Xavier",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 13.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 12,
+					"note": "Power 4 equivalent hoops allocation"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 79,
+			"school": "James Madison",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 13,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 9.5,
+					"note": "High-growth G5 war chest"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 80,
+			"school": "Oregon State",
+			"conference": "Pac-12",
+			"tier": "G5",
+			"estimatedSpend": 13,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 8.5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 3,
+					"note": "National elite tier funding"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 81,
+			"school": "UNLV",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 13,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4,
+					"note": "Vegas market corporate deals"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 82,
+			"school": "San Diego State",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 12.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 83,
+			"school": "Seton Hall",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 12.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 11
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Other",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 84,
+			"school": "Creighton",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 12,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 11
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Other",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 85,
+			"school": "Providence",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 12,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 11
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Other",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 86,
+			"school": "Washington",
+			"conference": "Big Ten",
+			"tier": "Power 4",
+			"estimatedSpend": 12,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 7.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 87,
+			"school": "Colorado State",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 11.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 8.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 88,
+			"school": "DePaul",
+			"conference": "Big East",
+			"tier": "Basketball",
+			"estimatedSpend": 11.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 9.5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Other",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 89,
+			"school": "Saint Mary's",
+			"conference": "WCC",
+			"tier": "Basketball",
+			"estimatedSpend": 11,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 9.5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 90,
+			"school": "Appalachian State",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 10.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 7.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 91,
+			"school": "Liberty",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 10.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Other",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 92,
+			"school": "North Texas",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 10.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 7.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 93,
+			"school": "Charlotte",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 10,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1.5
+				}
+			]
+		},
+		{
+			"rank": 94,
+			"school": "Louisiana (Lafayette)",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 10,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 7
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 95,
+			"school": "Marshall",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 9.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 96,
+			"school": "Nevada",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 9.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6.5,
+					"note": "Reno gaming/Tesla commercial NIL"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 97,
+			"school": "Ohio",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 9.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 98,
+			"school": "Saint Louis",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 9.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 7.5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 99,
+			"school": "Toledo",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 100,
+			"school": "Troy",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 101,
+			"school": "UTSA",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6,
+					"note": "San Antonio market — 7th largest US city"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 102,
+			"school": "Utah State",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6,
+					"note": "Aggressive portal investment; LDS donor network"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 103,
+			"school": "Wyoming",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6.5,
+					"note": "Wyoming energy sector — disproportionate wealth"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 104,
+			"school": "Coastal Carolina",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 105,
+			"school": "East Carolina",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "One of the most passionate G5 fanbases"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 106,
+			"school": "George Mason",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 6.5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 107,
+			"school": "George Washington",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 6.5
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 108,
+			"school": "New Mexico",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "Only major D1 program in the state"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2,
+					"note": "Richard Pitino's program"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 109,
+			"school": "Rice",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "Houston corporate base; private STEM alumni wealth"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 110,
+			"school": "South Alabama",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 8.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 111,
+			"school": "Arkansas State",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 112,
+			"school": "Georgia Southern",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "Triple-option dynasty alumni loyalty"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 113,
+			"school": "Georgia State",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 114,
+			"school": "Miami (OH)",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 115,
+			"school": "San Jose State",
+			"conference": "Mountain West",
+			"tier": "G5",
+			"estimatedSpend": 8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "Silicon Valley tech commercial NIL"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 116,
+			"school": "UAB",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "Resurrection story; UAB Health System donors"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 117,
+			"school": "Davidson",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 6,
+					"note": "Curry-era brand halo"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.7
+				}
+			]
+		},
+		{
+			"rank": 118,
+			"school": "Florida Atlantic",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5,
+					"note": "South Florida market; no income tax"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2,
+					"note": "2023 Final Four — brand equity"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 119,
+			"school": "Old Dominion",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 120,
+			"school": "San Francisco",
+			"conference": "WCC",
+			"tier": "Basketball",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 6
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 121,
+			"school": "Temple",
+			"conference": "American",
+			"tier": "G5",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5,
+					"note": "Philadelphia market access"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2,
+					"note": "Big 5 tradition"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 122,
+			"school": "Texas State",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 123,
+			"school": "Western Michigan",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 7.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 1
+				}
+			]
+		},
+		{
+			"rank": 124,
+			"school": "Jacksonville State",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 125,
+			"school": "North Dakota State",
+			"conference": "MVFC",
+			"tier": "FCS",
+			"estimatedSpend": 7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5.5,
+					"note": "FCS national dynasty"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 126,
+			"school": "Richmond",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 7,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 5
+				},
+				{
+					"sport": "Football",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 127,
+			"school": "Southern Miss",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.5,
+					"note": "Historical national power"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 128,
+			"school": "Ball State",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 6.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 129,
+			"school": "Massachusetts",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 6.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.5
+				},
+				{
+					"sport": "Football",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 130,
+			"school": "New Mexico State",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 6.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 131,
+			"school": "Northern Illinois",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 6.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 132,
+			"school": "Western Kentucky",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 6.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 133,
+			"school": "Central Michigan",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 134,
+			"school": "Fordham",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 6,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.8
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 135,
+			"school": "Louisiana Monroe",
+			"conference": "Sun Belt",
+			"tier": "G5",
+			"estimatedSpend": 6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 136,
+			"school": "Pepperdine",
+			"conference": "WCC",
+			"tier": "Basketball",
+			"estimatedSpend": 6,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.8,
+					"note": "Lifestyle and apparel driven"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 137,
+			"school": "Rhode Island",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 6,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.9
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 138,
+			"school": "Sam Houston",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 139,
+			"school": "Bowling Green",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 5.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 140,
+			"school": "Drake",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 5.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.7
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 141,
+			"school": "Kennesaw State",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 5.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4,
+					"note": "Atlanta metro market; FBS transition"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 142,
+			"school": "Louisiana Tech",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 5.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.8
+				}
+			]
+		},
+		{
+			"rank": 143,
+			"school": "Saint Joseph's",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 5.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.6
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 144,
+			"school": "South Dakota State",
+			"conference": "MVFC/Summit",
+			"tier": "FCS",
+			"estimatedSpend": 5.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 4,
+					"note": "Elite FCS program"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5
+				}
+			]
+		},
+		{
+			"rank": 145,
+			"school": "Buffalo",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 146,
+			"school": "Eastern Michigan",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 147,
+			"school": "Middle Tennessee",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.7
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 148,
+			"school": "Akron",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.3
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 149,
+			"school": "Bradley",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 150,
+			"school": "Denver",
+			"conference": "Summit League",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Ice Hockey",
+					"spend": 3.2,
+					"note": "National elite tier funding"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 151,
+			"school": "FIU",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 152,
+			"school": "Hawaii",
+			"conference": "Mountain West/Big West",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.5,
+					"note": "Volleyball priority focus"
+				}
+			]
+		},
+		{
+			"rank": 153,
+			"school": "Kent State",
+			"conference": "MAC",
+			"tier": "G5",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.2
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 154,
+			"school": "Loyola Chicago",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 3.9
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 155,
+			"school": "Montana",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.8,
+					"note": "Elite national FCS baseline"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 156,
+			"school": "Portland",
+			"conference": "WCC",
+			"tier": "Basketball",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 3.8
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 157,
+			"school": "Saint Bonaventure",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 4.1
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 158,
+			"school": "Santa Clara",
+			"conference": "WCC",
+			"tier": "Basketball",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 3.8
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 159,
+			"school": "UTEP",
+			"conference": "CUSA",
+			"tier": "G5",
+			"estimatedSpend": 4.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 160,
+			"school": "Grambling State",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 161,
+			"school": "Montana State",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 162,
+			"school": "Stephen F. Austin",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.7
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 163,
+			"school": "UC Davis",
+			"conference": "Big West/Big Sky FB",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.9
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 164,
+			"school": "VMI",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 165,
+			"school": "Samford",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 166,
+			"school": "Southern",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.7
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 167,
+			"school": "Wofford",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 168,
+			"school": "East Tennessee State",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 169,
+			"school": "Mercer",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 170,
+			"school": "The Citadel",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.7
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 171,
+			"school": "Western Carolina",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 172,
+			"school": "Furman",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 3.6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 173,
+			"school": "NC Central",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 174,
+			"school": "South Carolina State",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 175,
+			"school": "Air Force",
+			"conference": "Mountain West",
+			"tier": "Service Academy",
+			"estimatedSpend": 3.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 3.5,
+					"note": "DoD policy limits; some group licensing only"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0
+				}
+			]
+		},
+		{
+			"rank": 176,
+			"school": "Alabama A&M",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 177,
+			"school": "Delaware State",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 178,
+			"school": "Alcorn State",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.3
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 179,
+			"school": "Bethune-Cookman",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.3
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 180,
+			"school": "Mississippi Valley State",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.3,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.2
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 181,
+			"school": "Coppin State",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2.2
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 182,
+			"school": "Maryland Eastern Shore",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 3.2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 2.1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 183,
+			"school": "UC San Diego",
+			"conference": "Big West",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 3.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2.2
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 184,
+			"school": "Cal State Fullerton",
+			"conference": "Big West",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 3.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5
+				},
+				{
+					"sport": "Baseball",
+					"spend": 1,
+					"note": "Historical national power"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.6
+				}
+			]
+		},
+		{
+			"rank": 185,
+			"school": "Cal State Northridge",
+			"conference": "Big West",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 3.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 186,
+			"school": "Indiana State",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 3.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2.3
+				},
+				{
+					"sport": "Football",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 187,
+			"school": "Southern Illinois",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 3.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2
+				},
+				{
+					"sport": "Football",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 188,
+			"school": "La Salle",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 3,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2.2
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 189,
+			"school": "VCU",
+			"conference": "Atlantic 10",
+			"tier": "Basketball",
+			"estimatedSpend": 3,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2.3
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 190,
+			"school": "Delaware",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.9,
+					"note": "Delaware corporate/banking alumni network"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 191,
+			"school": "Stony Brook",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5,
+					"note": "Long Island/NYC commercial access"
+				},
+				{
+					"sport": "Football",
+					"spend": 1,
+					"note": "CAA FCS"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 192,
+			"school": "William & Mary",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.9,
+					"note": "Virginia tech corridor; DC metro alumni"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 193,
+			"school": "Chattanooga",
+			"conference": "SoCon",
+			"tier": "FCS",
+			"estimatedSpend": 2.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.9,
+					"note": "VW/Amazon Chattanooga corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Wrestling",
+					"spend": 0.3,
+					"note": "National relevance"
+				}
+			]
+		},
+		{
+			"rank": 194,
+			"school": "Towson",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.8
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7,
+					"note": "Consistent CAA/NCAA contender"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 195,
+			"school": "Grand Canyon",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.8,
+					"note": "Phoenix metro; GCU online enrollment commercial NIL"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 196,
+			"school": "Hofstra",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2,
+					"note": "Long Island/NYC metro commercial brand"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 197,
+			"school": "Jackson State",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 2.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.7,
+					"note": "Deion Sanders legacy — highest SWAC brand equity"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 198,
+			"school": "Northeastern",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.5,
+			"sports": [
+				{
+					"sport": "Ice Hockey",
+					"spend": 1.2,
+					"note": "Beanpot tournament brand; Boston market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Consistent NCAA Tournament program"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 199,
+			"school": "UNC Wilmington",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2,
+					"note": "Wilmington film industry commercial NIL"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 200,
+			"school": "Albany",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.5,
+					"note": "NY State capital government/corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Lacrosse",
+					"spend": 0.3,
+					"note": "Historically elite program"
+				}
+			]
+		},
+		{
+			"rank": 201,
+			"school": "Bucknell",
+			"conference": "Patriot",
+			"tier": "Basketball",
+			"estimatedSpend": 2.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.5,
+					"note": "Patriot League football"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6,
+					"note": "Consistent first-round upset threat"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 202,
+			"school": "Gardner-Webb",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 2.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6,
+					"note": "NCAA upset history; brand equity"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 203,
+			"school": "NC A&T",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.6,
+					"note": "Largest HBCU alumni base nationally"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 204,
+			"school": "Saint Peter's",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 2.4,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 2,
+					"note": "2022 Elite Eight — Cinderella legacy brand"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 205,
+			"school": "Jacksonville",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.3,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.4
+				},
+				{
+					"sport": "Women's Sports",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 206,
+			"school": "Stetson",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.3,
+			"sports": [
+				{
+					"spend": 1,
+					"note": "Historical mid-major baseball power"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 207,
+			"school": "USC Upstate",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 2.3,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.4,
+					"note": "BMW HQ commercial partner network"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 208,
+			"school": "Austin Peay",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4,
+					"note": "Fort Campbell military market; Nashville proximity"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 209,
+			"school": "SE Missouri State",
+			"conference": "Ohio Valley",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 210,
+			"school": "Sacramento State",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 2.2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.6,
+					"note": "Sacramento metro; state capital market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 211,
+			"school": "Murray State",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 2.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.5,
+					"note": "Ja Morant alma mater — elite commercial brand"
+				},
+				{
+					"sport": "Football",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 212,
+			"school": "Tennessee State",
+			"conference": "Ohio Valley",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2.1,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4,
+					"note": "Nashville HBCU — top-15 media market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 213,
+			"school": "Eastern Illinois",
+			"conference": "Ohio Valley",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "Produced Tony Romo and Jimmy Garoppolo"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 214,
+			"school": "Hampton",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "Hampton Roads military/defense market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 215,
+			"school": "Northern Colorado",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4,
+					"note": "Front Range Colorado corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 216,
+			"school": "Southern Utah",
+			"conference": "United Athletic Conference",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.5,
+					"note": "UAC football investment"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 217,
+			"school": "Tarleton State",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4,
+					"note": "FBS transition; Fort Worth corridor"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 218,
+			"school": "Eastern Kentucky",
+			"conference": "UAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "FCS championship history"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 219,
+			"school": "Idaho",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 1.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 220,
+			"school": "Idaho State",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 1.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 221,
+			"school": "Weber State",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 1.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "Consistent FCS playoff program"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 222,
+			"school": "Cal Poly",
+			"conference": "Big West",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.2,
+					"note": "FCS; agtech/engineering alumni base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 223,
+			"school": "Campbell",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 1.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.2,
+					"note": "Fort Bragg adjacent market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 224,
+			"school": "Incarnate Word",
+			"conference": "United Athletic Conference",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "San Antonio UAC market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 225,
+			"school": "Morgan State",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 1.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.1,
+					"note": "Baltimore metro HBCU market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 226,
+			"school": "Northern Arizona",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 1.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.2
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3,
+					"note": "Elite cross country — running brand partnerships"
+				}
+			]
+		},
+		{
+			"rank": 227,
+			"school": "Portland State",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 1.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3,
+					"note": "Nike/Columbia commercial access"
+				}
+			]
+		},
+		{
+			"rank": 228,
+			"school": "Charleston Southern",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 1.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.1,
+					"note": "Charleston growing corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.5
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 229,
+			"school": "McNeese State",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "Lake Charles oil/gas corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 230,
+			"school": "Norfolk State",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 1.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.9
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6,
+					"note": "2012 NCAA upset of Missouri — brand legacy"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 231,
+			"school": "North Alabama",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 1.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3,
+					"note": "FBS transition accelerated NIL"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 232,
+			"school": "Youngstown State",
+			"conference": "MVFC",
+			"tier": "FCS",
+			"estimatedSpend": 1.7,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.3
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 233,
+			"school": "Abilene Christian",
+			"conference": "UAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1,
+					"note": "West Texas corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 234,
+			"school": "North Dakota",
+			"conference": "MVFC",
+			"tier": "FCS",
+			"estimatedSpend": 1.6,
+			"sports": [
+				{
+					"sport": "Ice Hockey",
+					"spend": 1,
+					"note": "Seven NCAA hockey championships"
+				},
+				{
+					"sport": "Football",
+					"spend": 0.4
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 235,
+			"school": "South Dakota",
+			"conference": "MVFC",
+			"tier": "FCS",
+			"estimatedSpend": 1.6,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 236,
+			"school": "St. Thomas",
+			"conference": "Summit League",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.6,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1,
+					"note": "Recent D1 addition; Twin Cities corporate"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 237,
+			"school": "Eastern Washington",
+			"conference": "Big Sky",
+			"tier": "FCS",
+			"estimatedSpend": 1.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1.2,
+					"note": "Red Turf brand — unique FCS identity"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 238,
+			"school": "Lindenwood",
+			"conference": "Ohio Valley",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.5,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.9,
+					"note": "Recent D1 transition"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 239,
+			"school": "New Orleans",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "NOLA entertainment/tourism commercial NIL"
+				},
+				{
+					"sport": "Football",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 240,
+			"school": "Oral Roberts",
+			"conference": "Summit",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.5,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.2,
+					"note": "2021 Sweet 16 — Max Abmas brand legacy"
+				},
+				{
+					"sport": "Baseball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 242,
+			"school": "Boston University",
+			"conference": "Patriot",
+			"tier": "Basketball",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Ice Hockey",
+					"spend": 1.1,
+					"note": "Beanpot champion; Hockey East elite"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 243,
+			"school": "Cleveland State",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.15,
+					"note": "Downtown Cleveland corporate base"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 244,
+			"school": "Northwestern State",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 245,
+			"school": "Quinnipiac",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Ice Hockey",
+					"spend": 1,
+					"note": "Consistent NCAA hockey championship contender"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3,
+					"note": "2023 NCAA Tournament — upset Villanova"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 246,
+			"school": "SE Louisiana",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 1
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 247,
+			"school": "Tennessee Tech",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.9,
+					"note": "Upper Cumberland engineering alumni"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.4
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 248,
+			"school": "UC Riverside",
+			"conference": "Big West",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.4,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1
+				},
+				{
+					"sport": "Women's Sports",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 249,
+			"school": "Detroit Mercy",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.3,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1.1,
+					"note": "Detroit auto industry alumni network"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 250,
+			"school": "Houston Christian",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.3,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.9,
+					"note": "Houston corporate market adjacency"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 251,
+			"school": "Lamar",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.3,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.9,
+					"note": "Beaumont petrochemical corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 252,
+			"school": "Yale",
+			"conference": "Ivy League",
+			"tier": "Ivy",
+			"estimatedSpend": 1.3,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6,
+					"note": "Commercial NIL only; no revenue sharing"
+				},
+				{
+					"sport": "Football",
+					"spend": 0.4,
+					"note": "Commercial group licensing"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3,
+					"note": "Elite rowing/squash"
+				}
+			]
+		},
+		{
+			"rank": 253,
+			"school": "American University",
+			"conference": "Patriot",
+			"tier": "Basketball",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "DC political/consulting alumni NIL"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 254,
+			"school": "Drexel",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.95,
+					"note": "Philadelphia tech/engineering co-op alumni"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 255,
+			"school": "Florida Gulf Coast",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "'Dunk City' brand equity; SW Florida lifestyle NIL"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 256,
+			"school": "Green Bay",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1,
+					"note": "Green Bay sports-first donor culture"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 257,
+			"school": "Milwaukee",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.95,
+					"note": "Bucks-adjacent NBA commercial NIL"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 258,
+			"school": "New Hampshire",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.8,
+					"note": "Perennial CAA football contender"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 259,
+			"school": "Oakland",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.95,
+					"note": "Detroit adjacent market; Horizon contender"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 260,
+			"school": "Penn",
+			"conference": "Ivy League",
+			"tier": "Ivy",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7,
+					"note": "Wharton alumni; Fortune 500 corporate NIL"
+				},
+				{
+					"sport": "Football",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.2
+				}
+			]
+		},
+		{
+			"rank": 261,
+			"school": "UIC",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Chicago's largest Division I program"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 262,
+			"school": "UT Arlington",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "DFW Fortune 500 commercial access"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 263,
+			"school": "UTRGV",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Bi-national RGV commercial market"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 264,
+			"school": "Utah Valley",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Silicon Slopes tech hub"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 265,
+			"school": "Winthrop",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 1.2,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 1
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 266,
+			"school": "California Baptist",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 267,
+			"school": "Central Arkansas",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.75
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.25
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 268,
+			"school": "Fairfield",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Fairfield/Greenwich wealth corridor"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 269,
+			"school": "High Point",
+			"conference": "Big South",
+			"tier": "FCS",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.95,
+					"note": "Furniture industry hub commercial NIL"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 270,
+			"school": "Lipscomb",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Nashville explosive growth market"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 271,
+			"school": "Manhattan",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "NYC Bronx market — top commercial access for MAAC"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 272,
+			"school": "Omaha",
+			"conference": "Summit",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.85,
+					"note": "Berkshire/Union Pacific commercial adjacency"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.25,
+					"note": "Soccer/softball priority"
+				}
+			]
+		},
+		{
+			"rank": 273,
+			"school": "Princeton",
+			"conference": "Ivy League",
+			"tier": "Ivy",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.65,
+					"note": "Commercial NIL only; Princeton brand value"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.45,
+					"note": "Nationally relevant non-revenue core"
+				}
+			]
+		},
+		{
+			"rank": 274,
+			"school": "Purdue Fort Wayne",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "GE Aviation/Fort Wayne manufacturing"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 275,
+			"school": "Rider",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 276,
+			"school": "Robert Morris",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.85,
+					"note": "Pittsburgh corporate market"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 277,
+			"school": "Seattle University",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.85,
+					"note": "Seattle tech commercial NIL"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 278,
+			"school": "Western Illinois",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3
+				}
+			]
+		},
+		{
+			"rank": 279,
+			"school": "Wright State",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1.1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.9,
+					"note": "Consistent NCAA Tournament program"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 280,
+			"school": "Canisius",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 281,
+			"school": "Iona",
+			"conference": "MAAC",
+			"tier": "Basketball",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8,
+					"note": "NYC suburb; Pitino/Anderson-era brand"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 282,
+			"school": "IUPUI",
+			"conference": "Horizon",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8,
+					"note": "Indianapolis healthcare/pharma corporate"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 283,
+			"school": "Corpus Christi",
+			"conference": "WAC",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 284,
+			"school": "North Florida",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.8,
+					"note": "Jacksonville market"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 285,
+			"school": "Monmouth",
+			"conference": "CAA",
+			"tier": "FCS",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 286,
+			"school": "Southern Indiana",
+			"conference": "Ohio Valley",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 1,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.75,
+					"note": "Recent D1 transition"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 287,
+			"school": "Bellarmine",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7,
+					"note": "Louisville market; recent D1 transition"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 288,
+			"school": "Bryant University",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.5
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 289,
+			"school": "Harvard",
+			"conference": "Ivy League",
+			"tier": "Ivy",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.3,
+					"note": "Commercial NIL only — Harvard brand premium"
+				},
+				{
+					"sport": "Football",
+					"spend": 0.3,
+					"note": "Commercial group licensing"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.3,
+					"note": "Elite academic commercial brand"
+				}
+			]
+		},
+		{
+			"rank": 291,
+			"school": "NJIT",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.75,
+					"note": "NJ tech alumni; NYC adjacent market"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 292,
+			"school": "UMBC",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7,
+					"note": "Greatest NCAA upset ever — brand legacy"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 293,
+			"school": "Valparaiso",
+			"conference": "Missouri Valley",
+			"tier": "Basketball",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.75,
+					"note": "Bryce Drew buzzer-beater NIL legacy"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 294,
+			"school": "Vermont",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.9,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.7,
+					"note": "Consistent America East champion"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 295,
+			"school": "Brown",
+			"conference": "Ivy League",
+			"tier": "Ivy",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.45,
+					"note": "Commercial NIL only; Brown entrepreneurial brand"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.4
+				}
+			]
+		},
+		{
+			"rank": 296,
+			"school": "Florida A&M",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.6,
+					"note": "National HBCU brand; Tallahassee market"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 298,
+			"school": "Holy Cross",
+			"conference": "Patriot",
+			"tier": "Basketball",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.6,
+					"note": "Patriot League football contender"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.2
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 299,
+			"school": "Howard",
+			"conference": "MEAC",
+			"tier": "FCS",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.5,
+					"note": "DC location — two miles from White House"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.25,
+					"note": "DC corporate/political NIL premium"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.1
+				}
+			]
+		},
+		{
+			"rank": 300,
+			"school": "Nicholls State",
+			"conference": "Southland",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.65,
+					"note": "South Louisiana oil services corporate base"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 301,
+			"school": "Prairie View A&M",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.6
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.2,
+					"note": "Calvin Murphy alma mater"
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 302,
+			"school": "Texas Southern",
+			"conference": "SWAC",
+			"tier": "FCS",
+			"estimatedSpend": 0.85,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.55,
+					"note": "Houston market — 4th largest in America"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.25
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 303,
+			"school": "Maine",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.5,
+					"note": "Only D1 program in Maine"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.25
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 304,
+			"school": "Dartmouth",
+			"conference": "Ivy League",
+			"tier": "Ivy",
+			"estimatedSpend": 0.8,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0.4,
+					"note": "Commercial NIL only; 2024 union vote landmark"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.25
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.15
+				}
+			]
+		},
+		{
+			"rank": 305,
+			"school": "Queens University",
+			"conference": "ASUN",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.8,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.6,
+					"note": "Charlotte banking sector"
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.15
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 306,
+			"school": "Binghamton",
+			"conference": "America East",
+			"tier": "Lower-Tier",
+			"estimatedSpend": 0.7,
+			"sports": [
+				{
+					"sport": "Men's Basketball",
+					"spend": 0.55
+				},
+				{
+					"sport": "Women's Basketball",
+					"spend": 0.1
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0.05
+				}
+			]
+		},
+		{
+			"rank": 307,
+			"school": "Army",
+			"conference": "American",
+			"tier": "Service Academy",
+			"estimatedSpend": 0,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0,
+					"note": "DoD prohibited — cannot participate in NIL"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0
+				}
+			]
+		},
+		{
+			"rank": 308,
+			"school": "Navy",
+			"conference": "American",
+			"tier": "Service Academy",
+			"estimatedSpend": 0,
+			"sports": [
+				{
+					"sport": "Football",
+					"spend": 0,
+					"note": "DoD prohibited — cannot participate in NIL"
+				},
+				{
+					"sport": "Men's Basketball",
+					"spend": 0
+				},
+				{
+					"sport": "Olympic Sports",
+					"spend": 0
+				}
+			]
+		}
+	],
+	"metadata": {
+		"source": "The Sideline",
+		"url": "https://thesideline.co",
+		"exported": "2026-06-01T06:58:09.912Z",
+		"count": 305
+	}
+}

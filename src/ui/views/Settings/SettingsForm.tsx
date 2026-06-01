@@ -347,6 +347,7 @@ const SettingsForm = ({
 			(!settingsShown || settingsShown.includes(setting.key)) &&
 			(!setting.showOnlyIf ||
 				setting.showOnlyIf({
+					collegiateMode: state.collegiateMode === "true",
 					hasPlayers,
 					newLeague,
 					realPlayers,

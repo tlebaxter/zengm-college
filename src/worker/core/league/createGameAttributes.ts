@@ -322,6 +322,14 @@ const createGameAttributes = async (
 
 	// For simple upgrades, add stuff to simpleGameAttribtuesUpgrade!
 
+	if (gameAttributes.collegiateMode) {
+		gameAttributes.salaryCap = 15000;
+		gameAttributes.minPayroll = 0;
+		gameAttributes.luxuryPayroll = 999999;
+		gameAttributes.minContract = 15;
+		gameAttributes.maxContract = 2000;
+	}
+
 	return gameAttributes;
 };
 

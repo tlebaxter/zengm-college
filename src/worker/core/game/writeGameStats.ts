@@ -105,7 +105,7 @@ export const findSeries = (
 	tid0: number,
 	tid1: number,
 ) => {
-	const isValidSeries = (s: (typeof playoffSeries.series)[number][number]) => {
+	const isValidSeries = (s: any) => {
 		// Here and below, can't assume series and game have same home/away, because for series "home" means home court advantage in series, but for game it means this individual game.
 		if (s.home.tid === tid0 && s.away?.tid === tid1) {
 			return true;
@@ -116,6 +116,23 @@ export const findSeries = (
 
 		return false;
 	};
+
+	if (g.get("collegiateMode") && playoffSeries.bowls) {
+		const bowl = playoffSeries.bowls.find(isValidSeries);
+		if (bowl) {
+			return bowl;
+		}
+	}
+
+	if (g.get("collegiateMode") && (playoffSeries as any).extraSeries) {
+		const extraRoundSeries = (playoffSeries as any).extraSeries[
+			playoffSeries.currentRound
+		];
+		const extraSeries = extraRoundSeries?.find(isValidSeries);
+		if (extraSeries) {
+			return extraSeries;
+		}
+	}
 
 	if (playoffSeries.currentRound === -1 && playoffSeries.playIns) {
 		// Play-in tournament

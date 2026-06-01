@@ -27,9 +27,10 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 
 	const {
 		challengeNoRatings,
+		collegiateMode,
 		season: currentSeason,
 		userTid,
-	} = useLocal(["challengeNoRatings", "season", "userTid"]);
+	} = useLocal(["challengeNoRatings", "collegiateMode", "season", "userTid"]);
 
 	const cols = getCols([
 		"Name",
@@ -43,7 +44,7 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 		"Contract",
 		"Exp",
 		"Country",
-		"College",
+		...(collegiateMode ? [] : ["College"]),
 		"Draft Year",
 		"Pick",
 		"Experience",
@@ -132,16 +133,20 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 					sortValue: p.born.loc,
 					searchValue: p.born.loc,
 				},
-				<a
-					href={helpers.leagueUrl([
-						"frivolities",
-						"most",
-						"college",
-						window.encodeURIComponent(college),
-					])}
-				>
-					{college}
-				</a>,
+				...(collegiateMode
+					? []
+					: [
+							<a
+								href={helpers.leagueUrl([
+									"frivolities",
+									"most",
+									"college",
+									window.encodeURIComponent(college),
+								])}
+							>
+								{college}
+							</a>,
+						]),
 				p.draft.year,
 				p.draft.round > 0 ? `${p.draft.round}-${p.draft.pick}` : null,
 				p.experience,

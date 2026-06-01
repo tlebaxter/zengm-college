@@ -588,10 +588,57 @@ const formatCurrency = (
 	);
 };
 
+const getCollegiateClass = (
+	p: {
+		collegiateClass?: string;
+		draft: { year: number };
+		stats?: { season: number; gp?: number; redshirt?: string | null }[];
+		redshirt?: string | null;
+	},
+	season: number,
+): string => {
+	if (p.collegiateClass) {
+		return p.collegiateClass;
+	}
+
+	const seasonsSinceDraft = season - p.draft.year;
+	let redshirtSeasonsCount = 0;
+	if (p.stats) {
+		const statsRows = Array.isArray(p.stats) ? p.stats : [p.stats];
+		for (const row of statsRows) {
+			if (
+				row &&
+				row.season <= season &&
+				(row.gp === 0 ||
+					row.redshirt === "normal" ||
+					row.redshirt === "medical")
+			) {
+				redshirtSeasonsCount++;
+			}
+		}
+	}
+	const isCurrentRedshirt = p.redshirt === "normal" || p.redshirt === "medical";
+	const hasRedshirted = redshirtSeasonsCount > 0 || isCurrentRedshirt;
+	const eligibilityUsed = Math.max(
+		0,
+		seasonsSinceDraft - (hasRedshirted ? 1 : 0),
+	);
+	if (eligibilityUsed >= 4) {
+		return "Grad";
+	}
+	const classes = ["Fr", "So", "Jr", "Sr"];
+	const classBase = classes[eligibilityUsed] || "Sr";
+	if (hasRedshirted) {
+		return `R-${classBase}`;
+	}
+	return classBase;
+};
+
 export const helpers = {
 	...commonHelpers,
 	formatCurrency,
 	formatNumber,
+	getCollegiateClass,
 	leagueUrl,
 	plusMinus,
 	roundStat,

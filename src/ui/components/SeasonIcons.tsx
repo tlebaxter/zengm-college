@@ -24,6 +24,7 @@ export const SeasonIcons = ({
 	let countChamp = 0;
 	let countMVP = 0;
 	let countAllStar = 0;
+	let mvpName = "Most Valuable Player";
 
 	for (const award of awards) {
 		if (season !== undefined && award.season !== season) {
@@ -38,8 +39,15 @@ export const SeasonIcons = ({
 				}
 			}
 		} else {
-			if (award.type === "Most Valuable Player") {
+			if (
+				award.type === "Most Valuable Player" ||
+				award.type === "Heisman Trophy" ||
+				award.type === "Naismith Trophy" ||
+				award.type === "Golden Spikes Award" ||
+				award.type === "Hobey Baker Award"
+			) {
 				countMVP += 1;
+				mvpName = award.type;
 				if (season !== undefined) {
 					break;
 				}
@@ -62,7 +70,7 @@ export const SeasonIcons = ({
 			}
 		} else {
 			if (countMVP > 0) {
-				title = "Most Valuable Player";
+				title = mvpName;
 				classNameIcon = "glyphicon glyphicon-star text-yellow";
 			} else if (countAllStar > 0) {
 				title = "All-Star";
@@ -78,7 +86,7 @@ export const SeasonIcons = ({
 		} else {
 			const titles = [];
 			if (countMVP > 0) {
-				titles.push(prefixCount("Most Valuable Player", countMVP));
+				titles.push(prefixCount(mvpName, countMVP));
 			}
 			if (countAllStar > 0) {
 				titles.push(prefixCount("All-Star", countAllStar));

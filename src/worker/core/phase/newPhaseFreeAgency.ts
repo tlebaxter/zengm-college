@@ -1,9 +1,38 @@
-import { contractNegotiation, freeAgents, player } from "../index.ts";
-import { helpers } from "../../util/index.ts";
+import { contractNegotiation, draft, freeAgents, player } from "../index.ts";
+import { g, helpers } from "../../util/index.ts";
 import type { PhaseReturn } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
+
+const generateCollegiateSigningClass = async () => {
+	const season = g.get("season");
+	const freeAgentsNow = await idb.cache.players.indexGetAll(
+		"playersByTid",
+		PLAYER.FREE_AGENT,
+	);
+	const alreadyGenerated = freeAgentsNow.some(
+		(p) => p.draft.year === season && season - p.born.year <= 20,
+	);
+	if (alreadyGenerated) {
+		return;
+	}
+
+	await draft.genPlayers(season);
+
+	const prospects = (
+		await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED)
+	).filter((p) => p.draft.year === season);
+	for (const p of prospects) {
+		p.tid = PLAYER.FREE_AGENT;
+		p.contract = {
+			amount: g.get("minContract"),
+			exp: season + 1,
+		};
+		p.yearsFreeAgent = 0;
+		await idb.cache.players.put(p);
+	}
+};
 
 const newPhaseFreeAgency = async (): Promise<PhaseReturn> => {
 	// In case some weird situation results in games still in the schedule, clear them
@@ -12,7 +41,11 @@ const newPhaseFreeAgency = async (): Promise<PhaseReturn> => {
 	// Delete all current negotiations to resign players
 	await contractNegotiation.cancelAll();
 
-	await freeAgents.ensureEnoughPlayers();
+	if (g.get("collegiateMode")) {
+		await generateCollegiateSigningClass();
+	} else {
+		await freeAgents.ensureEnoughPlayers();
+	}
 
 	await freeAgents.normalizeContractDemands({ type: "freeAgentsOnly" });
 
@@ -33,7 +66,9 @@ const newPhaseFreeAgency = async (): Promise<PhaseReturn> => {
 	return {
 		redirect: {
 			url: helpers.leagueUrl(["free_agents"]),
-			text: "View free agents",
+			text: g.get("collegiateMode")
+				? "View transfer portal"
+				: "View free agents",
 		},
 		updateEvents: ["playerMovement"],
 	};

@@ -171,7 +171,8 @@ export type Key =
 	| "scrimmageTouchbackKickoff"
 	| "twoPointConversions"
 	| "footballOvertime"
-	| "footballOvertimePlayoffs";
+	| "footballOvertimePlayoffs"
+	| "collegiateMode";
 
 export type Category =
 	| "New League"

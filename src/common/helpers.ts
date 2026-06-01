@@ -112,7 +112,12 @@ const gameScoreBaseball = (
 	);
 };
 
-const getTeamsDefault = (): TeamBasic[] => {
+import { COLLEGIATE_TEAMS } from "./collegeDefaultData.ts";
+
+const getTeamsDefault = (collegiateMode?: boolean): TeamBasic[] => {
+	if (collegiateMode) {
+		return COLLEGIATE_TEAMS;
+	}
 	let teams: TeamBasic[];
 	if (isSport("baseball")) {
 		teams = getTeamInfos([

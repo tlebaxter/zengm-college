@@ -13,6 +13,7 @@ import validatePlayoffSettings from "./validatePlayoffSettings.ts";
 import { range } from "../../../common/utils.ts";
 import { getNumPlayoffByes } from "./getNumPlayoffByes.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 
 type MyTeam = TeamFiltered<
 	["tid"],
@@ -321,7 +322,117 @@ export const genPlayoffSeriesFromTeams = async (
 	};
 };
 
-const genPlayoffSeries = async () => {
+const genFcsPlayoffs = async (
+	fcsEligible: any[],
+	teams: any[],
+	numRounds: number,
+) => {
+	const sortedFcs = await orderTeams(fcsEligible, teams);
+	if (isSport("football") || numRounds === 5) {
+		const top24Fcs = sortedFcs.slice(0, 24);
+		const { round } = makeMatchups(top24Fcs, 24, 8);
+		const series: PlayoffSeries["series"] = range(5).map(() => []);
+		series[0] = round;
+		return series;
+	} else {
+		const numTeams = Math.pow(2, numRounds);
+		const topTeams = sortedFcs.slice(0, numTeams);
+		const { round } = makeMatchups(topTeams, numTeams, 0);
+		const series: PlayoffSeries["series"] = range(numRounds).map(() => []);
+		series[0] = round;
+		return series;
+	}
+};
+
+const genFbsPlayoffs = async (fbsTeams: any[], teams: any[]) => {
+	const p4Cids = [0, 1, 2, 3];
+	const p4Leaders: any[] = [];
+	for (const cid of p4Cids) {
+		const confTeams = fbsTeams.filter((t) => t.seasonAttrs.cid === cid);
+		if (confTeams.length > 0) {
+			const sorted = await orderTeams(confTeams, teams);
+			p4Leaders.push(sorted[0]);
+		}
+	}
+
+	const g5Teams = fbsTeams.filter(
+		(t) => t.seasonAttrs.cid >= 4 && t.seasonAttrs.cid <= 9,
+	);
+	let topG5: any = null;
+	if (g5Teams.length > 0) {
+		const sortedG5 = await orderTeams(g5Teams, teams);
+		topG5 = sortedG5[0];
+	}
+
+	const guaranteedTids = new Set<number>();
+	for (const t of p4Leaders) {
+		if (t) guaranteedTids.add(t.tid);
+	}
+	if (topG5) {
+		guaranteedTids.add(topG5.tid);
+	}
+
+	const atLargeEligible = fbsTeams.filter((t) => !guaranteedTids.has(t.tid));
+	const sortedAtLarge = await orderTeams(atLargeEligible, teams);
+
+	const numGuaranteed = p4Leaders.length + (topG5 ? 1 : 0);
+	const numAtLargeNeeded = Math.max(0, 24 - numGuaranteed);
+	const selectedAtLarge = sortedAtLarge.slice(0, numAtLargeNeeded);
+
+	const sortedP4Leaders = await orderTeams(p4Leaders, teams);
+
+	const remaining20 = [];
+	if (topG5) {
+		remaining20.push(topG5);
+	}
+	remaining20.push(...selectedAtLarge);
+
+	if (sortedP4Leaders.length + remaining20.length < 24) {
+		const currentTids = new Set([
+			...sortedP4Leaders.map((t) => t.tid),
+			...remaining20.map((t) => t.tid),
+		]);
+		const extraAtLarge = sortedAtLarge.filter((t) => !currentTids.has(t.tid));
+		remaining20.push(
+			...extraAtLarge.slice(
+				0,
+				24 - (sortedP4Leaders.length + remaining20.length),
+			),
+		);
+	}
+
+	const sortedRemaining20 = await orderTeams(remaining20, teams);
+
+	const finalPlayoffTeams = [...sortedP4Leaders, ...sortedRemaining20].slice(
+		0,
+		24,
+	);
+
+	const { round } = await makeMatchups(finalPlayoffTeams, 24, 8);
+
+	const series: PlayoffSeries["series"] = range(5).map(() => []);
+	series[0] = round;
+
+	const tidPlayIn: number[] = [];
+	const tidPlayoffs = finalPlayoffTeams.map((t) => t.tid);
+
+	return {
+		byConf: false as any,
+		series,
+		tidPlayIn,
+		tidPlayoffs,
+	};
+};
+
+const genPlayoffSeries = async (): Promise<{
+	byConf: ByConf;
+	playIns?: PlayInTournament[];
+	series: PlayoffSeries["series"];
+	tidPlayIn: number[];
+	tidPlayoffs: number[];
+	bowls?: any[];
+	extraSeries?: PlayoffSeries["series"];
+}> => {
 	const teams = await idb.getCopies.teamsPlus(
 		{
 			attrs: ["tid"],
@@ -349,6 +460,178 @@ const genPlayoffSeries = async () => {
 		},
 		"noCopyCache",
 	);
+
+	if (g.get("collegiateMode")) {
+		const userTid = g.get("userTid");
+		const userTeam = teams.find((t) => t.tid === userTid);
+		const userCid = userTeam ? userTeam.seasonAttrs.cid : 0;
+		const userIsFcs = userCid >= 10 && userCid <= 22 && userCid !== 13;
+
+		const numRounds = g.get("numGamesPlayoffSeries", "current").length;
+
+		const BOWL_NAMES = [
+			"Rose Bowl",
+			"Sugar Bowl",
+			"Orange Bowl",
+			"Cotton Bowl",
+			"Fiesta Bowl",
+			"Peach Bowl",
+			"Citrus Bowl",
+			"ReliaQuest Bowl",
+			"Gator Bowl",
+			"Alamo Bowl",
+			"Sun Bowl",
+			"Liberty Bowl",
+			"Holiday Bowl",
+			"Las Vegas Bowl",
+			"Pinstripe Bowl",
+			"Fenway Bowl",
+			"Military Bowl",
+			"Duke's Mayo Bowl",
+			"Texas Bowl",
+			"Independence Bowl",
+			"Guaranteed Rate Bowl",
+			"Quick Lane Bowl",
+			"Boca Raton Bowl",
+			"Frisco Bowl",
+			"Myrtle Beach Bowl",
+			"Los Angeles Bowl",
+			"New Mexico Bowl",
+			"Cure Bowl",
+			"Bahamas Bowl",
+			"Famous Idaho Potato Bowl",
+			"Camellia Bowl",
+			"Hawaii Bowl",
+			"Gasparilla Bowl",
+			"First Responder Bowl",
+			"Armed Forces Bowl",
+			"Arizona Bowl",
+			"68 Ventures Bowl",
+			"New Orleans Bowl",
+		];
+
+		if (userIsFcs) {
+			const fcsEligible = teams.filter(
+				(t) =>
+					t.seasonAttrs.cid >= 10 &&
+					t.seasonAttrs.cid <= 22 &&
+					t.seasonAttrs.cid !== 13,
+			);
+			const series = await genFcsPlayoffs(fcsEligible, teams, numRounds);
+
+			const tidPlayoffs = getTidPlayoffs(series);
+
+			const fbsEligible = teams.filter(
+				(t) =>
+					t.seasonAttrs.cid >= 0 &&
+					t.seasonAttrs.cid <= 9 &&
+					t.seasonAttrs.won >= 6,
+			);
+			const sortedFbs = await orderTeams(fbsEligible, teams);
+
+			// Extra bracket: FBS Playoffs
+			const fbsTeams = teams.filter(
+				(t) => t.seasonAttrs.cid >= 0 && t.seasonAttrs.cid <= 9,
+			);
+			const fbsPlayoffRes = isSport("football")
+				? await genFbsPlayoffs(fbsTeams, teams)
+				: await genPlayoffSeriesFromTeams(fbsTeams);
+			const extraSeries = fbsPlayoffRes.series;
+
+			const bowls: any[] = [];
+			for (let i = 0; i < sortedFbs.length - 1; i += 2) {
+				const homeTeam = sortedFbs[i]!;
+				const awayTeam = sortedFbs[i + 1]!;
+				const name =
+					BOWL_NAMES[Math.floor(i / 2)] ?? `Bowl Game ${Math.floor(i / 2) + 1}`;
+				bowls.push({
+					name,
+					home: {
+						tid: homeTeam.tid,
+						cid: homeTeam.seasonAttrs.cid,
+						seed: i + 1,
+						won: 0,
+					},
+					away: {
+						tid: awayTeam.tid,
+						cid: awayTeam.seasonAttrs.cid,
+						seed: i + 2,
+						won: 0,
+					},
+				});
+			}
+
+			return {
+				byConf: false as any,
+				series,
+				tidPlayIn: [] as number[],
+				tidPlayoffs,
+				bowls,
+				extraSeries,
+			};
+		} else {
+			const fbsTeams = teams.filter(
+				(t) => t.seasonAttrs.cid >= 0 && t.seasonAttrs.cid <= 9,
+			);
+			const playoffRes = isSport("football")
+				? await genFbsPlayoffs(fbsTeams, teams)
+				: await genPlayoffSeriesFromTeams(fbsTeams);
+
+			// Extra bracket: FCS Playoffs
+			const fcsEligible = teams.filter(
+				(t) =>
+					t.seasonAttrs.cid >= 10 &&
+					t.seasonAttrs.cid <= 22 &&
+					t.seasonAttrs.cid !== 13,
+			);
+			const extraSeries = await genFcsPlayoffs(fcsEligible, teams, numRounds);
+
+			const fbsPlayoffTids = [
+				...playoffRes.tidPlayoffs,
+				...playoffRes.tidPlayIn,
+			];
+			const fbsBowlEligible = fbsTeams.filter(
+				(t) => t.seasonAttrs.won >= 6 && !fbsPlayoffTids.includes(t.tid),
+			);
+			const sortedFbsBowls = await orderTeams(fbsBowlEligible, teams);
+
+			const bowls: any[] = [];
+			for (let i = 0; i < sortedFbsBowls.length - 1; i += 2) {
+				const homeTeam = sortedFbsBowls[i]!;
+				const awayTeam = sortedFbsBowls[i + 1]!;
+				const name =
+					BOWL_NAMES[Math.floor(i / 2)] ?? `Bowl Game ${Math.floor(i / 2) + 1}`;
+				bowls.push({
+					name,
+					home: {
+						tid: homeTeam.tid,
+						cid: homeTeam.seasonAttrs.cid,
+						seed: i + 1,
+						won: 0,
+					},
+					away: {
+						tid: awayTeam.tid,
+						cid: awayTeam.seasonAttrs.cid,
+						seed: i + 2,
+						won: 0,
+					},
+				});
+			}
+
+			return {
+				byConf: playoffRes.byConf,
+				playIns:
+					"playIns" in playoffRes
+						? (playoffRes.playIns as PlayInTournament[] | undefined)
+						: undefined,
+				series: playoffRes.series,
+				tidPlayIn: playoffRes.tidPlayIn,
+				tidPlayoffs: playoffRes.tidPlayoffs,
+				bowls,
+				extraSeries,
+			};
+		}
+	}
 
 	return genPlayoffSeriesFromTeams(teams);
 };

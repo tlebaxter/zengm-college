@@ -3019,6 +3019,8 @@ const cols: {
 		desc: "How Player Was Acquired",
 	},
 	Actions: {},
+	Class: {},
+	Redshirt: {},
 	Age: {
 		sortType: "number",
 	},
@@ -3031,6 +3033,11 @@ const cols: {
 		sortType: "number",
 	},
 	"Avg Attendance": {
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
+	"Available NIL Space": {
+		desc: "Remaining booster-funded NIL payroll space",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
@@ -3286,6 +3293,11 @@ const cols: {
 		width: "1px",
 	},
 	Note: {},
+	"NIL Pool Limit": {
+		desc: "Booster-funded NIL pool limit",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
 	Odds: {
 		desc: "Pre-lottery odds of getting this pick",
 		sortSequence: ["desc", "asc"],
@@ -3447,6 +3459,11 @@ const cols: {
 	},
 	"Rounds Won": {
 		desc: "Playoff Rounds Won",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
+	Recruiting: {
+		desc: "Recruiting Level",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},

@@ -73,6 +73,7 @@ import { isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
 import { newLeagueGodModeLimits } from "../../util/newLeagueGodModeLimits.ts";
 import { choice, shuffle } from "../../../common/random.ts";
+import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
 
 export type TeamInfo = TeamBasic & {
 	disabled?: boolean;
@@ -766,6 +767,9 @@ const processTeamInfos = async ({
 	}
 
 	const teams = teamInfos.map((t) => team.generate(t));
+	const collegiateProgramProfiles = getCollegiateProgramProfiles(
+		teams.filter((t) => !t.disabled),
+	);
 
 	// Version 55 upgrade
 	const budgetsByTid: Record<number, Team["budget"]> = {};
@@ -941,7 +945,13 @@ const processTeamInfos = async ({
 				};
 			}
 		} else if (!t.disabled) {
-			const row = team.genSeasonRow(t);
+			const row = team.genSeasonRow(
+				t,
+				undefined,
+				undefined,
+				undefined,
+				collegiateProgramProfiles.get(t.tid)?.initialPrestige,
+			);
 			row.pop = teamInfo.pop;
 			row.stadiumCapacity = teamInfo.stadiumCapacity;
 			teamSeasonsLocal = [row];

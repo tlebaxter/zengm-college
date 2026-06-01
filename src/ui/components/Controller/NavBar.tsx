@@ -67,6 +67,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 		lid,
 		godMode,
 		gold,
+		collegiateMode,
 		sidebarOpen,
 		spectator,
 		playMenuOptions,
@@ -76,6 +77,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 		"lid",
 		"godMode",
 		"gold",
+		"collegiateMode",
 		"sidebarOpen",
 		"spectator",
 		"playMenuOptions",
@@ -135,6 +137,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 				<div className="flex-grow-1" />
 				<div className="d-none d-sm-flex">
 					<DropdownLinks
+						collegiateMode={collegiateMode}
 						godMode={godMode}
 						inLeague={inLeague}
 						lid={lid}

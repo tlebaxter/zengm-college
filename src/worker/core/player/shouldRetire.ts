@@ -97,6 +97,56 @@ const shouldRetire = async (p: Player): Promise<boolean> => {
 
 	const age = season - p.born.year;
 
+	if (g.get("collegiateMode")) {
+		const statsRows = Array.isArray(p.stats) ? p.stats : [];
+		let redshirtSeasonsCount = 0;
+		for (const row of statsRows) {
+			if (
+				row &&
+				row.season <= season &&
+				(row.gp === 0 ||
+					row.redshirt === "normal" ||
+					row.redshirt === "medical")
+			) {
+				redshirtSeasonsCount++;
+			}
+		}
+		const isCurrentRedshirt =
+			p.redshirt === "normal" || p.redshirt === "medical";
+		const hasRedshirted = redshirtSeasonsCount > 0 || isCurrentRedshirt;
+		const seasonsSinceDraft = season - p.draft.year;
+		const eligibilityUsed = Math.max(
+			0,
+			seasonsSinceDraft - (hasRedshirted ? 1 : 0),
+		);
+
+		if (eligibilityUsed >= 4 || seasonsSinceDraft >= 5) {
+			return true; // Graduate / Out of eligibility
+		}
+
+		if (p.tid >= 0) {
+			// Underclassman early declaration check
+			const { ovr } = last(p.ratings);
+			const pot = 1.1 * p.value;
+			const draftStockScore = ovr * 0.6 + pot * 0.4;
+			const randomMod = gauss(0, 3);
+			const effectiveScore = draftStockScore + randomMod;
+
+			if (effectiveScore >= 66) {
+				// First round projection - 95% declare early
+				if (Math.random() < 0.95) {
+					return true;
+				}
+			} else if (effectiveScore >= 55) {
+				// Second round projection - 60% declare early
+				if (Math.random() < 0.6) {
+					return true;
+				}
+			}
+		}
+		return false; // Still has eligibility and didn't declare early
+	}
+
 	if (forceRetireAge >= g.get("draftAges")[1] && age >= forceRetireAge) {
 		return true;
 	}

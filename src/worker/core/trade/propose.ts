@@ -21,6 +21,10 @@ import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 const propose = async (
 	forceTrade: boolean = false,
 ): Promise<[boolean, string | null]> => {
+	if (g.get("collegiateMode")) {
+		return [false, "Trades are not allowed in collegiate leagues."];
+	}
+
 	if (
 		g.get("phase") >= PHASE.AFTER_TRADE_DEADLINE &&
 		g.get("phase") <= PHASE.PLAYOFFS
