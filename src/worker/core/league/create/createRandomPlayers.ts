@@ -635,6 +635,37 @@ const createRandomPlayers = async ({
 		}
 	};
 
+	const addHsSigningClassPlayer = (p: PlayerWithoutKey | undefined) => {
+		// TEMP DISABLE WITH ESLINT 9 UPGRADE eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
+		if (p) {
+			p.yearsFreeAgent = 0;
+
+			player.setContract(
+				p,
+				{
+					amount: g.get("minContract"),
+					exp: g.get("season") + 1,
+				},
+				false,
+			);
+			p.contract.temp = true;
+
+			if (g.get("phase") > PHASE.PLAYOFFS) {
+				if (p.stats) {
+					for (const row of p.stats) {
+						row.tid = PLAYER.FREE_AGENT;
+					}
+				}
+
+				player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			} else {
+				p.tid = PLAYER.UNDRAFTED;
+			}
+
+			players.push(p);
+		}
+	};
+
 	// Finally, free agents
 	if (Object.keys(POSITION_COUNTS).length === 0) {
 		for (let i = 0; i < maxNumFreeAgents; i++) {
@@ -662,7 +693,7 @@ const createRandomPlayers = async ({
 
 	if (g.get("collegiateMode")) {
 		for (const p of hsSigningClassPlayers) {
-			addToFreeAgents(p);
+			addHsSigningClassPlayer(p);
 		}
 
 		for (const p of players) {

@@ -13,6 +13,7 @@ import { idb } from "../index.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { actualPhase } from "../../util/actualPhase.ts";
 import { last } from "../../../common/utils.ts";
+import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 
 type PlayersPlusOptionsRequired = Required<
 	Omit<
@@ -51,6 +52,46 @@ const getLatestTransaction = (
 			}
 		}
 	}
+};
+
+const getCollegiateTransferFromTid = (
+	p: Player,
+	destinationTid: number,
+	transactionSeason: number,
+	transactionFromTid?: number,
+) => {
+	if (transactionFromTid !== undefined) {
+		return transactionFromTid;
+	}
+
+	if (p.statsTids) {
+		for (let i = p.statsTids.length - 1; i >= 0; i--) {
+			const t = p.statsTids[i]!;
+			if (t >= 0 && t !== destinationTid && t !== PLAYER.RETIRED) {
+				return t;
+			}
+		}
+	}
+
+	for (let i = p.stats.length - 1; i >= 0; i--) {
+		const row = p.stats[i]!;
+		if (
+			row.tid >= 0 &&
+			row.tid !== destinationTid &&
+			row.season <= transactionSeason
+		) {
+			return row.tid;
+		}
+	}
+};
+
+const getTeamDisplayName = (tid: number) => {
+	const t = g.get("teamInfoCache")[tid];
+	if (!t) {
+		return "???";
+	}
+
+	return `${t.region} ${t.name}`;
 };
 
 class AbbrevsCache {
@@ -324,7 +365,43 @@ const processAttrs = (
 						transaction.pickNum,
 					)} pick in the ${draftName}`;
 				} else if (transaction.type === "freeAgent") {
-					output.latestTransaction = `Free agent signing in ${transaction.season}`;
+					if (g.get("collegiateMode")) {
+						const fromTid = getCollegiateTransferFromTid(
+							p,
+							transaction.tid,
+							transaction.season,
+							transaction.fromTid,
+						);
+						if (fromTid !== undefined) {
+							let abbrev;
+							try {
+								abbrev =
+									abbrevsCache?.get(transaction.season, fromTid) ?? "???";
+							} catch (error) {
+								const dataJson: any = abbrevsCache
+									? Object.fromEntries(abbrevsCache.data)
+									: {};
+								for (const [key, value] of Object.entries(dataJson)) {
+									dataJson[key] = Object.fromEntries(value as any);
+								}
+								const message = `${error.message} - ${JSON.stringify({ transactions: p.transactions, season, tid, transaction })} - ${JSON.stringify({ data: dataJson, minSafeSeason: abbrevsCache?.minSafeSeason })}`;
+								throw new Error(message);
+							}
+							const url = helpers.leagueUrl([
+								"roster",
+								`${abbrev}_${fromTid}`,
+								transaction.season,
+							]);
+							const teamName = getTeamDisplayName(fromTid);
+							output.latestTransaction = `Transferred from <a href="${url}">${teamName}</a>`;
+						} else if (isCollegiateHsRecruit(p, transaction.season)) {
+							output.latestTransaction = `High school signing in ${transaction.season}`;
+						} else {
+							output.latestTransaction = `Signed in ${transaction.season}`;
+						}
+					} else {
+						output.latestTransaction = `Free agent signing in ${transaction.season}`;
+					}
 				} else if (transaction.type === "trade") {
 					let abbrev;
 					try {
@@ -1421,6 +1498,20 @@ const getCopies = async (
 					(transaction.type === "trade" || transaction.type === "sisyphus")
 				) {
 					abbrevsCache.add(transaction.season, transaction.fromTid);
+				} else if (
+					transaction &&
+					transaction.type === "freeAgent" &&
+					g.get("collegiateMode")
+				) {
+					const fromTid = getCollegiateTransferFromTid(
+						p,
+						transaction.tid,
+						transaction.season,
+						transaction.fromTid,
+					);
+					if (fromTid !== undefined) {
+						abbrevsCache.add(transaction.season, fromTid);
+					}
 				}
 			}
 

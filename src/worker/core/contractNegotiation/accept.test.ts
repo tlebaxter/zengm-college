@@ -170,3 +170,101 @@ test("blocks collegiate re-sign contracts beyond remaining eligibility", async (
 		"Contract cannot extend beyond this player's remaining eligibility (1 season).",
 	);
 });
+
+const setupCollegiatePortalPlayer = async (
+	pid: number,
+	contractAmount: number,
+) => {
+	const p = await idb.cache.players.get(pid);
+	if (!p) {
+		throw new Error("Invalid pid");
+	}
+
+	Object.assign(g, {
+		collegiateMode: true,
+		phase: PHASE.FREE_AGENCY,
+		minContract: 15,
+		maxContract: 2000,
+	});
+	p.highSchoolClassYear = g.get("season") - 3;
+	p.collegiateSeasonsUsed = undefined;
+	p.stats = [
+		{ gp: 12, playoffs: false, season: g.get("season") - 3, tid: 1 },
+		{ gp: 12, playoffs: false, season: g.get("season") - 2, tid: 1 },
+		{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 },
+	];
+	p.contract.amount = contractAmount;
+	p.contract.exp = g.get("season") + 1;
+	await idb.cache.players.put(p);
+
+	return p;
+};
+
+test("does not offer $0 option for paid collegiate portal ask", async () => {
+	const pid = 0;
+	const p = await setupCollegiatePortalPlayer(pid, 73);
+
+	const negotiation = await contractNegotiation.create(pid, false);
+	if (typeof negotiation === "string") {
+		throw new Error("Should never happen");
+	}
+	const options = await generateContractOptions(
+		negotiation,
+		{
+			amount: p.contract.amount / 1000,
+			exp: p.contract.exp,
+		},
+		p.ratings.at(-1)!.ovr,
+	);
+
+	assert(!options.some((option) => option.amount === 0));
+	assert(options.some((option) => option.smallestAmount && option.amount > 0));
+});
+
+test("rejects $0 accept for paid collegiate portal ask", async () => {
+	const pid = 0;
+	const p = await setupCollegiatePortalPlayer(pid, 73);
+
+	const negotiation = await contractNegotiation.create(pid, false);
+	if (typeof negotiation === "string") {
+		throw new Error("Should never happen");
+	}
+	const error = await contractNegotiation.accept({
+		negotiation,
+		amount: 0,
+		exp: p.contract.exp,
+	});
+
+	assert.strictEqual(
+		error,
+		"This player will not accept a walk-on ($0 NIL) offer.",
+	);
+});
+
+test("offers $0 option when collegiate portal ask is zero", async () => {
+	const pid = 0;
+	const p = await setupCollegiatePortalPlayer(pid, 0);
+
+	const negotiation = await contractNegotiation.create(pid, false);
+	if (typeof negotiation === "string") {
+		throw new Error("Should never happen");
+	}
+	const options = await generateContractOptions(
+		negotiation,
+		{
+			amount: p.contract.amount / 1000,
+			exp: p.contract.exp,
+		},
+		p.ratings.at(-1)!.ovr,
+	);
+
+	assert(options.some((option) => option.amount === 0));
+
+	const error = await contractNegotiation.accept({
+		negotiation,
+		amount: 0,
+		exp: p.contract.exp,
+	});
+
+	assert.strictEqual(error, undefined);
+});

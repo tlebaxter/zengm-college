@@ -323,11 +323,9 @@ const TopStuff = ({
 
 	const freeAgent = player.tid === PLAYER.FREE_AGENT;
 	const injured = player.injury.gamesRemaining > 0;
-	const collegiateEligibilityRemaining =
-		"collegiateEligibilityRemaining" in player &&
-		typeof player.collegiateEligibilityRemaining === "number"
-			? player.collegiateEligibilityRemaining
-			: undefined;
+	const collegiateEligibilityRemaining = collegiateMode
+		? helpers.getCollegiateEligibilityRemainingDisplay(player, currentSeason)
+		: undefined;
 	const showContract =
 		player.tid !== PLAYER.UNDRAFTED &&
 		player.tid !== PLAYER.UNDRAFTED_FANTASY_TEMP &&

@@ -1,4 +1,4 @@
-import { PHASE } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import setContract from "./setContract.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
 import type { Phase, Player, PlayerContract } from "../../../common/types.ts";
@@ -33,6 +33,16 @@ const sign = async (
 			throw new Error(blockReason);
 		}
 	}
+
+	const collegiateTransferFromTid = g.get("collegiateMode")
+		? (p.statsTids?.filter((t) => t >= 0 && t !== tid).at(-1) ??
+			p.stats
+				.filter(
+					(row) =>
+						row.tid >= 0 && row.tid !== tid && row.season <= g.get("season"),
+				)
+				.at(-1)?.tid)
+		: undefined;
 
 	p.tid = tid;
 	p.numDaysFreeAgent = 0;
@@ -76,6 +86,9 @@ const sign = async (
 			tid: p.tid,
 			type: "freeAgent",
 			eid,
+			...(collegiateTransferFromTid !== undefined
+				? { fromTid: collegiateTransferFromTid }
+				: {}),
 		});
 	}
 };

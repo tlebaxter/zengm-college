@@ -1246,6 +1246,7 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 				phase: Phase;
 				tid: number;
 				type: "freeAgent";
+				fromTid?: number;
 				eid?: number;
 		  }
 		| {

@@ -130,6 +130,10 @@ const accept = async ({
 		return "Player is no longer willing to negotiate.";
 	}
 
+	if (g.get("collegiateMode") && amount === 0 && mood.contractAmount > 0) {
+		return "This player will not accept a walk-on ($0 NIL) offer.";
+	}
+
 	const contract: PlayerContract = {
 		amount,
 		exp,

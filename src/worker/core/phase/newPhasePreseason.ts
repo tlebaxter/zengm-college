@@ -40,6 +40,9 @@ const newPhasePreseason = async (
 	await league.setGameAttributes({
 		season: newSeason,
 	});
+	if (g.get("collegiateMode")) {
+		await freeAgents.retireCollegiateOutOfEligibilityPlayers(conditions);
+	}
 	await toUI("updateLocal", [
 		{
 			games: [],

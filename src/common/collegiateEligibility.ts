@@ -102,6 +102,16 @@ export const getCollegiateEligibilityInfo = (
 		: isCollegiateHsRecruit(p, season)
 			? "HS"
 			: classes[Math.min(seasonsUsed, classes.length - 1)]!;
+	const seasonsBasedRemaining = Math.max(
+		0,
+		COLLEGIATE_ELIGIBILITY_SEASONS - seasonsUsed,
+	);
+	const clockEligibilityRemaining =
+		COLLEGIATE_ELIGIBILITY_CLOCK_YEARS - seasonsSinceDraft;
+	const eligibilityRemaining = Math.max(
+		0,
+		Math.min(seasonsBasedRemaining, clockEligibilityRemaining),
+	);
 
 	return {
 		clockExpired,
@@ -110,10 +120,7 @@ export const getCollegiateEligibilityInfo = (
 			getCollegiateStatsRows(p.stats),
 			season,
 		),
-		eligibilityRemaining: Math.max(
-			0,
-			COLLEGIATE_ELIGIBILITY_SEASONS - seasonsUsed,
-		),
+		eligibilityRemaining,
 		outOfEligibility,
 		seasonsSinceDraft,
 		seasonsUsed,
@@ -170,17 +177,15 @@ export const getCollegiatePortalMaxContractExp = (
 		return;
 	}
 
-	const clockEligibilityRemaining =
-		COLLEGIATE_ELIGIBILITY_CLOCK_YEARS - eligibilityInfo.seasonsSinceDraft;
-	const maxSeasons = Math.min(
-		eligibilityInfo.eligibilityRemaining,
-		clockEligibilityRemaining,
-	);
-	if (maxSeasons <= 0) {
+	if (eligibilityInfo.eligibilityRemaining <= 0) {
 		return;
 	}
 
-	return getCollegiateContractStartSeason(season, phase) + maxSeasons - 1;
+	return (
+		getCollegiateContractStartSeason(season, phase) +
+		eligibilityInfo.eligibilityRemaining -
+		1
+	);
 };
 
 export const getCollegiatePortalContractBlockReason = (

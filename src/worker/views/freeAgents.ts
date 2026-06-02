@@ -14,7 +14,7 @@ import { loadAbbrevs } from "./gameLog.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
-import retireCollegiateIneligibleFreeAgents from "../core/freeAgents/retireCollegiateIneligibleFreeAgents.ts";
+import retireCollegiateOutOfEligibilityPlayers from "../core/freeAgents/retireCollegiateOutOfEligibilityPlayers.ts";
 
 export const addMood = async (players: Player[]) => {
 	const moods: Awaited<ReturnType<(typeof player)["moodInfos"]>>[] = [];
@@ -147,12 +147,8 @@ const updateFreeAgents = async (
 		season !== state.season ||
 		type !== state.type
 	) {
-		if (
-			g.get("collegiateMode") &&
-			g.get("phase") === PHASE.FREE_AGENCY &&
-			season === "current"
-		) {
-			await retireCollegiateIneligibleFreeAgents();
+		if (g.get("collegiateMode") && season === "current") {
+			await retireCollegiateOutOfEligibilityPlayers();
 		}
 
 		const userTid = g.get("userTid");

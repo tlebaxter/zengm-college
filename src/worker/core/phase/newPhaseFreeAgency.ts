@@ -12,20 +12,28 @@ const generateCollegiateSigningClass = async () => {
 		"playersByTid",
 		PLAYER.FREE_AGENT,
 	);
-	const alreadyGenerated = freeAgentsNow.some(
-		(p) => p.draft.year === season && season - p.born.year <= 20,
-	);
-	if (alreadyGenerated) {
-		return;
-	}
-
-	await draft.genPlayers(season);
-
-	const prospects = (
+	const undraftedProspects = (
 		await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED)
 	).filter((p) => p.draft.year === season);
+	const alreadyGenerated =
+		freeAgentsNow.some(
+			(p) => p.draft.year === season && season - p.born.year <= 20,
+		) || undraftedProspects.length > 0;
+
+	if (!alreadyGenerated) {
+		await draft.genPlayers(season);
+	}
+
+	const prospects =
+		undraftedProspects.length > 0
+			? undraftedProspects
+			: (
+					await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED)
+				).filter((p) => p.draft.year === season);
+	const numPlayersTradedAwayNormalized =
+		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of prospects) {
-		p.tid = PLAYER.FREE_AGENT;
+		player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 		p.contract = {
 			amount: g.get("minContract"),
 			exp: season + 1,
@@ -45,7 +53,7 @@ const newPhaseFreeAgency = async (
 	await contractNegotiation.cancelAll();
 
 	if (g.get("collegiateMode")) {
-		await freeAgents.retireCollegiateIneligibleFreeAgents(conditions);
+		await freeAgents.retireCollegiateOutOfEligibilityPlayers(conditions);
 		await generateCollegiateSigningClass();
 	} else {
 		await freeAgents.ensureEnoughPlayers();

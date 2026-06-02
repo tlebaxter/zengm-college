@@ -605,7 +605,6 @@ const getCollegiateClass = (
 
 const getCollegiateEligibilityRemainingDisplay = (
 	p: {
-		collegiateEligibilityRemaining?: number;
 		collegiateSeasonsUsed?: number;
 		draft: { year: number };
 		highSchoolClassYear?: number;
@@ -615,10 +614,6 @@ const getCollegiateEligibilityRemainingDisplay = (
 	},
 	season: number,
 ): number => {
-	if (typeof p.collegiateEligibilityRemaining === "number") {
-		return p.collegiateEligibilityRemaining;
-	}
-
 	return getCollegiateEligibilityInfo(p, season).eligibilityRemaining;
 };
 

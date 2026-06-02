@@ -5,7 +5,7 @@ import ensureEnoughPlayers from "./ensureEnoughPlayers.ts";
 import getBest from "./getBest.ts";
 import normalizeContractDemands from "./normalizeContractDemands.ts";
 import play from "./play.ts";
-import retireCollegiateIneligibleFreeAgents from "./retireCollegiateIneligibleFreeAgents.ts";
+import retireCollegiateOutOfEligibilityPlayers from "./retireCollegiateOutOfEligibilityPlayers.ts";
 
 export default {
 	autoSign,
@@ -15,5 +15,5 @@ export default {
 	getBest,
 	normalizeContractDemands,
 	play,
-	retireCollegiateIneligibleFreeAgents,
+	retireCollegiateOutOfEligibilityPlayers,
 };

@@ -120,7 +120,33 @@ describe("getCollegiateEligibilityInfo", () => {
 
 		assert.strictEqual(info.clockExpired, true);
 		assert.strictEqual(info.outOfEligibility, true);
+		assert.strictEqual(info.eligibilityRemaining, 0);
 		assert.strictEqual(info.collegiateClass, "Grad");
+	});
+
+	test("caps eligibility remaining by the five-year clock", () => {
+		const p = makePlayer(
+			[
+				{ gp: 10, season: 2022 },
+				{ gp: 10, season: 2023 },
+				{ gp: 10, season: 2024 },
+				{ gp: 3, season: 2025 },
+				{ gp: 2, season: 2026 },
+			],
+			2022,
+		);
+
+		const info2026 = getCollegiateEligibilityInfo(p, 2026);
+		assert.strictEqual(info2026.seasonsUsed, 3);
+		assert.strictEqual(info2026.eligibilityRemaining, 1);
+		assert.strictEqual(info2026.outOfEligibility, false);
+		assert.strictEqual(info2026.collegiateClass, "Sr");
+
+		const info2027 = getCollegiateEligibilityInfo(p, 2027);
+		assert.strictEqual(info2027.seasonsUsed, 3);
+		assert.strictEqual(info2027.eligibilityRemaining, 0);
+		assert.strictEqual(info2027.outOfEligibility, true);
+		assert.strictEqual(info2027.collegiateClass, "Grad");
 	});
 
 	test("uses high school class year for the five-year clock when present", () => {

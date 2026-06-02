@@ -1,7 +1,7 @@
 import { isCollegiatePostseasonComplete } from "../../../common/collegiatePostseason.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
-import { getSchedule } from "./getSchedule.ts";
+import getSchedule from "./getSchedule.ts";
 
 const scheduleCollegiateSeniorBowlIfNeeded = async (): Promise<boolean> => {
 	if (!g.get("collegiateMode")) {
