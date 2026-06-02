@@ -1,4 +1,4 @@
-import { PHASE } from "../../common/constants.ts";
+import { PHASE, getFreeAgencyPhaseText } from "../../common/constants.ts";
 import type { Conditions, PlayoffSeries } from "../../common/types.ts";
 import { season, game, phase, freeAgents } from "../core/index.ts";
 import { idb } from "../db/index.ts";
@@ -89,7 +89,7 @@ const getNumDaysPlayoffs = async () => {
 	const numDaysPlayIn = await getNumDaysPlayIn();
 
 	let numDaysAllStar = 0;
-	if (g.get("allStarGame") === -1) {
+	if (!g.get("collegiateMode") && g.get("allStarGame") === -1) {
 		// All-Star Game will happen right before finals. Would be nice to precisely figure out if it's happened yet or not, but whatever, just add 1
 		numDaysAllStar += 1;
 	}
@@ -190,7 +190,7 @@ const playMenu = {
 		}
 	},
 	untilTradeDeadline: async (param: unknown, conditions: Conditions) => {
-		if (g.get("phase") < PHASE.PLAYOFFS) {
+		if (!g.get("collegiateMode") && g.get("phase") < PHASE.PLAYOFFS) {
 			await updateStatus("Playing...");
 			const numDays = await season.getDaysLeftSchedule("tradeDeadline");
 			game.play(numDays, conditions);
@@ -270,11 +270,12 @@ const playMenu = {
 			let proceed = true;
 
 			if (numRemaining > 0) {
+				const freeAgencyText = getFreeAgencyPhaseText(g.get("collegiateMode"));
 				// This function always returns a boolean if no defaultValue is supplied, but couldn't figure out how to get it to work correctly with TypeScript.
 				proceed = await toUI(
 					"confirm",
 					[
-						`Are you sure you want to proceed to free agency while ${numRemaining} of your players remain unsigned? If you do not re-sign them before free agency begins, they will be free to sign with any team${
+						`Are you sure you want to proceed to ${freeAgencyText} while ${numRemaining} of your players remain unsigned? If you do not re-sign them before ${freeAgencyText} begins, they will be free to sign with any team${
 							g.get("salaryCapType") === "soft"
 								? ""
 								: ", and you won't be able to go over the salary cap to sign them"

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import {
+	getFreeAgentsLabel,
 	NO_LOTTERY_DRAFT_TYPES,
 	REAL_PLAYERS_INFO,
 } from "../../common/constants.ts";
@@ -71,7 +72,11 @@ export const MoreLinks = (
 ) => {
 	const { keepSelfLink, page } = props;
 
-	const { godMode, season: currentSeason } = useLocal(["godMode", "season"]);
+	const {
+		godMode,
+		season: currentSeason,
+		collegiateMode,
+	} = useLocal(["godMode", "season", "collegiateMode"]);
 
 	let links: {
 		url: (string | number | undefined)[] | string;
@@ -307,7 +312,7 @@ export const MoreLinks = (
 		links = [
 			{
 				url: ["free_agents"],
-				name: "Current Free Agents",
+				name: getFreeAgentsLabel(collegiateMode),
 			},
 			{
 				url: ["upcoming_free_agents"],

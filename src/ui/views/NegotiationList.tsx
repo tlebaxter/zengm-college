@@ -48,7 +48,7 @@ const NegotiationList = ({
 
 	const title =
 		salaryCapType === "hard" || !draftPickAutoContract
-			? "Rookies and Expiring Contracts"
+			? "Expiring Contracts"
 			: "Re-sign Players";
 
 	useTitleBar({ title });

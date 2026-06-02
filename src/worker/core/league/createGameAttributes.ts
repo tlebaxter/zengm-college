@@ -19,6 +19,7 @@ import {
 	wrapFromStart,
 } from "../../../common/defaultGameAttributes.ts";
 import { last } from "../../../common/utils.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 
 const createGameAttributes = async (
 	{
@@ -328,6 +329,15 @@ const createGameAttributes = async (
 		gameAttributes.luxuryPayroll = 999999;
 		gameAttributes.minContract = 15;
 		gameAttributes.maxContract = 2000;
+		gameAttributes.tradeDeadline = 1;
+		gameAttributes.allStarGame = null;
+		if (isSport("football")) {
+			gameAttributes.minRosterSize = 85;
+			gameAttributes.maxRosterSize = 105;
+			if (gameAttributes.collegiateIncludeFcs === undefined) {
+				gameAttributes.collegiateIncludeFcs = true;
+			}
+		}
 	}
 
 	return gameAttributes;

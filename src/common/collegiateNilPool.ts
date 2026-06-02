@@ -2,7 +2,7 @@ import type { TeamSeasonWithoutKey } from "./types.ts";
 import { COLLEGIATE_BUDGET_MAP } from "./collegeBudgets.ts";
 import { isSport } from "./sportFunctions.ts";
 
-type CollegiateTier = "P4" | "G6" | "FCS" | "Ivy";
+type CollegiateTier = "P4" | "G6" | "FCS";
 
 type TeamLike = {
 	region: string;
@@ -26,7 +26,6 @@ const TIER_DEFAULT_SPEND: Record<CollegiateTier, number> = {
 	P4: 20,
 	G6: 5,
 	FCS: 1,
-	Ivy: 0,
 };
 
 const bound = (value: number, min: number, max: number) =>

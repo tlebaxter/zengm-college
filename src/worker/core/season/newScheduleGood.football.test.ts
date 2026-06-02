@@ -1,7 +1,10 @@
 import { assert, beforeAll, test } from "vitest";
+import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
+import { applyCollegiateFcsToTeams } from "../../../common/collegiateLeagueSetup.ts";
 import { numInArrayEqualTo, resetG } from "../../../test/helpers.ts";
+import addDaysToSchedule from "./addDaysToSchedule.ts";
 import newScheduleGood from "./newScheduleGood.ts";
-import { helpers } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 
 let defaultTeams: {
 	seasonAttrs: {
@@ -78,5 +81,80 @@ test("schedule each team two home games against every team in the same division"
 	for (const { tid } of defaultTeams) {
 		assert.strictEqual(Object.values(home[tid]!).length, 3);
 		assert.strictEqual(numInArrayEqualTo(Object.values(home[tid]!), 1), 3);
+	}
+});
+
+test("collegiate football schedule is packed into weeks", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const { tids, warning } = newScheduleGood(defaultTeams);
+	assert.strictEqual(warning, undefined);
+
+	const gamesByTid: Record<number, number> = {};
+	for (const matchup of tids) {
+		gamesByTid[matchup[0]] ??= 0;
+		gamesByTid[matchup[0]]! += 1;
+		gamesByTid[matchup[1]] ??= 0;
+		gamesByTid[matchup[1]]! += 1;
+	}
+
+	assert.strictEqual(Object.keys(gamesByTid).length, defaultTeams.length);
+	for (const numGames of Object.values(gamesByTid)) {
+		assert.strictEqual(numGames, 12);
+	}
+
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({
+			homeTid,
+			awayTid,
+		})),
+	);
+	const maxDay = Math.max(...schedule.map((game) => game.day));
+
+	assert(maxDay <= 20, `Expected schedule to fit in <=20 weeks, got ${maxDay}`);
+	assert(maxDay < tids.length / 4);
+});
+
+test("collegiate football schedule without FCS gives 12 games per active team", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const activeTeams = applyCollegiateFcsToTeams(COLLEGIATE_TEAMS, false)
+		.filter((t) => !t.disabled)
+		.map((t) => ({
+			tid: t.tid,
+			seasonAttrs: {
+				cid: t.cid,
+				did: t.did,
+			},
+		}));
+
+	const { tids, warning } = newScheduleGood(activeTeams);
+	assert.strictEqual(warning, undefined);
+
+	const gamesByTid: Record<number, number> = {};
+	for (const matchup of tids) {
+		gamesByTid[matchup[0]] ??= 0;
+		gamesByTid[matchup[0]]! += 1;
+		gamesByTid[matchup[1]] ??= 0;
+		gamesByTid[matchup[1]]! += 1;
+	}
+
+	assert.strictEqual(Object.keys(gamesByTid).length, activeTeams.length);
+	const badTeams = activeTeams.filter((t) => gamesByTid[t.tid] !== 12);
+	if (badTeams.length > 0) {
+		throw new Error(
+			`${badTeams.length} teams without 12 games, e.g. tid ${badTeams[0]!.tid} has ${gamesByTid[badTeams[0]!.tid]}`,
+		);
+	}
+	for (const numGames of Object.values(gamesByTid)) {
+		assert.strictEqual(numGames, 12);
+	}
+
+	const activeTids = new Set(activeTeams.map((t) => t.tid));
+	for (const [homeTid, awayTid] of tids) {
+		assert.ok(activeTids.has(homeTid));
+		assert.ok(activeTids.has(awayTid));
 	}
 });

@@ -7,6 +7,10 @@ import { orderBy } from "../../../common/utils.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import {
+	getCollegiateGhostTransferBlockReason,
+	getCollegiatePortalContractBlockReason,
+} from "../../../common/collegiateEligibility.ts";
 
 /**
  * AI teams sign free agents.
@@ -82,9 +86,26 @@ const autoSign = async () => {
 			);
 			salaryCapOverride = getTeamNilPoolLimit(t, ts);
 		}
+		const playersSortedForTeam = g.get("collegiateMode")
+			? playersSorted.filter(
+					(p) =>
+						!getCollegiateGhostTransferBlockReason(
+							p,
+							t.tid,
+							g.get("season"),
+							g.get("phase"),
+						) &&
+						!getCollegiatePortalContractBlockReason(
+							p,
+							p.contract.exp,
+							g.get("season"),
+							g.get("phase"),
+						),
+				)
+			: playersSorted;
 		const p = getBest(
 			playersOnRoster,
-			playersSorted,
+			playersSortedForTeam,
 			payroll,
 			salaryCapOverride,
 		);

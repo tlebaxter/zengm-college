@@ -64,13 +64,13 @@ describe("getCollegiateProgramProfiles", () => {
 		);
 	});
 
-	test("lets FCS contenders rank high within FCS and maps Ivy to low FCS", () => {
+	test("lets FCS contenders rank high within FCS including Ivy League programs", () => {
 		const profiles = getCollegiateProgramProfiles(
 			[
 				{ tid: 0, region: "North Dakota State", collegiateTier: "FCS" },
 				{ tid: 1, region: "Montana", collegiateTier: "FCS" },
 				{ tid: 2, region: "North Dakota", collegiateTier: "FCS" },
-				{ tid: 3, region: "Unmatched Ivy", collegiateTier: "Ivy" },
+				{ tid: 3, region: "Unmatched Ivy", collegiateTier: "FCS" },
 			],
 			"football",
 		);

@@ -5,6 +5,10 @@ import type { Phase, Player, PlayerContract } from "../../../common/types.ts";
 import genJerseyNumber from "./genJerseyNumber.ts";
 import setJerseyNumber from "./setJerseyNumber.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
+import {
+	getCollegiateGhostTransferBlockReason,
+	isCollegiateHsRecruit,
+} from "../../../common/collegiateEligibility.ts";
 
 const sign = async (
 	p: Player,
@@ -13,9 +17,22 @@ const sign = async (
 	phase: Phase,
 ) => {
 	const isRookie =
+		!g.get("collegiateMode") &&
 		p.stats.length === 0 &&
 		p.draft.year === g.get("season") &&
 		p.draft.tid === tid;
+
+	if (g.get("collegiateMode")) {
+		const blockReason = getCollegiateGhostTransferBlockReason(
+			p,
+			tid,
+			g.get("season"),
+			phase,
+		);
+		if (blockReason) {
+			throw new Error(blockReason);
+		}
+	}
 
 	p.tid = tid;
 	p.numDaysFreeAgent = 0;
@@ -35,7 +52,9 @@ const sign = async (
 
 	setContract(p, contract, true);
 	const resigning =
-		phase === PHASE.RESIGN_PLAYERS && p.draft.year !== g.get("season");
+		phase === PHASE.RESIGN_PLAYERS &&
+		p.draft.year !== g.get("season") &&
+		!(g.get("collegiateMode") && isCollegiateHsRecruit(p, g.get("season")));
 	const eventType = resigning ? "reSigned" : "freeAgent";
 	const eid = await logEvent({
 		type: eventType,

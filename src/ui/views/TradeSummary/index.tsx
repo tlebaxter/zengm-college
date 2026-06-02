@@ -2,7 +2,7 @@ import useTitleBar from "../../hooks/useTitleBar.tsx";
 import type { View } from "../../../common/types.ts";
 import { helpers } from "../../util/helpers.ts";
 import { PlayerNameLabels } from "../../components/PlayerNameLabels.tsx";
-import { PHASE, PHASE_TEXT } from "../../../common/constants.ts";
+import { PHASE, getPhaseText } from "../../../common/constants.ts";
 import Charts from "./Charts.tsx";
 import PickText from "./PickText.tsx";
 import type { PlayerOutcome } from "../../../worker/views/tradeSummary.ts";
@@ -101,14 +101,17 @@ const TradeSummary = ({
 	useTitleBar({
 		title: "Trade Summary",
 	});
-	const { challengeNoRatings } = useLocal(["challengeNoRatings"]);
+	const { challengeNoRatings, collegiateMode } = useLocal([
+		"challengeNoRatings",
+		"collegiateMode",
+	]);
 
 	return (
 		<>
 			<p>
 				Trade occurred during the{" "}
 				<b>
-					{season} {PHASE_TEXT[phase]}
+					{season} {getPhaseText(phase, collegiateMode)}
 				</b>
 			</p>
 			<div className="d-lg-flex">

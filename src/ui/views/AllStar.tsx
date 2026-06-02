@@ -1,6 +1,8 @@
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
 import type { View } from "../../common/types.ts";
+import { useLocal } from "../util/local.ts";
+import { getExhibitionGameName } from "../../common/exhibitionGame.ts";
 
 const style = { maxWidth: "18rem" };
 
@@ -11,8 +13,11 @@ const AllStar = ({
 	showDunk,
 	showThree,
 }: View<"allStar">) => {
+	const { collegiateMode } = useLocal(["collegiateMode"]);
+	const exhibitionGameName = getExhibitionGameName(collegiateMode);
+
 	useTitleBar({
-		title: `All-Star ${showDunk || showThree ? "Events" : "Game"}`,
+		title: `${exhibitionGameName}${showDunk || showThree ? " Events" : ""}`,
 	});
 
 	return (
@@ -76,9 +81,9 @@ const AllStar = ({
 				<>
 					<div className="card" style={style}>
 						<div className="card-body">
-							<h3 className="card-title">All-Star Teams</h3>
+							<h3 className="card-title">{exhibitionGameName} Teams</h3>
 							<p className="card-text">
-								See which players made the All-Star teams.
+								See which players made the {exhibitionGameName} teams.
 							</p>
 							<a
 								href={helpers.leagueUrl(["all_star", "teams"])}
@@ -90,11 +95,15 @@ const AllStar = ({
 					</div>
 					<div className="card" style={style}>
 						<div className="card-body">
-							<h3 className="card-title">All-Star Game</h3>
+							<h3 className="card-title">{exhibitionGameName}</h3>
 							<p className="card-text">
-								The best players in{" "}
-								{allStarType === "byConf" ? "each conference" : "the league"}{" "}
-								face off in an exhibition game.
+								{collegiateMode
+									? "The top final-year seniors face off in an exhibition game after the postseason."
+									: `The best players in ${
+											allStarType === "byConf"
+												? "each conference"
+												: "the league"
+										} face off in an exhibition game.`}
 							</p>
 							<a
 								href={helpers.leagueUrl(["daily_schedule"])}
@@ -108,9 +117,9 @@ const AllStar = ({
 			)}
 			<div className="card" style={style}>
 				<div className="card-body">
-					<h3 className="card-title">All-Star History</h3>
+					<h3 className="card-title">{exhibitionGameName} History</h3>
 					<p className="card-text">
-						Summary of All-Star Game and contest results for past seasons
+						Summary of {exhibitionGameName} and contest results for past seasons
 					</p>
 					<a
 						href={helpers.leagueUrl(["all_star", "history"])}

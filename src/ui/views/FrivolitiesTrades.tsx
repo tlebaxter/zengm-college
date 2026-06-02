@@ -4,7 +4,7 @@ import { getCols } from "../../common/getCols.ts";
 import { DataTable } from "../components/DataTable/index.tsx";
 import type { View } from "../../common/types.ts";
 import { frivolitiesMenu } from "./Frivolities.tsx";
-import { PHASE_TEXT } from "../../common/constants.ts";
+import { getPhaseText } from "../../common/constants.ts";
 import PickText from "./TradeSummary/PickText.tsx";
 import TeamLogoAndName from "../components/TeamLogoAndName.tsx";
 import { bySport } from "../../common/sportFunctions.ts";
@@ -55,8 +55,9 @@ const FrivolitiesTrades = ({
 		},
 	});
 
-	const { challengeNoRatings, userTid } = useLocal([
+	const { challengeNoRatings, collegiateMode, userTid } = useLocal([
 		"challengeNoRatings",
+		"collegiateMode",
 		"userTid",
 	]);
 
@@ -209,7 +210,7 @@ const FrivolitiesTrades = ({
 			data: [
 				trade.rank,
 				{
-					value: `${trade.season} ${PHASE_TEXT[trade.phase]}`,
+					value: `${trade.season} ${getPhaseText(trade.phase, collegiateMode)}`,
 					sortValue: trade.season + (trade.phase + 10) / 1000,
 				},
 				...teamCols[0]!,

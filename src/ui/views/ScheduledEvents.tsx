@@ -4,7 +4,7 @@ import { helpers } from "../util/helpers.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { getCols } from "../../common/getCols.ts";
 import { DataTable } from "../components/DataTable/index.tsx";
-import { PHASE_TEXT } from "../../common/constants.ts";
+import { getPhaseText } from "../../common/constants.ts";
 import { settings } from "./Settings/settings.tsx";
 import { Dropdown } from "react-bootstrap";
 import { PlayerNameLabels } from "../components/PlayerNameLabels.tsx";
@@ -72,10 +72,12 @@ const teamInfoKey = (key: string) => {
 	return key;
 };
 
-const formatSeason = (scheduledEvent: AugmentedScheduledEvent) => {
-	const phaseText = PHASE_TEXT[scheduledEvent.phase]
-		? helpers.upperCaseFirstLetter(PHASE_TEXT[scheduledEvent.phase])
-		: "???";
+const formatSeason = (
+	scheduledEvent: AugmentedScheduledEvent,
+	collegiateMode: boolean,
+) => {
+	const phase = getPhaseText(scheduledEvent.phase, collegiateMode);
+	const phaseText = phase ? helpers.upperCaseFirstLetter(phase) : "???";
 	return (
 		<>
 			{scheduledEvent.season}
@@ -279,7 +281,10 @@ const ScheduledEvents = ({ scheduledEvents }: View<"scheduledEvents">) => {
 		title: "Scheduled Events",
 	});
 
-	const { teamInfoCache } = useLocal(["teamInfoCache"]);
+	const { collegiateMode, teamInfoCache } = useLocal([
+		"collegiateMode",
+		"teamInfoCache",
+	]);
 
 	if (scheduledEvents.length === 0) {
 		return (
@@ -305,7 +310,7 @@ const ScheduledEvents = ({ scheduledEvents }: View<"scheduledEvents">) => {
 			key: scheduledEvent.id,
 			data: [
 				{
-					value: formatSeason(scheduledEvent),
+					value: formatSeason(scheduledEvent, collegiateMode),
 					sortValue: `${scheduledEvent.season} ${scheduledEvent.phase} ${scheduledEvent.id}`,
 				},
 				formatType(scheduledEvent.type),

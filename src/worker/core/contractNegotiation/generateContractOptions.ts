@@ -1,6 +1,11 @@
 import { PHASE } from "../../../common/constants.ts";
 import type { Negotiation, PlayerContract } from "../../../common/types.ts";
 import { range } from "../../../common/utils.ts";
+import {
+	getCollegiateContractStartSeason,
+	getCollegiatePortalMaxContractExp,
+} from "../../../common/collegiateEligibility.ts";
+import { idb } from "../../db/index.ts";
 import g from "../../util/g.ts";
 import helpers from "../../util/helpers.ts";
 import accept from "./accept.ts";
@@ -21,10 +26,38 @@ export const generateContractOptions = async (
 	}
 	let found: number | undefined;
 
+	let minExp: number | undefined;
+	let maxExp: number | undefined;
+	if (g.get("collegiateMode")) {
+		const p = await idb.cache.players.get(negotiation.pid);
+		if (!p) {
+			return [];
+		}
+
+		minExp = getCollegiateContractStartSeason(g.get("season"), g.get("phase"));
+		maxExp = getCollegiatePortalMaxContractExp(
+			p,
+			g.get("season"),
+			g.get("phase"),
+		);
+		if (maxExp === undefined) {
+			return [];
+		}
+	}
+
 	const allowedLengths = range(
 		g.get("minContractLength"),
 		g.get("maxContractLength") + 1,
-	);
+	).filter((contractLength) => {
+		const contractExp = exp + contractLength;
+		return (
+			(minExp === undefined || contractExp >= minExp) &&
+			(maxExp === undefined || contractExp <= maxExp)
+		);
+	});
+	if (allowedLengths.length === 0) {
+		return [];
+	}
 
 	const contractOptions: {
 		exp: number;

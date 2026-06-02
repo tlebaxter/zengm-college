@@ -11,7 +11,6 @@ import { getCols } from "../../../common/getCols.ts";
 import { useLocal } from "../../util/local.ts";
 import PlayingTime, { ptModifiers, ptStyles } from "./PlayingTime.tsx";
 import TopStuff from "./TopStuff.tsx";
-import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 import type {
 	GameAttributesLeague,
 	Phase,
@@ -85,21 +84,6 @@ const handleRelease = async (
 			});
 		}
 	}
-};
-
-const renderClass = (p: View<"roster">["players"][number], season: number) => {
-	return getCollegiateEligibilityInfo(p, season).collegiateClass;
-};
-
-const getCollegiateEligibilityRemaining = (
-	p: View<"roster">["players"][number],
-	season: number,
-) => {
-	if (typeof p.collegiateEligibilityRemaining === "number") {
-		return p.collegiateEligibilityRemaining;
-	}
-
-	return getCollegiateEligibilityInfo(p, season).eligibilityRemaining;
 };
 
 const Roster = ({
@@ -330,9 +314,9 @@ const Roster = ({
 					neverShowCountry: true,
 				}),
 				p.ratings.pos,
-				collegiateMode ? renderClass(p, season) : p.age,
+				collegiateMode ? helpers.getCollegiateClass(p, season) : p.age,
 				...(collegiateMode
-					? [getCollegiateEligibilityRemaining(p, season)]
+					? [helpers.getCollegiateEligibilityRemainingDisplay(p, season)]
 					: []),
 				showRatings
 					? wrappedRatingWithChange(p.ratings.ovr, p.ratings.dovr)

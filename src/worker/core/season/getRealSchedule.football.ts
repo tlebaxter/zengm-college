@@ -109,10 +109,10 @@ export const getRealSchedule = async (
 	const tradeDeadline = g.get("tradeDeadline");
 	const allStarGame = g.get("allStarGame");
 	const numDays = schedule.length;
-	if (tradeDeadline < 1) {
+	if (!g.get("collegiateMode") && tradeDeadline < 1) {
 		tradeDeadlineDay = Math.round(tradeDeadline * numDays) + 1;
 	}
-	if (allStarGame !== null && allStarGame >= 0) {
+	if (!g.get("collegiateMode") && allStarGame !== null && allStarGame >= 0) {
 		allStarGameDay = Math.round(allStarGame * numDays) + 1;
 	}
 

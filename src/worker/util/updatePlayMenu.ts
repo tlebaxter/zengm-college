@@ -3,6 +3,7 @@ import {
 	NO_LOTTERY_DRAFT_TYPES,
 	ALL_STAR_GAME_ONLY,
 	TIME_BETWEEN_GAMES,
+	getFreeAgencyPhaseText,
 } from "../../common/constants.ts";
 import { draft, season } from "../core/index.ts";
 import g from "./g.ts";
@@ -13,6 +14,7 @@ import toUI from "./toUI.ts";
 import type { Option } from "../../common/types.ts";
 import { idb } from "../db/index.ts";
 import { bySport } from "../../common/sportFunctions.ts";
+import { getExhibitionGameName } from "../../common/exhibitionGame.ts";
 
 const updatePlayMenu = async () => {
 	if (process.env.NODE_ENV === "test") {
@@ -22,6 +24,9 @@ const updatePlayMenu = async () => {
 	const autoPlaySeasonsLeft = local.autoPlayUntil
 		? local.autoPlayUntil.season - g.get("season")
 		: 0;
+
+	const collegiateMode = g.get("collegiateMode");
+	const exhibitionGameName = getExhibitionGameName(collegiateMode);
 
 	const allOptions = {
 		stop: {
@@ -40,7 +45,9 @@ const updatePlayMenu = async () => {
 			keyboardShortcut: "month",
 		},
 		untilAllStarGame: {
-			label: `Until All-Star ${ALL_STAR_GAME_ONLY ? "game" : "events"}`,
+			label: collegiateMode
+				? `Until ${exhibitionGameName}`
+				: `Until All-Star ${ALL_STAR_GAME_ONLY ? "game" : "events"}`,
 			keyboardShortcut: "allStarGame",
 		},
 		untilTradeDeadline: {
@@ -51,7 +58,9 @@ const updatePlayMenu = async () => {
 			url: helpers.leagueUrl(
 				ALL_STAR_GAME_ONLY ? ["all_star", "teams"] : ["all_star"],
 			),
-			label: `All-Star ${ALL_STAR_GAME_ONLY ? "teams" : "events"}`,
+			label: collegiateMode
+				? `${exhibitionGameName} teams`
+				: `All-Star ${ALL_STAR_GAME_ONLY ? "teams" : "events"}`,
 		},
 		viewSlam: {
 			url: helpers.leagueUrl(["slam"]),
@@ -106,7 +115,7 @@ const updatePlayMenu = async () => {
 					: "Re-sign players with expiring contracts",
 		},
 		untilFreeAgency: {
-			label: "Until free agency",
+			label: `Until ${getFreeAgencyPhaseText(g.get("collegiateMode"))}`,
 			keyboardShortcut: "secondary",
 		},
 		untilPreseason: {
@@ -205,7 +214,11 @@ const updatePlayMenu = async () => {
 		);
 
 		// > rather than >= because if it's the next game already, no need to "play until"
-		if (tradeDeadlineIndex > 0 && allStarIndex > 0) {
+		if (g.get("collegiateMode")) {
+			if (allStarIndex > 0) {
+				untilMore.push("untilAllStarGame");
+			}
+		} else if (tradeDeadlineIndex > 0 && allStarIndex > 0) {
 			if (tradeDeadlineIndex < allStarIndex) {
 				untilMore.push("untilTradeDeadline", "untilAllStarGame");
 			} else {

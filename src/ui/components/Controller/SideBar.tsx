@@ -9,7 +9,11 @@ import type {
 } from "../../../common/types.ts";
 import CollapseArrow from "../CollapseArrow.tsx";
 import { AnimatePresence, m } from "framer-motion";
-import { VIDEO_ADS, VIDEO_AD_PADDING } from "../../../common/constants.ts";
+import {
+	getFreeAgentsLabel,
+	VIDEO_ADS,
+	VIDEO_AD_PADDING,
+} from "../../../common/constants.ts";
 import { menuItems } from "../../util/menuItems.tsx";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
 
@@ -166,7 +170,7 @@ const MenuItem = ({
 			collegiateMode &&
 			Array.isArray(menuItem.path) &&
 			menuItem.path[0] === "free_agents"
-				? "Transfer Portal"
+				? getFreeAgentsLabel(true)
 				: getText(menuItem.text);
 
 		const item = (

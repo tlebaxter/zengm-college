@@ -433,6 +433,7 @@ const newPhasePreseason = async (
 			// Set this because otherwise the season+phase combo appears off when setting contract expiration
 			nextSeason: true,
 		});
+		await freeAgents.applyCollegiatePreseasonFreeAgentDiscounts();
 	}
 
 	local.minFractionDiffs = undefined;

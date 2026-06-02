@@ -1,6 +1,7 @@
 import { contractNegotiation, draft, freeAgents, player } from "../index.ts";
 import { g, helpers } from "../../util/index.ts";
-import type { PhaseReturn } from "../../../common/types.ts";
+import { getFreeAgencyPhaseText } from "../../../common/constants.ts";
+import type { Conditions, PhaseReturn } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
@@ -34,7 +35,9 @@ const generateCollegiateSigningClass = async () => {
 	}
 };
 
-const newPhaseFreeAgency = async (): Promise<PhaseReturn> => {
+const newPhaseFreeAgency = async (
+	conditions?: Conditions,
+): Promise<PhaseReturn> => {
 	// In case some weird situation results in games still in the schedule, clear them
 	await idb.cache.schedule.clear();
 
@@ -42,6 +45,7 @@ const newPhaseFreeAgency = async (): Promise<PhaseReturn> => {
 	await contractNegotiation.cancelAll();
 
 	if (g.get("collegiateMode")) {
+		await freeAgents.retireCollegiateIneligibleFreeAgents(conditions);
 		await generateCollegiateSigningClass();
 	} else {
 		await freeAgents.ensureEnoughPlayers();
@@ -67,7 +71,7 @@ const newPhaseFreeAgency = async (): Promise<PhaseReturn> => {
 		redirect: {
 			url: helpers.leagueUrl(["free_agents"]),
 			text: g.get("collegiateMode")
-				? "View transfer portal"
+				? `View ${getFreeAgencyPhaseText(true)}`
 				: "View free agents",
 		},
 		updateEvents: ["playerMovement"],

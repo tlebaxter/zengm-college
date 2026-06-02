@@ -26,14 +26,14 @@ const newSchedule = async (
 
 	// Add trade deadline
 	const tradeDeadline = g.get("tradeDeadline");
-	if (tradeDeadline < 1) {
+	if (!g.get("collegiateMode") && tradeDeadline < 1) {
 		const ind = Math.round(tradeDeadline * tids.length);
 		tids.splice(ind, 0, [-3, -3]);
 	}
 
-	// Add an All-Star Game
+	// Add an All-Star Game (collegiate Senior Bowl is scheduled after postseason)
 	const allStarGame = g.get("allStarGame");
-	if (allStarGame !== null && allStarGame >= 0) {
+	if (!g.get("collegiateMode") && allStarGame !== null && allStarGame >= 0) {
 		const ind = Math.round(allStarGame * tids.length);
 		tids.splice(ind, 0, [-1, -2]);
 	}

@@ -17,6 +17,7 @@ const decreaseDemands = async () => {
 	);
 
 	const minContract = g.get("minContract");
+	const minDemand = g.get("collegiateMode") ? 0 : minContract;
 	const minContractExp =
 		g.get("season") +
 		g.get("minContractLength") +
@@ -35,13 +36,16 @@ const decreaseDemands = async () => {
 		);
 		p.contract.amount = helpers.roundContract(p.contract.amount);
 
-		if (p.contract.amount < minContract) {
-			p.contract.amount = minContract;
+		if (p.contract.amount < minDemand) {
+			p.contract.amount = minDemand;
 		}
 
 		if (g.get("phase") !== PHASE.FREE_AGENCY) {
 			// Since this is after the season has already started, ask for a short contract
-			if (p.contract.amount < 1.34 * minContract) {
+			if (
+				p.contract.amount <= minDemand ||
+				p.contract.amount < 1.34 * minDemand
+			) {
 				p.contract.exp = g.get("season");
 			} else {
 				p.contract.exp = g.get("season") + 1;

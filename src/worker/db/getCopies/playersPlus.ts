@@ -300,7 +300,7 @@ const processAttrs = (
 		} else if (attr === "numAllStar") {
 			output.numAllStar = p.awards.filter(
 				(a) =>
-					a.type === "All-Star" &&
+					(a.type === "All-Star" || a.type === "Senior Bowl") &&
 					(season === undefined || a.season <= season) &&
 					(seasonRange === undefined ||
 						(a.season >= seasonRange[0] && a.season <= seasonRange[1])),

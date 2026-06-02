@@ -71,6 +71,7 @@ import {
 import type { NewLeagueSettings } from "../../views/newLeague.ts";
 import { getNumPlayersTradedAwayNormalized } from "../player/getNumPlayersTradedAwayNormalized.ts";
 import { applyRealTeamInfo } from "../../../common/applyRealTeamInfo.ts";
+import { applyCollegiateFcsToTeams } from "../../../common/collegiateLeagueSetup.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
 import { newLeagueGodModeLimits } from "../../util/newLeagueGodModeLimits.ts";
@@ -1087,7 +1088,7 @@ const finalizeActivePlayers = async ({
 	if (!fileHasPlayers && g.get("collegiateMode")) {
 		const teams = await idb.cache.teams.getAll();
 		for (const t of teams) {
-			if (t.disabled || t.collegiateTier === undefined) {
+			if (t.disabled) {
 				continue;
 			}
 
@@ -1110,7 +1111,11 @@ const finalizeActivePlayers = async ({
 	}
 
 	// Adjustment for hard cap - lower contracts for teams above cap
-	if (!fileHasPlayers && g.get("salaryCapType") === "hard") {
+	if (
+		!fileHasPlayers &&
+		!g.get("collegiateMode") &&
+		g.get("salaryCapType") === "hard"
+	) {
 		const minContract = g.get("minContract");
 
 		const teams = await idb.cache.teams.getAll();
@@ -1283,6 +1288,14 @@ const beforeDBStream = async ({
 		tid,
 		version: fromFile.version,
 	});
+
+	if (
+		gameAttributes.collegiateMode &&
+		isSport("football") &&
+		!gameAttributes.collegiateIncludeFcs
+	) {
+		teamInfos = applyCollegiateFcsToTeams(teamInfos, false);
+	}
 
 	let averagePopulation: number | undefined;
 	if (gameAttributes.equalizeRegions) {

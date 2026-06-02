@@ -15,6 +15,7 @@ import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTra
 import { bySport } from "../../../common/sportFunctions.ts";
 import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 
 export const FREE_AGENCY_DAYS = 30;
 
@@ -130,12 +131,17 @@ const newPhaseResignPlayers = async (
 		}
 	}
 
+	const season = g.get("season");
+	const isDraftPickResign = (p: { draft: { year: number } }) =>
+		p.draft.year === season &&
+		!(g.get("collegiateMode") && isCollegiateHsRecruit(p, season));
+
 	const expiringPids = orderBy(
-		players.filter((p) => p.contract.exp <= g.get("season")),
+		players.filter((p) => p.contract.exp <= season),
 		[
 			"tid",
 			(p) => {
-				return p.draft.year === g.get("season") ? 1 : -1;
+				return isDraftPickResign(p) ? 1 : -1;
 			},
 			"value",
 		],
@@ -171,7 +177,17 @@ const newPhaseResignPlayers = async (
 			p.contract.rookieResign = true;
 		}
 
-		const draftPick = p.draft.year === g.get("season");
+		if (
+			g.get("collegiateMode") &&
+			isCollegiateHsRecruit(p, season) &&
+			p.tid >= 0
+		) {
+			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await idb.cache.players.put(p);
+			continue;
+		}
+
+		const draftPick = isDraftPickResign(p);
 
 		if (draftPick && !g.get("draftPickAutoContract")) {
 			p.contract.amount /= 2;

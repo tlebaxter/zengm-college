@@ -47,6 +47,8 @@ const awardsOrder = [
 	"Freshman All-American Team",
 	"All-Star MVP",
 	"All-Star",
+	"Senior Bowl MVP",
+	"Senior Bowl",
 	"Slam Dunk Contest Winner",
 	"College Slam Dunk Champion",
 	"Three-Point Contest Winner",

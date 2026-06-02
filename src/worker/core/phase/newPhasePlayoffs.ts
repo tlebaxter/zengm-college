@@ -80,7 +80,6 @@ const newPhasePlayoffs = async (
 
 			// Create a temporary schedule game
 			const game = {
-				gid: undefined as any,
 				homeTid: homeTeam.tid,
 				awayTid: awayTeam.tid,
 				season: g.get("season"),
@@ -88,17 +87,25 @@ const newPhasePlayoffs = async (
 				day: 0,
 			};
 			const gid = await idb.cache.schedule.add(game);
-			game.gid = gid;
 
 			const loadedTeams = await loadTeams(
 				[homeTeam.tid, awayTeam.tid],
 				conditions,
 			);
+			const home = loadedTeams[homeTeam.tid]!;
+			const away = loadedTeams[awayTeam.tid]!;
+			const teamsForSim: [typeof home, typeof away] = [home, away];
+
+			for (const t of teamsForSim) {
+				if (t.depth !== undefined) {
+					t.depth = team.getDepthPlayers(t.depth, t.player);
+				}
+			}
 
 			const result = new GameSim({
 				gid,
 				day: 0,
-				teams: [loadedTeams[homeTeam.tid], loadedTeams[awayTeam.tid]],
+				teams: teamsForSim,
 				doPlayByPlay: false,
 				homeCourtFactor: 1,
 				neutralSite: true,

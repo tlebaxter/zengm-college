@@ -1,5 +1,10 @@
 import { awardStats, saveAwardsByPlayer } from "../season/awards.ts";
-import { g } from "../../util/index.ts";
+import { g, logEvent } from "../../util/index.ts";
+import { isCollegiateSeniorBowlEligible } from "../../../common/collegiateEligibility.ts";
+import {
+	getExhibitionAwardType,
+	getExhibitionTeamNamesDefault,
+} from "../../../common/exhibitionGame.ts";
 import type {
 	AllStars,
 	Conditions,
@@ -30,8 +35,20 @@ const create = async (conditions: Conditions) => {
 		PLAYER.FREE_AGENT,
 		Infinity,
 	]);
+	const collegiateMode = g.get("collegiateMode");
+	const season = g.get("season");
+
 	const players = await idb.getCopies.playersPlus(playersAll, {
-		attrs: ["pid", "firstName", "name", "tid", "injury"],
+		attrs: [
+			"pid",
+			"firstName",
+			"name",
+			"tid",
+			"injury",
+			"draft",
+			"highSchoolClassYear",
+			"collegiateSeasonsUsed",
+		],
 		ratings: ["pos", "ovr"],
 		stats: bySport({
 			baseball: [
@@ -44,7 +61,7 @@ const create = async (conditions: Conditions) => {
 			football: awardStats,
 			hockey: ["ps"],
 		}),
-		season: g.get("season"),
+		season,
 		mergeStats: "totOnly",
 
 		// This is needed if the ASG happens before any normal games are played
@@ -74,9 +91,15 @@ const create = async (conditions: Conditions) => {
 		["desc", "desc"],
 	);
 
+	const playerPool = collegiateMode
+		? sortedPlayers.filter((p) => isCollegiateSeniorBowlEligible(p, season))
+		: sortedPlayers;
+
 	let allStarType = g.get("allStarType");
 	const confs = g.get("confs");
-	if (!isSport("basketball") && allStarType === "draft") {
+	if (collegiateMode) {
+		allStarType = "top";
+	} else if (!isSport("basketball") && allStarType === "draft") {
 		allStarType = "byConf";
 	}
 	if (allStarType === "byConf" && confs.length !== 2) {
@@ -266,7 +289,7 @@ const create = async (conditions: Conditions) => {
 		}
 
 		const grouped = Map.groupBy(
-			sortedPlayers.filter((p) => p.tid >= 0),
+			playerPool.filter((p) => p.tid >= 0),
 			(p) => cidsByTid[p.tid]!,
 		);
 
@@ -300,16 +323,28 @@ const create = async (conditions: Conditions) => {
 	}
 
 	if (!pickedAllStars) {
-		pickAllStars(sortedPlayers, 2);
+		const success = pickAllStars(playerPool, 2);
+		if (collegiateMode && !success) {
+			logEvent(
+				{
+					type: "info",
+					text: "Not enough final-year seniors to fill the Senior Bowl rosters at every position.",
+					saveToDb: false,
+				},
+				conditions,
+			);
+		}
 	}
 
+	const exhibitionAwardType = getExhibitionAwardType(collegiateMode);
+
 	// Do awards first, before picking captains, so remaining has all players
-	const awardsByPlayer = allStars.remaining.map((p: any) => {
+	const awardsByPlayer = allStars.remaining.map((p) => {
 		return {
 			pid: p.pid,
 			tid: p.tid,
 			name: p.name,
-			type: "All-Star",
+			type: exhibitionAwardType,
 		};
 	});
 	await saveAwardsByPlayer(awardsByPlayer, conditions);
@@ -363,13 +398,17 @@ const create = async (conditions: Conditions) => {
 			i += 1;
 		}
 
-		allStars.teamNames[1] = "All-Stars 1";
-		allStars.teamNames[0] = "All-Stars 2";
+		if (collegiateMode) {
+			allStars.teamNames = getExhibitionTeamNamesDefault(true);
+		} else {
+			allStars.teamNames[1] = "All-Stars 1";
+			allStars.teamNames[0] = "All-Stars 2";
+		}
 	}
 
 	allStars.type = allStarType;
 
-	if (isSport("basketball")) {
+	if (isSport("basketball") && !collegiateMode) {
 		const lastYear = await idb.getCopy.allStars(
 			{
 				season: g.get("season") - 1,

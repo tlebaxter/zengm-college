@@ -48,19 +48,20 @@ const genContract = (
 		factor *= 1.4;
 	}
 
+	const minAmount = g.get("collegiateMode") ? 0 : g.get("minContract");
 	let amount =
 		((factor2 * p.value) / 100 - 0.47) *
 			factor *
-			(g.get("maxContract") - g.get("minContract")) +
-		g.get("minContract");
+			(g.get("maxContract") - minAmount) +
+		minAmount;
 
 	if (randomizeAmount) {
 		amount *= helpers.bound(realGauss(1, 0.1), 0, 2); // Randomize
 	}
 
 	if (!noLimit) {
-		if (amount < g.get("minContract") * 1.1) {
-			amount = g.get("minContract");
+		if (amount < minAmount * 1.1) {
+			amount = minAmount;
 		} else if (amount > g.get("maxContract")) {
 			amount = g.get("maxContract");
 		}

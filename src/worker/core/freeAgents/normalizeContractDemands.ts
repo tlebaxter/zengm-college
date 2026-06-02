@@ -8,6 +8,10 @@ import { last, orderBy } from "../../../common/utils.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { choice, randInt, shuffle, uniform } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import {
+	getCollegiateContractStartSeason,
+	getCollegiatePortalMaxContractExp,
+} from "../../../common/collegiateEligibility.ts";
 
 const TEMP = 0.35;
 const LEARNING_RATE = 0.5;
@@ -48,7 +52,24 @@ const getExpiration = (
 		offset -= 1;
 	}
 
-	return g.get("season") + years + offset;
+	let exp = g.get("season") + years + offset;
+	if (g.get("collegiateMode")) {
+		const contractStart = getCollegiateContractStartSeason(
+			g.get("season"),
+			g.get("phase"),
+		);
+		const maxExp = getCollegiatePortalMaxContractExp(
+			p,
+			g.get("season"),
+			g.get("phase"),
+		);
+		exp =
+			maxExp === undefined
+				? contractStart
+				: helpers.bound(exp, contractStart, maxExp);
+	}
+
+	return exp;
 };
 
 const stableSoftmax = (values: number[], param: number) => {
@@ -103,6 +124,7 @@ const normalizeContractDemands = async ({
 
 	const maxContract = g.get("maxContract");
 	const minContract = g.get("minContract");
+	const minDemand = g.get("collegiateMode") ? 0 : minContract;
 	const salaryCap = g.get("salaryCap");
 	const season = g.get("season");
 
@@ -158,11 +180,7 @@ const normalizeContractDemands = async ({
 			pid: p.pid,
 			dummy,
 			value: (p.value < 0 ? -1 : 1) * p.value ** 2,
-			contractAmount: helpers.bound(
-				p.contract.amount,
-				minContract,
-				maxContract,
-			),
+			contractAmount: helpers.bound(p.contract.amount, minDemand, maxContract),
 			p,
 		};
 	});
@@ -227,7 +245,7 @@ const normalizeContractDemands = async ({
 						(bids.get(p.pid) ?? 0) < NUM_BIDS_BEFORE_REMOVED,
 				),
 			);
-			while (capSpace > minContract && availablePlayers.size > 0) {
+			while (capSpace > minDemand && availablePlayers.size > 0) {
 				const availablePlayersArray = Array.from(availablePlayers);
 				const probs = stableSoftmax(
 					availablePlayersArray.map((p) => p.value * TEMP),
@@ -238,7 +256,7 @@ const normalizeContractDemands = async ({
 
 				bids.set(p.pid, (bids.get(p.pid) ?? 0) + 1);
 				capSpace -= p.contractAmount;
-				if (capSpace > minContract) {
+				if (capSpace > minDemand) {
 					for (const p of availablePlayers) {
 						if (p.contractAmount > capSpace) {
 							availablePlayers.delete(p);
@@ -253,10 +271,10 @@ const normalizeContractDemands = async ({
 			const playerBids = bids.get(p.pid);
 			if (playerBids === undefined) {
 				// Got 0 bids - decrease demands
-				if (p.contractAmount >= minContract) {
+				if (p.contractAmount >= minDemand) {
 					p.contractAmount = helpers.bound(
 						p.contractAmount * SCALE_DOWN,
-						minContract,
+						minDemand,
 						maxContract,
 					);
 					updatedPIDs.add(p.pid);
@@ -266,7 +284,7 @@ const normalizeContractDemands = async ({
 				if (p.contractAmount <= maxContract) {
 					p.contractAmount = helpers.bound(
 						p.contractAmount * SCALE_UP,
-						minContract,
+						minDemand,
 						maxContract,
 					);
 					updatedPIDs.add(p.pid);
@@ -330,7 +348,7 @@ const normalizeContractDemands = async ({
 		if (totalCapSpace === 0) {
 			// No cap space, min contracts for everyone
 			for (const info of playerInfosToUpdate) {
-				info.contractAmount = minContract;
+				info.contractAmount = minDemand;
 			}
 		} else {
 			const playerInfosToUpdateSorted = orderBy(
@@ -361,7 +379,7 @@ const normalizeContractDemands = async ({
 					topPlayersAmountSum += info.contractAmount;
 					topPlayersCount += 1;
 				} else {
-					info.contractAmount = minContract;
+					info.contractAmount = minDemand;
 				}
 			}
 
@@ -373,8 +391,8 @@ const normalizeContractDemands = async ({
 			);
 			for (const info of playerInfosToUpdateSorted.slice(0, topPlayersCount)) {
 				info.contractAmount =
-					minContract +
-					(info.contractAmount - minContract) * fraction * uniform(0.75, 1);
+					minDemand +
+					(info.contractAmount - minDemand) * fraction * uniform(0.75, 1);
 				// console.log(`${info.p.firstName} ${info.p.lastName} ${prev} -> ${info.contractAmount}`)
 			}
 		}
@@ -423,7 +441,7 @@ const normalizeContractDemands = async ({
 
 		amount = helpers.bound(
 			helpers.roundContract(amount),
-			minContract,
+			minDemand,
 			maxContract,
 		);
 

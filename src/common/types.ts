@@ -504,7 +504,7 @@ export type NamesLegacy = {
 export type Conf = {
 	cid: number;
 	name: string;
-	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+	collegiateTier?: "P4" | "G6" | "FCS";
 };
 export type Div = { cid: number; did: number; name: string };
 
@@ -523,6 +523,7 @@ type FootballOvertime = "suddenDeath" | "exceptFg" | "bothPossess";
 
 export type GameAttributesLeague = {
 	collegiateMode: boolean;
+	collegiateIncludeFcs: boolean;
 	aiJerseyRetirement: boolean;
 	aiTradesFactor: number;
 	allStarGame: number | null;
@@ -1168,7 +1169,7 @@ export type PlayerAward = {
 
 export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	proximityWeight?: number;
-	collegiateClass?: "Fr" | "So" | "Jr" | "Sr" | "Grad";
+	collegiateClass?: "HS" | "Fr" | "So" | "Jr" | "Sr" | "Grad";
 	collegiateEligibilityRemaining?: number;
 	highSchoolClassYear?: number;
 	collegiateSeasonsUsed?: number;
@@ -1539,7 +1540,7 @@ export type SortType =
 	| "pos";
 
 export type Team = {
-	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+	collegiateTier?: "P4" | "G6" | "FCS";
 	schoolSize?: number;
 	alumniSize?: number;
 	tid: number;
@@ -1711,13 +1712,13 @@ export type TeamBasic = {
 	imgURLSmall?: string;
 	colors: [string, string, string];
 	jersey?: string;
-	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+	collegiateTier?: "P4" | "G6" | "FCS";
 };
 
 export type TeamStatType = "perGame" | "totals";
 
 export type TeamSeasonWithoutKey = {
-	collegiateTier?: "P4" | "G6" | "FCS" | "Ivy";
+	collegiateTier?: "P4" | "G6" | "FCS";
 	prestige?: number;
 	schoolSize?: number;
 	alumniSize?: number;

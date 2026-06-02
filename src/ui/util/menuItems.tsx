@@ -261,7 +261,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 				commandPalette: true,
 				commandPaletteOnly: true,
 				path: ["all_star", "history"],
-				text: "All-Star History",
+				text: "All-Star / Senior Bowl History",
 			},
 			{
 				type: "link",

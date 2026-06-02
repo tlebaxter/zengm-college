@@ -15,6 +15,10 @@ import getWinner from "../../../common/getWinner.ts";
 import formatScoreWithShootout from "../../../common/formatScoreWithShootout.ts";
 import { getBestPlayerBoxScore } from "../../../common/getBestPlayerBoxScore.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
+import {
+	getExhibitionGameName,
+	getExhibitionMvpAwardType,
+} from "../../../common/exhibitionGame.ts";
 
 const allStarMVP = async (
 	game: Game,
@@ -60,6 +64,10 @@ const allStarMVP = async (
 		return;
 	}
 
+	const exhibitionMvpAwardType = getExhibitionMvpAwardType(
+		g.get("collegiateMode"),
+	);
+
 	if (allStars) {
 		allStars.mvp = {
 			pid: p.pid,
@@ -82,7 +90,7 @@ const allStarMVP = async (
 			g.get("season"),
 		])}">${
 			g.get("teamInfoCache")[p.tid]?.abbrev
-		}</a>) won the All-Star MVP award.`,
+		}</a>) won the ${exhibitionMvpAwardType} award.`,
 	);
 	await saveAwardsByPlayer(
 		[
@@ -90,7 +98,7 @@ const allStarMVP = async (
 				pid: mvp.pid,
 				tid: p.tid,
 				name: mvp.name,
-				type: "All-Star MVP",
+				type: exhibitionMvpAwardType,
 			},
 		],
 		conditions,
@@ -464,6 +472,7 @@ const writeGameStats = async (
 		);
 	} else if (results.team[0].id === -1 && results.team[1].id === -2) {
 		if (allStars) {
+			const exhibitionGameName = getExhibitionGameName(g.get("collegiateMode"));
 			const text = `${allStars.teamNames[tw]} ${tied ? "tied" : "defeated"} ${
 				allStars.teamNames[tl]
 			} <a href="${helpers.leagueUrl([
@@ -471,7 +480,7 @@ const writeGameStats = async (
 				"special",
 				g.get("season"),
 				results.gid,
-			])}">${formatScoreWithShootout(results.team[tw].stat, results.team[tl].stat)} in the All-Star Game</a>.`;
+			])}">${formatScoreWithShootout(results.team[tw].stat, results.team[tl].stat)} in the ${exhibitionGameName}</a>.`;
 			const type = tied ? "gameTied" : "gameWon";
 			logEvent(
 				{
@@ -606,7 +615,7 @@ const writeGameStats = async (
 
 		let endPart = "";
 		if (allStarGame) {
-			endPart = `${tied ? "tie" : won ? "win" : "loss"} in the All-Star Game`;
+			endPart = `${tied ? "tie" : won ? "win" : "loss"} in the ${getExhibitionGameName(g.get("collegiateMode"))}`;
 		} else {
 			endPart = `${tied ? "tie with" : won ? "win over" : "loss to"} the ${
 				g.get("teamInfoCache")[results.team[indOther].id]?.name

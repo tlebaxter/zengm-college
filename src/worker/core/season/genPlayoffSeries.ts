@@ -456,16 +456,19 @@ const genPlayoffSeries = async (): Promise<{
 			],
 			stats: ["pts", "oppPts", "gp"],
 			season: g.get("season"),
+			active: true,
 			showNoStats: true,
 		},
 		"noCopyCache",
 	);
 
+	const collegiateIncludeFcs = g.get("collegiateIncludeFcs") ?? true;
+
 	if (g.get("collegiateMode")) {
 		const userTid = g.get("userTid");
 		const userTeam = teams.find((t) => t.tid === userTid);
 		const userCid = userTeam ? userTeam.seasonAttrs.cid : 0;
-		const userIsFcs = userCid >= 10 && userCid <= 22 && userCid !== 13;
+		const userIsFcs = userCid >= 10 && userCid <= 22;
 
 		const numRounds = g.get("numGamesPlayoffSeries", "current").length;
 
@@ -512,10 +515,7 @@ const genPlayoffSeries = async (): Promise<{
 
 		if (userIsFcs) {
 			const fcsEligible = teams.filter(
-				(t) =>
-					t.seasonAttrs.cid >= 10 &&
-					t.seasonAttrs.cid <= 22 &&
-					t.seasonAttrs.cid !== 13,
+				(t) => t.seasonAttrs.cid >= 10 && t.seasonAttrs.cid <= 22,
 			);
 			const series = await genFcsPlayoffs(fcsEligible, teams, numRounds);
 
@@ -578,13 +578,15 @@ const genPlayoffSeries = async (): Promise<{
 				: await genPlayoffSeriesFromTeams(fbsTeams);
 
 			// Extra bracket: FCS Playoffs
-			const fcsEligible = teams.filter(
-				(t) =>
-					t.seasonAttrs.cid >= 10 &&
-					t.seasonAttrs.cid <= 22 &&
-					t.seasonAttrs.cid !== 13,
-			);
-			const extraSeries = await genFcsPlayoffs(fcsEligible, teams, numRounds);
+			const extraSeries = collegiateIncludeFcs
+				? await genFcsPlayoffs(
+						teams.filter(
+							(t) => t.seasonAttrs.cid >= 10 && t.seasonAttrs.cid <= 22,
+						),
+						teams,
+						numRounds,
+					)
+				: [];
 
 			const fbsPlayoffTids = [
 				...playoffRes.tidPlayoffs,

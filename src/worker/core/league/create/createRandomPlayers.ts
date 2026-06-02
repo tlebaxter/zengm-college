@@ -1,5 +1,6 @@
 import { draft, player, freeAgents } from "../../index.ts";
 import {
+	COLLEGIATE_FOOTBALL_POSITION_COUNTS,
 	PHASE,
 	PLAYER,
 	POSITION_COUNTS,
@@ -14,17 +15,137 @@ import type {
 import { g, helpers } from "../../../util/index.ts";
 import { shuffle } from "../../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../../common/collegiateNilPool.ts";
+import { syncCollegiateEligibilityFields } from "../../../../common/collegiateEligibility.ts";
 import {
 	getCollegiateProgramProfiles,
 	getCollegiateRosterOrder,
 } from "../../../../common/collegiateProgramProfile.ts";
+import { isSport } from "../../../../common/sportFunctions.ts";
 
 export const getNumPlayersPerTeam = () => {
+	if (g.get("collegiateMode") && isSport("football")) {
+		return g.get("maxRosterSize");
+	}
+
 	// 13 for basketball
 	return Math.max(g.get("maxRosterSize") - 2, g.get("minRosterSize"));
 };
 
 type NilRosterPlayer = Pick<PlayerWithoutKey, "contract" | "value">;
+
+const bound = (value: number, min: number, max: number) =>
+	Math.max(min, Math.min(max, value));
+
+export const getCollegiateFootballPositionCounts = () =>
+	COLLEGIATE_FOOTBALL_POSITION_COUNTS;
+
+const getNilPaidDepth = (
+	rosterSize: number,
+	nilPoolLimit: number,
+	random: () => number,
+) => {
+	if (rosterSize <= 0 || nilPoolLimit <= 0) {
+		return 0;
+	}
+
+	const budgetScore = bound(
+		Math.log10(nilPoolLimit + 1) / Math.log10(40000),
+		0,
+		1,
+	);
+	const paidFraction =
+		0.04 + budgetScore ** 1.5 * 0.45 + random() * (0.04 + budgetScore * 0.1);
+
+	return Math.max(
+		1,
+		Math.min(rosterSize, Math.round(rosterSize * paidFraction)),
+	);
+};
+
+const getNilSpendFraction = (nilPoolLimit: number, random: () => number) => {
+	const budgetScore = bound(
+		Math.log10(nilPoolLimit + 1) / Math.log10(40000),
+		0,
+		1,
+	);
+	return bound(0.25 + budgetScore * 0.45 + random() * 0.3, 0.15, 0.95);
+};
+
+const getMaxNilShare = (nilPoolLimit: number) => {
+	if (nilPoolLimit <= 1000) {
+		return 0.65;
+	}
+	if (nilPoolLimit <= 5000) {
+		return 0.55;
+	}
+	if (nilPoolLimit <= 15000) {
+		return 0.45;
+	}
+	return 0.35;
+};
+
+export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
+	roster: T[],
+	nilPoolLimit: number,
+	options: {
+		contractExp?: number;
+		random?: () => number;
+	} = {},
+) => {
+	const random = options.random ?? Math.random;
+
+	for (const p of roster) {
+		p.contract.amount = 0;
+		if (options.contractExp !== undefined) {
+			p.contract.exp = options.contractExp;
+		}
+	}
+
+	if (roster.length === 0 || nilPoolLimit <= 0) {
+		return;
+	}
+
+	const sortedRoster = orderBy(roster, "value", "desc");
+	const paidDepth = getNilPaidDepth(sortedRoster.length, nilPoolLimit, random);
+	const paidPlayers = sortedRoster.slice(0, paidDepth);
+	if (paidPlayers.length === 0) {
+		return;
+	}
+
+	const spendLimit = Math.floor(
+		nilPoolLimit * getNilSpendFraction(nilPoolLimit, random),
+	);
+	if (spendLimit <= 0) {
+		return;
+	}
+
+	const minValue = Math.min(...paidPlayers.map((p) => p.value));
+	const weights = paidPlayers.map((p, i) => {
+		const normalizedValue = Math.max(0, p.value - minValue + 1);
+		return normalizedValue ** 2.2 / (i + 1) ** 0.65;
+	});
+	const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+	if (totalWeight <= 0) {
+		return;
+	}
+
+	const maxPlayerAmount = Math.floor(
+		nilPoolLimit * getMaxNilShare(nilPoolLimit),
+	);
+	let payroll = 0;
+	for (const [i, p] of paidPlayers.entries()) {
+		const rawAmount = (spendLimit * weights[i]!) / totalWeight;
+		p.contract.amount = Math.min(
+			maxPlayerAmount,
+			helpers.roundContract(rawAmount),
+		);
+		payroll += p.contract.amount;
+	}
+
+	if (payroll > nilPoolLimit) {
+		keepRosterWithinNilPool(roster, nilPoolLimit);
+	}
+};
 
 export const keepRosterWithinNilPool = <T extends NilRosterPlayer>(
 	roster: T[],
@@ -137,6 +258,7 @@ const createRandomPlayers = async ({
 	// Keep synced with Dropdown.js seasonsAndOldDrafts and addRelatives
 	const rookieSalaries = draft.getRookieSalaries();
 	let keptPlayers: PlayerWithoutKey[] = [];
+	const hsSigningClassPlayers: PlayerWithoutKey[] = [];
 	const collegiateProgramProfiles = g.get("collegiateMode")
 		? getCollegiateProgramProfiles(
 				teams.filter(
@@ -287,7 +409,11 @@ const createRandomPlayers = async ({
 			}
 			p.contract.temp = true;
 
-			keptPlayers.push(p);
+			if (g.get("collegiateMode") && numYearsAgo === 0) {
+				hsSigningClassPlayers.push(p);
+			} else {
+				keptPlayers.push(p);
+			}
 		}
 	}
 
@@ -453,19 +579,27 @@ const createRandomPlayers = async ({
 	if (g.get("collegiateMode") && !onlyFreeAgents) {
 		for (const tid of activeTids) {
 			const t = teamsByTid[tid];
-			if (!t || t.collegiateTier === undefined || t.region === undefined) {
+			if (!t || t.region === undefined) {
 				continue;
 			}
 
 			const roster = players.filter((p) => p.tid === tid);
-			const nilPoolLimit = getTeamNilPoolLimit(
+			assignGeneratedNilContractsToRoster(
+				roster,
+				getTeamNilPoolLimit(
+					{
+						region: t.region,
+						collegiateTier: t.collegiateTier,
+					},
+					teamSeasonsByTid[tid],
+				),
 				{
-					region: t.region,
-					collegiateTier: t.collegiateTier,
+					contractExp: g.get("season"),
 				},
-				teamSeasonsByTid[tid],
 			);
-			keepRosterWithinNilPool(roster, nilPoolLimit);
+			for (const p of roster) {
+				delete p.contract.temp;
+			}
 		}
 	}
 
@@ -523,6 +657,16 @@ const createRandomPlayers = async ({
 			for (let i = 0; i < limit; i++) {
 				addToFreeAgents(groupedPlayers[pos]![i]);
 			}
+		}
+	}
+
+	if (g.get("collegiateMode")) {
+		for (const p of hsSigningClassPlayers) {
+			addToFreeAgents(p);
+		}
+
+		for (const p of players) {
+			syncCollegiateEligibilityFields(p, g.get("season"));
 		}
 	}
 

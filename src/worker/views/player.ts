@@ -1,4 +1,5 @@
 import {
+	getFreeAgentsLabel,
 	PLAYER,
 	PLAYER_STATS_TABLES,
 	RATINGS,
@@ -351,7 +352,7 @@ export const getCommon = async (
 		// ...also free agents
 
 		customMenuInfo = {
-			title: "Free Agents",
+			title: getFreeAgentsLabel(g.get("collegiateMode")),
 			players: await idb.cache.players.indexGetAll("playersByTid", p.tid),
 		};
 	} else if (p.tid === PLAYER.UNDRAFTED) {

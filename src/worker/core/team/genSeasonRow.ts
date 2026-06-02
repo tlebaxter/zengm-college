@@ -19,9 +19,6 @@ const getInitialAlumniWealth = (collegiateTier: Team["collegiateTier"]) => {
 	if (collegiateTier === "G6") {
 		return randInt(40, 60);
 	}
-	if (collegiateTier === "Ivy") {
-		return randInt(90, 100);
-	}
 
 	return randInt(20, 45);
 };

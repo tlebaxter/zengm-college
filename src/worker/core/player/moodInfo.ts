@@ -6,6 +6,7 @@ import type { Player } from "../../../common/types.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
 import { uniformSeed } from "../../../common/random.ts";
+import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	return (await idb.cache.negotiations.getAll()).some(
@@ -30,7 +31,8 @@ const moodInfo = async (
 	const rookie =
 		phase >= PHASE.DRAFT &&
 		phase <= PHASE.RESIGN_PLAYERS &&
-		p.draft.year === season;
+		p.draft.year === season &&
+		!(g.get("collegiateMode") && isCollegiateHsRecruit(p, season));
 
 	let firstSeasonAfterExpansionOverride = false;
 	if (
@@ -95,6 +97,7 @@ const moodInfo = async (
 	}
 
 	let contractAmount = overrides.contractAmount ?? p.contract.amount;
+	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
 	// Up to 50% penalty for bad mood, except if this is a rookie contract
 	const autoRookieContract =
@@ -105,7 +108,7 @@ const moodInfo = async (
 
 	contractAmount = helpers.bound(
 		helpers.roundContract(contractAmount),
-		g.get("minContract"),
+		minDemand,
 		g.get("maxContract"),
 	);
 
@@ -114,7 +117,7 @@ const moodInfo = async (
 		!g.get("playersRefuseToNegotiate") ||
 		rookie ||
 		firstSeasonAfterExpansionOverride ||
-		(contractAmount === g.get("minContract") && p.tid === PLAYER.FREE_AGENT)
+		(contractAmount === minDemand && p.tid === PLAYER.FREE_AGENT)
 	) {
 		probWilling = 1;
 		willing = true;
@@ -145,7 +148,7 @@ const moodInfo = async (
 	if (
 		g.get("challengeNoFreeAgents") &&
 		!resigning &&
-		contractAmount * 0.99 > g.get("minContract")
+		contractAmount * 0.99 > minDemand
 	) {
 		willing = false;
 	}

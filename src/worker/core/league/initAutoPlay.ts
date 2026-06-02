@@ -23,6 +23,7 @@ const initAutoPlay = async (conditions: Conditions) => {
 			g.get("season"),
 			g.get("forceHistoricalRosters"),
 			g.get("repeatSeason")?.type,
+			g.get("collegiateMode"),
 		],
 		conditions,
 	);

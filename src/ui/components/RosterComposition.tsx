@@ -1,6 +1,10 @@
 import { HelpPopover } from "./HelpPopover.tsx";
-import { POSITION_COUNTS } from "../../common/constants.ts";
+import {
+	COLLEGIATE_FOOTBALL_POSITION_COUNTS,
+	POSITION_COUNTS,
+} from "../../common/constants.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
+import { useLocal } from "../util/local.ts";
 
 type Players = {
 	ratings: {
@@ -11,12 +15,14 @@ type Players = {
 const PositionFraction = ({
 	players,
 	pos,
+	positionCounts,
 }: {
 	players: Players;
 	pos: string;
+	positionCounts: Record<string, number>;
 }) => {
 	const count = players.filter((p) => p.ratings.pos === pos).length;
-	const target = Math.floor(POSITION_COUNTS[pos]!);
+	const target = Math.floor(positionCounts[pos]!);
 	const ratio = count / target;
 
 	let classes: string | undefined;
@@ -38,6 +44,12 @@ export const RosterComposition = ({
 	className?: string;
 	players: Players;
 }) => {
+	const { collegiateMode } = useLocal(["collegiateMode"]);
+	const positionCounts =
+		collegiateMode && isSport("football")
+			? COLLEGIATE_FOOTBALL_POSITION_COUNTS
+			: POSITION_COUNTS;
+
 	if (isSport("basketball")) {
 		return null;
 	}
@@ -89,28 +101,68 @@ export const RosterComposition = ({
 				baseball: (
 					<div className="mt-2 row">
 						<div className="col-4">
-							<PositionFraction players={players} pos="SP" />
+							<PositionFraction
+								players={players}
+								pos="SP"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="RP" />
+							<PositionFraction
+								players={players}
+								pos="RP"
+								positionCounts={positionCounts}
+							/>
 							<br />
 							<br />
-							<PositionFraction players={players} pos="C" />
+							<PositionFraction
+								players={players}
+								pos="C"
+								positionCounts={positionCounts}
+							/>
 						</div>
 						<div className="col-4">
-							<PositionFraction players={players} pos="1B" />
+							<PositionFraction
+								players={players}
+								pos="1B"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="2B" />
+							<PositionFraction
+								players={players}
+								pos="2B"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="3B" />
+							<PositionFraction
+								players={players}
+								pos="3B"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="SS" />
+							<PositionFraction
+								players={players}
+								pos="SS"
+								positionCounts={positionCounts}
+							/>
 						</div>
 						<div className="col-4">
-							<PositionFraction players={players} pos="LF" />
+							<PositionFraction
+								players={players}
+								pos="LF"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="CF" />
+							<PositionFraction
+								players={players}
+								pos="CF"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="RF" />
+							<PositionFraction
+								players={players}
+								pos="RF"
+								positionCounts={positionCounts}
+							/>
 						</div>
 					</div>
 				),
@@ -118,44 +170,104 @@ export const RosterComposition = ({
 				football: (
 					<div className="mt-2 row">
 						<div className="col-4">
-							<PositionFraction players={players} pos="QB" />
+							<PositionFraction
+								players={players}
+								pos="QB"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="RB" />
+							<PositionFraction
+								players={players}
+								pos="RB"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="WR" />
+							<PositionFraction
+								players={players}
+								pos="WR"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="TE" />
+							<PositionFraction
+								players={players}
+								pos="TE"
+								positionCounts={positionCounts}
+							/>
 						</div>
 						<div className="col-4">
-							<PositionFraction players={players} pos="OL" />
+							<PositionFraction
+								players={players}
+								pos="OL"
+								positionCounts={positionCounts}
+							/>
 							<br />
 							<br />
-							<PositionFraction players={players} pos="K" />
+							<PositionFraction
+								players={players}
+								pos="K"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="P" />
+							<PositionFraction
+								players={players}
+								pos="P"
+								positionCounts={positionCounts}
+							/>
 						</div>
 						<div className="col-4">
-							<PositionFraction players={players} pos="DL" />
+							<PositionFraction
+								players={players}
+								pos="DL"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="LB" />
+							<PositionFraction
+								players={players}
+								pos="LB"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="CB" />
+							<PositionFraction
+								players={players}
+								pos="CB"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="S" />
+							<PositionFraction
+								players={players}
+								pos="S"
+								positionCounts={positionCounts}
+							/>
 						</div>
 					</div>
 				),
 				hockey: (
 					<div className="mt-2 row">
 						<div className="col-6">
-							<PositionFraction players={players} pos="C" />
+							<PositionFraction
+								players={players}
+								pos="C"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="D" />
+							<PositionFraction
+								players={players}
+								pos="D"
+								positionCounts={positionCounts}
+							/>
 						</div>
 						<div className="col-6">
-							<PositionFraction players={players} pos="W" />
+							<PositionFraction
+								players={players}
+								pos="W"
+								positionCounts={positionCounts}
+							/>
 							<br />
-							<PositionFraction players={players} pos="G" />
+							<PositionFraction
+								players={players}
+								pos="G"
+								positionCounts={positionCounts}
+							/>
 						</div>
 					</div>
 				),

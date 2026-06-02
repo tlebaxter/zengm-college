@@ -314,6 +314,16 @@ export const settings: Setting[] = (
 				"Enable realistic college sports dynamics including eligibility clock, four-games-played eligibility preservation, dynamic booster NIL budgets, transfer portals, and walk-ons.",
 		},
 		{
+			category: "New League",
+			key: "collegiateIncludeFcs",
+			name: "Include FCS Teams",
+			showOnlyIf: ({ newLeague, collegiateMode }) =>
+				newLeague && collegiateMode && isSport("football"),
+			type: "bool",
+			description:
+				"Include all 126 FCS programs, including Ivy League (~257 teams). Uncheck for a faster FBS-only league with ~131 teams. This can only be set when creating a league.",
+		},
+		{
 			category: "Schedule",
 			key: "numGames",
 			name: "# Games Per Season",
@@ -1409,6 +1419,7 @@ export const settings: Setting[] = (
 			category: "Schedule",
 			key: "tradeDeadline",
 			name: "Trade Deadline",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "existingLeagueOnly",
 			type: "float",
 			descriptionLong: (
@@ -1584,6 +1595,7 @@ export const settings: Setting[] = (
 			category: "All-Star",
 			key: "allStarGame",
 			name: "Game Scheduling",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			type: "floatOrNull",
 			descriptionLong: (
 				<>
@@ -1621,6 +1633,12 @@ export const settings: Setting[] = (
 			category: "All-Star",
 			key: "allStarNum",
 			name: "# Players Per Team",
+			descriptionLong: (
+				<p>
+					In collegiate leagues, this is the number of players per team in the
+					Senior Bowl, which runs automatically after the postseason ends.
+				</p>
+			),
 			type: "int",
 			validator: (value, output) => {
 				if (isSport("basketball")) {
@@ -1643,6 +1661,7 @@ export const settings: Setting[] = (
 			category: "All-Star",
 			key: "allStarType",
 			name: "Team Assignment",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			type: "string",
 			values: [
 				...(isSport("basketball") ? [{ key: "draft", value: "Draft" }] : []),
@@ -2909,6 +2928,7 @@ export const settings: Setting[] = (
 			category: "All-Star",
 			key: "allStarDunk",
 			name: "Enable Dunk Contest",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			type: "bool",
 		},
 		{
@@ -2926,6 +2946,7 @@ export const settings: Setting[] = (
 			category: "All-Star",
 			key: "allStarThree",
 			name: "Enable 3pt Contest",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			type: "bool",
 		},
 		{

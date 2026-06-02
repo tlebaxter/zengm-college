@@ -13,7 +13,11 @@ const DangerZone = ({ autoSave }: View<"dangerZone">) => {
 		title: "Danger Zone",
 	});
 
-	const { godMode, phase } = useLocal(["godMode", "phase"]);
+	const { collegiateMode, godMode, phase } = useLocal([
+		"collegiateMode",
+		"godMode",
+		"phase",
+	]);
 
 	return (
 		<>
@@ -78,89 +82,95 @@ const DangerZone = ({ autoSave }: View<"dangerZone">) => {
 						</button>
 					</div>
 
-					<h2>Trade deadline</h2>
+					{collegiateMode ? null : (
+						<>
+							<h2>Trade deadline</h2>
 
-					<p>
-						This will not sim any games, it will just toggle whether the trade
-						deadline has passed or not this season, and delete any scheduled
-						trade deadline later this season.
-					</p>
+							<p>
+								This will not sim any games, it will just toggle whether the
+								trade deadline has passed or not this season, and delete any
+								scheduled trade deadline later this season.
+							</p>
 
-					{phase !== PHASE.REGULAR_SEASON &&
-					phase !== PHASE.AFTER_TRADE_DEADLINE ? (
-						<p className="text-warning">
-							This only works during the regular season.
-						</p>
-					) : null}
+							{phase !== PHASE.REGULAR_SEASON &&
+							phase !== PHASE.AFTER_TRADE_DEADLINE ? (
+								<p className="text-warning">
+									This only works during the regular season.
+								</p>
+							) : null}
 
-					{phase === PHASE.AFTER_TRADE_DEADLINE ? (
-						<button
-							type="button"
-							className="btn btn-god-mode border-0"
-							disabled={!godMode}
-							onClick={() => {
-								toWorker("main", "toggleTradeDeadline", undefined);
-							}}
-						>
-							Switch to before trade deadline
-						</button>
-					) : (
-						<button
-							type="button"
-							className="btn btn-god-mode border-0"
-							disabled={phase !== PHASE.REGULAR_SEASON || !godMode}
-							onClick={() => {
-								toWorker("main", "toggleTradeDeadline", undefined);
-							}}
-						>
-							Switch to after trade deadline
-						</button>
+							{phase === PHASE.AFTER_TRADE_DEADLINE ? (
+								<button
+									type="button"
+									className="btn btn-god-mode border-0"
+									disabled={!godMode}
+									onClick={() => {
+										toWorker("main", "toggleTradeDeadline", undefined);
+									}}
+								>
+									Switch to before trade deadline
+								</button>
+							) : (
+								<button
+									type="button"
+									className="btn btn-god-mode border-0"
+									disabled={phase !== PHASE.REGULAR_SEASON || !godMode}
+									onClick={() => {
+										toWorker("main", "toggleTradeDeadline", undefined);
+									}}
+								>
+									Switch to after trade deadline
+								</button>
+							)}
+						</>
 					)}
 
-					<div className="mt-5">
-						<h2>All-Star Game</h2>
+					{!collegiateMode ? (
+						<div className="mt-5">
+							<h2>All-Star Game</h2>
 
-						<p>
-							If the All-Star Game has not yet happened, you can move it up to
-							right now, so that it will happen before the next currently
-							scheduled game. This also works if the current season has no
-							All-Star Game - it will add one, and it will happen before the
-							next game.
-						</p>
-
-						<p>
-							If the All-Star Game has already happened and you add another
-							one... I guess you get an extra All-Star Game?
-						</p>
-
-						{phase !== PHASE.REGULAR_SEASON &&
-						phase !== PHASE.AFTER_TRADE_DEADLINE ? (
-							<p className="text-warning">
-								This only works during the regular season.
+							<p>
+								If the All-Star Game has not yet happened, you can move it up to
+								right now, so that it will happen before the next currently
+								scheduled game. This also works if the current season has no
+								All-Star Game - it will add one, and it will happen before the
+								next game.
 							</p>
-						) : null}
 
-						<button
-							type="button"
-							className="btn btn-god-mode border-0"
-							disabled={
-								(phase !== PHASE.REGULAR_SEASON &&
-									phase !== PHASE.AFTER_TRADE_DEADLINE) ||
-								!godMode
-							}
-							onClick={async () => {
-								await toWorker("main", "allStarGameNow", undefined);
+							<p>
+								If the All-Star Game has already happened and you add another
+								one... I guess you get an extra All-Star Game?
+							</p>
 
-								logEvent({
-									saveToDb: false,
-									text: "The All-Star Game has been scheduled.",
-									type: "info",
-								});
-							}}
-						>
-							Schedule All-Star Game now
-						</button>
-					</div>
+							{phase !== PHASE.REGULAR_SEASON &&
+							phase !== PHASE.AFTER_TRADE_DEADLINE ? (
+								<p className="text-warning">
+									This only works during the regular season.
+								</p>
+							) : null}
+
+							<button
+								type="button"
+								className="btn btn-god-mode border-0"
+								disabled={
+									(phase !== PHASE.REGULAR_SEASON &&
+										phase !== PHASE.AFTER_TRADE_DEADLINE) ||
+									!godMode
+								}
+								onClick={async () => {
+									await toWorker("main", "allStarGameNow", undefined);
+
+									logEvent({
+										saveToDb: false,
+										text: "The All-Star Game has been scheduled.",
+										type: "info",
+									});
+								}}
+							>
+								Schedule All-Star Game now
+							</button>
+						</div>
+					) : null}
 				</div>
 
 				<div className="col-md-6 mt-5 mt-sm-0">

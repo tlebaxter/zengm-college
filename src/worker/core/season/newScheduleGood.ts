@@ -988,11 +988,10 @@ const generateCollegiateSchedule = (teams: MyTeam[]): [number, number][] => {
 		}
 	}
 
-	// Pair FBS and non-Ivy FCS teams for exactly one cross-subdivision non-conference game
-	const fcsTeamsNoIvy = fcsTeams.filter((t) => t.seasonAttrs.cid !== 13);
+	// Pair FBS and FCS teams for exactly one cross-subdivision non-conference game
 	const shuffledFbs = [...fbsTeams];
 	shuffle(shuffledFbs);
-	const shuffledFcs = [...fcsTeamsNoIvy];
+	const shuffledFcs = [...fcsTeams];
 	shuffle(shuffledFcs);
 	const numPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
 	for (let i = 0; i < numPairs; i++) {
@@ -1119,7 +1118,11 @@ const newSchedule = (
 	settingsInput?: NewScheduleGoodSettings,
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
-		const tids = generateCollegiateSchedule(teams);
+		let tids = generateCollegiateSchedule(teams);
+		if (isSport("football")) {
+			tids = groupScheduleCompact(tids);
+		}
+
 		return {
 			tids,
 			warning: undefined,

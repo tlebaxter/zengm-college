@@ -34,11 +34,18 @@ const DailySchedule = ({
 	});
 
 	const {
+		collegiateMode,
 		gameSimInProgress,
 		phase,
 		season: currentSeason,
 		userTid,
-	} = useLocal(["gameSimInProgress", "phase", "season", "userTid"]);
+	} = useLocal([
+		"collegiateMode",
+		"gameSimInProgress",
+		"phase",
+		"season",
+		"userTid",
+	]);
 
 	let simToDay = null;
 	if (upcoming.length > 0 && !isToday) {
@@ -61,6 +68,7 @@ const DailySchedule = ({
 	const upcomingAndCompleted = upcoming.length > 0 && completed.length > 0;
 
 	const tradeDeadline =
+		!collegiateMode &&
 		upcoming.length === 1 &&
 		upcoming[0]!.teams[0].tid === -3 &&
 		upcoming[0]!.teams[1].tid === -3;

@@ -10,6 +10,7 @@ import getWinner from "../../../common/getWinner.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { randInt } from "../../../common/random.ts";
 import { processPlayerStats } from "../../util/processPlayerStats.ts";
+import { syncCollegiateEligibilityFields } from "../../../common/collegiateEligibility.ts";
 
 export const P_FATIGUE_DAILY_REDUCTION = 20;
 
@@ -520,6 +521,10 @@ const writePlayerStats = async (
 					(g.get("phase") !== PHASE.PLAYOFFS || ratingsLoss)
 				) {
 					await player.updateValues(p2);
+				}
+
+				if (g.get("collegiateMode") && !playoffs && p2.tid >= 0) {
+					syncCollegiateEligibilityFields(p2, g.get("season"));
 				}
 
 				await idb.cache.players.put(p2);

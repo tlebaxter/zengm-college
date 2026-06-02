@@ -1,6 +1,6 @@
 import {
 	NO_LOTTERY_DRAFT_TYPES,
-	PHASE_TEXT,
+	getPhaseText,
 	PHASE,
 } from "../../common/constants.ts";
 import g from "./g.ts";
@@ -11,7 +11,7 @@ import { league } from "../core/index.ts";
 
 // Calculate phase text in worker rather than UI, because here we can easily cache it in the meta database
 async function updatePhase(conditions?: Conditions) {
-	let text = PHASE_TEXT[g.get("phase")];
+	let text = getPhaseText(g.get("phase"), g.get("collegiateMode"));
 
 	if (
 		g.get("phase") === PHASE.DRAFT_LOTTERY &&

@@ -15,6 +15,8 @@ import {
 	COLLEGIATE_DIVS,
 	COLLEGIATE_TEAMS,
 } from "../../../common/collegeDefaultData.ts";
+import { applyCollegiateFcsLeagueSetup } from "../../../common/collegiateLeagueSetup.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import { ActionButton } from "../../components/ActionButton.tsx";
 import {
 	LeagueFileUpload,
@@ -301,6 +303,10 @@ type Action =
 			defaultSettings?: State["settings"];
 	  }
 	| {
+			type: "setCollegiateIncludeFcs";
+			collegiateIncludeFcs: boolean;
+	  }
+	| {
 			type: "setSeason";
 			season: number;
 	  }
@@ -486,11 +492,21 @@ const reducer = (state: State, action: Action): State => {
 		case "setCollegiateMode": {
 			const collegiate = action.collegiateMode;
 			const originalSettings = action.defaultSettings ?? state.settings;
-			const confs = collegiate ? COLLEGIATE_CONFS : DEFAULT_CONFS;
-			const divs = collegiate ? COLLEGIATE_DIVS : DEFAULT_DIVS;
-			const teams = collegiate
-				? helpers.addPopRank(COLLEGIATE_TEAMS)
-				: teamsDefault;
+			const includeFcs =
+				collegiate && isSport("football")
+					? (state.settings.collegiateIncludeFcs ?? true)
+					: true;
+			const collegiateSetup = collegiate
+				? applyCollegiateFcsLeagueSetup({
+						teams: helpers.addPopRank(COLLEGIATE_TEAMS),
+						confs: COLLEGIATE_CONFS,
+						divs: COLLEGIATE_DIVS,
+						includeFcs,
+					})
+				: undefined;
+			const confs = collegiate ? collegiateSetup!.confs : DEFAULT_CONFS;
+			const divs = collegiate ? collegiateSetup!.divs : DEFAULT_DIVS;
+			const teams = collegiate ? collegiateSetup!.teams : teamsDefault;
 			return {
 				...state,
 				confs,
@@ -500,6 +516,8 @@ const reducer = (state: State, action: Action): State => {
 				settings: {
 					...state.settings,
 					collegiateMode: collegiate,
+					collegiateIncludeFcs:
+						collegiate && isSport("football") ? includeFcs : true,
 					salaryCap: collegiate
 						? 15000
 						: originalSettings.salaryCap === 15000
@@ -525,6 +543,40 @@ const reducer = (state: State, action: Action): State => {
 						: originalSettings.maxContract === 2000
 							? 50000
 							: originalSettings.maxContract,
+					tradeDeadline: collegiate ? 1 : originalSettings.tradeDeadline,
+					minRosterSize:
+						collegiate && isSport("football")
+							? 85
+							: originalSettings.minRosterSize === 85
+								? 40
+								: originalSettings.minRosterSize,
+					maxRosterSize:
+						collegiate && isSport("football")
+							? 105
+							: originalSettings.maxRosterSize === 105
+								? 55
+								: originalSettings.maxRosterSize,
+				},
+			};
+		}
+
+		case "setCollegiateIncludeFcs": {
+			const includeFcs = action.collegiateIncludeFcs;
+			const { confs, divs, teams } = applyCollegiateFcsLeagueSetup({
+				teams: state.teams,
+				confs: COLLEGIATE_CONFS,
+				divs: COLLEGIATE_DIVS,
+				includeFcs,
+			});
+			return {
+				...state,
+				confs,
+				divs,
+				teams,
+				tid: getNewTid(getTeamRegionName(state.teams, state.tid), teams),
+				settings: {
+					...state.settings,
+					collegiateIncludeFcs: includeFcs,
 				},
 			};
 		}
@@ -1208,7 +1260,7 @@ const NewLeague = (props: View<"newLeague">) => {
 					}}
 					initial={{
 						...state.settings,
-						numActiveTeams: displayedTeams.length,
+						numActiveTeams: activeDisplayedTeams.length,
 						difficulty: state.difficulty,
 						confs: state.confs,
 					}}
@@ -1265,7 +1317,11 @@ const NewLeague = (props: View<"newLeague">) => {
 		} yet.`;
 	}
 
-	const sortedDisplayedTeams = orderBy(displayedTeams, ["region", "name"]);
+	const activeDisplayedTeams = displayedTeams.filter((t) => !t.disabled);
+	const sortedDisplayedTeams = orderBy(activeDisplayedTeams, [
+		"region",
+		"name",
+	]);
 
 	return (
 		<AnimatePresence mode="popLayout" initial={false}>
@@ -1503,7 +1559,7 @@ const NewLeague = (props: View<"newLeague">) => {
 										disabled={disableWhileLoadingLeagueFile}
 										type="button"
 										onClick={() => {
-											const t = choice(displayedTeams);
+											const t = choice(activeDisplayedTeams);
 											dispatch({ type: "setTid", tid: t.tid });
 										}}
 									>
@@ -1515,7 +1571,7 @@ const NewLeague = (props: View<"newLeague">) => {
 										className="text-body-secondary"
 										tid={state.tid}
 										teams={displayedTeams}
-										numActiveTeams={displayedTeams.length}
+										numActiveTeams={activeDisplayedTeams.length}
 									/>
 								) : (
 									<span className="text-body-secondary">Population: equal</span>
@@ -1612,6 +1668,33 @@ const NewLeague = (props: View<"newLeague">) => {
 									budgets, transfer portals, and walk-ons.
 								</div>
 							</div>
+
+							{state.settings.collegiateMode && isSport("football") ? (
+								<div className="mb-3 form-check">
+									<input
+										id="new-league-collegiate-include-fcs"
+										className="form-check-input"
+										type="checkbox"
+										checked={state.settings.collegiateIncludeFcs ?? true}
+										onChange={(event) => {
+											dispatch({
+												type: "setCollegiateIncludeFcs",
+												collegiateIncludeFcs: event.target.checked,
+											});
+										}}
+									/>
+									<label
+										className="form-check-label"
+										htmlFor="new-league-collegiate-include-fcs"
+									>
+										<strong>Include FCS teams</strong>
+									</label>
+									<div className="text-body-secondary small">
+										All 126 FCS programs, including Ivy League (~257 teams).
+										Uncheck for a faster FBS-only league with ~131 teams.
+									</div>
+								</div>
+							) : null}
 
 							<div className="mt-3 d-flex flex-wrap justify-content-center gap-2">
 								<ActionButton

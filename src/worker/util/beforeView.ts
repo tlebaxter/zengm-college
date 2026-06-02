@@ -1,5 +1,5 @@
 import { Cache, connectLeague, idb } from "../db/index.ts";
-import { league } from "../core/index.ts";
+import { freeAgents, league } from "../core/index.ts";
 import {
 	g,
 	helpers,
@@ -13,9 +13,13 @@ import type { Conditions, League } from "../../common/types.ts";
 import {
 	ERROR_MESSAGE_ONE_TAB,
 	ERROR_MESSSAGE_LEAGUE_NOT_FOUND,
+	PHASE,
 } from "../../common/constants.ts";
+import cleanupCollegiateTradeDeadline from "./cleanupCollegiateTradeDeadline.ts";
 import { env } from "./env.ts";
 import { initUILocalGames } from "./initUILocalGames.ts";
+import backfillCollegiateEligibilityFields from "./backfillCollegiateEligibilityFields.ts";
+import backfillCollegiateIvyTier from "./backfillCollegiateIvyTier.ts";
 
 let heartbeatIntervalID: number;
 
@@ -161,6 +165,12 @@ export const beforeLeague = async (newLid: number, conditions?: Conditions) => {
 	}
 
 	await league.loadGameAttributes();
+	await cleanupCollegiateTradeDeadline();
+	await backfillCollegiateEligibilityFields();
+	await backfillCollegiateIvyTier();
+	if (g.get("collegiateMode") && g.get("phase") === PHASE.PRESEASON) {
+		await freeAgents.applyCollegiatePreseasonFreeAgentDiscounts();
+	}
 	await initUILocalGames();
 
 	if (loadingNewLid !== newLid) {

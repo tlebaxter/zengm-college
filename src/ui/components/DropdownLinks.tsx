@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { memo, useCallback, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Dropdown, Nav } from "react-bootstrap";
+import { getFreeAgentsLabel } from "../../common/constants.ts";
 import { helpers } from "../util/helpers.ts";
 import type {
 	MenuItemLink,
@@ -184,7 +185,7 @@ const MenuItem = ({
 			collegiateMode &&
 			Array.isArray(menuItem.path) &&
 			menuItem.path[0] === "free_agents"
-				? "Transfer Portal"
+				? getFreeAgentsLabel(true)
 				: getText(menuItem.text);
 
 		if (root) {

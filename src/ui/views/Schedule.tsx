@@ -26,7 +26,8 @@ const Schedule = ({
 		dropdownFields: { teams: abbrev },
 	});
 
-	const { gameSimInProgress, godMode, phase } = useLocal([
+	const { collegiateMode, gameSimInProgress, godMode, phase } = useLocal([
+		"collegiateMode",
 		"gameSimInProgress",
 		"godMode",
 		"phase",
@@ -82,7 +83,9 @@ const Schedule = ({
 					<ul className="list-group">
 						{upcoming.map((game, i) => {
 							const tradeDeadline =
-								game.teams[0].tid === -3 && game.teams[1].tid === -3;
+								!collegiateMode &&
+								game.teams[0].tid === -3 &&
+								game.teams[1].tid === -3;
 							const canWatch =
 								game.teams[0].playoffs || (canLiveSimFirstGame && i === 0);
 

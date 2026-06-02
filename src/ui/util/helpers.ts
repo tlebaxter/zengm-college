@@ -591,18 +591,35 @@ const formatCurrency = (
 
 const getCollegiateClass = (
 	p: {
-		collegiateClass?: string;
+		collegiateSeasonsUsed?: number;
 		draft: { year: number };
 		highSchoolClassYear?: number;
-		stats?: { season: number; gp?: number; playoffs?: boolean }[];
+		stats?:
+			| { season: number; gp?: number; playoffs?: boolean }[]
+			| Record<string, unknown>;
 	},
 	season: number,
 ): string => {
-	if (p.collegiateClass) {
-		return p.collegiateClass;
+	return getCollegiateEligibilityInfo(p, season).collegiateClass;
+};
+
+const getCollegiateEligibilityRemainingDisplay = (
+	p: {
+		collegiateEligibilityRemaining?: number;
+		collegiateSeasonsUsed?: number;
+		draft: { year: number };
+		highSchoolClassYear?: number;
+		stats?:
+			| { season: number; gp?: number; playoffs?: boolean }[]
+			| Record<string, unknown>;
+	},
+	season: number,
+): number => {
+	if (typeof p.collegiateEligibilityRemaining === "number") {
+		return p.collegiateEligibilityRemaining;
 	}
 
-	return getCollegiateEligibilityInfo(p, season).collegiateClass;
+	return getCollegiateEligibilityInfo(p, season).eligibilityRemaining;
 };
 
 export const helpers = {
@@ -610,6 +627,7 @@ export const helpers = {
 	formatCurrency,
 	formatNumber,
 	getCollegiateClass,
+	getCollegiateEligibilityRemainingDisplay,
 	leagueUrl,
 	plusMinus,
 	roundStat,

@@ -1,14 +1,19 @@
 import { DEFAULT_JERSEY, DEFAULT_TEAM_COLORS } from "../../common/constants.ts";
+import { getExhibitionTeamNamesDefault } from "../../common/exhibitionGame.ts";
 import { idb } from "../db/index.ts";
+import g from "./g.ts";
 
 export const getTeamInfoBySeason = async (tid: number, season: number) => {
 	if (tid === -1 || tid === -2) {
+		const collegiateMode = g.get("collegiateMode");
+		const teamNames = getExhibitionTeamNamesDefault(collegiateMode);
+
 		return {
-			abbrev: "ASG",
+			abbrev: collegiateMode ? "SB" : "ASG",
 			colors: DEFAULT_TEAM_COLORS,
 			jersey: DEFAULT_JERSEY,
-			name: tid === -1 ? "1" : "2",
-			region: "All-Stars",
+			name: tid === -1 ? teamNames[0] : teamNames[1],
+			region: collegiateMode ? "Senior Bowl" : "All-Stars",
 		};
 	}
 

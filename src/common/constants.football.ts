@@ -905,6 +905,20 @@ export const POSITION_COUNTS: Record<PrimaryPosition, number> = {
 	K: 1,
 	P: 1,
 };
+
+export const COLLEGIATE_POSITION_COUNTS: Record<PrimaryPosition, number> = {
+	QB: 6,
+	RB: 8,
+	WR: 14,
+	TE: 6,
+	OL: 18,
+	DL: 18,
+	LB: 14,
+	CB: 10,
+	S: 9,
+	K: 1,
+	P: 1,
+};
 export const RATINGS: RatingKey[] = [
 	"hgt",
 	"stre",

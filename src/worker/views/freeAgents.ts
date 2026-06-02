@@ -13,6 +13,8 @@ import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { loadAbbrevs } from "./gameLog.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
+import retireCollegiateIneligibleFreeAgents from "../core/freeAgents/retireCollegiateIneligibleFreeAgents.ts";
 
 export const addMood = async (players: Player[]) => {
 	const moods: Awaited<ReturnType<(typeof player)["moodInfos"]>>[] = [];
@@ -59,12 +61,10 @@ const getPlayers = async (
 	let available: Player[] = [];
 	let signed: Player[] = [];
 	let user: Player[] = [];
+	const userTid = g.get("userTid");
 
 	if (season === "current") {
-		user = await idb.cache.players.indexGetAll(
-			"playersByTid",
-			g.get("userTid"),
-		);
+		user = await idb.cache.players.indexGetAll("playersByTid", userTid);
 
 		if (type !== "signed") {
 			available = await idb.cache.players.indexGetAll(
@@ -116,6 +116,14 @@ const getPlayers = async (
 				available.map((p) => {
 					return {
 						...p,
+						collegiateSignBlocked: g.get("collegiateMode")
+							? getCollegiateGhostTransferBlockReason(
+									p,
+									userTid,
+									g.get("season"),
+									g.get("phase"),
+								)
+							: undefined,
 						freeAgentType: "available",
 					};
 				}),
@@ -139,6 +147,14 @@ const updateFreeAgents = async (
 		season !== state.season ||
 		type !== state.type
 	) {
+		if (
+			g.get("collegiateMode") &&
+			g.get("phase") === PHASE.FREE_AGENCY &&
+			season === "current"
+		) {
+			await retireCollegiateIneligibleFreeAgents();
+		}
+
 		const userTid = g.get("userTid");
 
 		let freeAgencySeason;
@@ -181,8 +197,10 @@ const updateFreeAgents = async (
 					"jerseyNumber",
 					"mood",
 					"draft",
-
+					"highSchoolClassYear",
+					"collegiateSeasonsUsed",
 					// Added in getPlayers
+					"collegiateSignBlocked",
 					"freeAgentType",
 					"freeAgentTransaction",
 				],

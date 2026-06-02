@@ -52,6 +52,24 @@ const simpleGameAttributesUpgrade = (
 		gameAttributes.repeatSeason.type = "playersAndRosters";
 	}
 
+	if (gameAttributes.collegiateMode) {
+		gameAttributes.tradeDeadline = 1;
+		if (
+			gameAttributes.allStarGame !== null &&
+			gameAttributes.allStarGame !== undefined
+		) {
+			gameAttributes.allStarGame = null;
+		}
+		if (gameAttributes.collegiateIncludeFcs === undefined) {
+			gameAttributes.collegiateIncludeFcs = true;
+		}
+		for (const conf of gameAttributes.confs) {
+			if ((conf as { collegiateTier?: string }).collegiateTier === "Ivy") {
+				conf.collegiateTier = "FCS";
+			}
+		}
+	}
+
 	const ties = gameAttributes.ties;
 	if (ties !== undefined) {
 		let maxOvertimes: GameAttributesLeagueWithHistory["maxOvertimes"];

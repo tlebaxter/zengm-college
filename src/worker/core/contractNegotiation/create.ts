@@ -2,6 +2,7 @@ import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { player } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, lock } from "../../util/index.ts";
+import { getCollegiateGhostTransferBlockReason } from "../../../common/collegiateEligibility.ts";
 
 /**
  * Start a new contract negotiation with a player.
@@ -20,7 +21,8 @@ const create = async (
 	if (
 		g.get("phase") > PHASE.AFTER_TRADE_DEADLINE &&
 		g.get("phase") <= PHASE.RESIGN_PLAYERS &&
-		!resigning
+		!resigning &&
+		!g.get("collegiateMode")
 	) {
 		return "You're not allowed to sign free agents now.";
 	}
@@ -43,6 +45,18 @@ const create = async (
 	}
 
 	if (!resigning) {
+		if (g.get("collegiateMode")) {
+			const blockReason = getCollegiateGhostTransferBlockReason(
+				p,
+				tid,
+				g.get("season"),
+				g.get("phase"),
+			);
+			if (blockReason) {
+				return blockReason;
+			}
+		}
+
 		const moodInfo = await player.moodInfo(p, tid);
 		if (!moodInfo.willing) {
 			return `<a href="${helpers.leagueUrl(["player", p.pid])}">${

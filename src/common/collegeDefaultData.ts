@@ -14,7 +14,7 @@ export const COLLEGIATE_CONFS: NonEmptyArray<Conf> = [
 	{ cid: 10, name: "Missouri Valley", collegiateTier: "FCS" },
 	{ cid: 11, name: "Big Sky", collegiateTier: "FCS" },
 	{ cid: 12, name: "CAA", collegiateTier: "FCS" },
-	{ cid: 13, name: "Ivy League", collegiateTier: "Ivy" },
+	{ cid: 13, name: "Ivy League", collegiateTier: "FCS" },
 	{ cid: 14, name: "SoCon", collegiateTier: "FCS" },
 	{ cid: 15, name: "Southland", collegiateTier: "FCS" },
 	{ cid: 16, name: "SWAC", collegiateTier: "FCS" },
@@ -1948,7 +1948,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "HARV",
 		pop: 1.0,
 		colors: ["#A51C30", "#FFFFFF", "#1E1E1E"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 170,
@@ -1959,7 +1959,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "YALE",
 		pop: 1.0,
 		colors: ["#00356B", "#FFFFFF", "#1E1E1E"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 171,
@@ -1970,7 +1970,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "PRIN",
 		pop: 1.0,
 		colors: ["#FF6600", "#000000", "#FFFFFF"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 172,
@@ -1981,7 +1981,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "DART",
 		pop: 0.8,
 		colors: ["#00693E", "#FFFFFF", "#1E1E1E"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 173,
@@ -1992,7 +1992,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "PENN",
 		pop: 0.9,
 		colors: ["#011F5B", "#990000", "#FFFFFF"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 174,
@@ -2003,7 +2003,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "CORN",
 		pop: 0.8,
 		colors: ["#B31B1B", "#FFFFFF", "#1E1E1E"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 175,
@@ -2014,7 +2014,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "COLU",
 		pop: 0.9,
 		colors: ["#9BCBEB", "#FFFFFF", "#1E1E1E"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 	{
 		tid: 176,
@@ -2025,7 +2025,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		abbrev: "BRWN",
 		pop: 0.8,
 		colors: ["#4E3629", "#FFFFFF", "#C1121F"],
-		collegiateTier: "Ivy",
+		collegiateTier: "FCS",
 	},
 
 	// SoCon

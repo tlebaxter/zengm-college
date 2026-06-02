@@ -10,6 +10,7 @@ import getWinner from "../../../common/getWinner.ts";
 import { getCol } from "../../../common/getCol.ts";
 import { getBestPlayerBoxScore } from "../../../common/getBestPlayerBoxScore.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
+import { getExhibitionTeamNamesDefault } from "../../../common/exhibitionGame.ts";
 
 const roundHalf = (x: number) => {
 	return Math.round(x * 2) / 2;
@@ -102,6 +103,7 @@ export const ScoreBox = memo(
 	}) => {
 		const {
 			challengeNoRatings,
+			collegiateMode,
 			homeCourtAdvantage,
 			neutralSite,
 			numPeriods,
@@ -112,6 +114,7 @@ export const ScoreBox = memo(
 			userTid,
 		} = useLocal([
 			"challengeNoRatings",
+			"collegiateMode",
 			"homeCourtAdvantage",
 			"neutralSite",
 			"numPeriods",
@@ -121,6 +124,8 @@ export const ScoreBox = memo(
 			"teamInfoCache",
 			"userTid",
 		]);
+
+		const exhibitionTeamNames = getExhibitionTeamNamesDefault(collegiateMode);
 
 		const winner = getWinner(game.teams);
 
@@ -207,7 +212,8 @@ export const ScoreBox = memo(
 		const gameSeason = game.season ?? season;
 
 		const allStarGame = game.teams[0].tid === -1 && game.teams[1].tid === -2;
-		const tradeDeadline = game.teams[0].tid === -3 && game.teams[1].tid === -3;
+		const tradeDeadline =
+			!collegiateMode && game.teams[0].tid === -3 && game.teams[1].tid === -3;
 
 		if (actions.length === 0 && final && !small) {
 			actions = [
@@ -265,7 +271,13 @@ export const ScoreBox = memo(
 										href={helpers.leagueUrl(["all_star", "teams"])}
 										className={!small ? "fw-bold" : undefined}
 									>
-										{small ? `AS${i}` : `All-Stars ${i}`}
+										{small
+											? collegiateMode
+												? `SB${i}`
+												: `AS${i}`
+											: collegiateMode
+												? exhibitionTeamNames[i - 1]
+												: `All-Stars ${i}`}
 									</a>
 								</div>
 							</div>
@@ -307,8 +319,12 @@ export const ScoreBox = memo(
 							if (allStarGame) {
 								imgURL = `https://zengm.com/files/logo-${process.env.SPORT}.svg`;
 								teamName = small
-									? `AS${i === 0 ? 2 : 1}`
-									: `All-Stars ${i === 0 ? 2 : 1}`;
+									? collegiateMode
+										? `SB${i === 0 ? 2 : 1}`
+										: `AS${i === 0 ? 2 : 1}`
+									: collegiateMode
+										? exhibitionTeamNames[i === 0 ? 1 : 0]!
+										: `All-Stars ${i === 0 ? 2 : 1}`;
 								rosterURL = helpers.leagueUrl(["all_star", "history"]);
 							} else {
 								const branding = t.branding ?? teamInfoCache[t.tid];

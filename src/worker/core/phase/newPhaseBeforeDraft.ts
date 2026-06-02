@@ -29,7 +29,7 @@ import { env } from "../../util/env.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import { updateAlumniWealth } from "../collegiate/updateAlumniWealth.ts";
 import { computeStarBoosts } from "../collegiate/computeStarBoosts.ts";
-import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
+import { syncCollegiateEligibilityFields } from "../../../common/collegiateEligibility.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -370,9 +370,6 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 						if (t.collegiateTier === "G6") {
 							return randInt(40, 60);
 						}
-						if (t.collegiateTier === "Ivy") {
-							return randInt(90, 100);
-						}
 						return randInt(20, 45);
 					})();
 
@@ -662,23 +659,20 @@ const newPhaseBeforeDraft = async (
 					const currentStats = p.stats.find(
 						(row) => row.season === g.get("season") && !row.playoffs,
 					);
-					const eligibilityInfo = getCollegiateEligibilityInfo(
+					const eligibilityInfo = syncCollegiateEligibilityFields(
 						p,
 						g.get("season"),
 					);
-					p.collegiateSeasonsUsed = eligibilityInfo.seasonsUsed;
-					p.collegiateEligibilityRemaining =
-						eligibilityInfo.eligibilityRemaining;
-					p.collegiateClass = eligibilityInfo.collegiateClass;
 					const mood = await player.moodInfo(p, p.tid);
 					const lowPlayingTime = currentStats && currentStats.gp < 3;
 					const isGradTransfer =
 						eligibilityInfo.seasonsUsed === 3 && p.stats.length >= 3;
 
 					if (
-						mood.probWilling < 0.3 ||
-						lowPlayingTime ||
-						(isGradTransfer && Math.random() < 0.7)
+						!eligibilityInfo.outOfEligibility &&
+						(mood.probWilling < 0.3 ||
+							lowPlayingTime ||
+							(isGradTransfer && Math.random() < 0.7))
 					) {
 						p.tid = PLAYER.FREE_AGENT;
 						p.contract = {

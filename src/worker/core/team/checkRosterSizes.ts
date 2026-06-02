@@ -1,4 +1,8 @@
-import { PLAYER, POSITION_COUNTS } from "../../../common/constants.ts";
+import {
+	getFreeAgencyPhaseText,
+	PLAYER,
+	POSITION_COUNTS,
+} from "../../../common/constants.ts";
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
 import { idb } from "../../db/index.ts";
@@ -173,10 +177,10 @@ const checkRosterSizes = async (
 					"minRosterSize",
 				)}). You must add players (through <a href="${helpers.leagueUrl([
 					"free_agents",
-				])}">free agency</a> or <a href="${helpers.leagueUrl([
-					"trade",
-				])}">trades</a>) before continuing.<br><br>Reminder: you can always sign free agents to ${helpers.formatCurrency(
-					g.get("minContract") / 1000,
+				])}">${getFreeAgencyPhaseText(g.get("collegiateMode"))}</a> or <a href="${helpers.leagueUrl(
+					["trade"],
+				)}">trades</a>) before continuing.<br><br>Reminder: you can always sign free agents to ${helpers.formatCurrency(
+					g.get("collegiateMode") ? 0 : g.get("minContract") / 1000,
 					"M",
 					2,
 				)}/yr contracts, even if you're over the cap!`;
@@ -211,8 +215,9 @@ const checkRosterSizes = async (
 	);
 
 	// List of free agents looking for minimum contracts, sorted by value. This is used to bump teams up to the minimum roster size.
+	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 	for (const p of players) {
-		if (p.contract.amount === g.get("minContract")) {
+		if (p.contract.amount === minDemand) {
 			minFreeAgents.push(p);
 		}
 	}

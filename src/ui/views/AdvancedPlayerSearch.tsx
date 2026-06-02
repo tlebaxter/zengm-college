@@ -10,7 +10,11 @@ import type { View } from "../../common/types.ts";
 import useDropdownOptions from "../hooks/useDropdownOptions.tsx";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { OptionDropdown } from "./PlayerGraphs/index.tsx";
-import { PLAYER, PLAYER_STATS_TABLES } from "../../common/constants.ts";
+import {
+	getFreeAgentsLabel,
+	PLAYER,
+	PLAYER_STATS_TABLES,
+} from "../../common/constants.ts";
 import { helpers } from "../util/helpers.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { getCols } from "../../common/getCols.ts";
@@ -162,10 +166,11 @@ const SelectTeam = ({
 	value: string;
 	onChange: (value: string) => void;
 }) => {
+	const { collegiateMode } = useLocal(["collegiateMode"]);
 	const teams = [
 		{ key: "$ALL$", value: "All Teams" },
 		{ key: "$DP$", value: "Draft Prospects" },
-		{ key: "$FA$", value: "Free Agents" },
+		{ key: "$FA$", value: getFreeAgentsLabel(collegiateMode) },
 		...useDropdownOptions("teams"),
 	];
 

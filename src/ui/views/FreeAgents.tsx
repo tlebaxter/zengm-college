@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { PHASE, PHASE_TEXT } from "../../common/constants.ts";
+import {
+	PHASE,
+	getFreeAgentsLabel,
+	getPhaseText,
+} from "../../common/constants.ts";
 import { DataTable } from "../components/DataTable/index.tsx";
 import { MoreLinks } from "../components/MoreLinks.tsx";
 import useTitleBar from "../hooks/useTitleBar.tsx";
@@ -75,6 +79,7 @@ const signedFreeAgentWrapped = (
 	freeAgencySeason: number,
 	season: number | "current",
 	phase: Phase,
+	collegiateMode: boolean,
 ) => {
 	let rosterSeason;
 
@@ -85,6 +90,8 @@ const signedFreeAgentWrapped = (
 		// Link to next season roster, because freeAgencySeason starts after the regular season ends
 		rosterSeason = freeAgencySeason + 1;
 	}
+
+	const phaseText = getPhaseText(freeAgentTransaction.phase, collegiateMode);
 
 	return {
 		value: (
@@ -98,10 +105,10 @@ const signedFreeAgentWrapped = (
 				>
 					{freeAgentTransaction.abbrev}
 				</a>
-				, {PHASE_TEXT[freeAgentTransaction.phase]}
+				, {phaseText}
 			</>
 		),
-		searchValue: `${freeAgentTransaction.abbrev}, ${PHASE_TEXT[freeAgentTransaction.phase]}`,
+		searchValue: `${freeAgentTransaction.abbrev}, ${phaseText}`,
 	};
 };
 
@@ -119,8 +126,28 @@ const FreeAgents = ({
 }: View<"freeAgents">) => {
 	const seasonsFreeAgents = useSeasonsFreeAgents();
 
+	const {
+		challengeNoRatings,
+		collegiateMode,
+		gameSimInProgress,
+		minContract,
+		phase,
+		salaryCapType,
+		season: currentSeason,
+		spectator,
+	} = useLocal([
+		"challengeNoRatings",
+		"collegiateMode",
+		"gameSimInProgress",
+		"minContract",
+		"phase",
+		"salaryCapType",
+		"season",
+		"spectator",
+	]);
+
 	useTitleBar({
-		title: "Free Agents",
+		title: getFreeAgentsLabel(collegiateMode),
 		dropdownView: "free_agents",
 		dropdownFields: { typeFreeAgents: type, seasonsFreeAgents: season },
 		dropdownCustomOptions: {
@@ -128,28 +155,13 @@ const FreeAgents = ({
 		},
 	});
 
-	const {
-		challengeNoRatings,
-		gameSimInProgress,
-		minContract,
-		phase,
-		salaryCapType,
-		spectator,
-	} = useLocal([
-		"challengeNoRatings",
-		"gameSimInProgress",
-		"minContract",
-		"phase",
-		"salaryCapType",
-		"spectator",
-	]);
-
 	const [dataTableHandle, setDataTableHandle] =
 		useState<DataTableHandle | null>(null);
 
 	const negotiationModal = useNegotiaionModal();
 
 	if (
+		!collegiateMode &&
 		((phase > PHASE.AFTER_TRADE_DEADLINE && phase <= PHASE.RESIGN_PLAYERS) ||
 			phase === PHASE.FANTASY_DRAFT ||
 			phase === PHASE.EXPANSION_DRAFT) &&
@@ -171,7 +183,7 @@ const FreeAgents = ({
 	const colKeys = [
 		"Name",
 		"Pos",
-		"Age",
+		collegiateMode ? "Class" : "Age",
 		"Ovr",
 		"Pot",
 		...stats.map((stat) => `stat:${stat}`),
@@ -234,8 +246,13 @@ const FreeAgents = ({
 	const playerInfoSeason =
 		freeAgencySeason +
 		(season === "current" && phase < PHASE.FREE_AGENCY ? 1 : 0);
+	const classDisplaySeason =
+		season === "current" ? currentSeason : freeAgencySeason;
 
 	const rows: DataTableRow[] = players.map((p) => {
+		const collegiateSignBlocked =
+			p.freeAgentType === "available" ? p.collegiateSignBlocked : undefined;
+
 		return {
 			key: p.pid,
 			metadata: {
@@ -257,7 +274,9 @@ const FreeAgents = ({
 					season: playerInfoSeason,
 				}),
 				p.ratings.pos,
-				p.age,
+				collegiateMode
+					? helpers.getCollegiateClass(p, classDisplaySeason)
+					: p.age,
 				!challengeNoRatings ? p.ratings.ovr : null,
 				!challengeNoRatings ? p.ratings.pot : null,
 				...stats.map((stat) => helpers.roundStat(p.stats[stat], stat)),
@@ -272,7 +291,9 @@ const FreeAgents = ({
 				wrappedContractExp(p),
 				p.freeAgentType === "available"
 					? {
-							value: (
+							value: collegiateSignBlocked ? (
+								<span className="text-danger">{collegiateSignBlocked}</span>
+							) : (
 								<NegotiateButtons
 									canGoOverCap={salaryCapType === "none"}
 									capSpace={capSpace}
@@ -286,13 +307,18 @@ const FreeAgents = ({
 									willingToNegotiate={p.mood.user.willing}
 								/>
 							),
-							searchValue: p.mood.user.willing ? "Negotiate Sign" : "Refuses!",
+							searchValue: collegiateSignBlocked
+								? collegiateSignBlocked
+								: p.mood.user.willing
+									? "Negotiate Sign"
+									: "Refuses!",
 						}
 					: signedFreeAgentWrapped(
 							p.freeAgentTransaction,
 							freeAgencySeason,
 							season,
 							phase,
+							collegiateMode,
 						),
 			],
 		};

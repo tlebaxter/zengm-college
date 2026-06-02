@@ -7,6 +7,7 @@ import { resetCache, resetG } from "../../../test/helpers.ts";
 import Play from "./Play.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { range } from "../../../common/utils.ts";
+import { idb } from "../../db/index.ts";
 
 export const genTwoTeams = async () => {
 	resetG();
@@ -43,6 +44,43 @@ export const initGameSim = async () => {
 
 beforeAll(async () => {
 	await genTwoTeams();
+});
+
+test("can initialize a game from loaded teams after resolving depth chart pids", async () => {
+	const gid = await idb.cache.schedule.add({
+		homeTid: 0,
+		awayTid: 1,
+		day: 0,
+	});
+	const teams = await loadTeams([0, 1], {});
+	const home = teams[0]!;
+	const away = teams[1]!;
+	const teamsForSim: [typeof home, typeof away] = [home, away];
+
+	assert.strictEqual(typeof gid, "number");
+	assert(Array.isArray(teamsForSim[0].depth.QB));
+
+	for (const t of teamsForSim) {
+		if (t.depth !== undefined) {
+			t.depth = team.getDepthPlayers(t.depth, t.player);
+		}
+	}
+
+	const game = new GameSim({
+		gid,
+		teams: teamsForSim,
+		baseInjuryRate: g.get("injuryRate"),
+		doPlayByPlay: false,
+		homeCourtFactor: 1,
+		allStarGame: false,
+		neutralSite: false,
+	});
+
+	assert.strictEqual(typeof game.team[0].depth.QB[0], "object");
+	assert(game.team[0].player.some((p) => p.stat.gs === 1));
+
+	await idb.cache.schedule.delete(gid);
+	assert.strictEqual(await idb.cache.schedule.get(gid), undefined);
 });
 
 test("kick a field goal when down 2 at the end of the game and there is little time left", async () => {

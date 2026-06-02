@@ -9,6 +9,7 @@ import { season } from "../index.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { chunk, groupByUnique } from "../../../common/utils.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
+import { isCollegiatePostseasonComplete } from "../../../common/collegiatePostseason.ts";
 
 // Play 2 home (true) then 2 away (false) and repeat, but ensure that the better team always gets the last game.
 const betterSeedHome = (numGamesPlayoffSeries: number, gameNum: number) => {
@@ -274,8 +275,9 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 
 	// If series are still in progress, write games and short circuit
 	if (tids.length > 0) {
-		// Check if we need a playoffs All-Star Game
+		// Check if we need a playoffs All-Star Game (collegiate uses post-playoff Senior Bowl)
 		if (
+			!g.get("collegiateMode") &&
 			g.get("allStarGame") === -1 &&
 			series[rnd]!.length === 1 &&
 			series[rnd]![0]!.home.won === 0 &&
@@ -321,6 +323,16 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 		}
 
 		await idb.cache.teamSeasons.put(teamSeason);
+
+		if (
+			g.get("collegiateMode") &&
+			!isCollegiatePostseasonComplete(
+				playoffSeries,
+				g.get("numGamesPlayoffSeries", "current"),
+			)
+		) {
+			return false;
+		}
 
 		// Playoffs are over! Return true!
 		return true;

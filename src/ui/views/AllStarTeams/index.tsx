@@ -10,6 +10,7 @@ import { wait } from "../../../common/wait.ts";
 import { wrappedPlayerNameLabels } from "../../components/PlayerNameLabels.tsx";
 import type { DataTableRow } from "../../components/DataTable/index.tsx";
 import { useLocal } from "../../util/local.ts";
+import { getExhibitionGameName } from "../../../common/exhibitionGame.ts";
 
 const PlayersTable = ({
 	challengeNoRatings,
@@ -153,6 +154,7 @@ const AllStars = ({
 }: View<"allStarTeams">) => {
 	const {
 		challengeNoRatings,
+		collegiateMode,
 		gender,
 		godMode,
 		season: currentSeason,
@@ -160,6 +162,7 @@ const AllStars = ({
 		userTids,
 	} = useLocal([
 		"challengeNoRatings",
+		"collegiateMode",
 		"gender",
 		"godMode",
 		"season",
@@ -167,6 +170,7 @@ const AllStars = ({
 		"userTids",
 	]);
 	const isCurrentSeason = season === currentSeason;
+	const exhibitionGameName = getExhibitionGameName(collegiateMode);
 
 	const draftType =
 		!spectator &&
@@ -239,7 +243,7 @@ const AllStars = ({
 	);
 
 	useTitleBar({
-		title: `All-Star ${type === "draft" ? "Draft" : "Teams"}`,
+		title: `${exhibitionGameName} ${type === "draft" ? "Draft" : "Teams"}`,
 		dropdownView: "all_star_draft",
 		dropdownFields: { seasons: season },
 		dropdownCustomURL: (fields) => {
@@ -288,7 +292,7 @@ const AllStars = ({
 									allowInjured: false,
 								},
 								{
-									name: "Other All-Stars",
+									name: `Other ${exhibitionGameName} players`,
 									players: [...remaining],
 									allowHealthy: true,
 									allowInjured: true,
@@ -308,7 +312,7 @@ const AllStars = ({
 									allowInjured: false,
 								},
 								{
-									name: "Injured All-Stars",
+									name: `Injured ${exhibitionGameName} players`,
 									players: remaining,
 									allowHealthy: false,
 									allowInjured: true,
@@ -329,9 +333,9 @@ const AllStars = ({
 	return (
 		<>
 			<p>
-				The top {numPlayers} players in the league play in the All-Star Game. If
-				any of them are injured, they are still All-Stars, but an additional
-				All-Star will be selected as a replacement to play in the game.
+				{collegiateMode
+					? `The top ${numPlayers} final-year seniors play in the ${exhibitionGameName}. If any of them are injured, they are still selected, but an additional senior will be chosen as a replacement to play in the game.`
+					: `The top ${numPlayers} players in the league play in the ${exhibitionGameName}. If any of them are injured, they are still All-Stars, but an additional All-Star will be selected as a replacement to play in the game.`}
 			</p>
 			{type === "draft" ? (
 				<p>
@@ -343,14 +347,16 @@ const AllStars = ({
 			) : null}
 			{(type !== "draft" || actuallyFinalized) && nextGameIsAllStar ? (
 				<p className="alert alert-primary d-inline-block">
-					{type === "draft" ? "The All-Star draft is over! " : null}To watch the
-					All-Star Game,{" "}
+					{type === "draft"
+						? `The ${exhibitionGameName} draft is over! `
+						: null}
+					To watch the {exhibitionGameName},{" "}
 					<a href={helpers.leagueUrl(["daily_schedule"])}>click here</a>.
 				</p>
 			) : null}
 			{actuallyFinalized && !nextGameIsAllStar && gid !== undefined ? (
 				<p className="alert alert-primary d-inline-block">
-					The All-Star Game is over!{" "}
+					The {exhibitionGameName} is over!{" "}
 					<a href={helpers.leagueUrl(["game_log", "special", season, gid])}>
 						View box score.
 					</a>

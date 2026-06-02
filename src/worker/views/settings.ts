@@ -162,6 +162,7 @@ type Key =
 	| "numWatchColors"
 	| "giveMeWorstRoster"
 	| "collegiateMode"
+	| "collegiateIncludeFcs"
 	| "groupScheduleSeries"
 	| "autoExpandProb"
 	| "autoExpandNumTeams"

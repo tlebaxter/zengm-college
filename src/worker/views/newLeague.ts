@@ -370,6 +370,10 @@ export const getDefaultSettings = () => {
 			defaultGameAttributes,
 			"collegiateMode",
 		),
+		collegiateIncludeFcs: unwrapGameAttribute(
+			defaultGameAttributes,
+			"collegiateIncludeFcs",
+		),
 		groupScheduleSeries: unwrapGameAttribute(
 			defaultGameAttributes,
 			"groupScheduleSeries",

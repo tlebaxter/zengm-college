@@ -44,6 +44,7 @@ import {
 } from "../../util/recomputeLocalUITeamOvrs.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
+import scheduleCollegiateSeniorBowlIfNeeded from "../season/scheduleCollegiateSeniorBowl.ts";
 
 /**
  * Play one or more days of games.
@@ -81,11 +82,28 @@ const play = async (
 				);
 			}
 		} else if (playoffsOver) {
-			await phase.newPhase(
-				PHASE.DRAFT_LOTTERY,
-				conditions,
-				gidOneGame !== undefined,
-			);
+			if (!(await scheduleCollegiateSeniorBowlIfNeeded())) {
+				await phase.newPhase(
+					PHASE.DRAFT_LOTTERY,
+					conditions,
+					gidOneGame !== undefined,
+				);
+			}
+		} else if (
+			g.get("phase") === PHASE.PLAYOFFS &&
+			schedule.length === 0 &&
+			g.get("collegiateMode")
+		) {
+			const allStars = await idb.getCopy.allStars({
+				season: g.get("season"),
+			});
+			if (allStars?.score) {
+				await phase.newPhase(
+					PHASE.DRAFT_LOTTERY,
+					conditions,
+					gidOneGame !== undefined,
+				);
+			}
 		}
 
 		if (schedule.length > 0 && !playoffsOver) {
@@ -286,8 +304,9 @@ const play = async (
 			// Do this stuff after injuries, so autoSign knows the injury status of players for the next game
 			const phase = g.get("phase");
 			if (
-				!g.get("collegiateMode") &&
-				(phase === PHASE.REGULAR_SEASON || phase === PHASE.AFTER_TRADE_DEADLINE)
+				phase === PHASE.REGULAR_SEASON ||
+				phase === PHASE.AFTER_TRADE_DEADLINE ||
+				(g.get("collegiateMode") && phase === PHASE.PLAYOFFS)
 			) {
 				await freeAgents.decreaseDemands();
 				await freeAgents.autoSign();
@@ -579,7 +598,9 @@ const play = async (
 
 		if (schedule[0]?.homeTid === -3 && schedule[0].awayTid === -3) {
 			await idb.cache.schedule.delete(schedule[0].gid);
-			await phase.newPhase(PHASE.AFTER_TRADE_DEADLINE, conditions);
+			if (!g.get("collegiateMode")) {
+				await phase.newPhase(PHASE.AFTER_TRADE_DEADLINE, conditions);
+			}
 			await toUI("deleteGames", [[schedule[0].gid]]);
 			await play(numDays - 1, conditions, false);
 		} else {

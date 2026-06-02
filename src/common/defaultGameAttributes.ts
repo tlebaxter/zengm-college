@@ -155,6 +155,7 @@ for (const [sport, keys] of Object.entries(gameAttributesKeysSportSpecific)) {
 export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 	phase: 0,
 	collegiateMode: false,
+	collegiateIncludeFcs: true,
 	nextPhase: undefined, // Used only for fantasy draft
 	playerBioInfo: undefined,
 	injuries: undefined,

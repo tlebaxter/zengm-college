@@ -95,6 +95,20 @@ export const PHASE_TEXT = {
 	"8": "free agency",
 };
 
+export const getFreeAgencyPhaseText = (collegiateMode?: boolean) =>
+	collegiateMode ? "transfer portal" : "free agency";
+
+export const getPhaseText = (phase: Phase, collegiateMode?: boolean) => {
+	if (phase === PHASE.FREE_AGENCY && collegiateMode) {
+		return getFreeAgencyPhaseText(true);
+	}
+
+	return PHASE_TEXT[phase];
+};
+
+export const getFreeAgentsLabel = (collegiateMode?: boolean) =>
+	collegiateMode ? "Transfer Portal" : "Free Agents";
+
 export const STRIPE_PUBLISHABLE_KEY =
 	process.env.NODE_ENV === "development"
 		? "pk_test_Qbz0froGmHLp0dPCwHoYFY08"
@@ -165,6 +179,9 @@ export const POSITION_COUNTS: Record<string, number> = bySport({
 	football: constantsFootball.POSITION_COUNTS,
 	hockey: constantsHockey.POSITION_COUNTS,
 });
+
+export const COLLEGIATE_FOOTBALL_POSITION_COUNTS =
+	constantsFootball.COLLEGIATE_POSITION_COUNTS;
 
 export const POSITIONS = bySport<any[]>({
 	baseball: constantsBaseball.POSITIONS,

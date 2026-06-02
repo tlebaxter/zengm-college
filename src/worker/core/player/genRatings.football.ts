@@ -1,19 +1,25 @@
 import genFuzz from "./genFuzz.ts";
 import limitRating from "./limitRating.ts";
-import { helpers } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 //import posFootball from "./pos.football";
-import { POSITION_COUNTS } from "../../../common/constants.football.ts";
+import {
+	COLLEGIATE_POSITION_COUNTS,
+	POSITION_COUNTS,
+} from "../../../common/constants.football.ts";
 import type { PlayerRatings } from "../../../common/types.football.ts";
 import { truncGauss, randInt } from "../../../common/random.ts";
 
 const getPos = () => {
-	const numPlayers = Object.values(POSITION_COUNTS).reduce((sum, val) => {
+	const positionCounts = g.get("collegiateMode")
+		? COLLEGIATE_POSITION_COUNTS
+		: POSITION_COUNTS;
+	const numPlayers = Object.values(positionCounts).reduce((sum, val) => {
 		return sum + val;
 	}, 0);
 	const rand = Math.random() * numPlayers;
 	let cumsum = 0;
 
-	for (const [pos, count] of Object.entries(POSITION_COUNTS)) {
+	for (const [pos, count] of Object.entries(positionCounts)) {
 		cumsum += count;
 
 		if (rand < cumsum) {

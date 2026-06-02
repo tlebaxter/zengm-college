@@ -47,13 +47,13 @@ describe("computeNilPoolLimit", () => {
 		assert(boosted > normal);
 	});
 
-	test("gives Ivy schools no NIL pool fallback", () => {
+	test("gives Ivy League schools FCS-tier NIL pool fallback", () => {
 		assert.strictEqual(
 			getTeamNilPoolBase({
 				region: "Unmatched Ivy",
-				collegiateTier: "Ivy",
+				collegiateTier: "FCS",
 			}),
-			0,
+			1000,
 		);
 	});
 });

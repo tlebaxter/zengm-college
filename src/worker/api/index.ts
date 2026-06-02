@@ -3,6 +3,7 @@ import {
 	GAME_ACRONYM,
 	PHASE,
 	PHASE_TEXT,
+	getPhaseText,
 	PLAYER,
 	PLAYER_STATS_TABLES,
 	RATINGS,
@@ -118,6 +119,7 @@ import {
 	range,
 } from "../../common/utils.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
 import {
 	finalizePlayersRelativesList,
 	formatPlayerRelativesList,
@@ -1824,8 +1826,6 @@ const getNegotiationProps = async (pid: number) => {
 			if (g.get("phase") !== PHASE.RESIGN_PLAYERS) {
 				return "Returning players can only be re-signed during the re-signing phase.";
 			}
-		} else if (g.get("phase") !== PHASE.FREE_AGENCY) {
-			return "Transfers and recruits can only be signed while the transfer portal is open.";
 		}
 	}
 
@@ -1846,6 +1846,18 @@ const getNegotiationProps = async (pid: number) => {
 	if (!p || !p2) {
 		await contractNegotiation.cancel(negotiation.pid);
 		return "Invalid negotiation. Please try again.";
+	}
+
+	if (g.get("collegiateMode") && !negotiation.resigning) {
+		const blockReason = getCollegiateGhostTransferBlockReason(
+			p2,
+			userTid,
+			g.get("season"),
+			g.get("phase"),
+		);
+		if (blockReason) {
+			return blockReason;
+		}
 	}
 
 	p.mood = await player.moodInfos(p2);
@@ -3671,7 +3683,7 @@ const setLocal = async <T extends keyof Local>([key, value]: [T, Local[T]]) => {
 		await idb.cache.fill();
 
 		await league.updateMeta({
-			phaseText: `${g.get("season")} ${PHASE_TEXT[g.get("phase")]}`,
+			phaseText: `${g.get("season")} ${getPhaseText(g.get("phase"), g.get("collegiateMode"))}`,
 			difficulty: g.get("difficulty"),
 		});
 	}
@@ -5025,6 +5037,10 @@ const toggleColaOptOut = async () => {
 };
 
 const toggleTradeDeadline = async () => {
+	if (g.get("collegiateMode")) {
+		return;
+	}
+
 	const currentPhase = g.get("phase");
 	if (currentPhase === PHASE.AFTER_TRADE_DEADLINE) {
 		await league.setGameAttributes({

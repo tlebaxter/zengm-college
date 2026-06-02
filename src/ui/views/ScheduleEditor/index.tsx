@@ -393,7 +393,11 @@ const ScheduleEditor = ({
 	tradeDeadline,
 }: View<"scheduleEditor">) => {
 	useTitleBar({ title: "Schedule Editor" });
-	const { phase, userTid } = useLocal(["phase", "userTid"]);
+	const { collegiateMode, phase, userTid } = useLocal([
+		"collegiateMode",
+		"phase",
+		"userTid",
+	]);
 
 	const [schedule, dispatchUnwrapped] = useReducer(reducer, scheduleProp);
 	const [showSummaryStatistics, setShowSummaryStatistics] = useState(false);
@@ -868,39 +872,41 @@ const ScheduleEditor = ({
 							>
 								Place All-Star Game in default position
 							</Dropdown.Item>
-							<Dropdown.Item
-								onClick={() => {
-									let errorMessage;
-									if (phase >= PHASE.AFTER_TRADE_DEADLINE) {
-										errorMessage =
-											"The trade deadline already happened this season.";
-									} else if (tradeDeadline === 1) {
-										errorMessage =
-											"The trade deadline is disabled. Go to Tools > League Settings if you want to change that.";
-									}
+							{collegiateMode ? null : (
+								<Dropdown.Item
+									onClick={() => {
+										let errorMessage;
+										if (phase >= PHASE.AFTER_TRADE_DEADLINE) {
+											errorMessage =
+												"The trade deadline already happened this season.";
+										} else if (tradeDeadline === 1) {
+											errorMessage =
+												"The trade deadline is disabled. Go to Tools > League Settings if you want to change that.";
+										}
 
-									if (errorMessage) {
+										if (errorMessage) {
+											dispatch({
+												type: "deleteSpecial",
+												special: "tradeDeadline",
+											});
+											logEvent({
+												type: "info",
+												text: errorMessage,
+												saveToDb: false,
+											});
+											return;
+										}
+
 										dispatch({
-											type: "deleteSpecial",
+											type: "placeSpecial",
 											special: "tradeDeadline",
+											value: tradeDeadline,
 										});
-										logEvent({
-											type: "info",
-											text: errorMessage,
-											saveToDb: false,
-										});
-										return;
-									}
-
-									dispatch({
-										type: "placeSpecial",
-										special: "tradeDeadline",
-										value: tradeDeadline,
-									});
-								}}
-							>
-								Place Trade Deadline in default position
-							</Dropdown.Item>
+									}}
+								>
+									Place Trade Deadline in default position
+								</Dropdown.Item>
+							)}
 							<Dropdown.Item
 								onClick={async () => {
 									if (!canRegenerateSchedule) {

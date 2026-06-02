@@ -122,13 +122,8 @@ const PRESTIGE_BANDS: Record<CollegiateProgramBucket, [number, number]> = {
 	lowFCS: [18, 32],
 };
 
-const normalizeGroup = (collegiateTier: CollegiateTier): ProgramGroup => {
-	if (collegiateTier === "Ivy") {
-		return "FCS";
-	}
-
-	return collegiateTier;
-};
+const normalizeGroup = (collegiateTier: CollegiateTier): ProgramGroup =>
+	collegiateTier;
 
 const getProgramLevel = (rank: number, count: number): ProgramLevel => {
 	if (count <= 1) {

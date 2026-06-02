@@ -252,10 +252,11 @@ const updateRoster = async (
 			}
 
 			for (const p of players) {
-				// Can alway release player, even if below the minimum roster limit, cause why not. Except in the playoffs.
+				// Can always release players, even below the minimum roster limit. Pro leagues still protect playoff roster minimums.
 				if (
 					inputs.tid === g.get("userTid") &&
-					(g.get("phase") !== PHASE.PLAYOFFS ||
+					(g.get("collegiateMode") ||
+						g.get("phase") !== PHASE.PLAYOFFS ||
 						(g.get("phase") === PHASE.PLAYOFFS &&
 							players.length > g.get("minRosterSize"))) &&
 					!g.get("gameOver") &&

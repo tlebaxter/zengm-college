@@ -6,6 +6,10 @@ import type { Negotiation, PlayerContract } from "../../../common/types.ts";
 import { PHASE } from "../../../common/constants.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import {
+	getCollegiateGhostTransferBlockReason,
+	getCollegiatePortalContractBlockReason,
+} from "../../../common/collegiateEligibility.ts";
 
 /**
  * Accept the player's offer.
@@ -34,8 +38,6 @@ const accept = async ({
 			if (g.get("phase") !== PHASE.RESIGN_PLAYERS) {
 				return "Returning players can only be re-signed during the re-signing phase.";
 			}
-		} else if (g.get("phase") !== PHASE.FREE_AGENCY) {
-			return "Transfers and recruits can only be signed while the transfer portal is open.";
 		}
 
 		const t = await idb.cache.teams.get(g.get("userTid"));
@@ -53,8 +55,7 @@ const accept = async ({
 			const scholarshipPlayers = rosterPlayers.filter(
 				(p) => p.contract.amount > 0,
 			);
-			const scholarshipLimit =
-				t.collegiateTier === "Ivy" ? 0 : isSport("football") ? 105 : 15;
+			const scholarshipLimit = isSport("football") ? 105 : 15;
 
 			if (amount > 0) {
 				if (scholarshipPlayers.length >= scholarshipLimit) {
@@ -97,6 +98,30 @@ const accept = async ({
 	const p = await idb.cache.players.get(negotiation.pid);
 	if (!p) {
 		return "Invalid pid";
+	}
+
+	if (g.get("collegiateMode")) {
+		if (!negotiation.resigning) {
+			const blockReason = getCollegiateGhostTransferBlockReason(
+				p,
+				g.get("userTid"),
+				g.get("season"),
+				g.get("phase"),
+			);
+			if (blockReason) {
+				return blockReason;
+			}
+		}
+
+		const contractBlockReason = getCollegiatePortalContractBlockReason(
+			p,
+			exp,
+			g.get("season"),
+			g.get("phase"),
+		);
+		if (contractBlockReason) {
+			return contractBlockReason;
+		}
 	}
 
 	// Make sure the user didn't do something in another tab to change the willingness to negotiate, such as trading away players
