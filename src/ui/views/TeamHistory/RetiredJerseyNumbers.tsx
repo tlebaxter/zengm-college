@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import { JerseyNumber } from "../../components/JerseyNumber.tsx";
 import { helpers } from "../../util/helpers.ts";
-import { logEvent } from "../../util/logEvent.ts";
+import { showNotification } from "../../util/showNotification.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import type { View } from "../../../common/types.ts";
 import { PLAYER } from "../../../common/constants.ts";
@@ -111,10 +111,9 @@ const RetiredJerseyNumbers = ({
 
 						setEditing(undefined);
 					} catch (error) {
-						logEvent({
+						showNotification({
 							type: "error",
 							text: error.message,
-							saveToDb: false,
 							persistent: true,
 						});
 					}
@@ -523,7 +522,7 @@ const RetiredJerseyNumbers = ({
 				)}
 				<div
 					className={clsx("d-flex", {
-						"mb-3": godMode || tid === userTid || pagination,
+						"mb-3": godMode || tid === userTid,
 					})}
 				>
 					{godMode || tid === userTid ? (
@@ -538,7 +537,7 @@ const RetiredJerseyNumbers = ({
 								className="btn btn-light-bordered"
 								disabled={!enablePrevious}
 								onClick={() => {
-									setPage(page - 1);
+									setPage((page) => page - 1);
 								}}
 							>
 								Previous
@@ -547,7 +546,7 @@ const RetiredJerseyNumbers = ({
 								className="btn btn-light-bordered"
 								disabled={!enableNext}
 								onClick={() => {
-									setPage(page + 1);
+									setPage((page) => page + 1);
 								}}
 							>
 								Next

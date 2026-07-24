@@ -1,15 +1,16 @@
 import { player, team } from "../index.ts";
 import cancel from "./cancel.ts";
 import { idb } from "../../db/index.ts";
-import { g, helpers } from "../../util/index.ts";
+import { g, helpers, toUI } from "../../util/index.ts";
 import type { Negotiation, PlayerContract } from "../../../common/types.ts";
-import { PHASE } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	getCollegiateGhostTransferBlockReason,
 	getCollegiatePortalContractBlockReason,
 } from "../../../common/collegiateEligibility.ts";
+import { actualPhase } from "../../util/actualPhase.ts";
 
 /**
  * Accept the player's offer.
@@ -20,7 +21,10 @@ import {
  * @param {number} pid An integer that must correspond with the player ID of a player in an ongoing negotiation.
  * @return {Promise.<string=>} If an error occurs, resolves to a string error message.
  */
-const accept = async ({
+const accept = async <
+	DryRun extends boolean,
+	SuccessReturn extends (DryRun extends true ? void : () => Promise<boolean>),
+>({
 	negotiation,
 	amount,
 	exp,
@@ -29,9 +33,10 @@ const accept = async ({
 	negotiation: Negotiation;
 	amount: number;
 	exp: number;
-	dryRun?: boolean;
+	dryRun: DryRun;
 }) => {
 	const salaryCapType = g.get("salaryCapType");
+	const tid = g.get("userTid");
 
 	if (g.get("collegiateMode")) {
 		if (negotiation.resigning) {
@@ -40,14 +45,14 @@ const accept = async ({
 			}
 		}
 
-		const t = await idb.cache.teams.get(g.get("userTid"));
+		const t = await idb.cache.teams.get(tid);
 		if (t && t.collegiateTier !== undefined) {
 			const ts = await idb.cache.teamSeasons.indexGet(
 				"teamSeasonsByTidSeason",
 				[t.tid, g.get("season")],
 			);
 			const nilPool = getTeamNilPoolLimit(t, ts);
-			const payroll = await team.getPayroll(g.get("userTid"));
+			const payroll = await team.getPayroll(tid);
 			const rosterPlayers = await idb.cache.players.indexGetAll(
 				"playersByTid",
 				t.tid,
@@ -67,7 +72,7 @@ const accept = async ({
 			}
 		}
 	} else if (salaryCapType !== "none") {
-		const payroll = await team.getPayroll(g.get("userTid"));
+		const payroll = await team.getPayroll(tid);
 		const birdException = negotiation.resigning && salaryCapType === "soft";
 
 		// If this contract brings team over the salary cap, it's not a minimum contract, and it's not re-signing a current
@@ -85,13 +90,13 @@ const accept = async ({
 
 	// This error is for sanity checking in multi team mode. Need to check for existence of negotiation.tid because it
 	// wasn't there originally and I didn't write upgrade code. Can safely get rid of it later.
-	if (negotiation.tid !== undefined && negotiation.tid !== g.get("userTid")) {
+	if (negotiation.tid !== undefined && negotiation.tid !== tid) {
 		return `This negotiation was started by the ${
 			g.get("teamInfoCache")[negotiation.tid]?.region
 		} ${g.get("teamInfoCache")[negotiation.tid]?.name} but you are the ${
-			g.get("teamInfoCache")[g.get("userTid")]?.region
+			g.get("teamInfoCache")[tid]?.region
 		} ${
-			g.get("teamInfoCache")[g.get("userTid")]?.name
+			g.get("teamInfoCache")[tid]?.name
 		}. Either switch teams or cancel this negotiation.`;
 	}
 
@@ -125,7 +130,7 @@ const accept = async ({
 	}
 
 	// Make sure the user didn't do something in another tab to change the willingness to negotiate, such as trading away players
-	const mood = await player.moodInfo(p, g.get("userTid"));
+	const mood = await player.moodInfo(p, tid);
 	if (!mood.willing) {
 		return "Player is no longer willing to negotiate.";
 	}
@@ -134,20 +139,65 @@ const accept = async ({
 		return "This player will not accept a walk-on ($0 NIL) offer.";
 	}
 
+	const phase = actualPhase();
+
 	const contract: PlayerContract = {
 		amount,
 		exp,
 	};
-	if (p.contract.rookie && g.get("phase") === PHASE.RESIGN_PLAYERS) {
+	if (p.contract.rookie && phase === PHASE.RESIGN_PLAYERS) {
 		// Not sure if the phase condition is necessary. The purpose of this is for hard cap rookies with rookie contract scale.
 		contract.rookie = true;
 	}
 
 	if (!dryRun) {
-		await player.sign(p, g.get("userTid"), contract, g.get("phase"));
+		const rollbackInfo = {
+			numDaysFreeAgent: p.numDaysFreeAgent,
+			numPlayersTradedAwayNormalized: helpers.deepCopy(
+				p.numPlayersTradedAwayNormalized,
+			),
+			jerseyNumber: p.jerseyNumber,
+			contract: helpers.deepCopy(p.contract),
+			salaries: helpers.deepCopy(p.salaries),
+			transactions: helpers.deepCopy(p.transactions),
+		};
+
+		const eid = await player.sign(p, tid, contract, phase);
 		await idb.cache.players.put(p);
 		await cancel(negotiation.pid);
+
+		// Rollback
+		return (async () => {
+			const p = await idb.cache.players.get(negotiation.pid);
+			if (!p) {
+				return false;
+			}
+
+			if (p.tid !== tid) {
+				return false;
+			}
+
+			Object.assign(p, rollbackInfo);
+			p.tid = PLAYER.FREE_AGENT;
+
+			if (phase === PHASE.RESIGN_PLAYERS) {
+				await idb.cache.negotiations.add({
+					pid: p.pid,
+					tid,
+					resigning: true,
+				});
+			}
+
+			await idb.cache.players.put(p);
+			await idb.cache.events.delete(eid);
+
+			void toUI("realtimeUpdate", [["playerMovement"]]);
+
+			return true;
+		}) as SuccessReturn;
 	}
+
+	return undefined as SuccessReturn;
 };
 
 export default accept;

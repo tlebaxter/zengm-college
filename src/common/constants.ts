@@ -75,7 +75,7 @@ export const PLAYER = {
 	// THESE ARE OBSOLETE!
 	UNDRAFTED_2: -4, // Next year's draft class
 	UNDRAFTED_3: -5, // Next next year's draft class
-};
+} as const;
 
 export const PHASE_TEXT = {
 	"-2": "expansion draft",
@@ -302,7 +302,7 @@ export const REAL_PLAYERS_INFO = bySport({
 		FIRST_SEASON_WITH_ALEXNOOB_ROSTERS: 2020,
 		MIN_SEASON: 1947,
 		MAX_SEASON: 2026,
-		MAX_PHASE: PHASE.PLAYOFFS as Phase,
+		MAX_PHASE: PHASE.AFTER_DRAFT as Phase,
 	},
 	football: undefined,
 	hockey: undefined,

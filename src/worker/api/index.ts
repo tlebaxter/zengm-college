@@ -107,6 +107,7 @@ import {
 } from "../db/connectLeague.ts";
 import playMenu from "./playMenu.ts";
 import toolsMenu from "./toolsMenu.ts";
+import eightyTwoZeroDraft from "./eightyTwoZeroDraft.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import statsBaseball from "../core/team/stats.baseball.ts";
 import { extraRatings } from "../views/playerRatings.ts";
@@ -173,6 +174,7 @@ import { recomputeLocalUITeamOvrs } from "../util/recomputeLocalUITeamOvrs.ts";
 import { initUILocalGames } from "../util/initUILocalGames.ts";
 import { ValueChangeCalculator } from "../core/team/ValueChangeCalculator.ts";
 import type { GenOrderResult } from "../core/draft/genOrder.ts";
+import undoLog from "./undoLog.ts";
 
 const acceptContractNegotiation = async ({
 	pid,
@@ -188,14 +190,26 @@ const acceptContractNegotiation = async ({
 		return negotiation;
 	}
 
-	const result = await contractNegotiation.accept({ negotiation, amount, exp });
+	const response = await contractNegotiation.accept({
+		negotiation,
+		amount,
+		exp,
+		dryRun: false,
+	});
 
-	if (result === undefined) {
-		// Only do this if there was no error, and don't await because it makes the UI slow
-		void contractNegotiation.afterAccept(negotiation.tid);
+	// string response is an error message
+	if (typeof response === "string") {
+		return response;
 	}
 
-	return result;
+	// Only do this if there was no error, and don't await because it makes the UI slow
+	void contractNegotiation.afterAccept(negotiation.tid);
+
+	return local.undoLog.add(response, [
+		"advanceDay",
+		"leagueChange",
+		"newPhase",
+	]);
 };
 
 const addTeam = async () => {
@@ -433,9 +447,23 @@ const beforeView = async (
 };
 
 const cancelContractNegotiation = async (pid: number) => {
-	const result = await contractNegotiation.cancel(pid);
+	await contractNegotiation.cancel(pid);
+
+	const tid = g.get("userTid");
+
 	await toUI("realtimeUpdate", [["playerMovement"]]);
-	return result;
+
+	return local.undoLog.add(async () => {
+		await idb.cache.negotiations.add({
+			pid,
+			tid,
+			resigning: true,
+		});
+
+		void toUI("realtimeUpdate", [["playerMovement"]]);
+
+		return true;
+	}, ["advanceDay", "leagueChange", "newPhase"]);
 };
 
 const checkAccount2 = (param: unknown, conditions: Conditions) =>
@@ -504,13 +532,50 @@ const clearNotes = async (type: NoteInfo["type"]) => {
 		},
 		"noCopyCache",
 	);
+
+	const primaryKeyField = (
+		{
+			draftPicks: "dpid",
+			games: "gid",
+			players: "pid",
+			teamSeasons: "rid",
+		} as const
+	)[storeName];
+	const toUndo = new Map<number, string>();
+
 	for (const row of rows) {
+		toUndo.set((row as any)[primaryKeyField], row.note!);
+
 		delete row.note;
 		delete row.noteBool;
 		await idb.cache[storeName].put(row as any);
 	}
 
 	await toUI("realtimeUpdate", [noteUpdateEvents[type]]);
+
+	return local.undoLog.add(async () => {
+		for (const [key, note] of toUndo) {
+			let row;
+			if (storeName === "draftPicks") {
+				row = await idb.cache[storeName].get(key);
+			} else if (storeName === "games") {
+				row = await idb.getCopy.games({ gid: key });
+			} else if (storeName === "players") {
+				row = await idb.getCopy.players({ pid: key });
+			} else {
+				row = await idb.getCopy.teamSeasons({ rid: key });
+			}
+			if (row) {
+				row.note = note;
+				row.noteBool = 1;
+				await idb.cache[storeName].put(row as any);
+			}
+		}
+
+		void toUI("realtimeUpdate", [noteUpdateEvents[type]]);
+
+		return true;
+	}, ["leagueChange"]);
 };
 
 const getUpdateWatch = (players: Player[]) => {
@@ -528,8 +593,12 @@ const clearWatchList = async (type: "all" | number) => {
 		},
 		"noCopyCache",
 	);
+
+	const toUndo = new Map<number, number>();
+
 	for (const p of players) {
 		if (type === "all" || p.watch === type) {
+			toUndo.set(p.pid, p.watch!);
 			delete p.watch;
 			await idb.cache.players.put(p);
 		}
@@ -539,6 +608,30 @@ const clearWatchList = async (type: "all" | number) => {
 		toUI("crossTabEmit", [["updateWatch", getUpdateWatch(players)]]),
 		toUI("realtimeUpdate", [["playerMovement", "watchList"]]),
 	]);
+
+	return local.undoLog.add(async () => {
+		const players = await idb.getCopies.players(
+			{
+				pids: Array.from(toUndo.keys()),
+			},
+			"noCopyCache",
+		);
+
+		for (const p of players) {
+			const watch = toUndo.get(p.pid);
+			if (watch !== undefined) {
+				p.watch = watch;
+				await idb.cache.players.put(p);
+			}
+		}
+
+		void Promise.all([
+			toUI("crossTabEmit", [["updateWatch", getUpdateWatch(players)]]),
+			toUI("realtimeUpdate", [["playerMovement", "watchList"]]),
+		]);
+
+		return true;
+	}, ["leagueChange"]);
 };
 
 const countNegotiations = async () => {
@@ -1589,7 +1682,7 @@ const getExportFilename = async (type: "league" | "players") => {
 								} else {
 									filename += "_bye";
 								}
-							} else if (series.away && series.away.tid === userTid) {
+							} else if (series.away?.tid === userTid) {
 								filename += `_${series.away.won}-${series.home.won}`;
 							}
 						}
@@ -1730,6 +1823,21 @@ const getDefaultNewLeagueSettings = async () => {
 
 const getDefaultTragicDeaths = () => {
 	return defaultTragicDeaths;
+};
+
+const getEightyTwoZeroDraftPlayer = (pid: number) => {
+	const draft = local.eightyTwoZeroDraft;
+	if (!draft) {
+		return;
+	}
+
+	const hasPid = ({ p }: { p: PlayerWithoutKey }) => {
+		return p.pid === pid;
+	};
+
+	return (
+		draft.currentTeam?.players.find(hasPid)?.p ?? draft.picks.find(hasPid)?.p
+	);
 };
 
 const getDiamondInfo = async (pid: number) => {
@@ -2076,7 +2184,10 @@ const getPlayerWatch = async (pid: number) => {
 			return 0;
 		}
 	} else {
-		p = await idb.cache.players.get(pid);
+		p = getEightyTwoZeroDraftPlayer(pid);
+		if (!p) {
+			p = await idb.cache.players.get(pid);
+		}
 	}
 
 	if (p) {
@@ -2958,10 +3069,14 @@ const ratingsStatsPopoverInfo = async ({
 	}
 
 	let p;
+	let eightyTwoZeroDraftPlayer = false;
 	if (local.exhibitionGamePlayers) {
 		p = local.exhibitionGamePlayers[pid];
 	} else if (local.liveSimRatingsStatsPopoverPlayers) {
 		p = local.liveSimRatingsStatsPopoverPlayers[pid];
+	} else {
+		p = getEightyTwoZeroDraftPlayer(pid);
+		eightyTwoZeroDraftPlayer = p !== undefined;
 	}
 
 	if (!p) {
@@ -2981,7 +3096,10 @@ const ratingsStatsPopoverInfo = async ({
 
 	let actualSeason: number | undefined;
 	let draftProspect = false;
-	if (local.exhibitionGamePlayers && p.stats.length > 0) {
+	if (
+		(local.exhibitionGamePlayers || eightyTwoZeroDraftPlayer) &&
+		p.stats.length > 0
+	) {
 		actualSeason = p.stats.at(-1)!.season;
 	} else {
 		if (season !== undefined) {
@@ -3031,7 +3149,7 @@ const ratingsStatsPopoverInfo = async ({
 
 	const attrs = ["name", "jerseyNumber", "tid", "age", "note"];
 	const ratings = ["pos", "ovr", "pot", "season", "tid", ...RATINGS];
-	if (!local.exhibitionGamePlayers) {
+	if (!local.exhibitionGamePlayers && !eightyTwoZeroDraftPlayer) {
 		attrs.push("abbrev");
 		ratings.push("abbrev");
 	}
@@ -3058,7 +3176,10 @@ const ratingsStatsPopoverInfo = async ({
 		p2.stats = p2.careerStats;
 		delete p2.careerStats;
 	}
-	if (actualSeason === undefined || actualSeason < currentSeason) {
+	if (
+		!eightyTwoZeroDraftPlayer &&
+		(actualSeason === undefined || actualSeason < currentSeason)
+	) {
 		p2.abbrev = p2.ratings.abbrev;
 		p2.tid = p2.ratings.tid;
 	}
@@ -3747,25 +3868,35 @@ const reSignAll = async (players: any[]) => {
 		(negotiation) => negotiation.tid === userTid,
 	);
 
+	const undoFunctions: (() => Promise<boolean>)[] = [];
+
 	if (negotiations.length > 0) {
 		for (const negotiation of negotiations) {
 			const p = players.find((p) => p.pid === negotiation.pid);
 
 			if (p && p.mood.user.willing) {
-				const errorMsg = await contractNegotiation.accept({
+				const response = await contractNegotiation.accept({
 					negotiation,
 					amount: p.mood.user.contractAmount,
 					exp: p.contract.exp,
+					dryRun: false,
 				});
 
-				if (errorMsg !== undefined && errorMsg) {
-					return errorMsg;
+				if (typeof response === "string") {
+					return response;
+				} else {
+					undoFunctions.push(response);
 				}
 			}
 		}
 
 		await contractNegotiation.afterAccept(userTid);
 	}
+
+	return local.undoLog.add(async () => {
+		const values = await Promise.all(undoFunctions.map((undo) => undo()));
+		return values.every((value) => value === true);
+	}, ["advanceDay", "leagueChange", "newPhase"]);
 };
 
 const updateExpansionDraftSetup = async (changes: {
@@ -4203,25 +4334,32 @@ const updatePlayerWatch = async ({
 	watch: number;
 }) => {
 	let p;
+	let eightyTwoZeroDraftPlayer = false;
 	if (local.exhibitionGamePlayers) {
 		p = local.exhibitionGamePlayers[pid];
 		if (!p) {
 			return;
 		}
 	} else {
-		p = await idb.getCopy.players({ pid }, "noCopyCache");
+		p = getEightyTwoZeroDraftPlayer(pid);
+		eightyTwoZeroDraftPlayer = p !== undefined;
+		if (!p) {
+			p = await idb.getCopy.players({ pid }, "noCopyCache");
+		}
 	}
 
 	if (p) {
 		if (
 			watch < 1 ||
-			(!local.exhibitionGamePlayers && watch > g.get("numWatchColors"))
+			(!local.exhibitionGamePlayers &&
+				!eightyTwoZeroDraftPlayer &&
+				watch > g.get("numWatchColors"))
 		) {
 			delete p.watch;
 		} else {
 			p.watch = watch;
 		}
-		if (!local.exhibitionGamePlayers) {
+		if (!local.exhibitionGamePlayers && !eightyTwoZeroDraftPlayer) {
 			await idb.cache.players.put(p);
 			await Promise.all([
 				toUI("crossTabEmit", [["updateWatch", getUpdateWatch([p])]]),
@@ -4965,50 +5103,23 @@ const createTrade = async (teams: TradeTeams) => {
 };
 
 const proposeTrade = async (forceTrade: boolean, conditions: Conditions) => {
-	const { teams } = await trade.get();
-	const dv = await new ValueChangeCalculator().evaluate({
-		tid: teams[1].tid,
-		pidsAdd: teams[0].pids,
-		pidsRemove: teams[1].pids,
-		dpidsAdd: teams[0].dpids,
-		dpidsRemove: teams[1].dpids,
-		tradingPartnerTid: g.get("userTid"),
-	});
-	const aiWillAcceptTrade = dv > 0;
-	if (
-		aiWillAcceptTrade &&
-		teams[1].pids.length === 0 &&
-		teams[1].dpids.length === 0
-	) {
-		let assetsText;
-		const numAssets = teams[0].pids.length + teams[0].dpids.length;
-		if (teams[0].pids.length === 0) {
-			assetsText = helpers.plural("Pick", numAssets);
-		} else if (teams[0].dpids.length === 0) {
-			assetsText = helpers.plural("Player", numAssets);
-		} else {
-			assetsText = helpers.plural("Asset", numAssets);
-		}
+	const { accepted, message, undo } = await trade.propose(forceTrade);
+	await toUI("realtimeUpdate", []);
 
-		const proceed = await toUI(
-			"confirm",
-			[
-				"Are you sure you want to propose a trade where you receive nothing?",
-				{
-					okText: `Give Away ${assetsText}`,
-				},
-			],
-			conditions,
-		);
-
-		if (!proceed) {
-			return;
-		}
+	let undoKey;
+	if (undo) {
+		undoKey = local.undoLog.add(undo, [
+			"advanceDay",
+			"leagueChange",
+			"newPhase",
+		]);
 	}
 
-	const output = await trade.propose(forceTrade);
-	await toUI("realtimeUpdate", []);
-	return output;
+	return {
+		accepted,
+		message,
+		undoKey,
+	};
 };
 
 const toggleColaOptOut = async () => {
@@ -5205,10 +5316,12 @@ const setScheduleFromEditor = async ({
 
 export default {
 	actions,
+	eightyTwoZeroDraft,
 	exhibitionGame,
 	leagueFileUpload,
 	playMenu,
 	toolsMenu,
+	undoLog,
 	main: {
 		acceptContractNegotiation,
 		addTeam,

@@ -3291,10 +3291,6 @@ const cols: {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
-	Negotiate: {
-		sortSequence: [],
-		width: "1px",
-	},
 	Note: {},
 	"NIL Pool Limit": {
 		desc: "Booster-funded NIL pool limit",
@@ -3303,6 +3299,10 @@ const cols: {
 	},
 	Odds: {
 		desc: "Pre-lottery odds of getting this pick",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
+	"Old Salary": {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},

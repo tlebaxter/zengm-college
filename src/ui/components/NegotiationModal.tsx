@@ -2,7 +2,7 @@ import { Modal } from "./Modal.tsx";
 import clsx from "clsx";
 import { OverlayTrigger, Tooltip } from "react-bootstrap";
 import { helpers } from "../util/helpers.ts";
-import { logEvent } from "../util/logEvent.ts";
+import { showNotification } from "../util/showNotification.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { useLocal } from "../util/local.ts";
 import { HelpPopover } from "../components/HelpPopover.tsx";
@@ -11,6 +11,7 @@ import { Mood } from "../components/Mood.tsx";
 import { PlayerPicture } from "../components/PlayerPicture.tsx";
 import { useRef, useState } from "react";
 import type api from "../../worker/api/index.ts";
+import { showSignUndo } from "./NegotiateButtons.tsx";
 
 type NegotaitionModalProps = Exclude<
 	Awaited<ReturnType<typeof api.main.getNegotiationProps>>,
@@ -18,13 +19,13 @@ type NegotaitionModalProps = Exclude<
 >;
 
 const SignButton = ({
-	pid,
+	p,
 	amount,
 	exp,
 	disabledReason,
 	onSuccess,
 }: {
-	pid: number;
+	p: { name: string; pid: number };
 	amount: number;
 	exp: number;
 	disabledReason: string | undefined;
@@ -35,28 +36,27 @@ const SignButton = ({
 			className={`btn ${disabledReason !== undefined ? "btn-secondary" : "btn-success"}`}
 			disabled={disabledReason !== undefined}
 			onClick={async () => {
-				const errorMessage = await toWorker(
-					"main",
-					"acceptContractNegotiation",
-					{
-						pid,
-						amount: Math.round(amount * 1000),
-						exp,
-					},
-				);
-				if (errorMessage !== undefined) {
-					logEvent({
+				const response = await toWorker("main", "acceptContractNegotiation", {
+					pid: p.pid,
+					amount: Math.round(amount * 1000),
+					exp,
+				});
+				if (typeof response === "string") {
+					showNotification({
 						type: "error",
-						text: errorMessage,
-						saveToDb: false,
+						text: response,
 					});
 				} else {
 					onSuccess();
+					showSignUndo({
+						name: p.name,
+						undoKey: response,
+					});
 				}
 			}}
 		>
 			Sign
-			<span className="d-none d-sm-inline"> Contract</span>
+			<span className="d-none d-sm-inline"> contract</span>
 		</button>
 	);
 
@@ -110,9 +110,8 @@ const NegotiationHeader = ({
 				<>
 					You are allowed to go over the salary cap when re-signing players.{" "}
 					<b>
-						If you do not come to an agreement here,{" "}
-						<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a> will
-						become a free agent.
+						If you do not come to an agreement here, {p.name} will become a free
+						agent.
 					</b>{" "}
 					{helpers.pronoun(gender, "He")} will then be able to sign with any
 					team, and you won't be able to go over the salary cap to sign{" "}
@@ -190,18 +189,14 @@ const NegotiationHeader = ({
 								Available NIL Space: {helpers.formatCurrency(capSpace, "M")}
 							</div>
 						</>
-					) : (
+					) : salaryCapType !== "none" ? (
 						<>
+							<div>Salary Cap: {helpers.formatCurrency(salaryCap, "M")}</div>
 							<div>Payroll: {helpers.formatCurrency(payroll, "M")}</div>
-							{salaryCapType !== "none" ? (
-								<>
-									<div>
-										Salary Cap: {helpers.formatCurrency(salaryCap, "M")}
-									</div>
-									<div>Cap Space: {helpers.formatCurrency(capSpace, "M")}</div>
-								</>
-							) : null}
+							<div>Cap Space: {helpers.formatCurrency(capSpace, "M")}</div>
 						</>
+					) : (
+						<div>Payroll: {helpers.formatCurrency(payroll, "M")}</div>
 					)}
 				</div>
 			</div>
@@ -234,7 +229,7 @@ const Negotiation = ({
 							</div>
 
 							<SignButton
-								pid={p.pid}
+								p={p}
 								amount={contract.amount}
 								exp={contract.exp}
 								disabledReason={contract.disabledReason}
@@ -328,10 +323,9 @@ export const useNegotiaionModal = () => {
 			}
 
 			if (typeof newProps === "string") {
-				logEvent({
+				showNotification({
 					type: "error",
 					text: newProps,
-					saveToDb: false,
 				});
 			} else {
 				setState({

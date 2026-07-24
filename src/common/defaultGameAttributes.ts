@@ -450,18 +450,19 @@ export const footballOverrides: Partial<GameAttributesLeagueWithHistory> =
 export const hockeyOverrides: Partial<GameAttributesLeagueWithHistory> =
 	process.env.NODE_ENV === "test" || isSport("hockey")
 		? {
-				numGamesDiv: 26,
+				numGames: wrapFromStart(84),
+				numGamesDiv: 28,
 				numGamesConf: 24,
 				quarterLength: 20,
 				overtimeLength: 5,
 				overtimeLengthPlayoffs: 20,
 				numPeriods: 3,
 				salaryCapType: "hard",
-				salaryCap: 80000,
+				salaryCap: 105000,
 				minPayroll: 60000,
-				luxuryPayroll: 90000,
-				minContract: 500,
-				maxContract: 13000,
+				luxuryPayroll: 120000,
+				minContract: 700,
+				maxContract: 20000,
 				minRosterSize: 24,
 				maxRosterSize: 26,
 				// Injury rate per player per possession, basically. But it's a little more complicated than that.

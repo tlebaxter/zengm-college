@@ -884,26 +884,13 @@ export type LogEventType =
 	| "luxuryTax"
 	| "luxuryTaxDist"
 	| "minPayroll"
-	| "playerMovement";
+	| "playerMovement"
+	| "undo";
 
 // https://stackoverflow.com/a/57103940/786644
 export type DistributiveOmit<T, K extends keyof T> = T extends any
 	? Omit<T, K>
 	: never;
-export type LogEventSaveOptions = DistributiveOmit<
-	EventBBGMWithoutKey,
-	"season"
->;
-
-export type LogEventShowOptions = {
-	extraClass?: string;
-	hideInLiveGame?: boolean;
-	htmlIsSafe?: boolean;
-	onClose?: () => void;
-	persistent: boolean;
-	text: string;
-	type: string;
-};
 
 export type OwnerMood = {
 	money: number;
@@ -1384,6 +1371,41 @@ export type Local = {
 	};
 	autoSave: boolean;
 	email: string | undefined;
+	eightyTwoZeroDraft?: {
+		round: number;
+		picks: {
+			p: Player;
+			teamAbbrev: string;
+			season: number;
+		}[];
+		eliteBallKnowerMode: boolean;
+		lockTopPlayers: boolean;
+		lifelinesUsed: {
+			newTeam: boolean;
+			newSeason: boolean;
+			unlock: boolean;
+		};
+		currentTeam:
+			| ({
+					players: {
+						p: Player;
+						locked: boolean;
+					}[];
+					season: number;
+					seasonInfo?: {
+						won: number;
+						lost: number;
+						tied: number;
+						otl: number;
+						roundsWonText?: string;
+					};
+					srID: string;
+			  } & Pick<
+					Team,
+					"abbrev" | "imgURL" | "imgURLSmall" | "name" | "region" | "tid"
+			  >)
+			| undefined;
+	};
 	exhibitionGamePlayers?: Record<number, Player>;
 	fantasyDraftResults: (Player<any> & {
 		prevAbbrev: string | undefined;
@@ -1418,6 +1440,7 @@ export type Local = {
 		| undefined;
 	seasonLeaders: SeasonLeaders | undefined;
 	statusText: string;
+	undoLog: UndoLog;
 	unviewedSeasonSummary: boolean;
 	username: string | undefined;
 };
@@ -1425,6 +1448,7 @@ export type Local = {
 export type PlayoffSeriesTeam = {
 	abbrev?: string;
 	cid: number;
+	colors?: [string, string, string];
 	imgURL?: string;
 	imgURLSmall?: string;
 	pendingPlayIn?: true;
@@ -1668,6 +1692,7 @@ import type {
 	KeyboardShortcutsLocal,
 } from "../ui/util/keyboardShortcuts.ts";
 import type { gameAttributesSyncedToUi } from "./gameAttributesSyncedToUi.ts";
+import type { UndoLog } from "../worker/util/UndoLog.ts";
 type TeamStatsPlus = Record<TeamStatAttrBaseball, number> &
 	Record<TeamStatAttrByPosBaseball, number[]> &
 	Record<TeamStatAttrBasketball, number> &
@@ -1902,6 +1927,7 @@ export type UpdateEvents = (
 	| "team"
 	| "teamFinances"
 	| "draftLottery"
+	| "undoTrade"
 
 	// This should be used for things that do stuff like "select all players on watch list", not updating the watch property for individual players. crossTabEmit handles that automatically.
 	| "watchList"
@@ -1942,8 +1968,9 @@ export type GetLeagueOptionsReal = {
 	realStats: "none" | "lastSeason" | "allActive" | "allActiveHOF" | "all";
 	includePlayers: boolean;
 
-	// For exhibition game only
+	// For callers that need historical team records/players attached to teams
 	includeSeasonInfo?: boolean;
+	preservePlayerOvrContext?: boolean;
 	pidOffset?: number;
 };
 

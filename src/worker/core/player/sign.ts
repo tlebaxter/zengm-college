@@ -91,6 +91,8 @@ const sign = async (
 				: {}),
 		});
 	}
+
+	return eid;
 };
 
 export default sign;

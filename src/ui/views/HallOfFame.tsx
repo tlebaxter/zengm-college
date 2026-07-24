@@ -14,7 +14,7 @@ const HallOfFame = ({ players, stats }: View<"hallOfFame">) => {
 	const superCols = [
 		{
 			title: "",
-			colspan: 6,
+			colspan: 8,
 		},
 		{
 			title: "Best Season",
@@ -33,6 +33,8 @@ const HallOfFame = ({ players, stats }: View<"hallOfFame">) => {
 		"Retired",
 		"Pick",
 		"Peak Ovr",
+		"count:mvp",
+		"Titles",
 		"Year",
 		"Team",
 		...stats.map((stat) => `stat:${stat}`),
@@ -60,6 +62,8 @@ const HallOfFame = ({ players, stats }: View<"hallOfFame">) => {
 				p.retiredYear,
 				p.draft.round > 0 ? `${p.draft.round}-${p.draft.pick}` : "",
 				p.peakOvr,
+				p.countMvp,
+				p.countTitles,
 				p.bestStats.season,
 				<a
 					href={helpers.leagueUrl([

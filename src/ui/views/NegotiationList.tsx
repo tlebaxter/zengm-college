@@ -1,7 +1,7 @@
 import { DataTable } from "../components/DataTable/index.tsx";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
-import { logEvent } from "../util/logEvent.ts";
+import { showNotification } from "../util/showNotification.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { getCols } from "../../common/getCols.ts";
 import type { View } from "../../common/types.ts";
@@ -13,12 +13,27 @@ import { SafeHtml } from "../components/SafeHtml.tsx";
 import { NegotiateButtons } from "../components/NegotiateButtons.tsx";
 import { RosterComposition } from "../components/RosterComposition.tsx";
 import { RosterSalarySummary } from "../components/RosterSalarySummary.tsx";
-import { confirm } from "../util/confirm.tsx";
 import {
 	NegotiationModal,
 	useNegotiaionModal,
 } from "../components/NegotiationModal.tsx";
 import { useLocal } from "../util/local.ts";
+import clsx from "clsx";
+import { showUndoNotification } from "../components/UndoNotification.tsx";
+
+const showReleaseUndo = ({
+	name,
+	undoKey,
+}: {
+	name: string;
+	undoKey: number;
+}) => {
+	showUndoNotification({
+		actionName: "release",
+		undoKey,
+		title: `You released ${name}`,
+	});
+};
 
 const NegotiationList = ({
 	capSpace,
@@ -69,14 +84,18 @@ const NegotiationList = ({
 			...stats.map((stat) => `stat:${stat}`),
 			"Acquired",
 			"Mood",
+			"Old Salary",
 			"Asking For",
 			"Exp",
-			"Negotiate",
+			"Actions",
 		],
 		{
 			Class: {
 				title: "Class",
 				desc: "Collegiate eligibility class",
+			},
+			Actions: {
+				width: "1px",
 			},
 		},
 	);
@@ -130,23 +149,42 @@ const NegotiationList = ({
 					maxWidth: true,
 					p,
 				}),
+				{
+					...wrappedCurrency(p.lastSalary, "M"),
+					classNames: "text-body-secondary",
+				},
 				wrappedCurrency(p.mood.user.contractAmount / 1000, "M"),
 				p.contract.exp,
 				{
 					value: (
-						<div className="d-flex align-items-center">
+						<>
 							{negotiateButtons}
 							<button
 								type="button"
-								className="btn-close ms-2 p-0"
-								title="End negotiation"
+								className={clsx(
+									"btn btn-light-bordered btn-xs",
+									p.mood.user.willing ? undefined : "ms-auto",
+								)}
 								onClick={async () => {
-									await toWorker("main", "cancelContractNegotiation", p.pid);
+									const undoKey = await toWorker(
+										"main",
+										"cancelContractNegotiation",
+										p.pid,
+									);
+									showReleaseUndo({
+										name: `${p.firstName} ${p.lastName}`,
+										undoKey,
+									});
 								}}
-							/>
-						</div>
+							>
+								Release
+							</button>
+						</>
 					),
-					searchValue: p.mood.user.willing ? "Negotiate Sign" : "Refuses!",
+					classNames: "d-flex align-items-center gap-2",
+					searchValue: p.mood.user.willing
+						? "Negotiate Sign Release"
+						: "Refuses! Release",
 				},
 			],
 			classNames: {
@@ -200,25 +238,20 @@ const NegotiationList = ({
 				<button
 					className="btn btn-secondary mb-3"
 					onClick={async () => {
-						const proceed = await confirm(
-							`Are you sure you want to re-sign all ${
-								players.length
-							} ${helpers.plural("player", players.length)}?`,
-							{
-								okText: "Re-sign all",
-							},
-						);
-						if (!proceed) {
-							return;
-						}
+						const response = await toWorker("main", "reSignAll", players);
 
-						const errorMsg = await toWorker("main", "reSignAll", players);
-
-						if (errorMsg) {
-							logEvent({
+						if (typeof response === "string") {
+							showNotification({
 								type: "error",
-								text: errorMsg,
-								saveToDb: false,
+								text: response,
+							});
+						} else {
+							showUndoNotification({
+								actionName: "signings",
+								undoKey: response,
+								title: `Re-signed all ${
+									players.length
+								} ${helpers.plural("player", players.length)}`,
 							});
 						}
 					}}

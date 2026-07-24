@@ -190,9 +190,13 @@ const FreeAgents = ({
 		"Mood",
 		askingForText,
 		"Exp",
-		"Negotiate",
+		"Actions",
 	];
-	const cols = getCols(colKeys);
+	const cols = getCols(colKeys, {
+		Actions: {
+			width: "1px",
+		},
+	});
 
 	const showShowPlayersAffordButton = salaryCapType !== "none";
 
@@ -290,29 +294,32 @@ const FreeAgents = ({
 				wrappedContractAmount(p, p.contract.amount),
 				wrappedContractExp(p),
 				p.freeAgentType === "available"
-					? {
-							value: collegiateSignBlocked ? (
-								<span className="text-danger">{collegiateSignBlocked}</span>
-							) : (
-								<NegotiateButtons
-									canGoOverCap={salaryCapType === "none"}
-									capSpace={capSpace}
-									disabled={gameSimInProgress}
-									minContract={minContract}
-									onNegotiate={async () => {
-										await negotiationModal.negotiate(p.pid);
-									}}
-									spectator={spectator}
-									p={p}
-									willingToNegotiate={p.mood.user.willing}
-								/>
-							),
-							searchValue: collegiateSignBlocked
-								? collegiateSignBlocked
-								: p.mood.user.willing
-									? "Negotiate Sign"
-									: "Refuses!",
-						}
+					? spectator
+						? null
+						: {
+								value: collegiateSignBlocked ? (
+									<span className="text-danger">{collegiateSignBlocked}</span>
+								) : (
+									<NegotiateButtons
+										canGoOverCap={salaryCapType === "none"}
+										capSpace={capSpace}
+										disabled={gameSimInProgress}
+										minContract={minContract}
+										onNegotiate={async () => {
+											await negotiationModal.negotiate(p.pid);
+										}}
+										spectator={spectator}
+										p={p}
+										willingToNegotiate={p.mood.user.willing}
+									/>
+								),
+								classNames: "d-flex align-items-center gap-2",
+								searchValue: collegiateSignBlocked
+									? collegiateSignBlocked
+									: p.mood.user.willing
+										? "Negotiate Sign"
+										: "Refuses!",
+							}
 					: signedFreeAgentWrapped(
 							p.freeAgentTransaction,
 							freeAgencySeason,

@@ -53,6 +53,7 @@ const updateNegotiationList = async () => {
 				"latestTransaction",
 				"latestTransactionSeason",
 				"mood",
+				"lastSalary",
 			],
 			ratings: ["ovr", "pot", "skills", "pos"],
 			stats,

@@ -104,7 +104,7 @@ custom awards
   - awards records
   - team records
   - GOAT formula
-- add triple crown for baseball, like league leader awards
+- would be nice to support conditional stat-based awards that are not awarded every season, like triple crown or 40/40
 - store top 10 for each individual award, so it can be displayed easily on player profile pages
   - store this in player object, don't need it anywhere else i think?
     - for teams, only store rank if there are more than 1 team
@@ -113,6 +113,7 @@ custom awards
 - support awards per div/conf
 - support clutch player award
 - how to show award as column when awards might change over time?
+- in AwardsSummary, break down by team number for tooltip
 - how to store Player.awards
   - try storing normalized, how slow is it?
     - could store more awards history in cache
@@ -123,6 +124,34 @@ custom awards
   - from awards objects, look up pids and rewrite Player.awards entries for ones that can now be looked up from awards object (add rank)
   - indexeddb
   - import
+
+arrow navigation between players on team https://old.reddit.com/r/BasketballGM/comments/1afy7ba/monthly_suggestions_thread/kr9whzi/ https://discord.com/channels/290013534023057409/1521272839469142256/1521272839469142256
+- make it a select? or listen for keyboard shortcut?
+- could show arrows like dropdowns
+
+leaguewide jersey retirement https://discord.com/channels/290013534023057409/1522027863308501132/1522027863308501132
+
+if getLeaderRequirements only has gp and it's a per game stat, then use prorated value of stat for players under gp requirement to test for eligibility
+- for league leader bolding, need to keep track of both values - 1 for sort (prorated) and 1 for storing leader (actual)
+- for leaders page, use prorated values only and show an asterisk explaining
+
+when position matters for a transaction (currently DRAFT_BY_TEAM_OVR, not trades) UI should show some indication of positions a team wants
+
+82-0
+- if you click new team you can get the same team https://discord.com/channels/290013534023057409/1514722878938153070/1515650476132274176
+- add support for using existing league, rather than real players
+
+for importing draft classes, give easy access to real player classes too https://discord.com/channels/290013534023057409/1514722878938153070/1514725575150010388
+
+baseball - no IBB if this will end the game https://discord.com/channels/290013534023057409/1514064903613186048
+- also should be very rare with the bases loaded in general
+
+baseball - pitcher enters the game after 3rd out has been recorded https://app.fastmail.com/mail/Inbox/AE1AMCuNk4zo.StojfBl-A73g?u=433e4054
+- should wait until beginning of next inning or AB, especially if the game is over
+
+for non-basketball sports, colored ratings (from ratingsGradientStyle) should be position relative?
+
+some way to collapse non-TOT rows on player profile https://old.reddit.com/r/BasketballGM/comments/1t0d9ep/monthly_suggestions_thread/ojc8rru/
 
 bug with trade value of draft pick for expansion team - valued as 1st rather than 15th? https://old.reddit.com/r/BasketballGM/comments/13x2hhe/monthly_suggestions_thread/jmgzqei/
 - more generally, draft order code should be aligned with pick value estimation code. this would also solve issue with weird draftTypes and unbalanced conferences (team makes playoff and no longer is in lottery)
@@ -331,6 +360,7 @@ sentry
 - one project per sport?
 
 catchers with strong arms never have people try stealing, maybe https://discord.com/channels/290013534023057409/944392892905037885/1441779272048971828 can fix it
+- better https://discord.com/channels/290013534023057409/1519340010489512026/1519340010489512026
 
 rfld is kind of weird, with how it looks at team stats rather than player stats to divide credit https://discord.com/channels/290013534023057409/944392892905037885/1441000354740441128
 
@@ -399,8 +429,6 @@ some way to export play-by-play and box score
 
 some way to export season summary https://old.reddit.com/r/BasketballGM/comments/1nutcno/monthly_suggestions_thread/nhaadkv/
 
-retired jersey number should not block the player it was retired for, and instead they should favor it https://discord.com/channels/290013534023057409/331882115119448065/1434939012585488515
-
 button to undo or redo a players preseason progs https://discord.com/channels/290013534023057409/331882115119448065/1433886857481162893
 - some way to bulk do it?
 
@@ -429,7 +457,7 @@ schedule editor
 
 on roster continuity page (and maybe others) the "table-info" class in the user team's <th> should override the background color of th
 
-A button requesting "expiring contracts" next to the "prospects" and "best current players" in trading block https://old.reddit.com/r/BasketballGM/comments/1n59zzw/monthly_suggestions_thread/nc0wt13/
+A button requesting "expiring contracts" next to the "prospects" and "best current players" in trading block https://old.reddit.com/r/BasketballGM/comments/1n59zzw/monthly_suggestions_thread/nc0wt13/ https://old.reddit.com/r/BasketballGM/comments/1t0d9ep/monthly_suggestions_thread/ojb78cm/
 
 jersey numbers by position and frequency
 - football
@@ -633,6 +661,7 @@ ability to add custom teams to the default list of teams, for selecting when sta
 if a player comes back to your team for a 2nd stint but his jersey number is retired, he should be allowed to wear that retired number (and actually it should be his preference) https://old.reddit.com/r/BasketballGM/comments/1ieujhu/monthly_suggestions_thread/
 - what if 2 numbers are retired?
 - after implementing this, maybe the "Retire Jersey" button should be enabled for players still on your team, since they can keep their jersey number
+- retired jersey number should not block the player it was retired for, and instead they should favor it https://discord.com/channels/290013534023057409/331882115119448065/1434939012585488515
 
 if you download a spreadsheet of the most lopsided trades, the spreadsheet leaves out the "team" columns https://old.reddit.com/r/BasketballGM/comments/1ieujhu/monthly_suggestions_thread/mceee7x/
 
@@ -977,8 +1006,6 @@ indicator of if trade will be accepted, trade value
 
 allow undoing actions
 - types
-  - trade
-  - signing player from table
   - drafting player (tricky bc AI goes right after)
   - X to hide a trade offer
   - releasing player
@@ -1021,9 +1048,7 @@ new achievements
   - Defense Wins Championships: win the chip while having a bottom 5 offense
   - Offense Is The Best Defense: win the chip while having a bottom 5 defense
   - Height Doesn't Matter: have a player under 6 feet tall win mvp
-
-arrow navigation between players on team https://old.reddit.com/r/BasketballGM/comments/1afy7ba/monthly_suggestions_thread/kr9whzi/
-- make it a select? or listen for keyboard shortcut?
+- rebuild achievements before 1980 https://discord.com/channels/290013534023057409/290013534023057409/1513623237064528073
 
 offsetting penalties at end of half should lead to untimed down, same as defensive penalty https://discord.com/channels/290013534023057409/290015591216054273/1215714915550232646
 
@@ -1378,13 +1403,9 @@ option to disable easter eggs https://old.reddit.com/r/BasketballGM/comments/10d
 
 FBGM - teams don't realize they lose possession at end of overtime period if tied https://discord.com/channels/290013534023057409/290015591216054273/1063923726980231242
 
-exporting player stats as CSV does not handle players with multiple teams - ideally should show all and TOT, just like normal tables https://discord.com/channels/290013534023057409/290015591216054273/1064365877836914690
-
 rather than showing percentage for match, show actual $ amount https://old.reddit.com/r/BasketballGM/comments/z99cby/monthly_suggestions_thread/izf14l0/
 
 still too much overtime scoring https://discord.com/channels/290013534023057409/331882115119448065/1061049070753435799
-
-show previous salary on re-signing table https://old.reddit.com/r/BasketballGM/comments/z99cby/monthly_suggestions_thread/izjihq3/
 
 show totals for pts/reb/ast/etc in play by play like "J. Brown Driving layup (12 pts) D. White (3 AST)" https://old.reddit.com/r/BasketballGM/comments/z99cby/monthly_suggestions_thread/j26zhxu/
 
@@ -1476,8 +1497,6 @@ take advantage of the ability to bring people back to life
 
 derived variables in GOAT lab
 
-highlight your team when viewing other team's schedule https://discord.com/channels/290013534023057409/331882115119448065/976114143700586537
-
 On Free Agents page, for players asking for more than my available cap space, add somewhere (maybe in the "asking for" column?) the amount of cap space I have to get rid to sign this player so I don't have to do the maths by myself https://discord.com/channels/290013534023057409/331882115119448065/979755636529168404
 - should be in another column, hidden by default
 
@@ -1500,7 +1519,7 @@ baseball bugs
   - more extreme performances for bad pitchers https://discord.com/channels/290013534023057409/290015591216054273/991844802599600228
   - lower IP for low endurance starters
 - on a similar vein, a 3rd baseman with 32 catching just made the allstar team with a perfect fielding rating over 78 games at catcher. you can stick anyone at catcher and they'll be basically the same https://discord.com/channels/290013534023057409/290015591216054273/991001719712395294
-- when a player in the starting lineup is injured and there is an injury replacement, currently it auto sorts the whole lineup. it would be better to auto sort, see where it puts the replacement player, and then move them to that spot while keeping everyone else the same. https://discord.com/channels/290013534023057409/290015591216054273/994934736243933184
+  - for catcher, should have more extreme penalty for low rating, and also should be reflected in ovr so a good hitter with a low rating doesn't get stuck at catcher https://discord.com/channels/@me/778760871911751700/1522319488802881699
 - thr not important enough or maybe broken https://discord.com/channels/290013534023057409/290015468939640832/997136405895585802
 - should be possible for a pitcher at DH to enter game as relief pitcher https://discord.com/channels/290013534023057409/290015591216054273/1002304562562093086
 - should be possible for a pitcher to be both DH and SP (ohtani rule) https://discord.com/channels/290013534023057409/1489657175042167164/1489657175042167164
@@ -2291,6 +2310,13 @@ q- When an interception happens on the passer's side of field, the team that pic
 - add more stats for pass coverage, similar to OL stats
 - multiple QBs should play in ASG https://discord.com/channels/290013534023057409/1494036337643487272/1494036337643487272
 - stats for PBW/RBW show up in box score before play ends (on pass attempt or handoff) https://discord.com/channels/290013534023057409/1500233640657948833/1500233640657948833
+- settings
+  - number of downs before turnover
+  - yards needed for 1st down
+  - length of field
+  - yardage for penalties
+  - value of td/fg/xp/2p/safety
+  - yard line for xp/2p
 
 eventually
 - what happens to scheduled event if the user changes something relevant to it prior to the event happening? does this matter?
@@ -2669,7 +2695,6 @@ AI trades
 - notification? only for big trades. quantify! maybe show that info in transactions page too
 
 colors
-- color ratings on ratings page (and tables), just like ratings popup
 - color stats in ratings popover
 
 force single tab per league

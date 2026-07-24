@@ -1279,6 +1279,9 @@ button.fast-forward {
 		width: inherit;
 	}
 }
+.ratings-overview-title-underline {
+	background-color: var(--bs-border-color);
+}
 
 .settings-description > p:last-child {
 	margin-bottom: 0 !important;
@@ -1473,7 +1476,7 @@ code {
 	transition: none !important;
 }
 
-hr {
+hr.my-hr {
 	background-color: $black;
 	opacity: 0.1;
 }

@@ -1,3 +1,4 @@
+import { OverlayTrigger, Tooltip } from "react-bootstrap";
 import type { Player } from "../../../common/types.ts";
 import { groupAwards } from "../../util/groupAwards.ts";
 
@@ -6,7 +7,7 @@ const style = {
 	maxWidth: 520,
 };
 
-const AwardsSummary = ({ awards }: { awards: Player["awards"] }) => {
+export const AwardsSummary = ({ awards }: { awards: Player["awards"] }) => {
 	if (awards.length === 0) {
 		return null;
 	}
@@ -16,26 +17,34 @@ const AwardsSummary = ({ awards }: { awards: Player["awards"] }) => {
 	return (
 		<div style={style}>
 			{awardsGrouped.map((a, i) => {
-				let title = a.seasons.join(", ");
-				if (a.long !== a.type) {
-					title += ` - ${a.long}`;
-				}
-
+				const seasons = a.seasons.join(", ");
 				return (
-					<span
+					<OverlayTrigger
 						key={i}
-						className={`badge rounded-pill px-2 me-1 mt-2 ${
-							a.type === "Hall of Fame" ? "bg-warning" : "bg-secondary"
-						}`}
-						title={title}
+						overlay={
+							<Tooltip>
+								{seasons}
+								{a.long !== a.type ? (
+									<>
+										<br />
+										{a.long}
+									</>
+								) : null}
+							</Tooltip>
+						}
+						placement="bottom"
 					>
-						{a.count > 1 ? `${a.count}x ` : null}
-						{a.type}
-					</span>
+						<span
+							className={`badge rounded-pill px-2 me-1 mt-2 ${
+								a.type === "Hall of Fame" ? "bg-warning" : "bg-secondary"
+							}`}
+						>
+							{a.count > 1 ? `${a.count}x ` : null}
+							{a.type}
+						</span>
+					</OverlayTrigger>
 				);
 			})}
 		</div>
 	);
 };
-
-export default AwardsSummary;

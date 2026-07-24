@@ -39,7 +39,7 @@ import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts"
 const FREE_AGENTS_SEASON = 2020;
 
 // Set true after the lottery happens, then false again after the playoffs end
-const INCLUDE_LATEST_SEASON_DRAFT_LOTTERY_RESULTS = true;
+const INCLUDE_LATEST_SEASON_DRAFT_LOTTERY_RESULTS = false;
 
 const getLeague = async (options: GetLeagueOptions) => {
 	if (!isSport("basketball")) {
@@ -567,10 +567,7 @@ const getLeague = async (options: GetLeagueOptions) => {
 
 					for (const [i, round] of seasonPlayoffSeries.series.entries()) {
 						for (const matchup of round) {
-							if (
-								(matchup.away && matchup.away.tid === t.tid) ||
-								matchup.home.tid === t.tid
-							) {
+							if (matchup.away?.tid === t.tid || matchup.home.tid === t.tid) {
 								if (i === 0) {
 									teamSeason.clinchedPlayoffs = "x";
 								}
