@@ -1082,6 +1082,31 @@ export const settings: Setting[] = (
 				);
 			},
 		},
+		...(isSport("basketball")
+			? [
+					{
+						category: "Events",
+						key: "easterEggPlayers",
+						name: "Easter Egg Players",
+						type: "bool",
+						description:
+							'When enabled there is a very rare chance for an "Easter egg" player to appear, one of a few select notable historical figures.',
+					},
+				]
+			: []),
+		{
+			category: "Events",
+			key: "fakeAgeProb",
+			name: "Fake Age Probability",
+			type: "float",
+			description:
+				"Probability each offseason there will be one player who is revealed to have faked his age to appear like a better prospect.",
+			validator: (value) => {
+				if (value < 0 || value > 1) {
+					throw new Error("Value must be between 0 and 1");
+				}
+			},
+		},
 		{
 			category: "Events",
 			key: "brotherRate",
@@ -1147,7 +1172,7 @@ export const settings: Setting[] = (
 			),
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoExpandProb",
 			name: "Auto Expansion Probability",
 			type: "float",
@@ -1160,7 +1185,7 @@ export const settings: Setting[] = (
 			},
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoExpandGeo",
 			name: "Auto Expansion Regions",
 			type: "string",
@@ -1173,7 +1198,7 @@ export const settings: Setting[] = (
 			],
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoExpandNumTeams",
 			name: "Auto Expansion # Teams",
 			type: "int",
@@ -1186,7 +1211,7 @@ export const settings: Setting[] = (
 			},
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoExpandMaxNumTeams",
 			name: "Auto Expansion Max Total # Teams",
 			type: "int",
@@ -1199,7 +1224,7 @@ export const settings: Setting[] = (
 			},
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoRelocateProb",
 			name: "Auto Relocation Probability",
 			type: "float",
@@ -1212,7 +1237,7 @@ export const settings: Setting[] = (
 			},
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoRelocateGeo",
 			name: "Auto Relocation Regions",
 			type: "string",
@@ -1225,13 +1250,13 @@ export const settings: Setting[] = (
 				'"North America first" means teams won\'t relocate outside of North America unless another team is already outside of North America or all of the North American teams are already taken.',
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoRelocateRebrand",
 			name: "Rebrand Teams After Auto Relocation",
 			type: "bool",
 		},
 		{
-			category: "Events",
+			category: "Team Movement",
 			key: "autoRelocateRealign",
 			name: "Realign Divs After Auto Relocation",
 			type: "bool",

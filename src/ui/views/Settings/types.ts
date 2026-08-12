@@ -172,6 +172,8 @@ export type Key =
 	| "twoPointConversions"
 	| "footballOvertime"
 	| "footballOvertimePlayoffs"
+	| "easterEggPlayers"
+	| "fakeAgeProb"
 	| "collegiateMode";
 
 export type Category =
@@ -188,6 +190,7 @@ export type Category =
 	| "Contracts"
 	| "Rookie Contracts"
 	| "Events"
+	| "Team Movement"
 	| "Injuries"
 	| "Game Simulation"
 	| "Tendencies"
