@@ -75,6 +75,45 @@ test("limits collegiate portal contract options to remaining eligibility", async
 	assert(!options.some((option) => option.disabledReason !== undefined));
 });
 
+test("prices collegiate two-year options far above one-year deals", async () => {
+	const pid = 0;
+	const p = await idb.cache.players.get(pid);
+	if (!p) {
+		throw new Error("Invalid pid");
+	}
+
+	Object.assign(g, {
+		collegiateMode: true,
+		phase: PHASE.FREE_AGENCY,
+		maxContract: 4000,
+	});
+	p.highSchoolClassYear = g.get("season") - 2;
+	p.collegiateSeasonsUsed = undefined;
+	p.stats = [
+		{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 1 },
+		{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 1 },
+	];
+	p.contract.amount = 0.2;
+	p.contract.exp = g.get("season") + 1;
+	await idb.cache.players.put(p);
+
+	const negotiation = await contractNegotiation.create(pid, false);
+	if (typeof negotiation === "string") {
+		throw new Error("Should never happen");
+	}
+	const options = await generateContractOptions(
+		negotiation,
+		p.contract,
+		p.ratings.at(-1)!.ovr,
+	);
+
+	const oneYear = options.find((option) => option.years === 1);
+	const twoYear = options.find((option) => option.years === 2);
+	assert(oneYear !== undefined);
+	assert(twoYear !== undefined);
+	assert(Math.abs(twoYear.amount / oneYear.amount - 1.8) < 0.05);
+});
+
 test("offers only one-year portal options when one season of eligibility remains", async () => {
 	const pid = 0;
 	await givePlayerMinContract(pid);

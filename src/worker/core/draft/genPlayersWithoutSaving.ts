@@ -108,7 +108,7 @@ const genPlayersWithoutSaving = async (
 	}
 
 	let baseAge = draftAges[0] - (draftYear - g.get("season"));
-	if (isSport("football")) {
+	if (isSport("football") && !g.get("collegiateMode")) {
 		// See below comment about FBGM
 		baseAge -= 2;
 	}
@@ -140,7 +140,7 @@ const genPlayersWithoutSaving = async (
 	// FBGM was originally written to assume players were generated at 19 and developed for two seasons before declaring.
 	// If `draftAges` existed when FBGM was written, it would not make sense to do that. Doing something about that now
 	// is difficult, so we want to keep developing prospects for 2 seasons currently.
-	if (isSport("football")) {
+	if (isSport("football") && !g.get("collegiateMode")) {
 		for (let i = 0; i < 2; i++) {
 			for (const p of remaining) {
 				await developOneSeason(p);

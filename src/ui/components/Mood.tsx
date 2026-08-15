@@ -39,6 +39,12 @@ const componentText = (
 				return "Eager to sign first non-rookie contract";
 			case "relatives":
 				return `Wants to play with ${helpers.pronoun(gender, "his")} ${helpers.plural("relative", value / 2)}`;
+			case "hometown":
+				return "Desires to play close to home";
+			case "development":
+				return "Values the program's recent developmental success";
+			case "rivals":
+				return "Wants to play for a rival";
 		}
 	}
 
@@ -61,6 +67,12 @@ const componentText = (
 			throw new Error("Should never happen");
 		case "relatives":
 			throw new Error("Should never happen");
+		case "hometown":
+			return "Wants to play far from home";
+		case "development":
+			throw new Error("Should never happen");
+		case "rivals":
+			return "Does not want to transfer to a rival";
 	}
 };
 

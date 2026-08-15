@@ -9,7 +9,11 @@ import { season } from "../index.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { chunk, groupByUnique } from "../../../common/utils.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
-import { isCollegiatePostseasonComplete } from "../../../common/collegiatePostseason.ts";
+import {
+	isCollegiateBowlFinished,
+	isCollegiatePostseasonComplete,
+} from "../../../common/collegiatePostseason.ts";
+import scheduleCollegiateSeniorBowlIfNeeded from "./scheduleCollegiateSeniorBowl.ts";
 
 // Play 2 home (true) then 2 away (false) and repeat, but ensure that the better team always gets the last game.
 const betterSeedHome = (numGamesPlayoffSeries: number, gameNum: number) => {
@@ -260,14 +264,9 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 		}
 	}
 
-	if (
-		g.get("collegiateMode") &&
-		rnd === 0 &&
-		minGamesPlayedThisRound === 0 &&
-		playoffSeries.bowls
-	) {
+	if (g.get("collegiateMode") && playoffSeries.bowls) {
 		for (const bowl of playoffSeries.bowls) {
-			if (!bowl.done) {
+			if (!isCollegiateBowlFinished(bowl)) {
 				tids.push([bowl.home.tid, bowl.away.tid]);
 			}
 		}
@@ -324,14 +323,39 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 
 		await idb.cache.teamSeasons.put(teamSeason);
 
-		if (
-			g.get("collegiateMode") &&
-			!isCollegiatePostseasonComplete(
-				playoffSeries,
-				g.get("numGamesPlayoffSeries", "current"),
-			)
-		) {
-			return false;
+		if (g.get("collegiateMode")) {
+			if (
+				!isCollegiatePostseasonComplete(
+					playoffSeries,
+					g.get("numGamesPlayoffSeries", "current"),
+				)
+			) {
+				const leftoverTids: [number, number][] = [];
+				if (playoffSeries.bowls) {
+					for (const bowl of playoffSeries.bowls) {
+						if (!isCollegiateBowlFinished(bowl)) {
+							leftoverTids.push([bowl.home.tid, bowl.away.tid]);
+						}
+					}
+				}
+				if (playoffSeries.extraSeries) {
+					for (const round of playoffSeries.extraSeries) {
+						for (const { home, away } of round) {
+							if (seriesIsNotOver(home, away, numGamesToWin)) {
+								leftoverTids.push([home.tid, away.tid]);
+							}
+						}
+					}
+				}
+				if (leftoverTids.length > 0) {
+					await setSchedule(leftoverTids);
+					return false;
+				}
+			}
+
+			if (await scheduleCollegiateSeniorBowlIfNeeded()) {
+				return false;
+			}
 		}
 
 		// Playoffs are over! Return true!

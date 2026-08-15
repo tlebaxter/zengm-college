@@ -86,8 +86,21 @@ const importDraftClassPlayers = async ({
 				lid: collegeLid,
 				pid: exportPlayer.collegePid,
 			};
+			if (exportPlayer.proCeiling !== undefined) {
+				p2.proCeiling = exportPlayer.proCeiling;
+			}
 			if (keepStats && exportPlayer.awards) {
 				p2.awards = exportPlayer.awards;
+			}
+			const exportedRatings = exportPlayer.ratings[0];
+			const latest = p2.ratings.at(-1);
+			if (exportedRatings && latest) {
+				latest.pot = exportedRatings.pot;
+				if (exportedRatings.pots) {
+					latest.pots = exportedRatings.pots;
+				}
+				p2.draft.pot = exportedRatings.pot;
+				p2.draft.ovr = exportedRatings.ovr;
 			}
 		}
 

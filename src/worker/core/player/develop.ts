@@ -18,6 +18,15 @@ import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSett
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
+import type { CollegiateClass } from "../../../common/collegiateEligibility.ts";
+import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
+import type { CollegeGrowthArchetype } from "../../../common/collegiateRecruitProfile.ts";
+import {
+	collegiateDevelopSeason,
+	getCollegeRole,
+	getLastSeasonGamesPlayed,
+	updateCollegeDisplayedPot,
+} from "../../../common/collegiateDevelopSeason.ts";
 
 const NUM_SIMULATIONS = 20; // Higher is more accurate, but slower. Low accuracy is fine, though!
 
@@ -104,23 +113,115 @@ export const monteCarloPot = async ({
  * @param {number=} coachingLevel
  * @return {Object} Updated player object.
  */
-const develop = async (
+const COLLEGE_CLASSES: readonly CollegiateClass[] = [
+	"Fr",
+	"So",
+	"Jr",
+	"Sr",
+	"Grad",
+];
+
+const isCollegiateFootball = () => {
+	return (
+		isSport("football") &&
+		Object.hasOwn(g, "collegiateMode") &&
+		g.get("collegiateMode")
+	);
+};
+
+const applyCollegeOvrAndPos = (
 	p: {
-		born: {
-			loc: string;
-			year: number;
-		};
-		draft: {
-			ovr: number;
-			pot: number;
-			skills: string[];
-		};
 		pos?: string;
 		ratings: NonEmptyArray<MinimalPlayerRatings>;
-		tid: number;
-		weight: number;
-		srID?: string;
 	},
+	ratings: MinimalPlayerRatings,
+) => {
+	let nextPos;
+	let maxOvr = -Infinity;
+
+	ratings.ovrs = POSITIONS.reduce<Record<string, number>>((ovrs, pos2) => {
+		ovrs[pos2] = ovr(ratings, pos2);
+
+		if (!NOT_REAL_POSITIONS.has(pos2) && ovrs[pos2] > maxOvr) {
+			nextPos = pos2;
+			maxOvr = ovrs[pos2];
+		}
+
+		return ovrs;
+	}, {});
+
+	if (nextPos === undefined) {
+		throw new Error("Should never happen");
+	}
+
+	if (typeof p.pos === "string") {
+		nextPos = p.pos;
+	}
+
+	ratings.ovr = ratings.ovrs[nextPos]!;
+	ratings.pos = nextPos;
+	return nextPos;
+};
+
+const applyCollegeOvrFloor = (
+	ratings: MinimalPlayerRatings,
+	collegePeakOvr: number | undefined,
+) => {
+	if (collegePeakOvr === undefined) {
+		return;
+	}
+
+	const floor = collegePeakOvr - 6;
+	if (ratings.ovr >= floor) {
+		return;
+	}
+
+	const bump = floor - ratings.ovr;
+	const skip = new Set(["hgt", "ovr", "pot", "fuzz", "season", "injuryIndex"]);
+	for (const key of Object.keys(ratings)) {
+		if (skip.has(key)) {
+			continue;
+		}
+		const current = ratings[key as keyof MinimalPlayerRatings];
+		if (typeof current === "number") {
+			(ratings as unknown as Record<string, number>)[key] = helpers.bound(
+				current + bump,
+				0,
+				100,
+			);
+		}
+	}
+};
+
+type DevelopPlayer = {
+	born: {
+		loc: string;
+		year: number;
+	};
+	draft: {
+		ovr: number;
+		pot: number;
+		skills: string[];
+	};
+	pos?: string;
+	ratings: NonEmptyArray<MinimalPlayerRatings>;
+	tid: number;
+	weight: number;
+	srID?: string;
+	highSchoolClassYear?: number;
+	collegiateSeasonsUsed?: number;
+	stats?: {
+		season: number;
+		gp?: number;
+		playoffs?: boolean;
+	}[];
+	collegeGrowthArchetype?: CollegeGrowthArchetype;
+	collegePeakOvr?: number;
+	lastCollegeOvrDelta?: number;
+};
+
+const develop = async (
+	p: DevelopPlayer,
 	years: number = 1,
 	newPlayer: boolean = false,
 	coachingLevel: number = DEFAULT_LEVEL,
@@ -128,6 +229,7 @@ const develop = async (
 ) => {
 	const ratings = last(p.ratings);
 	let age = ratings.season - p.born.year;
+	const collegeFootball = isCollegiateFootball();
 
 	for (let i = 0; i < years; i++) {
 		// (CONFUSING!) Don't increment age for existing players developing one season (i.e. newPhasePreseason) because the season is already incremented before this function is called. But in other scenarios (new league and draft picks), the season is not changing, so age should be incremented every iteration of this loop.
@@ -136,7 +238,49 @@ const develop = async (
 		}
 
 		if (!ratings.locked) {
-			await developSeason(ratings, age, p.srID, coachingLevel, false);
+			if (collegeFootball) {
+				const ovrBefore = ratings.ovr;
+				const collegiateClass =
+					newPlayer || years > 1
+						? COLLEGE_CLASSES[Math.min(i, COLLEGE_CLASSES.length - 1)]!
+						: getCollegiateEligibilityInfo(
+								{
+									draft: { year: p.highSchoolClassYear ?? ratings.season },
+									highSchoolClassYear: p.highSchoolClassYear,
+									collegiateSeasonsUsed: p.collegiateSeasonsUsed,
+									stats: p.stats,
+								},
+								ratings.season,
+							).collegiateClass;
+				const role = getCollegeRole(
+					getLastSeasonGamesPlayed(p.stats, ratings.season),
+				);
+				const developed = collegiateDevelopSeason({
+					ratings,
+					age,
+					collegiateClass,
+					archetype: p.collegeGrowthArchetype,
+					role,
+					lastCollegeOvrDelta: p.lastCollegeOvrDelta,
+					coachingLevel,
+				});
+				applyCollegeOvrAndPos(p, ratings);
+				applyCollegeOvrFloor(ratings, p.collegePeakOvr);
+				applyCollegeOvrAndPos(p, ratings);
+				ratings.pot = updateCollegeDisplayedPot({
+					currentPot: ratings.pot,
+					ovr: ratings.ovr,
+					targetDelta: developed.targetDelta,
+					role: developed.role,
+				});
+				p.lastCollegeOvrDelta = ratings.ovr - ovrBefore;
+				p.collegePeakOvr = Math.max(
+					p.collegePeakOvr ?? ratings.ovr,
+					ratings.ovr,
+				);
+			} else {
+				await developSeason(ratings, age, p.srID, coachingLevel, false);
+			}
 		}
 	}
 
@@ -157,44 +301,39 @@ const develop = async (
 				ratings.pos = pos(ratings);
 			}
 		} else {
-			let pos;
-			let maxOvr = -Infinity; // A player can never have KR or PR as his main position
-
-			ratings.ovrs = POSITIONS.reduce((ovrs, pos2) => {
-				ovrs[pos2] = ovr(ratings, pos2);
-
-				if (!NOT_REAL_POSITIONS.has(pos2) && ovrs[pos2] > maxOvr) {
-					pos = pos2;
-					maxOvr = ovrs[pos2];
-				}
-
-				return ovrs;
-			}, {});
+			const nextPos = applyCollegeOvrAndPos(p, ratings);
 
 			if (!skipPot) {
-				ratings.pots = {};
-				for (const pos2 of POSITIONS) {
-					ratings.pots[pos2] = await monteCarloPot({
-						ratings,
-						age,
-						srID: p.srID,
-						pos: pos2,
-					});
+				if (collegeFootball) {
+					const displayedPot = Math.max(ratings.pot, ratings.ovr);
+					ratings.pot = displayedPot;
+					ratings.pots = {};
+					for (const pos2 of POSITIONS) {
+						ratings.pots[pos2] = Math.max(
+							displayedPot,
+							ratings.ovrs?.[pos2] ?? 0,
+						);
+					}
+				} else {
+					ratings.pots = {};
+					for (const pos2 of POSITIONS) {
+						ratings.pots[pos2] = await monteCarloPot({
+							ratings,
+							age,
+							srID: p.srID,
+							pos: pos2,
+						});
+					}
+					ratings.pot = ratings.pots[nextPos]!;
 				}
 			}
 
-			if (pos === undefined) {
-				throw new Error("Should never happen");
-			}
-
-			if (typeof p.pos === "string") {
-				pos = p.pos;
-			}
-
-			ratings.ovr = ratings.ovrs[pos];
-			ratings.pot = ratings.pots[pos];
-			ratings.pos = pos;
+			ratings.pos = nextPos;
 		}
+	}
+
+	if (collegeFootball && p.collegePeakOvr === undefined) {
+		p.collegePeakOvr = ratings.ovr;
 	}
 
 	if (!ratings.locked && years > 0) {

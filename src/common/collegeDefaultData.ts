@@ -1,19 +1,71 @@
 import type { Conf, Div, TeamBasic, NonEmptyArray } from "./types.ts";
+import { COLLEGIATE_CONFERENCE_LOGOS } from "./collegeNameAliases.ts";
 import { COLLEGIATE_COLOR_MAP } from "./collegeTeamColors.ts";
+import { COLLEGIATE_LOGO_MAP } from "./collegeTeamLogos.ts";
 
 export const IVY_LEAGUE_CID = 13;
 
 export const COLLEGIATE_CONFS: NonEmptyArray<Conf> = [
-	{ cid: 0, name: "SEC", collegiateTier: "P4" },
-	{ cid: 1, name: "Big Ten", collegiateTier: "P4" },
-	{ cid: 2, name: "ACC", collegiateTier: "P4" },
-	{ cid: 3, name: "Big 12", collegiateTier: "P4" },
-	{ cid: 4, name: "Mountain West", collegiateTier: "G6" },
-	{ cid: 5, name: "Pac-12", collegiateTier: "G6" },
-	{ cid: 6, name: "American", collegiateTier: "G6" },
-	{ cid: 7, name: "C-USA", collegiateTier: "G6" },
-	{ cid: 8, name: "MAC", collegiateTier: "G6" },
-	{ cid: 9, name: "Sun Belt", collegiateTier: "G6" },
+	{
+		cid: 0,
+		name: "SEC",
+		collegiateTier: "P4",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS.SEC,
+	},
+	{
+		cid: 1,
+		name: "Big Ten",
+		collegiateTier: "P4",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS["Big Ten"],
+	},
+	{
+		cid: 2,
+		name: "ACC",
+		collegiateTier: "P4",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS.ACC,
+	},
+	{
+		cid: 3,
+		name: "Big 12",
+		collegiateTier: "P4",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS["Big 12"],
+	},
+	{
+		cid: 4,
+		name: "Mountain West",
+		collegiateTier: "G6",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS["Mountain West"],
+	},
+	{
+		cid: 5,
+		name: "Pac-12",
+		collegiateTier: "G6",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS["Pac-12"],
+	},
+	{
+		cid: 6,
+		name: "American",
+		collegiateTier: "G6",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS.American,
+	},
+	{
+		cid: 7,
+		name: "C-USA",
+		collegiateTier: "G6",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS["C-USA"],
+	},
+	{
+		cid: 8,
+		name: "MAC",
+		collegiateTier: "G6",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS.MAC,
+	},
+	{
+		cid: 9,
+		name: "Sun Belt",
+		collegiateTier: "G6",
+		imgURL: COLLEGIATE_CONFERENCE_LOGOS["Sun Belt"],
+	},
 	{ cid: 10, name: "Missouri Valley", collegiateTier: "FCS" },
 	{ cid: 11, name: "Big Sky", collegiateTier: "FCS" },
 	{ cid: 12, name: "CAA", collegiateTier: "FCS" },
@@ -2959,4 +3011,7 @@ export const COLLEGIATE_TEAMS_RAW: TeamBasic[] = [
 export const COLLEGIATE_TEAMS: TeamBasic[] = COLLEGIATE_TEAMS_RAW.map((t) => ({
 	...t,
 	colors: COLLEGIATE_COLOR_MAP[t.region] ?? t.colors,
+	...(COLLEGIATE_LOGO_MAP[t.region]
+		? { imgURL: COLLEGIATE_LOGO_MAP[t.region] }
+		: {}),
 }));

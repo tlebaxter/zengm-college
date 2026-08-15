@@ -156,11 +156,29 @@ const newPhasePlayoffs = async (
 	}
 
 	// Set playoff matchups
-	const { byConf, playIns, series, tidPlayIn, tidPlayoffs, bowls } =
-		await season.genPlayoffSeries();
+	const {
+		byConf,
+		playIns,
+		series,
+		tidPlayIn,
+		tidPlayoffs,
+		bowls,
+		extraSeries,
+	} = await season.genPlayoffSeries();
+
+	const extraSeriesTids: number[] = [];
+	if (extraSeries?.[0]) {
+		for (const matchup of extraSeries[0]) {
+			extraSeriesTids.push(matchup.home.tid);
+			if (matchup.away !== undefined) {
+				extraSeriesTids.push(matchup.away.tid);
+			}
+		}
+	}
+	const allPlayoffTids = [...new Set([...tidPlayoffs, ...extraSeriesTids])];
 
 	for (const type of ["playoffs", "play-in tournament"] as const) {
-		const tids = type === "playoffs" ? tidPlayoffs : tidPlayIn;
+		const tids = type === "playoffs" ? allPlayoffTids : tidPlayIn;
 
 		for (const tid of tids) {
 			logEvent(
@@ -192,6 +210,9 @@ const newPhasePlayoffs = async (
 		series,
 		bowls,
 	};
+	if (extraSeries) {
+		playoffSeries.extraSeries = extraSeries;
+	}
 	if (playIns) {
 		playoffSeries.currentRound = -1;
 		playoffSeries.playIns = playIns;
@@ -204,14 +225,14 @@ const newPhasePlayoffs = async (
 		[[g.get("season")], [g.get("season"), "Z"]],
 	);
 
-	const tidAll = new Set([...tidPlayoffs, ...tidPlayIn]);
+	const tidAll = new Set([...allPlayoffTids, ...tidPlayIn]);
 
 	for (const teamSeason of teamSeasons) {
 		if (tidAll.has(teamSeason.tid)) {
 			await idb.cache.teamStats.add(team.genStatsRow(teamSeason.tid, true));
 
 			// Play-in teams have not made the playoffs yet, technically
-			if (tidPlayoffs.includes(teamSeason.tid)) {
+			if (allPlayoffTids.includes(teamSeason.tid)) {
 				teamSeason.playoffRoundsWon = 0;
 			}
 

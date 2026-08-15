@@ -444,6 +444,7 @@ const Standings = ({
 
 	let groups: {
 		name?: string;
+		imgURL?: string;
 		subgroups: {
 			name?: string;
 			separatorIndexes: number[];
@@ -478,6 +479,7 @@ const Standings = ({
 		}
 		groups = confs.map((conf, i) => ({
 			name: conf.name,
+			imgURL: conf.imgURL,
 			subgroups: [
 				{
 					separatorIndexes,
@@ -495,6 +497,7 @@ const Standings = ({
 		}
 		groups = confs.map((conf) => ({
 			name: conf.name,
+			imgURL: conf.imgURL,
 			subgroups: divs
 				.filter((div) => div.cid === conf.cid)
 				.map((div) => {
@@ -546,9 +549,16 @@ const Standings = ({
 		</>
 	);
 
-	const groupStandings = groups.map(({ name, subgroups }, i) => (
+	const groupStandings = groups.map(({ name, imgURL, subgroups }, i) => (
 		<Fragment key={i}>
-			{name ? <h2>{name}</h2> : null}
+			{name ? (
+				<h2 className="d-flex align-items-center gap-2">
+					{imgURL ? (
+						<TeamLogoInline imgURL={imgURL} size={32} alt={name} />
+					) : null}
+					{name}
+				</h2>
+			) : null}
 			{subgroups.map((subgroup, j) => (
 				<GroupStandings
 					key={j}

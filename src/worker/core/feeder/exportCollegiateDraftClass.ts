@@ -1,5 +1,12 @@
 import { PLAYER } from "../../../common/constants.ts";
 import { createCrossLeagueKey } from "../../../common/crossLeagueKey.ts";
+import {
+	getLastCollegeTid,
+	translateCollegeToPro,
+	type CollegiateTier,
+} from "../../../common/collegeToProRatings.ts";
+import { helpers } from "../../../common/helpers.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import type {
 	FeederDraftExport,
 	FeederDraftExportPlayer,
@@ -7,6 +14,7 @@ import type {
 } from "../../../common/types.ts";
 import { last } from "../../../common/utils.ts";
 import { appendToFeederDraftExport } from "../../db/feederDraftExports.ts";
+import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 
 const getCollegeName = (tid: number, fallbackCollege: string): string => {
@@ -24,9 +32,23 @@ const getCollegeName = (tid: number, fallbackCollege: string): string => {
 export const playerToFeederDraftExport = (
 	p: Player,
 	season: number,
+	tier?: CollegiateTier,
 ): FeederDraftExportPlayer => {
 	const crossLeagueKey = p.crossLeagueKey ?? createCrossLeagueKey();
-	const ratingsRow = last(p.ratings);
+	const campusRatings = last(p.ratings);
+	const translated = isSport("football")
+		? translateCollegeToPro(p, { season, tier })
+		: undefined;
+	const ratingsRow = (
+		translated
+			? {
+					...campusRatings,
+					...translated.ratings,
+					ovr: translated.proOvr,
+					pot: translated.proPot,
+				}
+			: helpers.deepCopy(campusRatings)
+	) as typeof campusRatings;
 
 	return {
 		awards: p.awards,
@@ -53,6 +75,7 @@ export const playerToFeederDraftExport = (
 		injuries: p.injuries,
 		lastName: p.lastName,
 		pos: ratingsRow.pos,
+		proCeiling: p.proCeiling,
 		ratings: [ratingsRow],
 		real: p.real,
 		relatives: p.relatives,
@@ -78,9 +101,20 @@ export const queueFeederDraftExport = async ({
 		return;
 	}
 
-	const exportPlayers = players.map((p) =>
-		playerToFeederDraftExport(p, season),
-	);
+	const exportPlayers = [];
+	for (const p of players) {
+		let tier: CollegiateTier | undefined;
+		const lastTid = getLastCollegeTid(p.stats, p.tid);
+		if (lastTid !== undefined) {
+			try {
+				const t = await idb.cache.teams.get(lastTid);
+				tier = t?.collegiateTier;
+			} catch {
+				// Tests and offline export may not have a team cache
+			}
+		}
+		exportPlayers.push(playerToFeederDraftExport(p, season, tier));
+	}
 
 	return appendToFeederDraftExport(collegeLid, proLid, season, exportPlayers);
 };

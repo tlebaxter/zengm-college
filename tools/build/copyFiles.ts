@@ -116,8 +116,60 @@ export const copyFiles = async (
 		return;
 	}
 
+	await fs.copyFile(
+		"data/hometown-places.json",
+		"build/gen/hometown-places.json",
+	);
+	if (signal?.aborted) {
+		return;
+	}
+
 	await fs.cp("node_modules/flag-icons/flags/4x3", "build/img/flags", {
 		filter: () => !signal?.aborted,
 		recursive: true,
 	});
+	if (signal?.aborted) {
+		return;
+	}
+
+	const {
+		COLLEGE_SKIP_SCHOOLS,
+		COLLEGIATE_CONFERENCE_LOGO_FILES,
+		resolveCollegeRegion,
+		slugifyCollegeName,
+		slugifyConferenceLogoFilename,
+	} = await import("../college-name-aliases.cjs");
+
+	const teamLogoDir = "data/cfb_logos/teams";
+	const conferenceLogoDir = "data/cfb_logos/conferences";
+	await fs.mkdir("build/img/cfb-logos", { recursive: true });
+	await fs.mkdir("build/img/cfb-conferences", { recursive: true });
+
+	for (const filename of await fs.readdir(teamLogoDir)) {
+		if (!filename.endsWith(".png") || signal?.aborted) {
+			continue;
+		}
+		const sourceName = filename.replace(/\.png$/, "");
+		if (COLLEGE_SKIP_SCHOOLS.has(sourceName)) {
+			continue;
+		}
+		const slug = slugifyCollegeName(resolveCollegeRegion(sourceName));
+		await fs.copyFile(
+			path.join(teamLogoDir, filename),
+			path.join("build/img/cfb-logos", `${slug}.png`),
+		);
+	}
+
+	for (const filename of Object.values(COLLEGIATE_CONFERENCE_LOGO_FILES)) {
+		if (signal?.aborted) {
+			return;
+		}
+		await fs.copyFile(
+			path.join(conferenceLogoDir, filename),
+			path.join(
+				"build/img/cfb-conferences",
+				slugifyConferenceLogoFilename(filename),
+			),
+		);
+	}
 };

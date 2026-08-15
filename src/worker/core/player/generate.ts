@@ -10,6 +10,8 @@ import genWeight from "./genWeight.ts";
 import genMoodTraits from "./genMoodTraits.ts";
 import { generateFace } from "../../util/face.ts";
 import { createCrossLeagueKey } from "../../../common/crossLeagueKey.ts";
+import { rollCollegiateRecruitProfile } from "../../../common/collegiateRecruitProfile.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 
 const generate = (
 	tid: number,
@@ -23,12 +25,16 @@ const generate = (
 		firstName,
 		lastName,
 		race,
+		lat,
+		lon,
 	}: {
 		college: string;
 		country: string;
 		firstName: string;
 		lastName: string;
 		race: Race;
+		lat?: number;
+		lon?: number;
 	} = {
 		college: "College",
 		country: "Country",
@@ -59,6 +65,8 @@ const generate = (
 		born: {
 			year: g.get("season") - age,
 			loc: country,
+			...(lat !== undefined ? { lat } : {}),
+			...(lon !== undefined ? { lon } : {}),
 		},
 		college: g.get("collegiateMode") ? "" : college,
 		contract: {
@@ -111,6 +119,17 @@ const generate = (
 	if (g.get("collegiateMode")) {
 		p.highSchoolClassYear = draftYear;
 		p.crossLeagueKey = createCrossLeagueKey();
+		p.proximityWeight = Math.random() * 3 - 1;
+		p.developmentWeight = Math.random() * 2;
+		if (isSport("football")) {
+			const profile = rollCollegiateRecruitProfile({
+				bornLoc: country,
+			});
+			p.recruitStars = profile.recruitStars;
+			p.proCeiling = profile.proCeiling;
+			p.collegeGrowthArchetype = profile.collegeGrowthArchetype;
+			ratings.pot = profile.displayedPot;
+		}
 	}
 
 	return p;

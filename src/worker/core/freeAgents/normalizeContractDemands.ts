@@ -344,44 +344,47 @@ const normalizeContractDemands = async ({
 				"value",
 				"desc",
 			);
+			const collegiatePortal = g.get("collegiateMode");
 
-			let numPlayersOnTeams = 0;
-			for (const p of playersAll) {
-				if (p.tid >= 0) {
-					numPlayersOnTeams += 1;
+			let playersToScale = playerInfosToUpdateSorted;
+			if (!collegiatePortal) {
+				let numPlayersOnTeams = 0;
+				for (const p of playersAll) {
+					if (p.tid >= 0) {
+						numPlayersOnTeams += 1;
+					}
+				}
+				const numTotalRosterSpots = teams.length * g.get("maxRosterSize");
+				const numOpenRosterSpots = Math.max(
+					0,
+					numTotalRosterSpots - numPlayersOnTeams,
+				);
+
+				// Pro FA: only the top free agents up to open roster spots keep a real ask
+				playersToScale = [];
+				for (const [i, info] of playerInfosToUpdateSorted.entries()) {
+					if (i + 1 < numOpenRosterSpots) {
+						playersToScale.push(info);
+					} else {
+						info.contractAmount = minDemand;
+					}
 				}
 			}
-			const numTotalRosterSpots = teams.length * g.get("maxRosterSize");
-			const numOpenRosterSpots = Math.max(
-				0,
-				numTotalRosterSpots - numPlayersOnTeams,
-			);
 
-			// For the top free agents (up to the available number of roster spots), adjust their contract demands up/down based on available cap space. Anyone beyond the available number of roster spots, set to a min contract
 			let topPlayersAmountSum = 0;
-			let topPlayersCount = 0; // In case there are fewer than roster spots, somehow
-			for (const [i, info] of playerInfosToUpdateSorted.entries()) {
-				const playerNum = i + 1;
-
-				if (playerNum < numOpenRosterSpots) {
-					topPlayersAmountSum += info.contractAmount;
-					topPlayersCount += 1;
-				} else {
-					info.contractAmount = minDemand;
-				}
+			for (const info of playersToScale) {
+				topPlayersAmountSum += info.contractAmount;
 			}
 
 			// Adjust contracts of top players - bound is so it's not too crazy, especially in a new league
-			const fraction = helpers.bound(
-				totalCapSpace / topPlayersAmountSum,
-				0.6,
-				1.4,
-			);
-			for (const info of playerInfosToUpdateSorted.slice(0, topPlayersCount)) {
+			const fraction =
+				topPlayersAmountSum <= 0
+					? 1
+					: helpers.bound(totalCapSpace / topPlayersAmountSum, 0.6, 1.4);
+			for (const info of playersToScale) {
 				info.contractAmount =
 					minDemand +
 					(info.contractAmount - minDemand) * fraction * uniform(0.75, 1);
-				// console.log(`${info.p.firstName} ${info.p.lastName} ${prev} -> ${info.contractAmount}`)
 			}
 		}
 	}

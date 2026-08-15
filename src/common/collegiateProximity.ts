@@ -1,0 +1,151 @@
+import { COLLEGIATE_PROGRAM_CLASS_MAP } from "./collegeProgramClasses.ts";
+import { COLLEGIATE_GEO_MAP } from "./collegeTeamGeo.ts";
+import {
+	isHometownInRecruitingRegion,
+	PIPELINE_GEO_FACTOR,
+} from "./collegeNameAliases.ts";
+import { isCollegiateHsRecruit } from "./collegiateEligibility.ts";
+import { getStateAbbrevFromLoc } from "./collegiateRecruitProfile.ts";
+import { haversineMiles } from "./haversine.ts";
+import { helpers } from "./helpers.ts";
+import { getStateCentroid } from "./usStateCentroids.ts";
+
+export const HS_PROXIMITY_RANGE_MILES = 350;
+export const ELITE_HS_PROXIMITY_RANGE_MILES = 1100;
+export const TRANSFER_PROXIMITY_RANGE_MILES = 600;
+export const ELITE_HS_POT_START = 65;
+export const ELITE_HS_POT_FULL = 80;
+export const HS_PROXIMITY_STRENGTH = 1;
+export const ELITE_HS_PROXIMITY_STRENGTH = 0.55;
+export const TRANSFER_PROXIMITY_STRENGTH = 0.7;
+export const COLLEGIATE_GEO_RANK_WEIGHT = 0.4;
+
+type BornLoc = {
+	loc: string;
+	lat?: number;
+	lon?: number;
+};
+
+type ProximityPlayer = {
+	born: BornLoc;
+	draft: {
+		year: number;
+	};
+	highSchoolClassYear?: number;
+	collegiateSeasonsUsed?: number;
+	stats?: readonly { gp?: number; playoffs?: boolean; season: number }[];
+	ratings: { pot: number }[];
+	proximityWeight?: number;
+};
+
+export const getPlayerHometownCoords = (born: BornLoc) => {
+	if (born.lat !== undefined && born.lon !== undefined) {
+		return { lat: born.lat, lon: born.lon };
+	}
+	return getStateCentroid(born.loc);
+};
+
+export const getCampusCoords = (teamRegion: string) =>
+	COLLEGIATE_GEO_MAP[teamRegion];
+
+export const getHometownCampusMiles = (born: BornLoc, teamRegion: string) => {
+	const hometown = getPlayerHometownCoords(born);
+	const campus = getCampusCoords(teamRegion);
+	if (!hometown || !campus) {
+		return undefined;
+	}
+	return haversineMiles(hometown, campus);
+};
+
+export const getProximityRangeMiles = ({
+	isHsRecruit,
+	pot,
+}: {
+	isHsRecruit: boolean;
+	pot: number;
+}) => {
+	if (!isHsRecruit) {
+		return TRANSFER_PROXIMITY_RANGE_MILES;
+	}
+	const eliteT = helpers.bound(
+		(pot - ELITE_HS_POT_START) / (ELITE_HS_POT_FULL - ELITE_HS_POT_START),
+		0,
+		1,
+	);
+	return (
+		HS_PROXIMITY_RANGE_MILES +
+		eliteT * (ELITE_HS_PROXIMITY_RANGE_MILES - HS_PROXIMITY_RANGE_MILES)
+	);
+};
+
+export const getProximityStrength = ({
+	isHsRecruit,
+	pot,
+}: {
+	isHsRecruit: boolean;
+	pot: number;
+}) => {
+	if (!isHsRecruit) {
+		return TRANSFER_PROXIMITY_STRENGTH;
+	}
+	const eliteT = helpers.bound(
+		(pot - ELITE_HS_POT_START) / (ELITE_HS_POT_FULL - ELITE_HS_POT_START),
+		0,
+		1,
+	);
+	return (
+		HS_PROXIMITY_STRENGTH +
+		eliteT * (ELITE_HS_PROXIMITY_STRENGTH - HS_PROXIMITY_STRENGTH)
+	);
+};
+
+export const proximityDecay = ({
+	miles,
+	isHsRecruit,
+	pot,
+}: {
+	miles: number;
+	isHsRecruit: boolean;
+	pot: number;
+}) => {
+	const range = getProximityRangeMiles({ isHsRecruit, pot });
+	const strength = getProximityStrength({ isHsRecruit, pot });
+	return helpers.bound(1 - miles / range, 0, 1) * strength;
+};
+
+export const proximityScore = ({
+	miles,
+	isHsRecruit,
+	pot,
+	proximityWeight,
+}: {
+	miles: number;
+	isHsRecruit: boolean;
+	pot: number;
+	proximityWeight: number;
+}) => proximityDecay({ miles, isHsRecruit, pot }) * proximityWeight;
+
+export const getCollegiateGeoFactor = (
+	p: ProximityPlayer,
+	teamRegion: string,
+	season: number,
+) => {
+	const miles = getHometownCampusMiles(p.born, teamRegion);
+	if (miles === undefined) {
+		return 1;
+	}
+	const decay = proximityDecay({
+		miles,
+		isHsRecruit: isCollegiateHsRecruit(p, season),
+		pot: p.ratings.at(-1)?.pot ?? 0,
+	});
+	let factor = 1 + decay * COLLEGIATE_GEO_RANK_WEIGHT;
+	const program = COLLEGIATE_PROGRAM_CLASS_MAP[teamRegion];
+	if (program) {
+		const state = getStateAbbrevFromLoc(p.born.loc);
+		if (isHometownInRecruitingRegion(state, program.recruitingRegion)) {
+			factor *= PIPELINE_GEO_FACTOR[program.pipelineClass];
+		}
+	}
+	return factor;
+};

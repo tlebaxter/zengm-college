@@ -8,6 +8,13 @@ import { getNegotiationPids } from "../../views/negotiationList.ts";
 import { getNumPlayersTradedAwayNormalized } from "./getNumPlayersTradedAwayNormalized.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
+import {
+	getHometownCampusMiles,
+	proximityScore,
+} from "../../../common/collegiateProximity.ts";
+import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
+import { last } from "../../../common/utils.ts";
+import { COLLEGIATE_PROGRAM_CLASS_MAP } from "../../../common/collegeProgramClasses.ts";
 
 const getMinFractionDiff = async (pid: number, tid: number) => {
 	if (!isSport("basketball")) {
@@ -114,6 +121,7 @@ const moodComponents = async (
 		relatives: 0,
 		hometown: 0,
 		development: 0,
+		rivals: 0,
 	};
 
 	if (p.customMoodItems) {
@@ -132,148 +140,22 @@ const moodComponents = async (
 	}
 
 	if (g.get("collegiateMode") && t.collegiateTier !== undefined) {
-		if (p.proximityWeight === undefined) {
-			p.proximityWeight = Math.random() * 3 - 1; // uniform(-1, 2)
+		const proximityWeight = p.proximityWeight ?? 0;
+		const developmentWeight = p.developmentWeight ?? 0;
+
+		if (proximityWeight !== 0) {
+			const miles = getHometownCampusMiles(p.born, t.region);
+			if (miles !== undefined) {
+				components.hometown += proximityScore({
+					miles,
+					isHsRecruit: isCollegiateHsRecruit(p, season),
+					pot: last(p.ratings).pot,
+					proximityWeight,
+				});
+			}
 		}
-		if (p.developmentWeight === undefined) {
-			p.developmentWeight = Math.random() * 2; // uniform(0, 2)
-		}
 
-		if (p.proximityWeight !== 0 || p.developmentWeight !== 0) {
-			const stateMap: Record<string, string> = {
-				Boston: "MA",
-				"New York": "NY",
-				Brooklyn: "NY",
-				Philadelphia: "PA",
-				Toronto: "Canada",
-				Chicago: "IL",
-				Cleveland: "OH",
-				Detroit: "MI",
-				Indiana: "IN",
-				Milwaukee: "WI",
-				Atlanta: "GA",
-				Charlotte: "NC",
-				Miami: "FL",
-				Orlando: "FL",
-				Washington: "DC",
-				Denver: "CO",
-				Minnesota: "MN",
-				"Oklahoma City": "OK",
-				Portland: "OR",
-				Utah: "UT",
-				"Golden State": "CA",
-				"Los Angeles": "CA",
-				Phoenix: "AZ",
-				Sacramento: "CA",
-				Seattle: "WA",
-				Dallas: "TX",
-				Houston: "TX",
-				Memphis: "TN",
-				"New Orleans": "LA",
-				"San Antonio": "TX",
-			};
-			const tState = stateMap[t.region] || "Other";
-			const isSameState = p.born.loc === tState;
-
-			const REGION_MAP: Record<string, string> = {
-				TX: "South",
-				LA: "South",
-				OK: "South",
-				AR: "South",
-				GA: "South",
-				FL: "South",
-				SC: "South",
-				NC: "South",
-				TN: "South",
-				AL: "South",
-				VA: "South",
-				KY: "South",
-				MS: "South",
-				OH: "Midwest",
-				MI: "Midwest",
-				IL: "Midwest",
-				IN: "Midwest",
-				WI: "Midwest",
-				MN: "Midwest",
-				IA: "Midwest",
-				MO: "Midwest",
-				KS: "Midwest",
-				NE: "Midwest",
-				CA: "West",
-				OR: "West",
-				WA: "West",
-				NV: "West",
-				AZ: "West",
-				UT: "West",
-				CO: "West",
-				NY: "Northeast",
-				PA: "Northeast",
-				NJ: "Northeast",
-				MA: "Northeast",
-				CT: "Northeast",
-				Other: "Other",
-			};
-			const ADJACENT: Record<string, string[]> = {
-				TX: ["LA", "OK", "AR", "NM"],
-				GA: ["FL", "SC", "NC", "TN", "AL"],
-				FL: ["GA", "AL"],
-				OH: ["MI", "IN", "KY", "WV", "PA"],
-				PA: ["NY", "NJ", "DE", "MD", "WV", "OH"],
-				NY: ["PA", "NJ", "CT", "MA", "VT"],
-				MI: ["OH", "IN", "WI"],
-				IL: ["WI", "IN", "IA", "MO"],
-				NC: ["VA", "TN", "GA", "SC"],
-				VA: ["MD", "WV", "NC", "TN", "KY"],
-				AL: ["GA", "FL", "MS", "TN"],
-				SC: ["NC", "GA"],
-				TN: ["KY", "VA", "NC", "GA", "AL", "MS", "AR", "MO"],
-				UT: ["WY", "CO", "NV", "ID", "AZ", "NM"],
-				CO: ["WY", "NE", "KS", "OK", "NM", "AZ", "UT"],
-				WY: ["MT", "SD", "NE", "CO", "UT", "ID"],
-				ID: ["MT", "WY", "UT", "NV", "OR", "WA"],
-				NV: ["OR", "ID", "UT", "AZ", "CA"],
-				AZ: ["CA", "NV", "UT", "CO", "NM"],
-				NM: ["AZ", "UT", "CO", "OK", "TX"],
-				OR: ["WA", "ID", "NV", "CA"],
-				WA: ["ID", "OR"],
-				CA: ["OR", "NV", "AZ"],
-				MT: ["ND", "SD", "WY", "ID"],
-				ND: ["MN", "SD", "MT"],
-				SD: ["ND", "MN", "IA", "NE", "WY", "MT"],
-				NE: ["SD", "IA", "MO", "KS", "CO", "WY"],
-				KS: ["NE", "MO", "OK", "CO"],
-				OK: ["KS", "MO", "AR", "TX", "NM", "CO"],
-				AR: ["MO", "TN", "MS", "LA", "TX", "OK"],
-				LA: ["TX", "AR", "MS"],
-				MS: ["LA", "AR", "TN", "AL"],
-				KY: ["IL", "IN", "OH", "WV", "VA", "TN", "MO"],
-				WV: ["OH", "PA", "MD", "VA", "KY"],
-				MD: ["PA", "DE", "VA", "WV"],
-				DE: ["PA", "NJ", "MD"],
-				NJ: ["NY", "PA", "DE"],
-				CT: ["NY", "MA", "RI"],
-				MA: ["NY", "VT", "NH", "RI", "CT"],
-				VT: ["NY", "MA", "NH"],
-				NH: ["ME", "MA", "VT"],
-				ME: ["NH"],
-				RI: ["MA", "CT"],
-				IA: ["MN", "WI", "IL", "MO", "NE", "SD"],
-				WI: ["MI", "MN", "IA", "IL"],
-				MN: ["ND", "SD", "IA", "WI", "MI"],
-				IN: ["MI", "OH", "KY", "IL"],
-				MO: ["IA", "IL", "KY", "TN", "AR", "OK", "KS", "NE"],
-				Canada: ["NY", "VT", "NH", "ME", "MI", "MN", "ND", "MT", "WA", "ID"],
-			};
-
-			let proximityScore = 0;
-			if (isSameState) proximityScore = 2.5;
-			else if (ADJACENT[tState]?.includes(p.born.loc)) proximityScore = 1.5;
-			else if (
-				REGION_MAP[tState] === REGION_MAP[p.born.loc] &&
-				REGION_MAP[tState] !== "Other"
-			)
-				proximityScore = 0.75;
-
+		if (developmentWeight !== 0) {
 			const recentSeasons = teamSeasons.filter((ts) => ts.season >= season - 2);
 			let devScore = 0;
 			if (recentSeasons.length > 0) {
@@ -283,38 +165,28 @@ const moodComponents = async (
 						0,
 					) / recentSeasons.length;
 				devScore = Math.min(2, avgPlayoffRounds * 1.5);
-			} else {
-				// Year 1 fallback: Baseline development appeal based on collegiate tier
-				if (t.collegiateTier === "Power 4") devScore = 1.5;
-				else if (t.collegiateTier === "G5") devScore = 1.0;
-				else if (t.collegiateTier === "FCS") devScore = 0.75;
+			} else if (t.collegiateTier === "P4") {
+				devScore = 1.5;
+			} else if (t.collegiateTier === "G6") {
+				devScore = 1.0;
+			} else if (t.collegiateTier === "FCS") {
+				devScore = 0.75;
 			}
 
-			if (!components.custom) {
-				components.custom = [];
+			if (devScore > 0) {
+				components.development += devScore * (developmentWeight / 2);
 			}
+		}
 
-			if (p.proximityWeight > 0 && proximityScore > 0) {
-				components.hometown += proximityScore * (p.proximityWeight / 2);
-				components.custom.push({
-					amount: proximityScore * (p.proximityWeight / 2),
-					text: "Desires to play close to home",
-				});
-			} else if (p.proximityWeight < 0 && proximityScore > 0) {
-				components.hometown -=
-					proximityScore * (Math.abs(p.proximityWeight) / 2);
-				components.custom.push({
-					amount: -proximityScore * (Math.abs(p.proximityWeight) / 2),
-					text: "Wants to play far from home state",
-				});
-			}
-
-			if (p.developmentWeight > 0 && devScore > 0) {
-				components.development += devScore * (p.developmentWeight / 2);
-				components.custom.push({
-					amount: devScore * (p.developmentWeight / 2),
-					text: "Values program's recent developmental success",
-				});
+		if (p.tid >= 0 && p.tid !== tid) {
+			const currentTeam = teams.find((team) => team.tid === p.tid);
+			const rivals =
+				currentTeam === undefined
+					? undefined
+					: COLLEGIATE_PROGRAM_CLASS_MAP[currentTeam.region]?.rivals;
+			const rival = rivals?.find((row) => row.region === t.region);
+			if (rival) {
+				components.rivals -= (rival.intensity / 90) * 2;
 			}
 		}
 	}
@@ -586,6 +458,7 @@ const moodComponents = async (
 		0,
 		Infinity,
 	);
+	components.rivals = helpers.bound(components.rivals, -2, 0);
 
 	// Apply traits modulation
 	if (g.get("playerMoodTraits")) {

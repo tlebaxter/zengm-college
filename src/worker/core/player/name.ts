@@ -1,8 +1,9 @@
 import { uniform, choice } from "../../../common/random.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import type { Race } from "../../../common/types.ts";
-import { local } from "../../util/index.ts";
+import { g, local } from "../../util/index.ts";
 import { loadNames } from "../../util/loadNames.ts";
+import { pickHometownPlace } from "../../util/loadHometownPlaces.ts";
 
 const getFromCumSumArray = <T extends string>(array: [T, number][]) => {
 	const rand = uniform(0, array.at(-1)![1]);
@@ -170,6 +171,8 @@ const name = async (
 	firstName: string;
 	lastName: string;
 	race: Race;
+	lat?: number;
+	lon?: number;
 }> => {
 	// This makes it wait until g is loaded before calling loadNames, so user-defined playerBioInfo will be used if provided
 	let playerBioInfo;
@@ -228,6 +231,21 @@ const name = async (
 
 	const races = infoCountry.races ?? playerBioInfo.default.races;
 	const race = getFromCumSumArray(races);
+
+	const collegiateMode =
+		Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode");
+	if (collegiateMode && country === "USA") {
+		const place = await pickHometownPlace();
+		return {
+			college,
+			country: `${place.name}, ${place.state}`,
+			firstName,
+			lastName,
+			race,
+			lat: place.lat,
+			lon: place.lon,
+		};
+	}
 
 	return {
 		college,

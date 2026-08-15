@@ -505,6 +505,7 @@ export type Conf = {
 	cid: number;
 	name: string;
 	collegiateTier?: "P4" | "G6" | "FCS";
+	imgURL?: string;
 };
 export type Div = { cid: number; did: number; name: string };
 
@@ -1000,6 +1001,7 @@ export type MoodComponents = {
 	relatives: number;
 	hometown: number;
 	development: number;
+	rivals: number;
 	custom?: {
 		text: string;
 		amount: number;
@@ -1200,6 +1202,11 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	feederProSummary?: FeederProSummary;
 	proximityWeight?: number;
 	developmentWeight?: number;
+	recruitStars?: 2 | 3 | 4 | 5;
+	proCeiling?: number;
+	collegeGrowthArchetype?: "bust" | "normal" | "boom" | "earlyStar";
+	collegePeakOvr?: number;
+	lastCollegeOvrDelta?: number;
 	collegiateClass?: "HS" | "Fr" | "So" | "Jr" | "Sr" | "Grad";
 	collegiateEligibilityRemaining?: number;
 	highSchoolClassYear?: number;
@@ -1208,6 +1215,8 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	born: {
 		year: number;
 		loc: string;
+		lat?: number;
+		lon?: number;
 	};
 	college: string;
 	contract: PlayerContract & {
@@ -1349,6 +1358,7 @@ export type FeederDraftExportPlayer = {
 	weight: number;
 	crossLeagueKey: string;
 	collegePid: number;
+	proCeiling?: number;
 };
 
 export type FeederDraftResult = {

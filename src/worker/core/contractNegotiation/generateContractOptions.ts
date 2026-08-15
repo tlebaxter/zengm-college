@@ -6,6 +6,7 @@ import {
 	getCollegiatePortalMaxContractExp,
 	getCollegiatePreferredContractExp,
 } from "../../../common/collegiateEligibility.ts";
+import { getCollegiateNilContractLengthMultiplier } from "../../../common/collegiateNilAsk.ts";
 import { idb } from "../../db/index.ts";
 import g from "../../util/g.ts";
 import helpers from "../../util/helpers.ts";
@@ -112,7 +113,9 @@ export const generateContractOptions = async (
 
 	// From the desired contract, ask for more money for less or more years
 	for (const [i, contractOption] of contractOptions.entries()) {
-		const factor = 1 + Math.abs(found - i) * growthFactor;
+		const factor = g.get("collegiateMode")
+			? getCollegiateNilContractLengthMultiplier(contractOption.years)
+			: 1 + Math.abs(found - i) * growthFactor;
 		contractOption.amount = contractOptions[found]!.amount * factor;
 		contractOption.amount =
 			helpers.roundContract(contractOption.amount * 1000) / 1000;

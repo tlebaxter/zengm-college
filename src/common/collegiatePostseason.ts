@@ -1,4 +1,4 @@
-import type { PlayoffSeries, PlayoffSeriesTeam } from "./types.ts";
+import type { BowlMatchup, PlayoffSeries, PlayoffSeriesTeam } from "./types.ts";
 
 const seriesHasWinner = (
 	home: PlayoffSeriesTeam,
@@ -20,17 +20,25 @@ const isBracketFinalRoundComplete = (
 		return true;
 	}
 
-	const rnd = bracket.length - 1;
-	const numGamesToWin = numGamesPlayoffSeries[rnd] ?? 1;
+	const lastFilledRound = bracket.findLastIndex((round) => round.length > 0);
+	if (lastFilledRound < 0) {
+		return true;
+	}
 
-	for (const { home, away } of bracket[rnd]!) {
+	const lastRound = bracket[lastFilledRound]!;
+	const numGamesToWin = numGamesPlayoffSeries[lastFilledRound] ?? 1;
+
+	for (const { home, away } of lastRound) {
 		if (!seriesHasWinner(home, away, numGamesToWin)) {
 			return false;
 		}
 	}
 
-	return true;
+	return lastRound.length === 1;
 };
+
+export const isCollegiateBowlFinished = (bowl: BowlMatchup) =>
+	!!bowl.done || seriesHasWinner(bowl.home, bowl.away, 1);
 
 export const isCollegiatePostseasonComplete = (
 	playoffSeries: PlayoffSeries,
@@ -42,16 +50,18 @@ export const isCollegiatePostseasonComplete = (
 		return false;
 	}
 
-	if (playoffSeries.bowls?.some((bowl) => !bowl.done)) {
+	if (playoffSeries.bowls?.some((bowl) => !isCollegiateBowlFinished(bowl))) {
 		return false;
 	}
 
-	if (playoffSeries.extraSeries) {
-		for (const bracket of playoffSeries.extraSeries) {
-			if (!isBracketFinalRoundComplete(bracket, numGamesPlayoffSeries)) {
-				return false;
-			}
-		}
+	if (
+		playoffSeries.extraSeries &&
+		!isBracketFinalRoundComplete(
+			playoffSeries.extraSeries,
+			numGamesPlayoffSeries,
+		)
+	) {
+		return false;
 	}
 
 	return true;

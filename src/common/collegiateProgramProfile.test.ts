@@ -34,15 +34,30 @@ describe("getCollegiateProgramProfiles", () => {
 		const vanderbilt = getProfile(profiles, 2);
 
 		assert.strictEqual(texas.programBucket, "highP4");
-		assert.strictEqual(alabama.programBucket, "midP4");
+		assert.strictEqual(alabama.programBucket, "highP4");
 		assert.strictEqual(vanderbilt.programBucket, "lowP4");
-		assert.strictEqual(texas.initialPrestige, 89);
-		assert.strictEqual(alabama.initialPrestige, 78);
+		assert.strictEqual(texas.initialPrestige, 95);
+		assert.strictEqual(alabama.initialPrestige, 82);
 		assert.strictEqual(vanderbilt.initialPrestige, 69);
 		assert.deepStrictEqual(
 			texas.rosterThresholds,
 			COLLEGIATE_ROSTER_THRESHOLDS.highP4,
 		);
+	});
+
+	test("keeps budget thirds when the sport is not football", () => {
+		const profiles = getCollegiateProgramProfiles(
+			[
+				{ tid: 0, region: "Texas", collegiateTier: "P4" },
+				{ tid: 1, region: "Alabama", collegiateTier: "P4" },
+				{ tid: 2, region: "Vanderbilt", collegiateTier: "P4" },
+			],
+			"basketball",
+		);
+
+		assert.strictEqual(getProfile(profiles, 0).programBucket, "highP4");
+		assert.strictEqual(getProfile(profiles, 1).programBucket, "midP4");
+		assert.strictEqual(getProfile(profiles, 2).programBucket, "lowP4");
 	});
 
 	test("assigns G6 buckets from football budget rank", () => {
@@ -56,11 +71,11 @@ describe("getCollegiateProgramProfiles", () => {
 		);
 
 		assert.strictEqual(getProfile(profiles, 0).programBucket, "highG6");
-		assert.strictEqual(getProfile(profiles, 1).programBucket, "midG6");
-		assert.strictEqual(getProfile(profiles, 2).programBucket, "lowG6");
+		assert.strictEqual(getProfile(profiles, 1).programBucket, "highG6");
+		assert.strictEqual(getProfile(profiles, 2).programBucket, "midG6");
 		assert.deepStrictEqual(
 			getProfile(profiles, 2).rosterThresholds,
-			COLLEGIATE_ROSTER_THRESHOLDS.lowG6,
+			COLLEGIATE_ROSTER_THRESHOLDS.midG6,
 		);
 	});
 

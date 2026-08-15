@@ -117,7 +117,7 @@ const updatePlayoffSeries = async (
 				loserWon = series.away.won;
 			}
 
-			if ((g as any).collegiateMode === true && (series as any).name) {
+			if (g.get("collegiateMode") && (series as any).name) {
 				(series as any).done = true;
 				(series as any).homeScore = series.home.pts;
 				(series as any).awayScore = series.away.pts;
@@ -130,7 +130,7 @@ const updatePlayoffSeries = async (
 				numPlayoffRounds,
 				playoffsByConf,
 			);
-			if ((g as any).collegiateMode === true && (series as any).name) {
+			if (g.get("collegiateMode") && (series as any).name) {
 				currentRoundText = (series as any).name;
 			}
 

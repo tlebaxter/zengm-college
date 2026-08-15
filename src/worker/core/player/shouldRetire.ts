@@ -8,6 +8,13 @@ import { idb } from "../../db/index.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { gauss } from "../../../common/random.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
+import {
+	getCollegiateDraftStock,
+	getLastCollegeTid,
+	shouldDeclareEarly,
+	translateCollegeToPro,
+	type CollegiateTier,
+} from "../../../common/collegeToProRatings.ts";
 
 const checkForceRetireSeasons = (p: Player) => {
 	// No zero-game seasons before league was created, since we have no stats then
@@ -108,6 +115,29 @@ const shouldRetire = async (p: Player): Promise<boolean> => {
 		}
 
 		if (p.tid >= 0) {
+			if (
+				eligibilityInfo.collegiateClass === "HS" ||
+				eligibilityInfo.collegiateClass === "Fr"
+			) {
+				return false;
+			}
+
+			if (isSport("football")) {
+				const lastTid = getLastCollegeTid(p.stats, p.tid);
+				let tier: CollegiateTier | undefined;
+				if (lastTid !== undefined) {
+					const t = await idb.cache.teams.get(lastTid);
+					tier = t?.collegiateTier;
+				}
+				const { proOvr, proPot } = translateCollegeToPro(p, {
+					season,
+					tier,
+				});
+				const stock =
+					getCollegiateDraftStock(proOvr, proPot, age) + gauss(0, 3);
+				return shouldDeclareEarly(stock);
+			}
+
 			// Underclassman early declaration check
 			const { ovr } = last(p.ratings);
 			const pot = 1.1 * p.value;

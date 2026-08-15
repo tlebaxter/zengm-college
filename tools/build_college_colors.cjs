@@ -2,11 +2,17 @@ const fs = require("fs");
 const path = require("path");
 const https = require("https");
 
+const {
+	COLLEGE_SCHOOL_NAME_ALIASES,
+	parseCollegeTeams,
+} = require("./college-name-aliases.cjs");
+
 const ROOT = path.resolve(__dirname, "..");
 const COLLEGE_DEFAULT_DATA = path.join(
 	ROOT,
 	"src/common/collegeDefaultData.ts",
 );
+const TEAM_COLORS_JSON = path.join(ROOT, "data/team_colors.json");
 const OUTPUT = path.join(ROOT, "src/common/collegeTeamColors.ts");
 
 const ESPN_CSV_URL =
@@ -456,24 +462,6 @@ const manualColors = {
 	UConn: ["#000E2F", "#E4002B", "#FFFFFF"],
 };
 
-const parseTeams = (fileContent) => {
-	const teamRegex =
-		/\{\s*tid:\s*(\d+),\s*cid:\s*(\d+),\s*did:\s*\d+,\s*region:\s*"([^"]+)",\s*name:\s*"([^"]+)",\s*abbrev:\s*"([^"]+)"[^}]+collegiateTier:\s*"([^"]+)"/g;
-	const teams = [];
-	let match;
-	while ((match = teamRegex.exec(fileContent)) !== null) {
-		teams.push({
-			tid: parseInt(match[1], 10),
-			cid: parseInt(match[2], 10),
-			region: match[3],
-			name: match[4],
-			abbrev: match[5],
-			collegiateTier: match[6],
-		});
-	}
-	return teams;
-};
-
 const parseEspnCsv = (csvText) => {
 	const map = new Map();
 	for (const line of csvText.trim().split("\n").slice(1)) {
@@ -527,16 +515,66 @@ const lookupKeysForTeam = (team) => {
 			add(`${alias} ${team.name}`);
 		}
 	}
+	for (const [alias, region] of Object.entries(COLLEGE_SCHOOL_NAME_ALIASES)) {
+		if (region === team.region) {
+			add(alias);
+			add(`${alias} ${team.name}`);
+		}
+	}
 
 	return [...keys];
 };
 
-const lookupColors = (team, espnMap, glidejMap) => {
+const parseTeamColorsJson = (json) => {
+	const map = new Map();
+	for (const [name, colors] of Object.entries(json)) {
+		const prim = normalizeHex(colors.primary);
+		const sec = normalizeHex(colors.secondary);
+		if (!prim || !sec) {
+			continue;
+		}
+		const region = COLLEGE_SCHOOL_NAME_ALIASES[name] ?? name;
+		map.set(normalize(name), { prim, sec });
+		map.set(normalize(region), { prim, sec });
+	}
+	return map;
+};
+
+const parseExistingColorMap = (fileContent) => {
+	const map = new Map();
+	const re =
+		/"([^"]+)": \["(#[A-Fa-f0-9]{6})", "(#[A-Fa-f0-9]{6})", "(#[A-Fa-f0-9]{6})"\]/g;
+	let match;
+	while ((match = re.exec(fileContent)) !== null) {
+		map.set(match[1], [
+			match[2].toUpperCase(),
+			match[3].toUpperCase(),
+			match[4].toUpperCase(),
+		]);
+	}
+	return map;
+};
+
+const lookupColors = (team, teamColorsMap, existingMap, espnMap, glidejMap) => {
+	const keys = lookupKeysForTeam(team);
+	for (const key of keys) {
+		const local = teamColorsMap.get(key);
+		if (local) {
+			return {
+				source: "team_colors",
+				colors: deriveTriple([local.prim, local.sec], true),
+			};
+		}
+	}
+
 	if (manualOverride[team.region]) {
 		return { source: "manual", colors: manualOverride[team.region] };
 	}
 
-	const keys = lookupKeysForTeam(team);
+	const existing = existingMap.get(team.region);
+	if (existing) {
+		return { source: "existing", colors: existing };
+	}
 	for (const key of keys) {
 		const espn = espnMap.get(key);
 		if (espn) {
@@ -580,23 +618,48 @@ export const COLLEGIATE_COLOR_MAP: Record<string, [string, string, string]> = {\
 
 const main = async () => {
 	const fileContent = fs.readFileSync(COLLEGE_DEFAULT_DATA, "utf8");
-	const teams = parseTeams(fileContent);
+	const teams = parseCollegeTeams(fileContent);
 	console.log(`Found ${teams.length} ZenGM teams.`);
 
-	const [espnCsv, glidejJson] = await Promise.all([
-		fetchText(ESPN_CSV_URL),
-		fetchText(GLIDEJ_JSON_URL),
-	]);
+	const teamColorsMap = parseTeamColorsJson(
+		JSON.parse(fs.readFileSync(TEAM_COLORS_JSON, "utf8")),
+	);
+	const existingMap = fs.existsSync(OUTPUT)
+		? parseExistingColorMap(fs.readFileSync(OUTPUT, "utf8"))
+		: new Map();
 
-	const espnMap = parseEspnCsv(espnCsv);
-	const glidejMap = parseGlidejJson(glidejJson);
+	let espnMap = new Map();
+	let glidejMap = new Map();
+	try {
+		const [espnCsv, glidejJson] = await Promise.all([
+			fetchText(ESPN_CSV_URL),
+			fetchText(GLIDEJ_JSON_URL),
+		]);
+		espnMap = parseEspnCsv(espnCsv);
+		glidejMap = parseGlidejJson(glidejJson);
+	} catch (error) {
+		console.warn("Remote color sources unavailable, using local fallbacks.");
+		console.warn(error);
+	}
 
 	const colorMap = {};
 	const unmatched = [];
-	const sourceCounts = { manual: 0, espn: 0, glidej: 0 };
+	const sourceCounts = {
+		team_colors: 0,
+		manual: 0,
+		existing: 0,
+		espn: 0,
+		glidej: 0,
+	};
 
 	for (const team of teams) {
-		const result = lookupColors(team, espnMap, glidejMap);
+		const result = lookupColors(
+			team,
+			teamColorsMap,
+			existingMap,
+			espnMap,
+			glidejMap,
+		);
 		if (!result?.colors) {
 			unmatched.push(team.region);
 			continue;

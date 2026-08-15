@@ -20,6 +20,7 @@ import {
 } from "../../../common/defaultGameAttributes.ts";
 import { last } from "../../../common/utils.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
+import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../common/collegiateNilAsk.ts";
 
 const createGameAttributes = async (
 	{
@@ -328,7 +329,7 @@ const createGameAttributes = async (
 		gameAttributes.minPayroll = 0;
 		gameAttributes.luxuryPayroll = 999999;
 		gameAttributes.minContract = 15;
-		gameAttributes.maxContract = 2000;
+		gameAttributes.maxContract = COLLEGIATE_NIL_MAX_CONTRACT;
 		gameAttributes.tradeDeadline = 1;
 		gameAttributes.allStarGame = null;
 		if (isSport("football")) {

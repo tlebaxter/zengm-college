@@ -1,5 +1,8 @@
 import type { Team } from "./types.ts";
+import { COLLEGIATE_PROGRAM_CLASS_MAP } from "./collegeProgramClasses.ts";
+import type { CollegeProgramClassName } from "./collegeProgramClasses.ts";
 import { getTeamNilPoolBase } from "./collegiateNilPool.ts";
+import { isSport } from "./sportFunctions.ts";
 import { orderBy } from "./utils.ts";
 import { uniformSeed } from "./random.ts";
 
@@ -140,6 +143,38 @@ const getProgramLevel = (rank: number, count: number): ProgramLevel => {
 	return "mid";
 };
 
+const PROGRAM_CLASS_LEVEL: Record<
+	CollegeProgramClassName,
+	Partial<Record<ProgramGroup, ProgramLevel>>
+> = {
+	BLUE_BLOOD: { P4: "high" },
+	NATIONAL_BRAND: { P4: "high" },
+	STRONG_POWER: { P4: "mid" },
+	SOLID_POWER: { P4: "mid" },
+	RISING_POWER: { P4: "mid", G6: "high" },
+	MID: { P4: "low", G6: "mid" },
+	ESTABLISHED_G5: { G6: "high" },
+	DEVELOPING: { G6: "low" },
+};
+
+const getProgramClassBucket = (
+	group: ProgramGroup,
+	region: string,
+): CollegiateProgramBucket | undefined => {
+	if (group === "FCS") {
+		return undefined;
+	}
+	const programClass = COLLEGIATE_PROGRAM_CLASS_MAP[region]?.programClass;
+	if (programClass === undefined) {
+		return undefined;
+	}
+	const level = PROGRAM_CLASS_LEVEL[programClass][group];
+	if (level === undefined) {
+		return undefined;
+	}
+	return getBucket(group, level);
+};
+
 const getBucket = (
 	group: ProgramGroup,
 	level: ProgramLevel,
@@ -200,11 +235,17 @@ export const getCollegiateProgramProfiles = (
 			["desc", "asc", "asc"],
 		);
 
+		const useProgramClass =
+			sport === "football" || (sport === undefined && isSport("football"));
+
 		const bucketCounts: Partial<Record<CollegiateProgramBucket, number>> = {};
 		for (const [i, row] of rankedTeams.entries()) {
 			const budgetRankWithinTier = i + 1;
 			const level = getProgramLevel(budgetRankWithinTier, rankedTeams.length);
-			const programBucket = getBucket(group, level);
+			const programBucket =
+				(useProgramClass
+					? getProgramClassBucket(group, row.team.region)
+					: undefined) ?? getBucket(group, level);
 			bucketCounts[programBucket] = (bucketCounts[programBucket] ?? 0) + 1;
 
 			const profile = {

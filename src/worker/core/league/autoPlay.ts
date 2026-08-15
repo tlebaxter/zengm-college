@@ -86,6 +86,9 @@ const autoPlay = async (conditions: Conditions = {}) => {
 		await game.play(numDays, conditions);
 	} else if (currentPhase === PHASE.PLAYOFFS) {
 		await game.play(100, conditions);
+		if (g.get("collegiateMode") && g.get("phase") === PHASE.PLAYOFFS) {
+			await game.play(1, conditions);
+		}
 	} else if (currentPhase === PHASE.DRAFT_LOTTERY) {
 		const type = g.get("repeatSeason")?.type;
 		if (type === "playersAndRosters" || g.get("forceHistoricalRosters")) {

@@ -1,0 +1,66 @@
+import { assert, test } from "vitest";
+import { PLAYER } from "../../../common/constants.ts";
+import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
+import { resetG } from "../../../test/helpers.ts";
+import { g } from "../../util/index.ts";
+import { player } from "../index.ts";
+import getBest from "./getBest.ts";
+
+const makeRecruit = ({
+	loc,
+	lat,
+	lon,
+	value,
+}: {
+	loc: string;
+	lat: number;
+	lon: number;
+	value: number;
+}) => {
+	const p = player.generate(
+		PLAYER.FREE_AGENT,
+		18,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	p.born = {
+		year: p.born.year,
+		loc,
+		lat,
+		lon,
+	};
+	p.highSchoolClassYear = g.get("season");
+	p.contract.amount = 2000;
+	p.value = value;
+	p.ratings[0]!.pot = 55;
+	p.ratings[0]!.ovr = 50;
+	return p;
+};
+
+test("prefers an in-range HS recruit over a slightly better distant one", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const local = makeRecruit({
+		loc: "Houston, TX",
+		lat: 29.785743,
+		lon: -95.388806,
+		value: 50,
+	});
+	const distant = makeRecruit({
+		loc: "Seattle, WA",
+		lat: 47.6062,
+		lon: -122.3321,
+		value: 55,
+	});
+
+	const picked = getBest(
+		[],
+		[distant, local],
+		undefined,
+		undefined,
+		"Texas A&M",
+	);
+	assert.equal(picked, local);
+});

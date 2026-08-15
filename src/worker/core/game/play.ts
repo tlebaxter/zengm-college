@@ -44,7 +44,6 @@ import {
 } from "../../util/recomputeLocalUITeamOvrs.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
-import scheduleCollegiateSeniorBowlIfNeeded from "../season/scheduleCollegiateSeniorBowl.ts";
 
 /**
  * Play one or more days of games.
@@ -82,28 +81,11 @@ const play = async (
 				);
 			}
 		} else if (playoffsOver) {
-			if (!(await scheduleCollegiateSeniorBowlIfNeeded())) {
-				await phase.newPhase(
-					PHASE.DRAFT_LOTTERY,
-					conditions,
-					gidOneGame !== undefined,
-				);
-			}
-		} else if (
-			g.get("phase") === PHASE.PLAYOFFS &&
-			schedule.length === 0 &&
-			g.get("collegiateMode")
-		) {
-			const allStars = await idb.getCopy.allStars({
-				season: g.get("season"),
-			});
-			if (allStars?.score) {
-				await phase.newPhase(
-					PHASE.DRAFT_LOTTERY,
-					conditions,
-					gidOneGame !== undefined,
-				);
-			}
+			await phase.newPhase(
+				PHASE.DRAFT_LOTTERY,
+				conditions,
+				gidOneGame !== undefined,
+			);
 		}
 
 		if (schedule.length > 0 && !playoffsOver) {

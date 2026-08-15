@@ -16,6 +16,7 @@ import {
 	COLLEGIATE_TEAMS,
 } from "../../../common/collegeDefaultData.ts";
 import { applyCollegiateFcsLeagueSetup } from "../../../common/collegiateLeagueSetup.ts";
+import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../common/collegiateNilAsk.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { ActionButton } from "../../components/ActionButton.tsx";
 import {
@@ -544,8 +545,9 @@ const reducer = (state: State, action: Action): State => {
 							? 1200
 							: originalSettings.minContract,
 					maxContract: collegiate
-						? 2000
-						: originalSettings.maxContract === 2000
+						? COLLEGIATE_NIL_MAX_CONTRACT
+						: originalSettings.maxContract === COLLEGIATE_NIL_MAX_CONTRACT ||
+							  originalSettings.maxContract === 2000
 							? 50000
 							: originalSettings.maxContract,
 					tradeDeadline: collegiate ? 1 : originalSettings.tradeDeadline,

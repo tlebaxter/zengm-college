@@ -4,12 +4,42 @@ import {
 	assignGeneratedNilContractsToRoster,
 	keepRosterWithinNilPool,
 } from "./createRandomPlayers.ts";
+import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../../common/collegiateNilAsk.ts";
 
-const makeRoster = (count: number) =>
-	Array.from({ length: count }, (_, i) => ({
-		value: 100 - i,
-		contract: { amount: 100, exp: 2026 },
-	}));
+const POSITION_COUNTS: Record<string, number> = {
+	QB: 6,
+	RB: 8,
+	WR: 14,
+	TE: 6,
+	OL: 18,
+	DL: 18,
+	LB: 14,
+	CB: 10,
+	S: 9,
+	K: 1,
+	P: 1,
+};
+
+const makeMixedRoster = () => {
+	const roster: {
+		value: number;
+		ratings: { ovr: number; pot?: number; pos: string }[];
+		recruitStars?: 2 | 3 | 4 | 5;
+		contract: { amount: number; exp: number };
+	}[] = [];
+
+	for (const [pos, count] of Object.entries(POSITION_COUNTS)) {
+		for (let i = 0; i < count; i++) {
+			roster.push({
+				value: 70 - i,
+				ratings: [{ ovr: 70 - i * 3, pos }],
+				contract: { amount: 100, exp: 2026 },
+			});
+		}
+	}
+
+	return roster;
+};
 
 test("allows zero NIL contracts for zero-pool collegiate rosters", () => {
 	resetG();
@@ -68,7 +98,7 @@ test("zeroes lowest-value NIL contracts when rounding would exceed the pool", ()
 test("assigns generated NIL contracts under the pool with unpaid depth", () => {
 	resetG();
 
-	const roster = makeRoster(105);
+	const roster = makeMixedRoster();
 
 	assignGeneratedNilContractsToRoster(roster, 1000, {
 		random: () => 0.5,
@@ -79,16 +109,15 @@ test("assigns generated NIL contracts under the pool with unpaid depth", () => {
 
 	assert(payroll <= 1000);
 	assert(paidCount > 0);
-	assert(paidCount < 105 / 4);
+	assert(paidCount < roster.length / 2);
 	assert(roster.some((p) => p.contract.amount === 0));
-	assert(roster[0]!.contract.amount <= 650);
 });
 
-test("rich NIL programs pay more generated roster depth", () => {
+test("rich NIL programs pay past a P4 two-deep while low-budget teams pay fewer", () => {
 	resetG();
 
-	const lowBudgetRoster = makeRoster(105);
-	const highBudgetRoster = makeRoster(105);
+	const lowBudgetRoster = makeMixedRoster();
+	const highBudgetRoster = makeMixedRoster();
 
 	assignGeneratedNilContractsToRoster(lowBudgetRoster, 1000, {
 		random: () => 0.5,
@@ -107,8 +136,61 @@ test("rich NIL programs pay more generated roster depth", () => {
 		(sum, p) => sum + p.contract.amount,
 		0,
 	);
+	const highTopAmount = Math.max(
+		...highBudgetRoster.map((p) => p.contract.amount),
+	);
 
 	assert(highPaidCount > lowPaidCount);
+	assert(highPaidCount >= 65);
+	assert(highPaidCount <= 85);
+	assert(highBudgetRoster.some((p) => p.contract.amount === 0));
 	assert(highPayroll <= 40000);
-	assert(highBudgetRoster[0]!.contract.amount <= 40000 * 0.35);
+	assert(highTopAmount <= COLLEGIATE_NIL_MAX_CONTRACT);
+	assert(highTopAmount <= 40000 * 0.35);
+});
+
+test("rich pools pay leftover high-pot prospects that mid pools skip", () => {
+	resetG();
+
+	const makeRoster = () => [
+		{
+			value: 70,
+			ratings: [{ ovr: 70, pot: 70, pos: "QB" }],
+			contract: { amount: 100, exp: 2026 },
+		},
+		{
+			value: 68,
+			ratings: [{ ovr: 68, pot: 68, pos: "QB" }],
+			contract: { amount: 100, exp: 2026 },
+		},
+		{
+			value: 66,
+			ratings: [{ ovr: 66, pot: 66, pos: "QB" }],
+			contract: { amount: 100, exp: 2026 },
+		},
+		{
+			value: 64,
+			ratings: [{ ovr: 64, pot: 64, pos: "QB" }],
+			contract: { amount: 100, exp: 2026 },
+		},
+		{
+			value: 30,
+			ratings: [{ ovr: 30, pot: 80, pos: "QB" }],
+			recruitStars: 4 as const,
+			contract: { amount: 100, exp: 2026 },
+		},
+	];
+
+	const richRoster = makeRoster();
+	const midRoster = makeRoster();
+
+	assignGeneratedNilContractsToRoster(richRoster, 40000, {
+		random: () => 0.5,
+	});
+	assignGeneratedNilContractsToRoster(midRoster, 5000, {
+		random: () => 0.5,
+	});
+
+	assert(richRoster[4]!.contract.amount > 0);
+	assert.strictEqual(midRoster[4]!.contract.amount, 0);
 });

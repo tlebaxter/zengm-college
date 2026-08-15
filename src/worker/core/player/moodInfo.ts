@@ -7,6 +7,7 @@ import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
 import { uniformSeed } from "../../../common/random.ts";
 import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
+import { getCollegiateNilRetentionMultiplier } from "../../../common/collegiateNilAsk.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	return (await idb.cache.negotiations.getAll()).some(
@@ -99,11 +100,27 @@ const moodInfo = async (
 	let contractAmount = overrides.contractAmount ?? p.contract.amount;
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
+	if (g.get("collegiateMode") && contractAmount > 0) {
+		const retainingSchool =
+			p.tid === tid ||
+			(resigning &&
+				p.tid === PLAYER.FREE_AGENT &&
+				(await hasActiveNegotiation(tid, p.pid)));
+		if (retainingSchool) {
+			contractAmount *= getCollegiateNilRetentionMultiplier();
+		}
+	}
+
 	// Up to 50% penalty for bad mood, except if this is a rookie contract
 	const autoRookieContract =
 		components.rookieContract > 0 && g.get("draftPickAutoContract");
 	if (!autoRookieContract && contractAmount > g.get("minContract")) {
-		contractAmount *= helpers.bound(1 + (0.5 * -sumComponents) / 10, 1, 1.5);
+		const minMultiplier = g.get("collegiateMode") ? 0.5 : 1;
+		contractAmount *= helpers.bound(
+			1 + (0.5 * -sumComponents) / 10,
+			minMultiplier,
+			1.5,
+		);
 	}
 
 	contractAmount = helpers.bound(

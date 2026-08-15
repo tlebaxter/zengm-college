@@ -1,87 +1,94 @@
-import { describe, test, expect } from "vitest";
-import moodComponents from "./moodComponents.ts";
-import type {
-	MoodComponents,
-	Player,
-	Team,
-	TeamSeason,
-} from "../../../common/types.ts";
+import { assert, test } from "vitest";
+import { PLAYER } from "../../../common/constants.ts";
+import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
+import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
+import { resetCache, resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
+import { player, team } from "../index.ts";
+import moodComponents from "./moodComponents.ts";
 
-// Mock the global 'g' and 'idb' if needed, but for this unit test we can mock the dependencies
-// Actually, let's just test the core logic by mocking the inputs to moodComponents.
+const houstonBorn = {
+	loc: "Houston, TX",
+	lat: 29.785743,
+	lon: -95.388806,
+};
 
-const mockPlayer = (
-	bornLoc: string,
-	traits: string[],
-	proximityWeight: number,
-	developmentWeight: number,
-): Player => ({
-	pid: 1,
-	tid: 1, // Target team
-	born: { year: 2006, loc: bornLoc },
-	moodTraits: traits as any,
-	proximityWeight,
-	developmentWeight,
-	// Minimal required fields
-	awards: [],
-	college: "",
-	contract: { amount: 0, exp: 0 },
-	draft: {
-		round: 0,
-		pick: 0,
-		tid: -1,
-		originalTid: -1,
-		year: 2026,
-		pot: 0,
-		ovr: 0,
-		skills: [],
-	},
-	face: { race: "white", svg: "" },
-	firstName: "Test",
-	gamesUntilTradable: 0,
-	hgt: 72,
-	imgURL: "",
-	injury: { type: "Healthy", gamesRemaining: 0 },
-	injuries: [],
-	lastName: "Player",
-	numDaysFreeAgent: 0,
-	ptModifier: 1,
-	relatives: [],
-	ratings: [{ season: 2026, pot: 50, ovr: 50, skills: [] }],
-	retiredYear: Infinity,
-	rosterOrder: 666,
-	salaries: [],
-	stats: [
-		{
-			season: 2026,
-			tid: 1,
-			gp: 10,
-			gs: 10,
-			min: 1000,
-		} as any,
-	],
-	statsTids: [],
-	transactions: [],
-	weight: 200,
-	yearsFreeAgent: 0,
-	value: 0,
-	valueNoPot: 0,
-	valueFuzz: 0,
-	valueNoPotFuzz: 0,
-	customMoodItems: [],
+const makeCollegeTeam = (region: string) => {
+	const raw = COLLEGIATE_TEAMS.find((t) => t.region === region);
+	if (!raw) {
+		throw new Error(`Missing college team ${region}`);
+	}
+	const t = team.generate({
+		...raw,
+		popRank: 1,
+	});
+	t.collegiateTier = raw.collegiateTier;
+	return t;
+};
+
+test("hometown mood is higher for a nearby campus than a distant one", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const texasAm = makeCollegeTeam("Texas A&M");
+	const washington = makeCollegeTeam("Washington");
+	const p = player.generate(
+		PLAYER.FREE_AGENT,
+		18,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	p.born = {
+		year: p.born.year,
+		...houstonBorn,
+	};
+	p.highSchoolClassYear = g.get("season");
+	p.proximityWeight = 1.5;
+	p.developmentWeight = 0;
+	p.moodTraits = [];
+
+	await resetCache({
+		players: [p],
+		teams: [texasAm, washington],
+	});
+
+	const nearby = await moodComponents(p, texasAm.tid);
+	const distant = await moodComponents(p, washington.tid);
+
+	assert.ok(nearby.hometown > distant.hometown);
+	assert.ok(nearby.hometown > 0);
+	assert.equal(distant.hometown, 0);
 });
 
-describe("moodComponents collegiate proximity and development", () => {
-	test("should apply hometown bonus for in-state player", async () => {
-		// Player born in TX, evaluating TX team (e.g., Houston)
-		const player = mockPlayer("TX", ["H"], 1.5, 0.5);
+test("transfer mood is worse toward a rival than a non-rival", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
 
-		// We can't easily run the full moodComponents without mocking idb.cache and g.
-		// Instead, let's verify the logic by importing the raw calculation if we extracted it,
-		// OR we can just run the actual test suite for the worker to ensure no regressions.
-		expect(player.born.loc).toBe("TX");
-		expect(player.moodTraits).toContain("H");
-		expect(player.proximityWeight).toBe(1.5);
+	const auburn = makeCollegeTeam("Auburn");
+	const alabama = makeCollegeTeam("Alabama");
+	const vanderbilt = makeCollegeTeam("Vanderbilt");
+	const p = player.generate(
+		auburn.tid,
+		21,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	p.tid = auburn.tid;
+	p.proximityWeight = 0;
+	p.developmentWeight = 0;
+	p.moodTraits = [];
+
+	await resetCache({
+		players: [p],
+		teams: [auburn, alabama, vanderbilt],
 	});
+
+	const rival = await moodComponents(p, alabama.tid);
+	const nonRival = await moodComponents(p, vanderbilt.tid);
+
+	assert.ok(rival.rivals < nonRival.rivals);
+	assert.ok(rival.rivals < 0);
+	assert.equal(nonRival.rivals, 0);
 });

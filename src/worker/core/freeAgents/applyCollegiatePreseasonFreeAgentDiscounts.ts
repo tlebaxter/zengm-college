@@ -1,5 +1,6 @@
 import { PLAYER } from "../../../common/constants.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
+import { COLLEGIATE_ROSTER_THRESHOLDS } from "../../../common/collegiateProgramProfile.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 
@@ -12,6 +13,11 @@ type CollegiateFreeAgentPricingPlayer = {
 		year: number;
 	};
 	highSchoolClassYear?: number;
+	ratings?:
+		| {
+				ovr: number;
+		  }[]
+		| Record<string, unknown>;
 	stats?:
 		| {
 				gp?: number;
@@ -23,6 +29,8 @@ type CollegiateFreeAgentPricingPlayer = {
 	tid: number;
 	value: number;
 };
+
+const P4_BANDS = COLLEGIATE_ROSTER_THRESHOLDS.highP4;
 
 const getEligibilityMultiplier = (eligibilityRemaining: number) => {
 	if (eligibilityRemaining <= 0) {
@@ -43,18 +51,11 @@ const getEligibilityMultiplier = (eligibilityRemaining: number) => {
 	return 0.85;
 };
 
-const getValueCap = (value: number) => {
-	if (value < 50) {
-		return 0;
+const getPricingOvr = (p: CollegiateFreeAgentPricingPlayer) => {
+	if (Array.isArray(p.ratings) && p.ratings.length > 0) {
+		return p.ratings.at(-1)!.ovr;
 	}
-	if (value < 60) {
-		return 100;
-	}
-	if (value < 75) {
-		return 300;
-	}
-
-	return 1000 + (value - 75) * 50;
+	return p.value;
 };
 
 export const getCollegiatePreseasonFreeAgentDemand = (
@@ -70,25 +71,22 @@ export const getCollegiatePreseasonFreeAgentDemand = (
 	if (eligibilityInfo.outOfEligibility) {
 		return 0;
 	}
-	if (eligibilityInfo.eligibilityRemaining === 1 && p.value < 60) {
-		return 0;
+
+	const ovr = getPricingOvr(p);
+
+	// Starter+ talent keeps the portal ask, including skilled one-year rentals.
+	if (ovr >= P4_BANDS.starter) {
+		return p.contract.amount;
 	}
 
-	const valueCap =
-		getValueCap(p.value) *
-		getEligibilityMultiplier(eligibilityInfo.eligibilityRemaining);
-	if (valueCap <= 0) {
+	if (eligibilityInfo.eligibilityRemaining === 1 || ovr < P4_BANDS.rolePlayer) {
 		return 0;
 	}
 
 	const leverageDiscount =
 		p.contract.amount *
 		getEligibilityMultiplier(eligibilityInfo.eligibilityRemaining);
-	const discountedAmount = Math.min(
-		p.contract.amount,
-		valueCap,
-		leverageDiscount,
-	);
+	const discountedAmount = Math.min(p.contract.amount, leverageDiscount);
 
 	return helpers.roundContract(discountedAmount);
 };

@@ -1,0 +1,49 @@
+import { assert, test } from "vitest";
+import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
+import { resetG } from "../../../test/helpers.ts";
+import { g } from "../../util/index.ts";
+import type { Player } from "../../../common/types.ts";
+import { player } from "../index.ts";
+import { playerToFeederDraftExport } from "./exportCollegiateDraftClass.ts";
+
+test("football feeder export writes pro-scale ratings and keeps proCeiling", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const p = player.generate(5, 21, g.get("season"), true, DEFAULT_LEVEL);
+	p.pid = 42;
+	p.collegiateClass = "Sr";
+	p.collegiateSeasonsUsed = 4;
+	p.proCeiling = 74;
+	p.awards = [{ season: g.get("season"), type: "All-Conference" }];
+	p.stats = [
+		{
+			season: g.get("season"),
+			tid: 5,
+			gp: 12,
+			pssTD: 28,
+			pssYds: 3200,
+		},
+	];
+	const ratings = p.ratings[0]!;
+	ratings.ovr = 90;
+	ratings.pot = 92;
+	ratings.pos = "QB";
+	const campusOvr = ratings.ovr;
+
+	const exportPlayer = playerToFeederDraftExport(
+		p as Player,
+		g.get("season"),
+		"P4",
+	);
+
+	assert.equal(exportPlayer.collegePid, 42);
+	assert.equal(exportPlayer.proCeiling, 74);
+	assert.ok(exportPlayer.draft.ovr < campusOvr);
+	assert.ok(exportPlayer.ratings[0]!.ovr < campusOvr);
+	assert.equal(
+		(exportPlayer as { collegiateClass?: string }).collegiateClass,
+		undefined,
+	);
+	assert.equal(p.ratings[0]!.ovr, campusOvr);
+});

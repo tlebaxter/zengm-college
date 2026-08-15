@@ -108,6 +108,16 @@ const generate = (tm: any): Team => {
 		t.draftLottery = tm.draftLottery;
 	}
 
+	if (tm.collegiateTier !== undefined) {
+		t.collegiateTier = tm.collegiateTier;
+	}
+	if (tm.schoolSize !== undefined) {
+		t.schoolSize = tm.schoolSize;
+	}
+	if (tm.alumniSize !== undefined) {
+		t.alumniSize = tm.alumniSize;
+	}
+
 	return t;
 };
 

@@ -17,6 +17,7 @@ import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	clampCollegiateContractExp,
+	getCollegiatePreferredContractExp,
 	isCollegiateHsRecruit,
 } from "../../../common/collegiateEligibility.ts";
 import { finishFeederProOffseason } from "../feeder/runFeederProOffseason.ts";
@@ -246,6 +247,18 @@ const newPhaseResignPlayers = async (
 			const contract = {
 				...p.contract,
 			};
+			let mood = g.get("collegiateMode")
+				? await player.moodInfo(p, p.tid, {
+						contractAmount: p.contract.amount,
+					})
+				: undefined;
+			if (mood) {
+				contract.amount = mood.contractAmount;
+				contract.exp = getCollegiatePreferredContractExp(
+					season,
+					PHASE.RESIGN_PLAYERS,
+				);
+			}
 			const payroll = payrollsByTid.get(p.tid);
 
 			const positionInfo = positionInfoByTid.get(p.tid);
@@ -290,7 +303,7 @@ const newPhaseResignPlayers = async (
 			}
 
 			if (reSignPlayer) {
-				const mood = await player.moodInfo(p, p.tid, {
+				mood ??= await player.moodInfo(p, p.tid, {
 					contractAmount: p.contract.amount,
 				});
 

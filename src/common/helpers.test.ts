@@ -236,3 +236,11 @@ describe("leagueUrlBase", () => {
 		assert.strictEqual(helpers.leagueUrlBase(lid, components), assertedUrl);
 	});
 });
+
+describe("getCountry", () => {
+	test("treats city and USPS hometowns as USA", () => {
+		assert.strictEqual(helpers.getCountry("Houston, TX"), "USA");
+		assert.strictEqual(helpers.getCountry("Texas, USA"), "USA");
+		assert.strictEqual(helpers.isAmerican("Houston, TX"), true);
+	});
+});

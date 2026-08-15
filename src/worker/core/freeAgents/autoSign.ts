@@ -119,6 +119,7 @@ const autoSign = async () => {
 			playersSortedForTeam,
 			payroll,
 			salaryCapOverride,
+			t.region,
 		);
 		if (p) {
 			// Remove from list of free agents

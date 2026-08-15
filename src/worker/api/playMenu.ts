@@ -14,6 +14,7 @@ import {
 import { runDraft } from "./actions.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
 import { returnToCollegeResign } from "../core/feeder/runFeederProOffseason.ts";
+import { isCollegiateSeniorBowlPending } from "../core/season/scheduleCollegiateSeniorBowl.ts";
 
 const getNumDaysThisRound = (playoffSeries: PlayoffSeries) => {
 	let numDaysThisRound = 0;
@@ -92,6 +93,8 @@ const getNumDaysPlayoffs = async () => {
 	let numDaysAllStar = 0;
 	if (!g.get("collegiateMode") && g.get("allStarGame") === -1) {
 		// All-Star Game will happen right before finals. Would be nice to precisely figure out if it's happened yet or not, but whatever, just add 1
+		numDaysAllStar += 1;
+	} else if (await isCollegiateSeniorBowlPending()) {
 		numDaysAllStar += 1;
 	}
 

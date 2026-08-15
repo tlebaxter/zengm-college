@@ -4,6 +4,7 @@ import { DRAFT_BY_TEAM_OVR } from "../../../common/constants.ts";
 import { getTeamOvrDiffs } from "../draft/runPicks.ts";
 import { last, orderBy } from "../../../common/utils.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
+import { getCollegiateGeoFactor } from "../../../common/collegiateProximity.ts";
 
 // In some sports, extra check for certain important rare positions in case the only one was traded away. These should only be positions with weird unique skills, where you can't replace them easily with another position. Value is the number of players that should be at each position.
 export const KEY_POSITIONS_NEEDED = bySport<Record<string, number> | undefined>(
@@ -23,12 +24,18 @@ const getBest = <T extends PlayerWithoutKey>(
 	playersAvailable: T[],
 	payroll?: number,
 	salaryCapOverride?: number,
+	teamRegion?: string,
 ): T | void => {
 	const maxRosterSize = g.get("maxRosterSize");
 	const minContract = g.get("minContract");
 	const salaryCap = salaryCapOverride ?? g.get("salaryCap");
 	const salaryCapType = g.get("salaryCapType");
 	const numActiveTeams = g.get("numActiveTeams");
+
+	const geoFactor = (p: T) =>
+		g.get("collegiateMode") && teamRegion
+			? getCollegiateGeoFactor(p, teamRegion, g.get("season"))
+			: 1;
 
 	let playersSorted: T[];
 	if (DRAFT_BY_TEAM_OVR) {
@@ -55,11 +62,17 @@ const getBest = <T extends PlayerWithoutKey>(
 			p,
 			teamOvrDiff: teamOvrDiffs[i]!,
 		}));
-		playersSorted = orderBy(wrapper, (x) => x.teamOvrDiff, "desc").map(
-			(x) => x.p,
-		);
+		playersSorted = orderBy(
+			wrapper,
+			(x) => x.teamOvrDiff * geoFactor(x.p),
+			"desc",
+		).map((x) => x.p);
 	} else {
-		playersSorted = playersAvailable;
+		playersSorted = orderBy(
+			playersAvailable,
+			(p) => p.value * geoFactor(p),
+			"desc",
+		);
 	}
 
 	const skipSalaryCapCheck =

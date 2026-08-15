@@ -18,8 +18,8 @@ The existing collegiate talent distribution remains the source of truth for rost
 - Do not make every team spend its full NIL pool.
 - Do not flatten generated payrolls around the global collegiate salary cap.
 - Do not force every rostered player to receive a meaningful NIL amount.
-- Do not add explicit position premiums unless existing player value fails to capture positional importance.
-- Do not rewrite generated free agent demand logic in the first pass.
+- Do not use a global ovr cutoff to decide who is allowed to be paid.
+- Do not rewrite generated free agent demand logic beyond the shared market ask.
 
 ## Roster Size Intent
 
@@ -63,16 +63,21 @@ The global pro-style minimum contract should not force low-budget schools over t
 
 ## Allocation Philosophy
 
-NIL allocation should be star-heavy.
+NIL allocation should follow market demand, then a budget-scaled position depth chart.
 
-The highest-value players on a roster should receive most of the money. Paid depth should scale with budget:
+There is no ovr pay cliff. Every player gets a market ask from the shared curve. Deep depth is unpaid because that ask is near `$0`, not because they failed a rating band.
 
-- High-budget programs can pay stars, starters, key rotation players, and some depth.
-- Mid-budget programs should pay stars and important contributors.
-- Low-budget programs may pay only the top few players.
-- Most deep backups should receive minimal or `$0` NIL.
+Paid slots are counted per position, not as "everyone above 45":
 
-The allocator should use existing player `value` as the primary ranking and weighting signal. No separate position premium should be added initially.
+- Mid-P4 / `$15M` pays the two-deep: QB 2, RB 3, WR 6, TE 3, OL 9, DL 8, LB 6, CB 5, S 4
+- Texas-level / `$40M` pays past that into a third string: QB 4, RB 5, WR 10, TE 5, OL 13, DL 13, LB 9, CB 8, S 6, plus K/P
+- `$15–40M` interpolates two-deep → rich depth
+- Mid pools interpolate toward starters only
+- Tiny pools pay a handful of the highest asks
+- Rich pools (`$15M+`) also pay leftover high-pot (`pot >= 72`) or 4-star prospects who still have a market ask
+- K/P on poorer pools stay unpaid unless all-league (`ovr >= 65`)
+
+The allocator uses the shared market ask (with position multipliers and a retention discount for rostered players), then scales the paid group to the school's spend target and NIL pool.
 
 ## Star Concentration
 
@@ -99,34 +104,42 @@ The spend target is a guide for allocation, not a requirement to exhaust the NIL
 
 ## Free Agents
 
-Generated free agents should keep existing market demand logic for now.
+Portal and generated-roster NIL share one P4-absolute market curve (`collegiateNilAsk`). Asks are based on `ovr` (not `value`). The curve is log-interpolated from a low depth anchor (`ovr 25` / `$5k`) through role player 45 / `$30k`, starter 55 / `$200k`, all-league 65 / `$650k`, MVP 75 / `$1.8M`, all-time great 85 / `$3.5M`. The collegiate max contract is `$4M`.
 
-The first implementation should focus on rostered generated players. If free agent demands later distort collegiate seasons, that can be addressed separately.
+Position multipliers apply after the ovr amount: QB 1.8x, WR/OL 1.2x, RB 0.55x, other skill 1.0x, K/P usually `$0`. Skilled one-year rentals (starter+) keep their ask; all-league+ one-year players get a 1.1x premium. Role and below-role one-year players are steeply cut. That one-year multiplier is about remaining eligibility, not contract length.
+
+Generated roster deals use retention pricing (0.7x the open-market ask) because those players are already on the team. Portal asks use the full market number.
+
+## Contract Length
+
+Year-to-year is the deal that should usually make sense. Multi-year options exist up to remaining eligibility, but they are expensive: `1.8^(years-1)` on top of the 1-year ask. Walk-on (`$0`) contracts stay 1 year only.
+
+Players being retained by their current school ask about 0.7x the portal price for that same 1-year deal. Mood can still slide the number after that.
 
 ## Preseason Transfer Portal Leverage
 
-Unsigned collegiate free agents should lose leverage quickly by preseason. Eligibility is perishable, so players without a team should generally prefer finding a roster spot over holding out for meaningful NIL.
+Unsigned collegiate free agents should lose leverage quickly by preseason **unless they are starter-level or better**. Eligibility is perishable for role players, but skilled one-year rentals still demand a premium.
 
 Expected preseason behavior:
 
-- Low-value unsigned portal players should commonly ask for `$0`.
-- Players with one season of eligibility remaining should receive the steepest markdowns.
-- Mid-tier players can still ask for small NIL amounts, but should not hold out for unrealistic money.
-- High-value players can keep nonzero asks, but those asks should still be discounted if they remain unsigned at preseason.
+- Low-ovr unsigned portal players should commonly ask for `$0`.
+- Role players with one season of eligibility remaining should receive the steepest markdowns.
+- Starter+ players (ovr 55+) keep their portal ask, including one-year rentals.
+- All-league+ players (ovr 65+) keep any one-year rental premium.
 - Non-collegiate free agents should not use this eligibility-driven markdown.
 
 ## Expected Examples
 
 ### High-Budget Contender
 
-A high-budget program with a strong roster might pay many starters and some depth. Payroll can be high, but it still does not need to exhaust the full NIL pool.
+A high-budget program with a strong roster might pay the two-deep, a third string, and leftover high-pot prospects. Payroll can be high, but it still does not need to exhaust the full NIL pool.
 
 Expected pattern:
 
 - Multiple highly paid stars
-- Most starters paid
-- Some key backups paid
-- Deep depth mostly low or `$0`
+- Most starters and backups paid
+- Third-string and 4-star / high-pot prospects on small deals
+- True walk-ons still `$0`
 - Payroll below NIL pool
 
 ### Low-Budget Team With No Star
@@ -159,9 +172,9 @@ The implementation should move toward direct assignment:
 
 1. Generate and assign players using existing collegiate talent distribution.
 2. For each generated roster, compute the school's NIL pool.
-3. Sort players by existing value.
-4. Determine paid depth from NIL pool size and roster quality.
-5. Assign NIL from scratch using a star-heavy value curve.
+3. Price every player on the shared market curve, with retention pricing on rostered players.
+4. Pay the budget-scaled position depth (starters, two-deep, or rich third-string plus prospects).
+5. Scale to the spend target if needed.
 6. Allow unpaid players.
 7. Guarantee total payroll is at or below the NIL pool.
 8. Preserve those generated NIL amounts through league finalization.
@@ -178,4 +191,8 @@ Tests and smoke checks should verify:
 - Low-budget programs can have many `$0` players.
 - A small-budget superstar can receive a large share without exceeding the single-player cap.
 - Existing collegiate talent distribution tests continue to pass.
-- Generated free agent demands remain governed by existing market logic.
+- Portal and roster NIL use the shared P4-ovr market curve, with a `$4M` ceiling.
+- Mid-P4 programs pay a position two-deep; the richest programs pay a third string and leftover prospects; low-budget programs pay fewer, mostly starters.
+- RBs ask less than other skill players at the same ovr.
+- Retention asks are cheaper than portal asks.
+- Two-year contracts cost about 1.8x a one-year deal.
