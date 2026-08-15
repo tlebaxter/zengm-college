@@ -10,3 +10,9 @@ export const getNewLeagueLid = async () => {
 
 	return 1;
 };
+
+// Both leagues of a feeder pair are created before either one is written to meta, so the pro lid has to be derived rather than looked up again
+export const getFeederLidPair = (nextLid: number) => ({
+	collegeLid: nextLid,
+	proLid: nextLid + 1,
+});

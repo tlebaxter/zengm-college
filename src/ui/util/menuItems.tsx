@@ -452,6 +452,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				hideIfCollegiate: true,
 				league: true,
 				commandPalette: true,
 				commandPaletteOnly: true,
@@ -757,6 +758,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 							type: "link",
 							active: (pageID) => pageID === "eightyTwoZeroDraft",
 							godMode: true,
+							hideIfCollegiate: true,
 							league: true,
 							commandPalette: true,
 							path: ["82-0_draft"],

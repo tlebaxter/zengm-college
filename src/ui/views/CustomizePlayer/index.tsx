@@ -302,6 +302,7 @@ const useJerseyNumberConflictInfo = (
 	pid: number | undefined,
 	tid: number,
 	jerseyNumber: string,
+	pos: string,
 ) => {
 	const [jerseyNumberConflictInfo, setJerseyNumberConflictInfo] = useState<
 		| {
@@ -326,6 +327,7 @@ const useJerseyNumberConflictInfo = (
 					pid,
 					tid,
 					jerseyNumber,
+					pos,
 				});
 
 				if (!mounted) {
@@ -339,7 +341,7 @@ const useJerseyNumberConflictInfo = (
 		return () => {
 			mounted = false;
 		};
-	}, [jerseyNumber, pid, tid]);
+	}, [jerseyNumber, pid, pos, tid]);
 
 	return jerseyNumberConflictInfo;
 };
@@ -595,6 +597,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 		p.pid,
 		p.tid,
 		jerseyNumber,
+		lastRatings.pos,
 	);
 
 	const draftTeamUndrafted =

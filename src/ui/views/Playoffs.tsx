@@ -8,6 +8,8 @@ import clsx from "clsx";
 import { range } from "../../common/utils.ts";
 import { PlayoffMatchup } from "../components/PlayoffMatchup.tsx";
 import { useLocal } from "../util/local.ts";
+import { IVY_LEAGUE_CID } from "../../common/collegeDefaultData.ts";
+import { FCS_CONF_CIDS } from "../../common/collegiateLeagueSetup.ts";
 
 type TeamToEdit = View<"playoffs">["teamsToEdit"][number];
 
@@ -46,7 +48,10 @@ const Playoffs = ({
 
 	const userTeam = teamsEdited.find((t) => t.tid === userTid);
 	const userCid = userTeam ? userTeam.cid : 0;
-	const userIsFcs = userCid >= 10 && userCid <= 22 && userCid !== 13;
+
+	// The Ivy League opts out of the FCS playoffs, so those teams get the FBS bracket first
+	const userIsFcs =
+		FCS_CONF_CIDS.includes(userCid) && userCid !== IVY_LEAGUE_CID;
 
 	const currentDisplaySeries =
 		selectedSubdivision === "main" ? series : (extraSeries ?? series);

@@ -4,9 +4,12 @@ import type { Player, Relative, RelativeType } from "../../../common/types.ts";
 import player from "./index.ts";
 import setJerseyNumber from "./setJerseyNumber.ts";
 import {
+	getFootballJerseyNumberSide,
 	getTeammateJerseyNumbers,
 	JERSEY_NUMBERS_BY_POSITION,
+	usesSplitJerseyPools,
 } from "./genJerseyNumber.ts";
+import { last } from "../../../common/utils.ts";
 import {
 	fromRoman,
 	isValidRomanNumeral,
@@ -110,6 +113,9 @@ const makeSimilarJerseyNumber = async (
 		const teammateJerseyNumbers = await getTeammateJerseyNumbers(
 			newRelative.tid,
 			[newRelative.pid],
+			usesSplitJerseyPools()
+				? getFootballJerseyNumberSide(last(newRelative.ratings).pos)
+				: undefined,
 		);
 		if (teammateJerseyNumbers.includes(existingRelative.jerseyNumber)) {
 			return;

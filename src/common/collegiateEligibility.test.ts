@@ -1,15 +1,18 @@
 import { assert, describe, test } from "vitest";
 import { PHASE } from "./constants.ts";
 import {
+	clampCollegiateContractExp,
 	getCollegiateContractStartSeason,
 	getCollegiateGhostTransferBlockReason,
 	getCollegiateEligibilityInfo,
 	getCollegiatePortalContractBlockReason,
 	getCollegiatePortalMaxContractExp,
+	getCollegiatePreferredContractExp,
+	getCollegiateWalkOnMaxContractExp,
 	hasCollegiateSeasonStatsWithOtherTeam,
 	isCollegiateHsRecruit,
+	isCollegiateInSeasonPhase,
 	isCollegiateSeniorBowlEligible,
-	shouldPreserveCollegiateEligibility,
 	syncCollegiateEligibilityFields,
 } from "./collegiateEligibility.ts";
 
@@ -24,13 +27,25 @@ const makePlayer = (
 	stats,
 });
 
+describe("isCollegiateInSeasonPhase", () => {
+	test("treats regular season and playoffs as in-season", () => {
+		assert.strictEqual(isCollegiateInSeasonPhase(PHASE.REGULAR_SEASON), true);
+		assert.strictEqual(isCollegiateInSeasonPhase(PHASE.PLAYOFFS), true);
+	});
+
+	test("treats resign and portal as offseason", () => {
+		assert.strictEqual(isCollegiateInSeasonPhase(PHASE.RESIGN_PLAYERS), false);
+		assert.strictEqual(isCollegiateInSeasonPhase(PHASE.FREE_AGENCY), false);
+	});
+});
+
 describe("isCollegiateSeniorBowlEligible", () => {
 	test("includes final-year seniors", () => {
 		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
-			{ gp: 4, season: 2022 },
-			{ gp: 4, season: 2023 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
 		]);
 
 		assert.strictEqual(isCollegiateSeniorBowlEligible(p, 2023), true);
@@ -38,8 +53,8 @@ describe("isCollegiateSeniorBowlEligible", () => {
 
 	test("excludes juniors", () => {
 		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
 		]);
 
 		assert.strictEqual(isCollegiateSeniorBowlEligible(p, 2022), false);
@@ -47,8 +62,8 @@ describe("isCollegiateSeniorBowlEligible", () => {
 
 	test("excludes players with more than one season of eligibility remaining", () => {
 		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
 		]);
 
 		assert.strictEqual(isCollegiateSeniorBowlEligible(p, 2022), false);
@@ -56,10 +71,10 @@ describe("isCollegiateSeniorBowlEligible", () => {
 
 	test("includes graduate players", () => {
 		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
-			{ gp: 4, season: 2022 },
-			{ gp: 4, season: 2023 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
 		]);
 
 		assert.strictEqual(isCollegiateSeniorBowlEligible(p, 2024), true);
@@ -67,11 +82,26 @@ describe("isCollegiateSeniorBowlEligible", () => {
 });
 
 describe("getCollegiateEligibilityInfo", () => {
-	test("does not use eligibility for seasons with fewer than 4 games", () => {
+	test("starts with five seasons remaining in the high-school class year", () => {
+		const info = getCollegiateEligibilityInfo(
+			{
+				draft: { year: 2025 },
+				highSchoolClassYear: 2025,
+				stats: [],
+			},
+			2025,
+		);
+
+		assert.strictEqual(info.seasonsUsed, 0);
+		assert.strictEqual(info.eligibilityRemaining, 5);
+		assert.strictEqual(info.collegiateClass, "HS");
+	});
+
+	test("does not use eligibility for seasons with no games played", () => {
 		const info = getCollegiateEligibilityInfo(
 			makePlayer([
 				{ gp: 0, season: 2020 },
-				{ gp: 3, season: 2021 },
+				{ gp: 0, season: 2021 },
 			]),
 			2021,
 		);
@@ -81,30 +111,48 @@ describe("getCollegiateEligibilityInfo", () => {
 		assert.strictEqual(info.collegiateClass, "Fr");
 	});
 
-	test("uses eligibility for seasons with at least 4 games", () => {
+	test("uses eligibility for seasons with at least one game", () => {
 		const info = getCollegiateEligibilityInfo(
 			makePlayer([
-				{ gp: 3, season: 2020 },
-				{ gp: 4, season: 2021 },
+				{ gp: 0, season: 2020 },
+				{ gp: 1, season: 2021 },
 				{ gp: 12, season: 2022 },
 			]),
 			2022,
 		);
 
 		assert.strictEqual(info.seasonsUsed, 2);
-		assert.strictEqual(info.eligibilityRemaining, 2);
-		assert.strictEqual(info.collegiateClass, "Jr");
+		assert.strictEqual(info.eligibilityRemaining, 3);
+		assert.strictEqual(info.collegiateClass, "So");
 	});
 
-	test("exhausts eligibility after four used seasons", () => {
+	test("labels the fifth used season as Grad", () => {
 		const info = getCollegiateEligibilityInfo(
 			makePlayer([
-				{ gp: 4, season: 2020 },
-				{ gp: 4, season: 2021 },
-				{ gp: 4, season: 2022 },
-				{ gp: 4, season: 2023 },
+				{ gp: 1, season: 2020 },
+				{ gp: 1, season: 2021 },
+				{ gp: 1, season: 2022 },
+				{ gp: 1, season: 2023 },
 			]),
-			2023,
+			2024,
+		);
+
+		assert.strictEqual(info.seasonsUsed, 4);
+		assert.strictEqual(info.outOfEligibility, false);
+		assert.strictEqual(info.eligibilityRemaining, 1);
+		assert.strictEqual(info.collegiateClass, "Grad");
+	});
+
+	test("exhausts eligibility after five used seasons", () => {
+		const info = getCollegiateEligibilityInfo(
+			makePlayer([
+				{ gp: 1, season: 2020 },
+				{ gp: 1, season: 2021 },
+				{ gp: 1, season: 2022 },
+				{ gp: 1, season: 2023 },
+				{ gp: 1, season: 2024 },
+			]),
+			2024,
 		);
 
 		assert.strictEqual(info.outOfEligibility, true);
@@ -112,9 +160,51 @@ describe("getCollegiateEligibilityInfo", () => {
 		assert.strictEqual(info.collegiateClass, "Grad");
 	});
 
+	test("keeps finishing fifth-year players on the roster during the season", () => {
+		const p = makePlayer([
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
+			{ gp: 1, season: 2024 },
+		]);
+
+		const inSeason = getCollegiateEligibilityInfo(
+			p,
+			2024,
+			PHASE.REGULAR_SEASON,
+		);
+		assert.strictEqual(inSeason.outOfEligibility, false);
+		assert.strictEqual(inSeason.eligibilityRemaining, 0);
+		assert.strictEqual(inSeason.collegiateClass, "Grad");
+
+		const playoffs = getCollegiateEligibilityInfo(p, 2024, PHASE.PLAYOFFS);
+		assert.strictEqual(playoffs.outOfEligibility, false);
+		assert.strictEqual(playoffs.collegiateClass, "Grad");
+	});
+
+	test("marks finishing fifth-year players as out of eligibility after the season", () => {
+		const p = makePlayer([
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
+			{ gp: 1, season: 2024 },
+		]);
+
+		const offseason = getCollegiateEligibilityInfo(
+			p,
+			2024,
+			PHASE.RESIGN_PLAYERS,
+		);
+		assert.strictEqual(offseason.outOfEligibility, true);
+		assert.strictEqual(offseason.eligibilityRemaining, 0);
+		assert.strictEqual(offseason.collegiateClass, "Grad");
+	});
+
 	test("expires eligibility after the five-year clock", () => {
 		const info = getCollegiateEligibilityInfo(
-			makePlayer([{ gp: 3, season: 2020 }]),
+			makePlayer([{ gp: 0, season: 2020 }]),
 			2025,
 		);
 
@@ -130,8 +220,6 @@ describe("getCollegiateEligibilityInfo", () => {
 				{ gp: 10, season: 2022 },
 				{ gp: 10, season: 2023 },
 				{ gp: 10, season: 2024 },
-				{ gp: 3, season: 2025 },
-				{ gp: 2, season: 2026 },
 			],
 			2022,
 		);
@@ -151,7 +239,7 @@ describe("getCollegiateEligibilityInfo", () => {
 
 	test("uses high school class year for the five-year clock when present", () => {
 		const info = getCollegiateEligibilityInfo(
-			makePlayer([{ gp: 3, season: 2020 }], 2022),
+			makePlayer([{ gp: 0, season: 2020 }], 2022),
 			2025,
 		);
 
@@ -221,8 +309,8 @@ describe("syncCollegiateEligibilityFields", () => {
 			collegiateEligibilityRemaining?: number;
 			collegiateSeasonsUsed?: number;
 		} = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 3, season: 2021 },
+			{ gp: 1, season: 2020 },
+			{ gp: 0, season: 2021 },
 			{ gp: 10, season: 2022 },
 		]);
 
@@ -230,8 +318,8 @@ describe("syncCollegiateEligibilityFields", () => {
 
 		assert.strictEqual(info.seasonsUsed, 2);
 		assert.strictEqual(p.collegiateSeasonsUsed, 2);
-		assert.strictEqual(p.collegiateEligibilityRemaining, 2);
-		assert.strictEqual(p.collegiateClass, "Jr");
+		assert.strictEqual(p.collegiateEligibilityRemaining, 3);
+		assert.strictEqual(p.collegiateClass, "So");
 	});
 
 	test("recomputes seasons used from full stats even when a stored value exists", () => {
@@ -241,8 +329,8 @@ describe("syncCollegiateEligibilityFields", () => {
 			collegiateSeasonsUsed?: number;
 		} = {
 			...makePlayer([
-				{ gp: 4, season: 2020 },
-				{ gp: 4, season: 2021 },
+				{ gp: 1, season: 2020 },
+				{ gp: 1, season: 2021 },
 			]),
 			collegiateSeasonsUsed: 0,
 		};
@@ -250,30 +338,28 @@ describe("syncCollegiateEligibilityFields", () => {
 		syncCollegiateEligibilityFields(p, 2021);
 
 		assert.strictEqual(p.collegiateSeasonsUsed, 2);
-		assert.strictEqual(p.collegiateEligibilityRemaining, 2);
-		assert.strictEqual(p.collegiateClass, "Jr");
-	});
-});
-
-describe("shouldPreserveCollegiateEligibility", () => {
-	test("preserves a player still under the current-season game threshold", () => {
-		assert.strictEqual(
-			shouldPreserveCollegiateEligibility(
-				makePlayer([{ gp: 3, season: 2021 }]),
-				2021,
-			),
-			true,
-		);
+		assert.strictEqual(p.collegiateEligibilityRemaining, 3);
+		assert.strictEqual(p.collegiateClass, "So");
 	});
 
-	test("does not preserve a player who has already used the current season", () => {
-		assert.strictEqual(
-			shouldPreserveCollegiateEligibility(
-				makePlayer([{ gp: 4, season: 2021 }]),
-				2021,
-			),
-			false,
-		);
+	test("stores Grad for a finishing fifth-year player during the season", () => {
+		const p: ReturnType<typeof makePlayer> & {
+			collegiateClass?: "HS" | "Fr" | "So" | "Jr" | "Sr" | "Grad";
+			collegiateEligibilityRemaining?: number;
+			collegiateSeasonsUsed?: number;
+		} = makePlayer([
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
+			{ gp: 8, season: 2024 },
+		]);
+
+		syncCollegiateEligibilityFields(p, 2024, PHASE.REGULAR_SEASON);
+
+		assert.strictEqual(p.collegiateSeasonsUsed, 5);
+		assert.strictEqual(p.collegiateEligibilityRemaining, 0);
+		assert.strictEqual(p.collegiateClass, "Grad");
 	});
 });
 
@@ -292,20 +378,36 @@ describe("collegiate portal contract limits", () => {
 		);
 	});
 
-	test("caps contract expiration by eligibility remaining", () => {
-		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
-		]);
-
+	test("prefers one-year contracts in portal and re-sign phases", () => {
 		assert.strictEqual(
-			getCollegiatePortalMaxContractExp(p, 2022, PHASE.FREE_AGENCY),
+			getCollegiatePreferredContractExp(2024, PHASE.FREE_AGENCY),
+			2025,
+		);
+		assert.strictEqual(
+			getCollegiatePreferredContractExp(2024, PHASE.RESIGN_PLAYERS),
+			2025,
+		);
+		assert.strictEqual(
+			getCollegiatePreferredContractExp(2024, PHASE.REGULAR_SEASON),
 			2024,
 		);
 	});
 
+	test("caps contract expiration by eligibility remaining", () => {
+		const p = makePlayer([
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+		]);
+
+		assert.strictEqual(
+			getCollegiatePortalMaxContractExp(p, 2023, PHASE.FREE_AGENCY),
+			2025,
+		);
+	});
+
 	test("caps contract expiration by the five-year clock", () => {
-		const p = makePlayer([{ gp: 4, season: 2020 }]);
+		const p = makePlayer([{ gp: 1, season: 2020 }]);
 
 		assert.strictEqual(
 			getCollegiatePortalMaxContractExp(p, 2024, PHASE.FREE_AGENCY),
@@ -324,32 +426,129 @@ describe("collegiate portal contract limits", () => {
 
 	test("blocks contracts beyond remaining eligibility", () => {
 		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
-			{ gp: 4, season: 2022 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
 		]);
 
 		assert.strictEqual(
-			getCollegiatePortalContractBlockReason(p, 2025, 2023, PHASE.FREE_AGENCY),
+			getCollegiatePortalContractBlockReason(p, 2026, 2024, PHASE.FREE_AGENCY),
 			"Contract cannot extend beyond this player's remaining eligibility (1 season).",
 		);
 	});
 
 	test("blocks players with no college eligibility remaining", () => {
 		const p = makePlayer([
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
-			{ gp: 4, season: 2022 },
-			{ gp: 4, season: 2023 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
+			{ gp: 1, season: 2024 },
 		]);
 
 		assert.strictEqual(
-			getCollegiatePortalMaxContractExp(p, 2023, PHASE.FREE_AGENCY),
+			getCollegiatePortalMaxContractExp(p, 2024, PHASE.FREE_AGENCY),
 			undefined,
 		);
 		assert.strictEqual(
-			getCollegiatePortalContractBlockReason(p, 2024, 2023, PHASE.FREE_AGENCY),
+			getCollegiatePortalContractBlockReason(p, 2025, 2024, PHASE.FREE_AGENCY),
 			"This player has no college eligibility remaining and cannot be signed.",
+		);
+	});
+
+	test("caps walk-on contracts at one season in-season", () => {
+		assert.strictEqual(
+			getCollegiateWalkOnMaxContractExp(2024, PHASE.REGULAR_SEASON),
+			2024,
+		);
+	});
+
+	test("caps walk-on contracts at one season after the trade deadline", () => {
+		assert.strictEqual(
+			getCollegiateWalkOnMaxContractExp(2024, PHASE.FREE_AGENCY),
+			2025,
+		);
+	});
+
+	test("blocks multi-year walk-on contracts when eligibility allows more", () => {
+		const p = makePlayer([{ gp: 1, season: 2020 }]);
+
+		assert.strictEqual(
+			getCollegiatePortalContractBlockReason(
+				p,
+				2024,
+				2022,
+				PHASE.FREE_AGENCY,
+				0,
+			),
+			"Walk-on ($0 NIL) contracts can only be for 1 season.",
+		);
+	});
+
+	test("clamps a multi-year demand down to remaining eligibility", () => {
+		const p = makePlayer([
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
+		]);
+
+		assert.strictEqual(
+			clampCollegiateContractExp(p, 2028, 2024, PHASE.FREE_AGENCY),
+			2025,
+		);
+	});
+
+	test("returns undefined when clamping a player with no eligibility", () => {
+		const p = makePlayer([
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
+			{ gp: 1, season: 2024 },
+		]);
+
+		assert.strictEqual(
+			clampCollegiateContractExp(p, 2025, 2024, PHASE.FREE_AGENCY),
+			undefined,
+		);
+	});
+
+	test("clamps walk-on contracts to one season when eligibility allows more", () => {
+		const p = makePlayer([{ gp: 1, season: 2020 }]);
+
+		assert.strictEqual(
+			clampCollegiateContractExp(p, 2027, 2022, PHASE.FREE_AGENCY, 0),
+			2023,
+		);
+	});
+
+	test("recomputes seasons used from stats when stored value is stale", () => {
+		const p = {
+			...makePlayer(
+				[
+					{ gp: 1, season: 2022 },
+					{ gp: 1, season: 2023 },
+					{ gp: 1, season: 2024 },
+				],
+				2022,
+			),
+			collegiateSeasonsUsed: 0,
+		};
+
+		assert.strictEqual(
+			getCollegiateEligibilityInfo(p, 2024, PHASE.FREE_AGENCY)
+				.eligibilityRemaining,
+			2,
+		);
+		assert.strictEqual(
+			getCollegiatePortalMaxContractExp(p, 2024, PHASE.FREE_AGENCY),
+			2026,
+		);
+		assert.strictEqual(
+			clampCollegiateContractExp(p, 2028, 2024, PHASE.FREE_AGENCY),
+			2026,
 		);
 	});
 });

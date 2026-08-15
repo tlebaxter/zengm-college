@@ -280,6 +280,7 @@ const ComparePlayerButton = ({
 
 const TopStuff = ({
 	bestPos,
+	collegeRosterURL,
 	currentSeason,
 	jerseyNumberInfos,
 	player,
@@ -296,6 +297,7 @@ const TopStuff = ({
 }: Pick<
 	View<"player">,
 	| "bestPos"
+	| "collegeRosterURL"
 	| "jerseyNumberInfos"
 	| "player"
 	| "randomDebutsForeverPids"
@@ -362,6 +364,39 @@ const TopStuff = ({
 				<a href={helpers.leagueUrl(["draft_history", player.draft.year])}>
 					{player.draft.year}
 				</a>
+				<br />
+			</>
+		);
+	}
+
+	let feederCareerInfo: ReactNode = null;
+	if (player.feederCareer?.pid !== undefined) {
+		feederCareerInfo = (
+			<>
+				{collegiateMode ? "Pro career" : "College career"}:{" "}
+				<a
+					href={`/l/${player.feederCareer.lid}/player/${player.feederCareer.pid}`}
+				>
+					{collegiateMode ? "View pro profile" : "View college profile"}
+				</a>
+				{player.feederProSummary ? (
+					<>
+						{" "}
+						(Rd {player.feederProSummary.round}, Pick{" "}
+						{player.feederProSummary.pick}
+						{player.feederProSummary.proAbbrev
+							? ` — ${player.feederProSummary.proAbbrev}`
+							: null}
+						)
+					</>
+				) : null}
+				<br />
+			</>
+		);
+	} else if (collegiateMode && player.feederCareer) {
+		feederCareerInfo = (
+			<>
+				Pro draft: pending linked pro profile
 				<br />
 			</>
 		);
@@ -594,17 +629,21 @@ const TopStuff = ({
 								relatives={player.relatives}
 							/>
 							{draftInfo}
+							{feederCareerInfo}
 							{collegiateMode ? null : isSport("hockey") &&
 							  college === "None" ? null : (
 								<>
 									College:{" "}
 									<a
-										href={helpers.leagueUrl([
-											"frivolities",
-											"most",
-											"college",
-											window.encodeURIComponent(college),
-										])}
+										href={
+											collegeRosterURL ??
+											helpers.leagueUrl([
+												"frivolities",
+												"most",
+												"college",
+												window.encodeURIComponent(college),
+											])
+										}
 									>
 										{college}
 									</a>

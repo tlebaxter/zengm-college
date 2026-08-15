@@ -7,6 +7,7 @@ import DropdownLinks from "../DropdownLinks.tsx";
 import LogoAndText from "../LogoAndText.tsx";
 import PlayMenu from "../PlayMenu.tsx";
 import { menuItems } from "../../util/menuItems.tsx";
+import FeederLeagueSwitch from "../FeederLeagueSwitch.tsx";
 
 const PhaseStatusBlock = () => {
 	const { liveGameInProgress, phase, phaseText, statusText } = useLocal([
@@ -36,7 +37,9 @@ const PhaseStatusBlock = () => {
 		// Hack because we don't know repeatSeason and draftType, see updatePhase
 		[PHASE.DRAFT_LOTTERY]: phaseText.includes("after playoffs")
 			? ["draft_scouting"]
-			: ["draft_lottery"],
+			: phaseText.includes("pro draft")
+				? ["history"]
+				: ["draft_lottery"],
 		[PHASE.DRAFT]: ["draft"],
 		[PHASE.AFTER_DRAFT]: ["draft_history"],
 		[PHASE.RESIGN_PLAYERS]: ["negotiation"],
@@ -124,6 +127,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 					<span className="navbar-toggler-icon" />
 				</button>
 				<LogoAndText gold={gold} inLeague={inLeague} updating={updating} />
+				{inLeague ? <FeederLeagueSwitch /> : null}
 				{inLeague ? (
 					<Nav navbar>
 						<PlayMenu

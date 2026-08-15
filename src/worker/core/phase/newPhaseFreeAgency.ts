@@ -4,6 +4,7 @@ import { getFreeAgencyPhaseText } from "../../../common/constants.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
+import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
 
 const generateCollegiateSigningClass = async () => {
@@ -34,9 +35,17 @@ const generateCollegiateSigningClass = async () => {
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of prospects) {
 		player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		const amount = g.get("minContract");
+		const clampedExp = clampCollegiateContractExp(
+			p,
+			season + 1,
+			season,
+			g.get("phase"),
+			amount,
+		);
 		p.contract = {
-			amount: g.get("minContract"),
-			exp: season + 1,
+			amount,
+			exp: clampedExp ?? season + 1,
 		};
 		p.yearsFreeAgent = 0;
 		await idb.cache.players.put(p);

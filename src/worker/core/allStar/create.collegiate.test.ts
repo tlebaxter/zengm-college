@@ -30,15 +30,16 @@ describe("collegiate senior bowl roster rules", () => {
 		const season = 2023;
 		const players = [
 			makePlayer([
-				{ gp: 4, season: 2020 },
-				{ gp: 4, season: 2021 },
+				{ gp: 1, season: 2020 },
+				{ gp: 1, season: 2021 },
 			]),
 			makePlayer([
-				{ gp: 4, season: 2020 },
-				{ gp: 4, season: 2021 },
-				{ gp: 4, season: 2022 },
+				{ gp: 1, season: 2020 },
+				{ gp: 1, season: 2021 },
+				{ gp: 1, season: 2022 },
+				{ gp: 1, season: 2023 },
 			]),
-			makePlayer([{ gp: 4, season: 2020 }]),
+			makePlayer([{ gp: 1, season: 2020 }]),
 		];
 
 		const pool = players.filter((p) =>

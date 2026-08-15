@@ -3,6 +3,10 @@ import type { UpdateEvents, ViewInput } from "../../common/types.ts"; // Keep in
 import { bySport } from "../../common/sportFunctions.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { countBy, maxBy } from "../../common/utils.ts";
+import {
+	awardTypeMatchesStored,
+	isAllConferenceAwardType,
+} from "../../common/awardDisplayNames.ts";
 
 // Sync with useDropdownOptions
 const optionsTmp = bySport({
@@ -130,6 +134,10 @@ const optionsTmp = bySport({
 			key: "all_league",
 		},
 		{
+			val: "All-Conference",
+			key: "all_conference",
+		},
+		{
 			val: "First Team All-Defensive",
 			key: "first_def",
 		},
@@ -228,6 +236,10 @@ const optionsTmp = bySport({
 			key: "all_league",
 		},
 		{
+			val: "All-Conference",
+			key: "all_conference",
+		},
+		{
 			val: "All-Star",
 			key: "all_star",
 		},
@@ -294,6 +306,10 @@ const optionsTmp = bySport({
 			key: "all_league",
 		},
 		{
+			val: "All-Conference",
+			key: "all_conference",
+		},
+		{
 			val: "All-Star",
 			key: "all_star",
 		},
@@ -352,18 +368,20 @@ const getPlayerAwards = (p: LocalPlayer, awardType: string) => {
 		filter = (a: LocalPlayerAward) => {
 			const o = awardOptions;
 			return (
-				a.type === o.first_team ||
-				a.type === o.second_team ||
-				a.type === o.third_team
+				awardTypeMatchesStored(a.type, o.first_team) ||
+				awardTypeMatchesStored(a.type, o.second_team) ||
+				awardTypeMatchesStored(a.type, o.third_team)
 			);
 		};
+	} else if (awardType === "all_conference") {
+		filter = (a: LocalPlayerAward) => isAllConferenceAwardType(a.type);
 	} else if (awardType === "all_def") {
 		filter = (a: LocalPlayerAward) => {
 			const o = awardOptions;
 			return (
-				a.type === o.first_def ||
-				a.type === o.second_def ||
-				a.type === o.third_def ||
+				awardTypeMatchesStored(a.type, o.first_def) ||
+				awardTypeMatchesStored(a.type, o.second_def) ||
+				awardTypeMatchesStored(a.type, o.third_def) ||
 				a.type === "All-Defensive Team"
 			);
 		};
@@ -371,8 +389,10 @@ const getPlayerAwards = (p: LocalPlayer, awardType: string) => {
 		filter = (a: LocalPlayerAward) => {
 			return a.type === "All-Offensive Team";
 		};
+	} else if (aType) {
+		filter = (a: LocalPlayerAward) => awardTypeMatchesStored(a.type, aType);
 	} else {
-		filter = (a: LocalPlayerAward) => a.type === aType;
+		return;
 	}
 
 	const getTeam = (season: number) => {

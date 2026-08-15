@@ -26,7 +26,7 @@ const GmHistory = ({
 	useTitleBar({
 		title: "GM History",
 	});
-	const { userTid } = useLocal(["userTid"]);
+	const { collegiateMode, userTid } = useLocal(["collegiateMode", "userTid"]);
 
 	const showOverall = teamHistories.length !== 1;
 
@@ -36,11 +36,16 @@ const GmHistory = ({
 				More:{" "}
 				<a href={helpers.leagueUrl(["team_records", "by_team", "your_teams"])}>
 					Your Team Records
-				</a>{" "}
-				|{" "}
-				<a href={helpers.leagueUrl(["draft_team_history", "your_teams"])}>
-					Your Draft Picks
 				</a>
+				{collegiateMode ? null : (
+					<>
+						{" "}
+						|{" "}
+						<a href={helpers.leagueUrl(["draft_team_history", "your_teams"])}>
+							Your Draft Picks
+						</a>
+					</>
+				)}
 			</p>
 
 			<div className="row">

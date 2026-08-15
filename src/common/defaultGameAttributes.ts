@@ -30,6 +30,8 @@ export const gameAttributesKeysGameState: GameAttributeKey[] = [
 	"difficulty",
 	"gracePeriodEnd",
 	"lid",
+	"feederEnabled",
+	"feederProLid",
 	"userTid",
 	"userTids",
 	"season",
@@ -157,6 +159,8 @@ export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 	phase: 0,
 	collegiateMode: false,
 	collegiateIncludeFcs: true,
+	feederEnabled: false,
+	feederProLid: undefined,
 	nextPhase: undefined, // Used only for fantasy draft
 	playerBioInfo: undefined,
 	injuries: undefined,

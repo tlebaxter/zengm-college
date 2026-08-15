@@ -10,6 +10,36 @@ type TeamWithCollegiateTier = {
 	disabled?: boolean;
 };
 
+type ConfWithCollegiateTier = {
+	cid: number;
+	collegiateTier?: Conf["collegiateTier"];
+};
+
+// Leagues created before conference tiers were stored (and unit tests using pro conferences) have
+// no tier on any conference, so fall back to the collegiate defaults.
+const withCollegiateTiers = (confs: readonly ConfWithCollegiateTier[]) =>
+	confs.some((c) => c.collegiateTier !== undefined) ? confs : COLLEGIATE_CONFS;
+
+const getCidsByTier = (
+	confs: readonly ConfWithCollegiateTier[],
+	matches: (tier: Conf["collegiateTier"]) => boolean,
+) =>
+	new Set(
+		withCollegiateTiers(confs)
+			.filter((c) => matches(c.collegiateTier))
+			.map((c) => c.cid),
+	);
+
+// Conferences without a tier are treated as FBS so they still get a schedule and postseason.
+export const getFcsCids = (confs: readonly ConfWithCollegiateTier[]) =>
+	getCidsByTier(confs, (tier) => tier === "FCS");
+
+export const getP4Cids = (confs: readonly ConfWithCollegiateTier[]) =>
+	getCidsByTier(confs, (tier) => tier === "P4");
+
+export const getG5Cids = (confs: readonly ConfWithCollegiateTier[]) =>
+	getCidsByTier(confs, (tier) => tier === "G6");
+
 export const isFcsTeam = (team: TeamWithCollegiateTier) =>
 	team.collegiateTier === "FCS";
 
@@ -36,7 +66,7 @@ export const filterCollegiateDivs = <T extends Div>(
 export const applyCollegiateFcsToTeams = <T extends TeamWithCollegiateTier>(
 	teams: readonly T[],
 	includeFcs: boolean,
-): T[] => {
+): (T & { disabled?: boolean })[] => {
 	return teams.map((t) => {
 		if (!isFcsTeam(t)) {
 			return t;

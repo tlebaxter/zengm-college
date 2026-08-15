@@ -13,6 +13,7 @@ import {
 } from "../util/index.ts";
 import { runDraft } from "./actions.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
+import { returnToCollegeResign } from "../core/feeder/runFeederProOffseason.ts";
 
 const getNumDaysThisRound = (playoffSeries: PlayoffSeries) => {
 	let numDaysThisRound = 0;
@@ -257,10 +258,13 @@ const playMenu = {
 		if (
 			g.get("phase") === PHASE.AFTER_DRAFT ||
 			(g.get("phase") === PHASE.DRAFT_LOTTERY &&
-				g.get("repeatSeason")?.type === "players")
+				(g.get("collegiateMode") || g.get("repeatSeason")?.type === "players"))
 		) {
 			await phase.newPhase(PHASE.RESIGN_PLAYERS, conditions);
 		}
+	},
+	returnToCollegeResign: async (param: unknown, conditions: Conditions) => {
+		await returnToCollegeResign(conditions);
 	},
 	untilFreeAgency: async (param: unknown, conditions: Conditions) => {
 		if (g.get("phase") === PHASE.RESIGN_PLAYERS) {

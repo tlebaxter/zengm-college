@@ -374,6 +374,7 @@ export const getDefaultSettings = () => {
 			defaultGameAttributes,
 			"collegiateIncludeFcs",
 		),
+		feederLinkedPro: false,
 		groupScheduleSeries: unwrapGameAttribute(
 			defaultGameAttributes,
 			"groupScheduleSeries",

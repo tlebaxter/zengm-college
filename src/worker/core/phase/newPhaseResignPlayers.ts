@@ -15,7 +15,11 @@ import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTra
 import { bySport } from "../../../common/sportFunctions.ts";
 import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
-import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
+import {
+	clampCollegiateContractExp,
+	isCollegiateHsRecruit,
+} from "../../../common/collegiateEligibility.ts";
+import { finishFeederProOffseason } from "../feeder/runFeederProOffseason.ts";
 
 export const FREE_AGENCY_DAYS = 30;
 
@@ -24,6 +28,16 @@ const newPhaseResignPlayers = async (
 ): Promise<PhaseReturn> => {
 	// In case some weird situation results in games still in the schedule, clear them
 	await idb.cache.schedule.clear();
+
+	const feederProLid = g.get("feederProLid");
+	if (g.get("feederEnabled") && feederProLid !== undefined) {
+		await finishFeederProOffseason({
+			collegeLid: g.get("lid"),
+			conditions,
+			proLid: feederProLid,
+			season: g.get("season"),
+		});
+	}
 
 	// Clear any negotiations that still somehow exist, except if it's a re-signing negotiation for the user, because that could be from a prior failed attempt to run this function and we want to keep those guys. (Would rather have phase updates be transactional, but oh well.)
 	const existingNegotiations = await idb.cache.negotiations.getAll();
@@ -306,23 +320,43 @@ const newPhaseResignPlayers = async (
 						draftPick ||
 						(mood.willing && dv < 0 && !skipBadPlayer && whatever)
 					) {
-						await player.sign(p, p.tid, contract, PHASE.RESIGN_PLAYERS);
-
-						if (positionInfo !== undefined && positionInfo[pos] !== undefined) {
-							positionInfo[pos].count -= 1;
-							if (p.value > positionInfo[pos].maxValue) {
-								positionInfo[pos].maxValue = p.value;
+						if (g.get("collegiateMode")) {
+							const clampedExp = clampCollegiateContractExp(
+								p,
+								contract.exp,
+								season,
+								PHASE.RESIGN_PLAYERS,
+								contract.amount,
+							);
+							if (clampedExp === undefined) {
+								reSignPlayer = false;
+							} else {
+								contract.exp = clampedExp;
 							}
 						}
 
-						if (payroll !== undefined) {
-							payrollsByTid.set(p.tid, contract.amount + payroll);
-						}
+						if (reSignPlayer) {
+							await player.sign(p, p.tid, contract, PHASE.RESIGN_PLAYERS);
 
-						// Need to recompute team value stuff now that a player was signed
-						await valueChangeCalculator.invalidateCache({
-							teams: [p.tid],
-						});
+							if (
+								positionInfo !== undefined &&
+								positionInfo[pos] !== undefined
+							) {
+								positionInfo[pos].count -= 1;
+								if (p.value > positionInfo[pos].maxValue) {
+									positionInfo[pos].maxValue = p.value;
+								}
+							}
+
+							if (payroll !== undefined) {
+								payrollsByTid.set(p.tid, contract.amount + payroll);
+							}
+
+							// Need to recompute team value stuff now that a player was signed
+							await valueChangeCalculator.invalidateCache({
+								teams: [p.tid],
+							});
+						}
 					} else {
 						reSignPlayer = false;
 					}

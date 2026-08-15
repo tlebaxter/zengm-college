@@ -1,4 +1,7 @@
 import type { Conf, Div, TeamBasic, NonEmptyArray } from "./types.ts";
+import { COLLEGIATE_COLOR_MAP } from "./collegeTeamColors.ts";
+
+export const IVY_LEAGUE_CID = 13;
 
 export const COLLEGIATE_CONFS: NonEmptyArray<Conf> = [
 	{ cid: 0, name: "SEC", collegiateTier: "P4" },
@@ -24,6 +27,7 @@ export const COLLEGIATE_CONFS: NonEmptyArray<Conf> = [
 	{ cid: 20, name: "Big South-OVC", collegiateTier: "FCS" },
 	{ cid: 21, name: "UAC", collegiateTier: "FCS" },
 	{ cid: 22, name: "MEAC", collegiateTier: "FCS" },
+	{ cid: 23, name: "FBS Independents", collegiateTier: "G6" },
 ];
 
 export const COLLEGIATE_DIVS: NonEmptyArray<Div> = [
@@ -50,9 +54,10 @@ export const COLLEGIATE_DIVS: NonEmptyArray<Div> = [
 	{ cid: 20, did: 20, name: "Big South-OVC" },
 	{ cid: 21, did: 21, name: "UAC" },
 	{ cid: 22, did: 22, name: "MEAC" },
+	{ cid: 23, did: 23, name: "FBS Independents" },
 ];
 
-export const COLLEGIATE_TEAMS: TeamBasic[] = [
+export const COLLEGIATE_TEAMS_RAW: TeamBasic[] = [
 	// SEC
 	{
 		tid: 0,
@@ -803,28 +808,6 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		tid: 67,
 		cid: 4,
 		did: 4,
-		region: "Boise State",
-		name: "Broncos",
-		abbrev: "BOISE",
-		pop: 2.2,
-		colors: ["#0033A0", "#D64309", "#FFFFFF"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 68,
-		cid: 4,
-		did: 4,
-		region: "Fresno State",
-		name: "Bulldogs",
-		abbrev: "FRES",
-		pop: 1.8,
-		colors: ["#C41230", "#00239C", "#FFFFFF"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 69,
-		cid: 4,
-		did: 4,
 		region: "UNLV",
 		name: "Rebels",
 		abbrev: "UNLV",
@@ -833,29 +816,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 70,
-		cid: 4,
-		did: 4,
-		region: "San Diego State",
-		name: "Aztecs",
-		abbrev: "SDSU",
-		pop: 2.4,
-		colors: ["#A6192E", "#000000", "#FFFFFF"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 71,
-		cid: 4,
-		did: 4,
-		region: "Colorado State",
-		name: "Rams",
-		abbrev: "CSU",
-		pop: 1.6,
-		colors: ["#1E4D2B", "#C8C372", "#FFFFFF"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 72,
+		tid: 68,
 		cid: 4,
 		did: 4,
 		region: "Wyoming",
@@ -866,7 +827,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 73,
+		tid: 69,
 		cid: 4,
 		did: 4,
 		region: "Air Force",
@@ -877,18 +838,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 74,
-		cid: 4,
-		did: 4,
-		region: "Utah State",
-		name: "Aggies",
-		abbrev: "USU",
-		pop: 1.2,
-		colors: ["#0F2439", "#FFFFFF", "#90A4AE"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 75,
+		tid: 70,
 		cid: 4,
 		did: 4,
 		region: "San Jose State",
@@ -899,7 +849,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 76,
+		tid: 71,
 		cid: 4,
 		did: 4,
 		region: "Hawaii",
@@ -910,7 +860,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 77,
+		tid: 72,
 		cid: 4,
 		did: 4,
 		region: "Nevada",
@@ -921,7 +871,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 78,
+		tid: 73,
 		cid: 4,
 		did: 4,
 		region: "New Mexico",
@@ -931,10 +881,98 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#BA0C2F", "#FFFFFF", "#A2AAAD"],
 		collegiateTier: "G6",
 	},
+	{
+		tid: 74,
+		cid: 4,
+		did: 4,
+		region: "UTEP",
+		name: "Miners",
+		abbrev: "UTEP",
+		pop: 1.3,
+		colors: ["#002855", "#FF4500", "#B9975B"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 75,
+		cid: 4,
+		did: 4,
+		region: "Northern Illinois",
+		name: "Huskies",
+		abbrev: "NIU",
+		pop: 1.2,
+		colors: ["#BA0C2F", "#000000", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 76,
+		cid: 4,
+		did: 4,
+		region: "North Dakota State",
+		name: "Bison",
+		abbrev: "NDSU",
+		pop: 0.9,
+		colors: ["#0A5640", "#FFC72C", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
 
 	// Pac-12
 	{
+		tid: 77,
+		cid: 5,
+		did: 5,
+		region: "Boise State",
+		name: "Broncos",
+		abbrev: "BOISE",
+		pop: 2.2,
+		colors: ["#0033A0", "#D64309", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 78,
+		cid: 5,
+		did: 5,
+		region: "Fresno State",
+		name: "Bulldogs",
+		abbrev: "FRES",
+		pop: 1.8,
+		colors: ["#C41230", "#00239C", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+	{
 		tid: 79,
+		cid: 5,
+		did: 5,
+		region: "San Diego State",
+		name: "Aztecs",
+		abbrev: "SDSU",
+		pop: 2.4,
+		colors: ["#A6192E", "#000000", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 80,
+		cid: 5,
+		did: 5,
+		region: "Colorado State",
+		name: "Rams",
+		abbrev: "CSU",
+		pop: 1.6,
+		colors: ["#1E4D2B", "#C8C372", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 81,
+		cid: 5,
+		did: 5,
+		region: "Utah State",
+		name: "Aggies",
+		abbrev: "USU",
+		pop: 1.2,
+		colors: ["#0F2439", "#FFFFFF", "#90A4AE"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 82,
 		cid: 5,
 		did: 5,
 		region: "Oregon State",
@@ -945,7 +983,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 80,
+		tid: 83,
 		cid: 5,
 		did: 5,
 		region: "Washington State",
@@ -955,10 +993,21 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#981E32", "#5E6A71", "#FFFFFF"],
 		collegiateTier: "G6",
 	},
+	{
+		tid: 84,
+		cid: 5,
+		did: 5,
+		region: "Texas State",
+		name: "Bobcats",
+		abbrev: "TXST",
+		pop: 1.3,
+		colors: ["#501214", "#B08C46", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
 
 	// American
 	{
-		tid: 81,
+		tid: 85,
 		cid: 6,
 		did: 6,
 		region: "Tulane",
@@ -969,7 +1018,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 82,
+		tid: 86,
 		cid: 6,
 		did: 6,
 		region: "UTSA",
@@ -980,7 +1029,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 83,
+		tid: 87,
 		cid: 6,
 		did: 6,
 		region: "Memphis",
@@ -991,7 +1040,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 84,
+		tid: 88,
 		cid: 6,
 		did: 6,
 		region: "South Florida",
@@ -1002,7 +1051,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 85,
+		tid: 89,
 		cid: 6,
 		did: 6,
 		region: "Florida Atlantic",
@@ -1013,7 +1062,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 86,
+		tid: 90,
 		cid: 6,
 		did: 6,
 		region: "UAB",
@@ -1024,7 +1073,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 87,
+		tid: 91,
 		cid: 6,
 		did: 6,
 		region: "East Carolina",
@@ -1035,7 +1084,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 88,
+		tid: 92,
 		cid: 6,
 		did: 6,
 		region: "Navy",
@@ -1046,7 +1095,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 89,
+		tid: 93,
 		cid: 6,
 		did: 6,
 		region: "Army",
@@ -1057,7 +1106,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 90,
+		tid: 94,
 		cid: 6,
 		did: 6,
 		region: "Rice",
@@ -1068,7 +1117,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 91,
+		tid: 95,
 		cid: 6,
 		did: 6,
 		region: "North Texas",
@@ -1079,7 +1128,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 92,
+		tid: 96,
 		cid: 6,
 		did: 6,
 		region: "Tulsa",
@@ -1090,7 +1139,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 93,
+		tid: 97,
 		cid: 6,
 		did: 6,
 		region: "Charlotte",
@@ -1101,7 +1150,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 94,
+		tid: 98,
 		cid: 6,
 		did: 6,
 		region: "Temple",
@@ -1114,7 +1163,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// C-USA
 	{
-		tid: 95,
+		tid: 99,
 		cid: 7,
 		did: 7,
 		region: "Liberty",
@@ -1125,7 +1174,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 96,
+		tid: 100,
 		cid: 7,
 		did: 7,
 		region: "Western Kentucky",
@@ -1136,7 +1185,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 97,
+		tid: 101,
 		cid: 7,
 		did: 7,
 		region: "Jacksonville State",
@@ -1147,7 +1196,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 98,
+		tid: 102,
 		cid: 7,
 		did: 7,
 		region: "New Mexico State",
@@ -1158,7 +1207,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 99,
+		tid: 103,
 		cid: 7,
 		did: 7,
 		region: "Sam Houston",
@@ -1169,7 +1218,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 100,
+		tid: 104,
 		cid: 7,
 		did: 7,
 		region: "Middle Tennessee",
@@ -1180,18 +1229,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 101,
-		cid: 7,
-		did: 7,
-		region: "Louisiana Tech",
-		name: "Bulldogs",
-		abbrev: "LT",
-		pop: 1.1,
-		colors: ["#002F87", "#E4002B", "#FFFFFF"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 102,
+		tid: 105,
 		cid: 7,
 		did: 7,
 		region: "FIU",
@@ -1202,18 +1240,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 103,
-		cid: 7,
-		did: 7,
-		region: "UTEP",
-		name: "Miners",
-		abbrev: "UTEP",
-		pop: 1.3,
-		colors: ["#002855", "#FF4500", "#B9975B"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 104,
+		tid: 106,
 		cid: 7,
 		did: 7,
 		region: "Kennesaw State",
@@ -1223,10 +1250,32 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#000000", "#FDBB30", "#FFFFFF"],
 		collegiateTier: "G6",
 	},
+	{
+		tid: 107,
+		cid: 7,
+		did: 7,
+		region: "Missouri State",
+		name: "Bears",
+		abbrev: "MOST",
+		pop: 0.7,
+		colors: ["#5E0009", "#FFFFFF", "#1E1E1E"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 108,
+		cid: 7,
+		did: 7,
+		region: "Delaware",
+		name: "Blue Hens",
+		abbrev: "UDEL",
+		pop: 0.8,
+		colors: ["#00539F", "#FFD200", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
 
 	// MAC
 	{
-		tid: 105,
+		tid: 109,
 		cid: 8,
 		did: 8,
 		region: "Toledo",
@@ -1237,7 +1286,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 106,
+		tid: 110,
 		cid: 8,
 		did: 8,
 		region: "Miami (OH)",
@@ -1248,7 +1297,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 107,
+		tid: 111,
 		cid: 8,
 		did: 8,
 		region: "Ohio",
@@ -1259,7 +1308,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 108,
+		tid: 112,
 		cid: 8,
 		did: 8,
 		region: "Buffalo",
@@ -1270,7 +1319,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 109,
+		tid: 113,
 		cid: 8,
 		did: 8,
 		region: "Bowling Green",
@@ -1281,18 +1330,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 110,
-		cid: 8,
-		did: 8,
-		region: "Northern Illinois",
-		name: "Huskies",
-		abbrev: "NIU",
-		pop: 1.2,
-		colors: ["#BA0C2F", "#000000", "#FFFFFF"],
-		collegiateTier: "G6",
-	},
-	{
-		tid: 111,
+		tid: 114,
 		cid: 8,
 		did: 8,
 		region: "Eastern Michigan",
@@ -1303,7 +1341,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 112,
+		tid: 115,
 		cid: 8,
 		did: 8,
 		region: "Western Michigan",
@@ -1314,7 +1352,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 113,
+		tid: 116,
 		cid: 8,
 		did: 8,
 		region: "Central Michigan",
@@ -1325,7 +1363,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 114,
+		tid: 117,
 		cid: 8,
 		did: 8,
 		region: "Ball State",
@@ -1336,7 +1374,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 115,
+		tid: 118,
 		cid: 8,
 		did: 8,
 		region: "Akron",
@@ -1347,7 +1385,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 116,
+		tid: 119,
 		cid: 8,
 		did: 8,
 		region: "Kent State",
@@ -1357,10 +1395,32 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#002664", "#EAAB00", "#FFFFFF"],
 		collegiateTier: "G6",
 	},
+	{
+		tid: 120,
+		cid: 8,
+		did: 8,
+		region: "Sacramento State",
+		name: "Hornets",
+		abbrev: "SACR",
+		pop: 0.8,
+		colors: ["#00563F", "#C49A45", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+	{
+		tid: 121,
+		cid: 8,
+		did: 8,
+		region: "UMass",
+		name: "Minutemen",
+		abbrev: "UMASS",
+		pop: 1.4,
+		colors: ["#881C1C", "#000000", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
 
 	// Sun Belt
 	{
-		tid: 117,
+		tid: 122,
 		cid: 9,
 		did: 9,
 		region: "James Madison",
@@ -1371,7 +1431,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 118,
+		tid: 123,
 		cid: 9,
 		did: 9,
 		region: "Troy",
@@ -1382,7 +1442,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 119,
+		tid: 124,
 		cid: 9,
 		did: 9,
 		region: "Appalachian State",
@@ -1393,7 +1453,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 120,
+		tid: 125,
 		cid: 9,
 		did: 9,
 		region: "Coastal Carolina",
@@ -1404,18 +1464,18 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 121,
+		tid: 126,
 		cid: 9,
 		did: 9,
-		region: "Texas State",
-		name: "Bobcats",
-		abbrev: "TXST",
-		pop: 1.3,
-		colors: ["#501214", "#B08C46", "#FFFFFF"],
+		region: "Louisiana Tech",
+		name: "Bulldogs",
+		abbrev: "LT",
+		pop: 1.1,
+		colors: ["#002F87", "#E4002B", "#FFFFFF"],
 		collegiateTier: "G6",
 	},
 	{
-		tid: 122,
+		tid: 127,
 		cid: 9,
 		did: 9,
 		region: "South Alabama",
@@ -1426,7 +1486,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 123,
+		tid: 128,
 		cid: 9,
 		did: 9,
 		region: "Georgia State",
@@ -1437,7 +1497,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 124,
+		tid: 129,
 		cid: 9,
 		did: 9,
 		region: "Georgia Southern",
@@ -1448,7 +1508,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 125,
+		tid: 130,
 		cid: 9,
 		did: 9,
 		region: "Marshall",
@@ -1459,7 +1519,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 126,
+		tid: 131,
 		cid: 9,
 		did: 9,
 		region: "Louisiana",
@@ -1470,7 +1530,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 127,
+		tid: 132,
 		cid: 9,
 		did: 9,
 		region: "Old Dominion",
@@ -1481,7 +1541,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 128,
+		tid: 133,
 		cid: 9,
 		did: 9,
 		region: "Arkansas State",
@@ -1492,7 +1552,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 129,
+		tid: 134,
 		cid: 9,
 		did: 9,
 		region: "Southern Miss",
@@ -1503,7 +1563,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 	{
-		tid: 130,
+		tid: 135,
 		cid: 9,
 		did: 9,
 		region: "Louisiana-Monroe",
@@ -1514,9 +1574,33 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "G6",
 	},
 
+	// FBS Independents
+	{
+		tid: 136,
+		cid: 23,
+		did: 23,
+		region: "Notre Dame",
+		name: "Fighting Irish",
+		abbrev: "ND",
+		pop: 2.6,
+		colors: ["#0C2340", "#C99700", "#FFFFFF"],
+		collegiateTier: "P4",
+	},
+	{
+		tid: 137,
+		cid: 23,
+		did: 23,
+		region: "UConn",
+		name: "Huskies",
+		abbrev: "CONN",
+		pop: 1.5,
+		colors: ["#000E2F", "#E4002B", "#FFFFFF"],
+		collegiateTier: "G6",
+	},
+
 	// Missouri Valley
 	{
-		tid: 131,
+		tid: 138,
 		cid: 10,
 		did: 10,
 		region: "South Dakota State",
@@ -1527,18 +1611,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 132,
-		cid: 10,
-		did: 10,
-		region: "North Dakota State",
-		name: "Bison",
-		abbrev: "NDSU",
-		pop: 0.9,
-		colors: ["#0A5640", "#FFC72C", "#FFFFFF"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 133,
+		tid: 139,
 		cid: 10,
 		did: 10,
 		region: "South Dakota",
@@ -1549,7 +1622,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 134,
+		tid: 140,
 		cid: 10,
 		did: 10,
 		region: "North Dakota",
@@ -1560,7 +1633,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 135,
+		tid: 141,
 		cid: 10,
 		did: 10,
 		region: "Southern Illinois",
@@ -1571,7 +1644,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 136,
+		tid: 142,
 		cid: 10,
 		did: 10,
 		region: "Youngstown State",
@@ -1582,7 +1655,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 137,
+		tid: 143,
 		cid: 10,
 		did: 10,
 		region: "Illinois State",
@@ -1593,7 +1666,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 138,
+		tid: 144,
 		cid: 10,
 		did: 10,
 		region: "Northern Iowa",
@@ -1604,7 +1677,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 139,
+		tid: 145,
 		cid: 10,
 		did: 10,
 		region: "Murray State",
@@ -1614,21 +1687,10 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#00205B", "#F1B82D", "#FFFFFF"],
 		collegiateTier: "FCS",
 	},
-	{
-		tid: 140,
-		cid: 10,
-		did: 10,
-		region: "Missouri State",
-		name: "Bears",
-		abbrev: "MOST",
-		pop: 0.7,
-		colors: ["#5E0009", "#FFFFFF", "#1E1E1E"],
-		collegiateTier: "FCS",
-	},
 
 	// Big Sky
 	{
-		tid: 141,
+		tid: 146,
 		cid: 11,
 		did: 11,
 		region: "Montana",
@@ -1639,7 +1701,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 142,
+		tid: 147,
 		cid: 11,
 		did: 11,
 		region: "Montana State",
@@ -1650,7 +1712,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 143,
+		tid: 148,
 		cid: 11,
 		did: 11,
 		region: "Idaho",
@@ -1661,18 +1723,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 144,
-		cid: 11,
-		did: 11,
-		region: "Sacramento State",
-		name: "Hornets",
-		abbrev: "SACR",
-		pop: 0.8,
-		colors: ["#00563F", "#C49A45", "#FFFFFF"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 145,
+		tid: 149,
 		cid: 11,
 		did: 11,
 		region: "UC Davis",
@@ -1683,7 +1734,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 146,
+		tid: 150,
 		cid: 11,
 		did: 11,
 		region: "Weber State",
@@ -1694,7 +1745,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 147,
+		tid: 151,
 		cid: 11,
 		did: 11,
 		region: "Eastern Washington",
@@ -1705,7 +1756,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 148,
+		tid: 152,
 		cid: 11,
 		did: 11,
 		region: "Portland State",
@@ -1716,7 +1767,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 149,
+		tid: 153,
 		cid: 11,
 		did: 11,
 		region: "Northern Arizona",
@@ -1727,7 +1778,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 150,
+		tid: 154,
 		cid: 11,
 		did: 11,
 		region: "Cal Poly",
@@ -1738,7 +1789,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 151,
+		tid: 155,
 		cid: 11,
 		did: 11,
 		region: "Northern Colorado",
@@ -1749,7 +1800,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 152,
+		tid: 156,
 		cid: 11,
 		did: 11,
 		region: "Idaho State",
@@ -1759,21 +1810,32 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#F47321", "#000000", "#FFFFFF"],
 		collegiateTier: "FCS",
 	},
-
-	// CAA
 	{
-		tid: 153,
-		cid: 12,
-		did: 12,
-		region: "Villanova",
-		name: "Wildcats",
-		abbrev: "NOVA",
-		pop: 0.9,
-		colors: ["#00205B", "#13B5EA", "#FFFFFF"],
+		tid: 157,
+		cid: 11,
+		did: 11,
+		region: "Southern Utah",
+		name: "Thunderbirds",
+		abbrev: "SUU",
+		pop: 0.5,
+		colors: ["#C41230", "#FFFFFF", "#000000"],
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 154,
+		tid: 158,
+		cid: 11,
+		did: 11,
+		region: "Utah Tech",
+		name: "Trailblazers",
+		abbrev: "UTTECH",
+		pop: 0.5,
+		colors: ["#003057", "#C41230", "#FFFFFF"],
+		collegiateTier: "FCS",
+	},
+
+	// CAA
+	{
+		tid: 159,
 		cid: 12,
 		did: 12,
 		region: "Albany",
@@ -1784,7 +1846,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 155,
+		tid: 160,
 		cid: 12,
 		did: 12,
 		region: "Richmond",
@@ -1795,29 +1857,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 156,
-		cid: 12,
-		did: 12,
-		region: "Delaware",
-		name: "Blue Hens",
-		abbrev: "UDEL",
-		pop: 0.8,
-		colors: ["#00539F", "#FFD200", "#FFFFFF"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 157,
-		cid: 12,
-		did: 12,
-		region: "William & Mary",
-		name: "Tribe",
-		abbrev: "W&M",
-		pop: 0.7,
-		colors: ["#115740", "#F0B323", "#B9975B"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 158,
+		tid: 161,
 		cid: 12,
 		did: 12,
 		region: "Rhode Island",
@@ -1828,7 +1868,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 159,
+		tid: 162,
 		cid: 12,
 		did: 12,
 		region: "New Hampshire",
@@ -1839,7 +1879,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 160,
+		tid: 163,
 		cid: 12,
 		did: 12,
 		region: "Monmouth",
@@ -1850,7 +1890,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 161,
+		tid: 164,
 		cid: 12,
 		did: 12,
 		region: "Elon",
@@ -1861,7 +1901,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 162,
+		tid: 165,
 		cid: 12,
 		did: 12,
 		region: "Maine",
@@ -1872,7 +1912,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 163,
+		tid: 166,
 		cid: 12,
 		did: 12,
 		region: "Campbell",
@@ -1883,7 +1923,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 164,
+		tid: 167,
 		cid: 12,
 		did: 12,
 		region: "Towson",
@@ -1894,7 +1934,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 165,
+		tid: 168,
 		cid: 12,
 		did: 12,
 		region: "Hampton",
@@ -1905,7 +1945,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 166,
+		tid: 169,
 		cid: 12,
 		did: 12,
 		region: "Stony Brook",
@@ -1916,7 +1956,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 167,
+		tid: 170,
 		cid: 12,
 		did: 12,
 		region: "Bryant",
@@ -1927,7 +1967,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 168,
+		tid: 171,
 		cid: 12,
 		did: 12,
 		region: "North Carolina A&T",
@@ -1940,7 +1980,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// Ivy League
 	{
-		tid: 169,
+		tid: 172,
 		cid: 13,
 		did: 13,
 		region: "Harvard",
@@ -1951,7 +1991,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 170,
+		tid: 173,
 		cid: 13,
 		did: 13,
 		region: "Yale",
@@ -1962,7 +2002,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 171,
+		tid: 174,
 		cid: 13,
 		did: 13,
 		region: "Princeton",
@@ -1973,7 +2013,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 172,
+		tid: 175,
 		cid: 13,
 		did: 13,
 		region: "Dartmouth",
@@ -1984,7 +2024,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 173,
+		tid: 176,
 		cid: 13,
 		did: 13,
 		region: "Penn",
@@ -1995,7 +2035,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 174,
+		tid: 177,
 		cid: 13,
 		did: 13,
 		region: "Cornell",
@@ -2006,7 +2046,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 175,
+		tid: 178,
 		cid: 13,
 		did: 13,
 		region: "Columbia",
@@ -2017,7 +2057,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 176,
+		tid: 179,
 		cid: 13,
 		did: 13,
 		region: "Brown",
@@ -2030,7 +2070,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// SoCon
 	{
-		tid: 177,
+		tid: 180,
 		cid: 14,
 		did: 14,
 		region: "Furman",
@@ -2041,7 +2081,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 178,
+		tid: 181,
 		cid: 14,
 		did: 14,
 		region: "Mercer",
@@ -2052,7 +2092,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 179,
+		tid: 182,
 		cid: 14,
 		did: 14,
 		region: "Chattanooga",
@@ -2063,7 +2103,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 180,
+		tid: 183,
 		cid: 14,
 		did: 14,
 		region: "Western Carolina",
@@ -2074,7 +2114,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 181,
+		tid: 184,
 		cid: 14,
 		did: 14,
 		region: "Samford",
@@ -2085,7 +2125,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 182,
+		tid: 185,
 		cid: 14,
 		did: 14,
 		region: "Wofford",
@@ -2096,7 +2136,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 183,
+		tid: 186,
 		cid: 14,
 		did: 14,
 		region: "ETSU",
@@ -2107,7 +2147,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 184,
+		tid: 187,
 		cid: 14,
 		did: 14,
 		region: "VMI",
@@ -2118,7 +2158,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 185,
+		tid: 188,
 		cid: 14,
 		did: 14,
 		region: "The Citadel",
@@ -2128,10 +2168,21 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#3A75C4", "#FFFFFF", "#1E1E1E"],
 		collegiateTier: "FCS",
 	},
+	{
+		tid: 189,
+		cid: 14,
+		did: 14,
+		region: "Tennessee Tech",
+		name: "Golden Eagles",
+		abbrev: "TTU",
+		pop: 0.5,
+		colors: ["#42186E", "#F1B82D", "#FFFFFF"],
+		collegiateTier: "FCS",
+	},
 
 	// Southland
 	{
-		tid: 186,
+		tid: 190,
 		cid: 15,
 		did: 15,
 		region: "Nicholls",
@@ -2142,7 +2193,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 187,
+		tid: 191,
 		cid: 15,
 		did: 15,
 		region: "Incarnate Word",
@@ -2153,7 +2204,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 188,
+		tid: 192,
 		cid: 15,
 		did: 15,
 		region: "Lamar",
@@ -2164,7 +2215,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 189,
+		tid: 193,
 		cid: 15,
 		did: 15,
 		region: "SE Louisiana",
@@ -2175,7 +2226,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 190,
+		tid: 194,
 		cid: 15,
 		did: 15,
 		region: "McNeese",
@@ -2186,7 +2237,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 191,
+		tid: 195,
 		cid: 15,
 		did: 15,
 		region: "Houston Christian",
@@ -2197,7 +2248,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 192,
+		tid: 196,
 		cid: 15,
 		did: 15,
 		region: "Northwestern State",
@@ -2208,7 +2259,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 193,
+		tid: 197,
 		cid: 15,
 		did: 15,
 		region: "TAMU-Commerce",
@@ -2219,7 +2270,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 194,
+		tid: 198,
 		cid: 15,
 		did: 15,
 		region: "Stephen F. Austin",
@@ -2232,7 +2283,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// SWAC
 	{
-		tid: 195,
+		tid: 199,
 		cid: 16,
 		did: 16,
 		region: "Florida A&M",
@@ -2243,7 +2294,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 196,
+		tid: 200,
 		cid: 16,
 		did: 16,
 		region: "Jackson State",
@@ -2254,7 +2305,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 197,
+		tid: 201,
 		cid: 16,
 		did: 16,
 		region: "Alabama State",
@@ -2265,7 +2316,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 198,
+		tid: 202,
 		cid: 16,
 		did: 16,
 		region: "Alabama A&M",
@@ -2276,7 +2327,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 199,
+		tid: 203,
 		cid: 16,
 		did: 16,
 		region: "Alcorn State",
@@ -2287,7 +2338,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 200,
+		tid: 204,
 		cid: 16,
 		did: 16,
 		region: "Southern",
@@ -2298,7 +2349,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 201,
+		tid: 205,
 		cid: 16,
 		did: 16,
 		region: "Grambling State",
@@ -2309,7 +2360,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 202,
+		tid: 206,
 		cid: 16,
 		did: 16,
 		region: "Texas Southern",
@@ -2320,7 +2371,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 203,
+		tid: 207,
 		cid: 16,
 		did: 16,
 		region: "Prairie View",
@@ -2331,7 +2382,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 204,
+		tid: 208,
 		cid: 16,
 		did: 16,
 		region: "UAPB",
@@ -2342,7 +2393,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 205,
+		tid: 209,
 		cid: 16,
 		did: 16,
 		region: "Bethune-Cookman",
@@ -2353,7 +2404,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 206,
+		tid: 210,
 		cid: 16,
 		did: 16,
 		region: "MVSU",
@@ -2366,7 +2417,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// Patriot League
 	{
-		tid: 207,
+		tid: 211,
 		cid: 17,
 		did: 17,
 		region: "Lafayette",
@@ -2377,7 +2428,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 208,
+		tid: 212,
 		cid: 17,
 		did: 17,
 		region: "Holy Cross",
@@ -2388,7 +2439,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 209,
+		tid: 213,
 		cid: 17,
 		did: 17,
 		region: "Fordham",
@@ -2399,7 +2450,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 210,
+		tid: 214,
 		cid: 17,
 		did: 17,
 		region: "Colgate",
@@ -2410,7 +2461,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 211,
+		tid: 215,
 		cid: 17,
 		did: 17,
 		region: "Lehigh",
@@ -2421,7 +2472,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 212,
+		tid: 216,
 		cid: 17,
 		did: 17,
 		region: "Bucknell",
@@ -2432,7 +2483,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 213,
+		tid: 217,
 		cid: 17,
 		did: 17,
 		region: "Georgetown",
@@ -2442,10 +2493,32 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		colors: ["#041E42", "#9EA1A2", "#FFFFFF"],
 		collegiateTier: "FCS",
 	},
+	{
+		tid: 218,
+		cid: 17,
+		did: 17,
+		region: "Villanova",
+		name: "Wildcats",
+		abbrev: "NOVA",
+		pop: 0.9,
+		colors: ["#00205B", "#13B5EA", "#FFFFFF"],
+		collegiateTier: "FCS",
+	},
+	{
+		tid: 219,
+		cid: 17,
+		did: 17,
+		region: "William & Mary",
+		name: "Tribe",
+		abbrev: "W&M",
+		pop: 0.7,
+		colors: ["#115740", "#F0B323", "#B9975B"],
+		collegiateTier: "FCS",
+	},
 
 	// Pioneer League
 	{
-		tid: 214,
+		tid: 220,
 		cid: 18,
 		did: 18,
 		region: "Drake",
@@ -2456,7 +2529,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 215,
+		tid: 221,
 		cid: 18,
 		did: 18,
 		region: "Davidson",
@@ -2467,7 +2540,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 216,
+		tid: 222,
 		cid: 18,
 		did: 18,
 		region: "San Diego",
@@ -2478,7 +2551,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 217,
+		tid: 223,
 		cid: 18,
 		did: 18,
 		region: "Butler",
@@ -2489,7 +2562,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 218,
+		tid: 224,
 		cid: 18,
 		did: 18,
 		region: "Valparaiso",
@@ -2500,7 +2573,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 219,
+		tid: 225,
 		cid: 18,
 		did: 18,
 		region: "Marist",
@@ -2511,7 +2584,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 220,
+		tid: 226,
 		cid: 18,
 		did: 18,
 		region: "Presbyterian",
@@ -2522,7 +2595,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 221,
+		tid: 227,
 		cid: 18,
 		did: 18,
 		region: "Morehead State",
@@ -2533,7 +2606,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 222,
+		tid: 228,
 		cid: 18,
 		did: 18,
 		region: "Stetson",
@@ -2544,7 +2617,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 223,
+		tid: 229,
 		cid: 18,
 		did: 18,
 		region: "Dayton",
@@ -2555,7 +2628,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 224,
+		tid: 230,
 		cid: 18,
 		did: 18,
 		region: "St. Thomas",
@@ -2568,7 +2641,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// Northeast
 	{
-		tid: 225,
+		tid: 231,
 		cid: 19,
 		did: 19,
 		region: "Duquesne",
@@ -2579,7 +2652,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 226,
+		tid: 232,
 		cid: 19,
 		did: 19,
 		region: "Robert Morris",
@@ -2590,7 +2663,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 227,
+		tid: 233,
 		cid: 19,
 		did: 19,
 		region: "Central Connecticut",
@@ -2601,7 +2674,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 228,
+		tid: 234,
 		cid: 19,
 		did: 19,
 		region: "Wagner",
@@ -2612,7 +2685,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 229,
+		tid: 235,
 		cid: 19,
 		did: 19,
 		region: "LIU",
@@ -2623,18 +2696,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 230,
-		cid: 19,
-		did: 19,
-		region: "Saint Francis",
-		name: "Red Flash",
-		abbrev: "SFPA",
-		pop: 0.4,
-		colors: ["#C41230", "#FFFFFF", "#000000"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 231,
+		tid: 236,
 		cid: 19,
 		did: 19,
 		region: "Mercyhurst",
@@ -2645,7 +2707,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 232,
+		tid: 237,
 		cid: 19,
 		did: 19,
 		region: "Stonehill",
@@ -2658,7 +2720,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// Big South-OVC
 	{
-		tid: 233,
+		tid: 238,
 		cid: 20,
 		did: 20,
 		region: "SEMO",
@@ -2669,7 +2731,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 234,
+		tid: 239,
 		cid: 20,
 		did: 20,
 		region: "UT Martin",
@@ -2680,7 +2742,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 235,
+		tid: 240,
 		cid: 20,
 		did: 20,
 		region: "Eastern Illinois",
@@ -2691,7 +2753,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 236,
+		tid: 241,
 		cid: 20,
 		did: 20,
 		region: "Tennessee State",
@@ -2702,18 +2764,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 237,
-		cid: 20,
-		did: 20,
-		region: "Tennessee Tech",
-		name: "Golden Eagles",
-		abbrev: "TTU",
-		pop: 0.5,
-		colors: ["#42186E", "#F1B82D", "#FFFFFF"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 238,
+		tid: 242,
 		cid: 20,
 		did: 20,
 		region: "Gardner-Webb",
@@ -2724,7 +2775,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 239,
+		tid: 243,
 		cid: 20,
 		did: 20,
 		region: "Charleston Southern",
@@ -2735,7 +2786,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 240,
+		tid: 244,
 		cid: 20,
 		did: 20,
 		region: "Lindenwood",
@@ -2746,7 +2797,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 241,
+		tid: 245,
 		cid: 20,
 		did: 20,
 		region: "Western Illinois",
@@ -2759,7 +2810,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// UAC
 	{
-		tid: 242,
+		tid: 246,
 		cid: 21,
 		did: 21,
 		region: "Central Arkansas",
@@ -2770,7 +2821,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 243,
+		tid: 247,
 		cid: 21,
 		did: 21,
 		region: "Tarleton State",
@@ -2781,18 +2832,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 244,
-		cid: 21,
-		did: 21,
-		region: "Southern Utah",
-		name: "Thunderbirds",
-		abbrev: "SUU",
-		pop: 0.5,
-		colors: ["#C41230", "#FFFFFF", "#000000"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 245,
+		tid: 248,
 		cid: 21,
 		did: 21,
 		region: "Eastern Kentucky",
@@ -2803,7 +2843,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 246,
+		tid: 249,
 		cid: 21,
 		did: 21,
 		region: "Austin Peay",
@@ -2814,7 +2854,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 247,
+		tid: 250,
 		cid: 21,
 		did: 21,
 		region: "Abilene Christian",
@@ -2825,18 +2865,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 248,
-		cid: 21,
-		did: 21,
-		region: "Utah Tech",
-		name: "Trailblazers",
-		abbrev: "UTTECH",
-		pop: 0.5,
-		colors: ["#003057", "#C41230", "#FFFFFF"],
-		collegiateTier: "FCS",
-	},
-	{
-		tid: 249,
+		tid: 251,
 		cid: 21,
 		did: 21,
 		region: "West Georgia",
@@ -2847,7 +2876,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 250,
+		tid: 252,
 		cid: 21,
 		did: 21,
 		region: "North Alabama",
@@ -2860,7 +2889,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 
 	// MEAC
 	{
-		tid: 251,
+		tid: 253,
 		cid: 22,
 		did: 22,
 		region: "NC Central",
@@ -2871,7 +2900,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 252,
+		tid: 254,
 		cid: 22,
 		did: 22,
 		region: "Howard",
@@ -2882,7 +2911,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 253,
+		tid: 255,
 		cid: 22,
 		did: 22,
 		region: "SC State",
@@ -2893,7 +2922,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 254,
+		tid: 256,
 		cid: 22,
 		did: 22,
 		region: "Morgan State",
@@ -2904,7 +2933,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 255,
+		tid: 257,
 		cid: 22,
 		did: 22,
 		region: "Delaware State",
@@ -2915,7 +2944,7 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 	{
-		tid: 256,
+		tid: 258,
 		cid: 22,
 		did: 22,
 		region: "Norfolk State",
@@ -2926,3 +2955,8 @@ export const COLLEGIATE_TEAMS: TeamBasic[] = [
 		collegiateTier: "FCS",
 	},
 ];
+
+export const COLLEGIATE_TEAMS: TeamBasic[] = COLLEGIATE_TEAMS_RAW.map((t) => ({
+	...t,
+	colors: COLLEGIATE_COLOR_MAP[t.region] ?? t.colors,
+}));

@@ -62,7 +62,11 @@ const finalize = async (
 
 	// Redirect if no auto play and if the user wants this redirect
 	let redirectToNewURL = false;
-	if (redirect !== undefined && !local.autoPlayUntil) {
+	if (
+		redirect !== undefined &&
+		!local.autoPlayUntil &&
+		!local.skipPhaseRedirect
+	) {
 		const globalSettings = await getGlobalSettings();
 
 		if (globalSettings.phaseChangeRedirects.includes(phase)) {
@@ -78,7 +82,11 @@ const finalize = async (
 	} else {
 		await toUI("realtimeUpdate", [updateEvents]);
 
-		if (redirect !== undefined && !local.autoPlayUntil) {
+		if (
+			redirect !== undefined &&
+			!local.autoPlayUntil &&
+			!local.skipPhaseRedirect
+		) {
 			await logEvent({
 				type: "info",
 				text: `<a href="${redirect.url}">${redirect.text}</a>`,

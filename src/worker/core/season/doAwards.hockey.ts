@@ -6,6 +6,9 @@ import {
 	type AwardsByPlayer,
 	addSimpleAndTeamAwardsToAwardsByPlayer,
 	saveAwardsByPlayer,
+	buildTidToCidMap,
+	makeAllConferenceTeams,
+	makeRoyFilter,
 } from "./awards.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
@@ -122,14 +125,8 @@ export const goyScore = (p: PlayerFiltered) => {
 };
 
 // This doesn't factor in players who didn't start playing right after being drafted, because currently that doesn't really happen in the game.
-export const royFilter = (p: PlayerFiltered) => {
-	const repeatSeason = g.get("repeatSeason");
-	return (
-		p.draft.year === p.currentStats.season - 1 ||
-		(repeatSeason !== undefined &&
-			p.draft.year === repeatSeason.startingSeason - 1)
-	);
-};
+export const royFilter = (p: PlayerFiltered) =>
+	makeRoyFilter(p.currentStats.season)(p);
 
 const doAwards = async (conditions: Conditions) => {
 	// Careful - this array is mutated in various functions called below
@@ -207,6 +204,37 @@ const doAwards = async (conditions: Conditions) => {
 	}
 
 	const allLeague = makeTeams(mvpPlayers);
+
+	const tidToCid = buildTidToCidMap(teams);
+	const allConference = makeAllConferenceTeams(
+		g.get("confs"),
+		players,
+		tidToCid,
+		(confPlayers) => {
+			let confMvpPlayers = getTopPlayers(
+				{
+					amount: Infinity,
+					score: mvpScore,
+				},
+				confPlayers,
+			).map(getPlayerInfo);
+			const confDpoy = getTopPlayers(
+				{
+					amount: 1,
+					score: dpoyScore,
+				},
+				confPlayers,
+			).map(getPlayerInfo)[0];
+			if (confDpoy) {
+				confMvpPlayers = [
+					confDpoy,
+					...confMvpPlayers.filter((p) => p.pid !== confDpoy.pid),
+				];
+			}
+			return makeTeams(confMvpPlayers);
+		},
+	);
+
 	const royPlayers = getTopPlayers(
 		{
 			amount: Infinity,
@@ -313,6 +341,7 @@ const doAwards = async (conditions: Conditions) => {
 		finalsMvp,
 		allLeague,
 		allRookie,
+		allConference,
 		season: g.get("season"),
 	};
 	addSimpleAndTeamAwardsToAwardsByPlayer(awards, awardsByPlayer);

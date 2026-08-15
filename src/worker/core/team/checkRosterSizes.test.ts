@@ -1,5 +1,5 @@
 import { assert, beforeAll, test } from "vitest";
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { player, team } from "../index.ts";
 import { idb } from "../../db/index.ts";
@@ -152,4 +152,55 @@ test("return error message when user team is over roster limit", async () => {
 		g.get("userTid"),
 	);
 	assert.strictEqual(players.length, 24);
+});
+
+test("skips a collegiate free agent whose contract exceeds remaining eligibility", async () => {
+	await resetCacheWithPlayers(
+		new Map([
+			[0, 10],
+			[1, 9],
+			[PLAYER.FREE_AGENT, 1],
+		]),
+	);
+
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);
+
+	const freeAgents = await idb.cache.players.indexGetAll(
+		"playersByTid",
+		PLAYER.FREE_AGENT,
+	);
+	const illegalFa = freeAgents[0];
+	if (!illegalFa) {
+		throw new Error("Expected a free agent");
+	}
+
+	const season = g.get("season");
+	illegalFa.contract.amount = 0;
+	illegalFa.contract.exp = season + 5;
+	illegalFa.highSchoolClassYear = season - 4;
+	illegalFa.collegiateSeasonsUsed = undefined;
+	illegalFa.stats = [
+		{ gp: 1, playoffs: false, season: season - 4, tid: 2 },
+		{ gp: 1, playoffs: false, season: season - 3, tid: 2 },
+		{ gp: 1, playoffs: false, season: season - 2, tid: 2 },
+		{ gp: 1, playoffs: false, season: season - 1, tid: 2 },
+	];
+	await idb.cache.players.put(illegalFa);
+
+	const userTeamSizeError = await team.checkRosterSizes("user");
+	await team.checkRosterSizes("other");
+	assert.strictEqual(userTeamSizeError, undefined);
+
+	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	assert.strictEqual(aiRoster.length, g.get("minRosterSize"));
+	assert.strictEqual(
+		aiRoster.some((p) => p.pid === illegalFa.pid),
+		false,
+	);
+
+	const stillFreeAgent = await idb.cache.players.get(illegalFa.pid);
+	assert.strictEqual(stillFreeAgent?.tid, PLAYER.FREE_AGENT);
+
+	g.setWithoutSavingToDB("collegiateMode", false);
 });

@@ -14,6 +14,10 @@ import writeGameStats from "../game/writeGameStats.ts";
 import { GameSim } from "../index.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import getWinner from "../../../common/getWinner.ts";
+import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
+
+// FBS Independents (and any other small grouping) don't play a conference championship game
+const MIN_TEAMS_FOR_CONF_CHAMPIONSHIP_GAME = 4;
 
 const newPhasePlayoffs = async (
 	conditions: Conditions,
@@ -53,22 +57,16 @@ const newPhasePlayoffs = async (
 			"noCopyCache",
 		);
 
-		const CONF_NAMES = [
-			"SEC",
-			"Big Ten",
-			"Big 12",
-			"ACC",
-			"Pac-12",
-			"AAC",
-			"Mountain West",
-			"Sun Belt",
-			"MAC",
-			"Conference USA",
-		];
+		const fcsCids = getFcsCids(g.get("confs"));
 
-		for (let cid = 0; cid <= 9; cid++) {
+		for (const conf of g.get("confs")) {
+			// Independents and other tiny groupings don't crown a champion
+			if (fcsCids.has(conf.cid)) {
+				continue;
+			}
+			const cid = conf.cid;
 			const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
-			if (confTeams.length < 2) {
+			if (confTeams.length < MIN_TEAMS_FOR_CONF_CHAMPIONSHIP_GAME) {
 				continue;
 			}
 			const sorted = await orderTeams(confTeams, teams);
@@ -133,7 +131,7 @@ const newPhasePlayoffs = async (
 			const loserScore = result.team[loserIdx].stat.pts;
 			const winnerName = g.get("teamInfoCache")[winnerTid]?.name;
 			const loserName = g.get("teamInfoCache")[loserTid]?.name;
-			const confName = CONF_NAMES[cid] ?? `Conference ${cid}`;
+			const confName = conf.name;
 
 			logEvent(
 				{

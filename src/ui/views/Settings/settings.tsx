@@ -311,7 +311,7 @@ export const settings: Setting[] = (
 			showOnlyIf: ({ newLeague }) => newLeague,
 			type: "bool",
 			description:
-				"Enable realistic college sports dynamics including eligibility clock, four-games-played eligibility preservation, dynamic booster NIL budgets, transfer portals, and walk-ons.",
+				"Enable realistic college sports dynamics including a 5-for-5 eligibility clock, dynamic booster NIL budgets, transfer portals, and walk-ons.",
 		},
 		{
 			category: "New League",
@@ -321,7 +321,7 @@ export const settings: Setting[] = (
 				newLeague && collegiateMode && isSport("football"),
 			type: "bool",
 			description:
-				"Include all 126 FCS programs, including Ivy League (~257 teams). Uncheck for a faster FBS-only league with ~131 teams. This can only be set when creating a league.",
+				"Include all 121 FCS programs, including Ivy League (~259 teams). Uncheck for a faster FBS-only league with ~138 teams. This can only be set when creating a league.",
 		},
 		{
 			category: "Schedule",
@@ -529,6 +529,7 @@ export const settings: Setting[] = (
 			category: "Draft",
 			key: "draftType",
 			name: "Draft Type",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "existingLeagueOnly",
 			descriptionLong: (
 				<>
@@ -617,6 +618,7 @@ export const settings: Setting[] = (
 			category: "Draft",
 			key: "draftLotteryCustomNumPicks",
 			name: "Custom # lottery selections",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "existingLeagueOnly",
 			type: "int",
 			description:
@@ -643,6 +645,7 @@ export const settings: Setting[] = (
 			category: "Draft",
 			key: "draftLotteryCustomChances",
 			name: "Custom lottery chances",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "existingLeagueOnly",
 			type: "jsonString",
 			description:
@@ -682,6 +685,7 @@ export const settings: Setting[] = (
 			category: "Draft",
 			key: "numSeasonsFutureDraftPicks",
 			name: "# Tradable Draft Pick Seasons",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "existingLeagueOnly",
 			type: "int",
 			description:
@@ -696,6 +700,7 @@ export const settings: Setting[] = (
 			category: "Draft",
 			key: "numDraftRounds",
 			name: "# Draft Rounds",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "existingLeagueOnly",
 			type: "int",
 			validator: (value) => {
@@ -708,6 +713,7 @@ export const settings: Setting[] = (
 			category: "Draft",
 			key: "draftAges",
 			name: "Age of Draft Prospects",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			godModeRequired: "always",
 			description: (
 				<>
@@ -1148,7 +1154,7 @@ export const settings: Setting[] = (
 			godModeRequired: "always",
 			type: "int",
 			description:
-				"Players who have played this many seasons will retire at the end of the season. A value of 0 will disable this setting. In college mode, eligibility is handled separately as four seasons in five years, with seasons under 4 games played not counting as used eligibility.",
+				"Players who have played this many seasons will retire at the end of the season. A value of 0 will disable this setting. In college mode, eligibility is handled separately as five seasons in five years, with any regular-season game counting as a used season.",
 		},
 		{
 			category: "Events",

@@ -9,6 +9,7 @@ import type {
 import genWeight from "./genWeight.ts";
 import genMoodTraits from "./genMoodTraits.ts";
 import { generateFace } from "../../util/face.ts";
+import { createCrossLeagueKey } from "../../../common/crossLeagueKey.ts";
 
 const generate = (
 	tid: number,
@@ -109,6 +110,7 @@ const generate = (
 
 	if (g.get("collegiateMode")) {
 		p.highSchoolClassYear = draftYear;
+		p.crossLeagueKey = createCrossLeagueKey();
 	}
 
 	return p;

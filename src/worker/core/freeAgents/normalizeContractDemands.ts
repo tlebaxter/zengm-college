@@ -9,8 +9,8 @@ import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { choice, randInt, shuffle, uniform } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
-	getCollegiateContractStartSeason,
-	getCollegiatePortalMaxContractExp,
+	clampCollegiateContractExp,
+	getCollegiatePreferredContractExp,
 } from "../../../common/collegiateEligibility.ts";
 
 const TEMP = 0.35;
@@ -54,19 +54,7 @@ const getExpiration = (
 
 	let exp = g.get("season") + years + offset;
 	if (g.get("collegiateMode")) {
-		const contractStart = getCollegiateContractStartSeason(
-			g.get("season"),
-			g.get("phase"),
-		);
-		const maxExp = getCollegiatePortalMaxContractExp(
-			p,
-			g.get("season"),
-			g.get("phase"),
-		);
-		exp =
-			maxExp === undefined
-				? contractStart
-				: helpers.bound(exp, contractStart, maxExp);
+		return getCollegiatePreferredContractExp(g.get("season"), g.get("phase"));
 	}
 
 	return exp;
@@ -452,6 +440,19 @@ const normalizeContractDemands = async ({
 		};
 		if (p.tid === PLAYER.FREE_AGENT && p.contract.exp < minNewContractExp) {
 			p.contract.exp = minNewContractExp;
+		}
+
+		if (g.get("collegiateMode")) {
+			const clampedExp = clampCollegiateContractExp(
+				p,
+				p.contract.exp,
+				g.get("season"),
+				g.get("phase"),
+				amount,
+			);
+			if (clampedExp !== undefined) {
+				p.contract.exp = clampedExp;
+			}
 		}
 
 		if (labelAsRookieContract) {

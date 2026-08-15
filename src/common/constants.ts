@@ -216,6 +216,8 @@ export const MOOD_TRAITS: Record<MoodTrait, string> = {
 	L: "Loyalty",
 	$: "Money",
 	W: "Winning",
+	H: "Hometown",
+	D: "Development",
 };
 
 export const SIMPLE_AWARDS = bySport<Readonly<string[]>>({

@@ -1,17 +1,46 @@
 import { idb } from "../../db/index.ts";
-import { helpers } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { last, range } from "../../../common/utils.ts";
 import type { NonEmptyArray } from "../../../common/types.ts";
 import { choice } from "../../../common/random.ts";
 
-// Football/hockey gets 1-99
-const VALID_JERSEY_NUMBERS = range(1, 100).map(String);
+export type FootballJerseySide = "offense" | "defense";
 
-// Basketball also gets 0 and 00
-if (isSport("basketball")) {
-	VALID_JERSEY_NUMBERS.push("0", "00");
-}
+const DEFENSE_JERSEY_POSITIONS = new Set(["DL", "LB", "CB", "S"]);
+
+export const getFootballJerseyNumberSide = (
+	pos: string,
+): FootballJerseySide => {
+	return DEFENSE_JERSEY_POSITIONS.has(pos) ? "defense" : "offense";
+};
+
+export const usesSplitJerseyPools = () => {
+	return isSport("football") && g.get("collegiateMode");
+};
+
+export const sameJerseyNumberPool = (posA: string, posB: string) => {
+	if (!usesSplitJerseyPools()) {
+		return true;
+	}
+
+	return (
+		getFootballJerseyNumberSide(posA) === getFootballJerseyNumberSide(posB)
+	);
+};
+
+const getValidJerseyNumbers = () => {
+	if (isSport("basketball")) {
+		return [...range(1, 100).map(String), "0", "00"];
+	}
+
+	if (usesSplitJerseyPools()) {
+		return range(0, 100).map(String);
+	}
+
+	// Football/hockey gets 1-99
+	return range(1, 100).map(String);
+};
 
 const weightFunction = bySport({
 	baseball: (jerseyNumber: string) => {
@@ -369,17 +398,17 @@ const genFootballWeightFunction = (boost: number[]) => {
 
 const weightFunctionsByPosition = bySport({
 	football: {
-		QB: genFootballWeightFunction(range(1, 20)),
-		RB: genFootballWeightFunction([...range(1, 50), ...range(80, 90)]),
-		WR: genFootballWeightFunction([...range(1, 50), ...range(80, 90)]),
-		TE: genFootballWeightFunction([...range(1, 50), ...range(80, 91)]),
+		QB: genFootballWeightFunction([0, ...range(1, 20)]),
+		RB: genFootballWeightFunction([0, ...range(1, 50), ...range(80, 90)]),
+		WR: genFootballWeightFunction([0, ...range(1, 50), ...range(80, 90)]),
+		TE: genFootballWeightFunction([0, ...range(1, 50), ...range(80, 91)]),
 		OL: genFootballWeightFunction(range(50, 80)),
 		DL: genFootballWeightFunction([...range(50, 80), ...range(90, 100)]),
-		LB: genFootballWeightFunction([...range(1, 60), ...range(90, 100)]),
-		CB: genFootballWeightFunction(range(1, 50)),
-		S: genFootballWeightFunction(range(1, 50)),
-		K: genFootballWeightFunction(range(1, 20)),
-		P: genFootballWeightFunction(range(1, 20)),
+		LB: genFootballWeightFunction([0, ...range(1, 60), ...range(90, 100)]),
+		CB: genFootballWeightFunction([0, ...range(1, 50)]),
+		S: genFootballWeightFunction([0, ...range(1, 50)]),
+		K: genFootballWeightFunction([0, ...range(1, 20)]),
+		P: genFootballWeightFunction([0, ...range(1, 20)]),
 	},
 	default: undefined,
 });
@@ -390,9 +419,11 @@ export const JERSEY_NUMBERS_BY_POSITION =
 export const getTeammateJerseyNumbers = async (
 	tid: number,
 	pidsIgnore: number[],
+	side?: FootballJerseySide,
 ) => {
 	const pidsIgnoreSet = new Set(pidsIgnore);
 	const jerseyNumbers = [];
+	const splitPools = usesSplitJerseyPools();
 
 	if (tid >= 0) {
 		const teammates = (
@@ -400,9 +431,17 @@ export const getTeammateJerseyNumbers = async (
 		).filter((p) => !pidsIgnoreSet.has(p.pid));
 		for (const p of teammates) {
 			const teamJerseyNumber = p.jerseyNumber;
-			if (teamJerseyNumber) {
-				jerseyNumbers.push(teamJerseyNumber);
+			if (!teamJerseyNumber) {
+				continue;
 			}
+			if (
+				side !== undefined &&
+				splitPools &&
+				getFootballJerseyNumberSide(last(p.ratings).pos) !== side
+			) {
+				continue;
+			}
+			jerseyNumbers.push(teamJerseyNumber);
 		}
 	}
 
@@ -448,15 +487,22 @@ const genJerseyNumber = async (
 		}
 	}
 
+	const side = usesSplitJerseyPools()
+		? getFootballJerseyNumberSide(last(p.ratings).pos)
+		: undefined;
 	const teamJerseyNumbers =
 		teamJerseyNumbersInput ??
-		(await getTeammateJerseyNumbers(p.tid, p.pid !== undefined ? [p.pid] : []));
+		(await getTeammateJerseyNumbers(
+			p.tid,
+			p.pid !== undefined ? [p.pid] : [],
+			side,
+		));
 	const retiredJerseyNumbers =
 		retiredJerseyNumbersInput ?? (await getRetiredJerseyNumbers(p.tid));
 
 	let validJerseyNumbers;
 	if (prefix === undefined) {
-		validJerseyNumbers = VALID_JERSEY_NUMBERS;
+		validJerseyNumbers = getValidJerseyNumbers();
 	} else {
 		validJerseyNumbers = range(0, 100).map((i) => String(prefix * 100 + i));
 	}

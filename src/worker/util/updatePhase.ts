@@ -8,12 +8,16 @@ import local from "./local.ts";
 import toUI from "./toUI.ts";
 import type { Conditions } from "../../common/types.ts";
 import { league } from "../core/index.ts";
+import { hasLinkedProAttributes } from "../core/feeder/hasLinkedProLeague.ts";
+import { getFeederPausePhaseText } from "../core/feeder/feederDraftPhase.ts";
 
 // Calculate phase text in worker rather than UI, because here we can easily cache it in the meta database
 async function updatePhase(conditions?: Conditions) {
 	let text = getPhaseText(g.get("phase"), g.get("collegiateMode"));
 
-	if (
+	if (g.get("phase") === PHASE.DRAFT_LOTTERY && hasLinkedProAttributes()) {
+		text = getFeederPausePhaseText();
+	} else if (
 		g.get("phase") === PHASE.DRAFT_LOTTERY &&
 		(g.get("repeatSeason") ||
 			g.get("forceHistoricalRosters") ||

@@ -16,6 +16,7 @@ import {
 } from "../../../common/constants.ts";
 import { menuItems } from "../../util/menuItems.tsx";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
+import FeederSidebarLinks from "../FeederSidebarLinks.tsx";
 
 export const getText = (
 	text: MenuItemLink["text"],
@@ -230,11 +231,12 @@ export const SideBar = memo(({ pageID, pathname }: Props) => {
 	const [node, setNode] = useState<null | HTMLDivElement>(null);
 	const [nodeFade, setNodeFade] = useState<null | HTMLDivElement>(null);
 
-	const { godMode, lid, sidebarOpen, collegiateMode } = useLocal([
+	const { godMode, lid, sidebarOpen, collegiateMode, feederLink } = useLocal([
 		"godMode",
 		"lid",
 		"sidebarOpen",
 		"collegiateMode",
+		"feederLink",
 	]);
 
 	const getNode = useCallback((node2: HTMLDivElement) => {
@@ -364,6 +366,17 @@ export const SideBar = memo(({ pageID, pathname }: Props) => {
 							: undefined
 					}
 				>
+					{feederLink !== undefined ? (
+						<FeederSidebarLinks
+							feederLink={feederLink}
+							onMenuItemClick={() => {
+								if (window.innerWidth < 1200) {
+									localActions.setSidebarOpen(false);
+								}
+							}}
+							pathname={pathname}
+						/>
+					) : null}
 					{menuItems.map((menuItem, i) => (
 						<MenuItem
 							godMode={godMode}

@@ -153,6 +153,20 @@ export type Awards = {
 			players: (AwardPlayer | undefined)[];
 		},
 	];
+	allConference: Array<{
+		cid: number;
+		name: string;
+		teams: [
+			{
+				title: "First Team";
+				players: (AwardPlayer | undefined)[];
+			},
+			{
+				title: "Second Team";
+				players: (AwardPlayer | undefined)[];
+			},
+		];
+	}>;
 	finalsMvp: AwardPlayer | undefined;
 };
 

@@ -89,6 +89,19 @@ const updateHistory = async (
 		if (!awards.allRookie) {
 			awards.allRookie = [];
 		}
+		if (!awards.allConference) {
+			awards.allConference = [];
+		}
+
+		if (awards.allConference) {
+			for (const conf of awards.allConference) {
+				for (const team of conf.teams) {
+					for (const p of team.players) {
+						addAbbrev(p);
+					}
+				}
+			}
+		}
 
 		// For old league files, this format is obsolete now
 		if (awards && awards.bre && awards.brw) {

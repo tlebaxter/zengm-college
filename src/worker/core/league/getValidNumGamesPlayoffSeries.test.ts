@@ -28,3 +28,12 @@ test("handles truncating playoffs if not enough teams", async () => {
 	);
 	assert.deepStrictEqual(numGamesPlayoffSeries, [5, 7]);
 });
+
+test("disables playoffs when there are not enough active teams", async () => {
+	const numGamesPlayoffSeries = getValidNumGamesPlayoffSeries(
+		[7, 7, 7, 7],
+		4,
+		0,
+	);
+	assert.deepStrictEqual(numGamesPlayoffSeries, []);
+});

@@ -4,15 +4,8 @@ import { POSITIONS } from "../../../common/constants.football.ts";
 import type { Position } from "../../../common/types.football.ts";
 import type { Player, PlayerFiltered } from "../../../common/types.ts";
 import { last } from "../../../common/utils.ts";
-import { shouldPreserveCollegiateEligibility } from "../../../common/collegiateEligibility.ts";
 
-const ELIGIBILITY_PRESERVATION_SCORE_MARGIN = 15;
-
-type DepthPlayer = PlayerFiltered & {
-	preserveEligibility?: boolean;
-};
-
-const score = (p: DepthPlayer, pos: Position) => {
+const score = (p: PlayerFiltered, pos: Position) => {
 	let tempScore = p.ratings.ovrs[pos];
 
 	if (p.ratings.pos === pos) {
@@ -23,22 +16,13 @@ const score = (p: DepthPlayer, pos: Position) => {
 };
 
 export const comparePlayersForFootballDepth = (
-	a: DepthPlayer,
-	b: DepthPlayer,
+	a: PlayerFiltered,
+	b: PlayerFiltered,
 	pos: Position,
-	preserveEligibility: boolean,
 ) => {
 	const aScore = score(a, pos);
 	const bScore = score(b, pos);
 	const diff = bScore - aScore;
-
-	if (
-		preserveEligibility &&
-		a.preserveEligibility !== b.preserveEligibility &&
-		Math.abs(diff) <= ELIGIBILITY_PRESERVATION_SCORE_MARGIN
-	) {
-		return a.preserveEligibility ? 1 : -1;
-	}
 
 	if (diff === 0) {
 		// Deterministic order
@@ -66,23 +50,13 @@ const genDepth = async (
 	},
 	onlyNewPlayers?: boolean,
 	pos?: Position,
-	preserveEligibility?: boolean,
 ) => {
 	if (initialDepth === undefined) {
 		throw new Error("Missing depth");
 	}
 	const depth = helpers.deepCopy(initialDepth);
 
-	let players: DepthPlayer[];
-	const preserveEligibilityByPid =
-		preserveEligibility === true
-			? new Map(
-					playersRaw.map((p) => [
-						p.pid,
-						shouldPreserveCollegiateEligibility(p, g.get("season")),
-					]),
-				)
-			: undefined;
+	let players: PlayerFiltered[];
 
 	// Can't use getCopies in exhibition game, and also want to ignore fuzz, so just keep these two code paths
 	if (local.exhibitionGamePlayers) {
@@ -90,7 +64,6 @@ const genDepth = async (
 			const ratings = last(p.ratings);
 			return {
 				pid: p.pid,
-				preserveEligibility: preserveEligibilityByPid?.get(p.pid),
 				ratings: {
 					pos: ratings.pos,
 					ovrs: ratings.ovrs,
@@ -98,7 +71,7 @@ const genDepth = async (
 			};
 		});
 	} else {
-		const playersFromDb = await idb.getCopies.playersPlus(playersRaw, {
+		players = await idb.getCopies.playersPlus(playersRaw, {
 			attrs: ["pid"],
 			ratings: ["pos", "ovrs"],
 			season: g.get("season"),
@@ -106,10 +79,6 @@ const genDepth = async (
 			showRookies: true,
 			fuzz: true,
 		});
-		players = playersFromDb.map((p) => ({
-			...p,
-			preserveEligibility: preserveEligibilityByPid?.get(p.pid),
-		}));
 	}
 	const positions = pos ? [pos] : POSITIONS;
 
@@ -128,15 +97,7 @@ const genDepth = async (
 				for (let i = 0; i < depth[pos2].length; i++) {
 					const p2 = players.find((p3) => p3.pid === depth[pos2][i]);
 
-					if (
-						!p2 ||
-						comparePlayersForFootballDepth(
-							p,
-							p2,
-							pos2,
-							preserveEligibility === true,
-						) < 0
-					) {
+					if (!p2 || comparePlayersForFootballDepth(p, p2, pos2) < 0) {
 						depth[pos2].splice(i, 0, p.pid);
 						added = true;
 						break;
@@ -151,12 +112,7 @@ const genDepth = async (
 		} else {
 			// Sort everything from scratch
 			players.sort((a, b) => {
-				return comparePlayersForFootballDepth(
-					a,
-					b,
-					pos2,
-					preserveEligibility === true,
-				);
+				return comparePlayersForFootballDepth(a, b, pos2);
 			});
 			depth[pos2] = players.map((p) => p.pid);
 		}

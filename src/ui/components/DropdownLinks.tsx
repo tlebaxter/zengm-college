@@ -135,12 +135,12 @@ const MenuItem = ({
 	openID?: string;
 	root: boolean;
 }) => {
-	if (menuItem.type === "text") {
-		return <Dropdown.Header>{menuItem.text}</Dropdown.Header>;
-	}
-
 	if (collegiateMode && menuItem.hideIfCollegiate) {
 		return null;
+	}
+
+	if (menuItem.type === "text") {
+		return <Dropdown.Header>{menuItem.text}</Dropdown.Header>;
 	}
 
 	if (!menuItem.league && inLeague) {

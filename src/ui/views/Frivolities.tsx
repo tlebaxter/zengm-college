@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
+import { useLocal } from "../util/local.ts";
 import type {
 	MenuItemHeader,
 	MenuItemLink,
@@ -263,6 +264,7 @@ for (const [name, array] of Object.entries(frivolities)) {
 	children.push({
 		type: "text",
 		text: name,
+		...(name === "Draft" ? { hideIfCollegiate: true as const } : {}),
 	});
 
 	for (const frivolitiy of array) {
@@ -271,6 +273,7 @@ for (const [name, array] of Object.entries(frivolities)) {
 			league: true,
 			path: ["frivolities", ...frivolitiy.urlParts],
 			text: frivolitiy.name,
+			...(name === "Draft" ? { hideIfCollegiate: true as const } : {}),
 		});
 	}
 }
@@ -289,10 +292,11 @@ const Frivolities = () => {
 		customMenu: frivolitiesMenu,
 	});
 
-	const columns: (keyof typeof frivolities)[][] = [
-		["Draft", "Player Bios", "Teams", "Trades"],
-		["Player Rankings"],
-	];
+	const { collegiateMode } = useLocal(["collegiateMode"]);
+
+	const columns: (keyof typeof frivolities)[][] = collegiateMode
+		? [["Player Bios", "Teams", "Trades"], ["Player Rankings"]]
+		: [["Draft", "Player Bios", "Teams", "Trades"], ["Player Rankings"]];
 
 	return (
 		<>

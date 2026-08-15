@@ -20,6 +20,7 @@ import { useLocal } from "../../util/local.ts";
 
 const Player2 = ({
 	bestPos,
+	collegeRosterURL,
 	customMenu,
 	events,
 	feats,
@@ -86,6 +87,7 @@ const Player2 = ({
 		<>
 			<TopStuff
 				bestPos={bestPos}
+				collegeRosterURL={collegeRosterURL}
 				currentSeason={currentSeason}
 				jerseyNumberInfos={jerseyNumberInfos}
 				player={player}

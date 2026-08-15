@@ -19,7 +19,8 @@ import type {
 	RealTeamInfo,
 	TeamSeason,
 } from "../../../common/types.ts";
-import { groupByUnique, maxBy } from "../../../common/utils.ts";
+import { groupByUnique, last, maxBy } from "../../../common/utils.ts";
+import { sameJerseyNumberPool } from "../player/genJerseyNumber.ts";
 import { applyRealTeamInfo } from "../../../common/applyRealTeamInfo.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { choice, randInt, uniform } from "../../../common/random.ts";
@@ -474,7 +475,9 @@ const newPhasePreseason = async (
 			} else {
 				// Conflicts with teammates
 				const conflicts = roster.filter(
-					(p2) => p2.jerseyNumber === jerseyNumber,
+					(p2) =>
+						p2.jerseyNumber === jerseyNumber &&
+						sameJerseyNumberPool(last(p.ratings).pos, last(p2.ratings).pos),
 				);
 				if (conflicts.length > 1) {
 					// Conflict! Who gets to keep the number? The one with the highest career peak ovr!

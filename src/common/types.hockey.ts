@@ -80,6 +80,20 @@ export type Awards = {
 	dfoy: AwardPlayer | undefined;
 	goy: AwardPlayer | undefined;
 	finalsMvp: AwardPlayer | undefined;
+	allConference: Array<{
+		cid: number;
+		name: string;
+		teams: [
+			{
+				title: "First Team";
+				players: AwardPlayer[];
+			},
+			{
+				title: "Second Team";
+				players: AwardPlayer[];
+			},
+		];
+	}>;
 };
 
 export type Position = "C" | "W" | "D" | "G";

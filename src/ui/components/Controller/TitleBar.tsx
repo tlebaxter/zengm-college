@@ -132,6 +132,7 @@ export const TitleBar = () => {
 				},
 				{
 					type: "link",
+					hideIfCollegiate: true,
 					league: true,
 					path: genPath(["draft_history"], season),
 					text: "Draft",

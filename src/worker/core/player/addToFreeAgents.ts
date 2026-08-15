@@ -1,5 +1,7 @@
 import { PLAYER } from "../../../common/constants.ts";
+import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
 import type { PlayerWithoutKey } from "../../../common/types.ts";
+import { g } from "../../util/index.ts";
 
 /**
  * Adds player to the free agents list.
@@ -23,6 +25,19 @@ const addToFreeAgents = async (
 	p.numPlayersTradedAwayNormalized = numPlayersTradedAwayNormalized
 		? { ...numPlayersTradedAwayNormalized }
 		: undefined;
+
+	if (g.get("collegiateMode")) {
+		const clampedExp = clampCollegiateContractExp(
+			p,
+			p.contract.exp,
+			g.get("season"),
+			g.get("phase"),
+			p.contract.amount,
+		);
+		if (clampedExp !== undefined) {
+			p.contract.exp = clampedExp;
+		}
+	}
 };
 
 export default addToFreeAgents;

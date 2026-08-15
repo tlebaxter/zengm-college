@@ -52,6 +52,10 @@ const simpleGameAttributesUpgrade = (
 		gameAttributes.repeatSeason.type = "playersAndRosters";
 	}
 
+	if (gameAttributes.feederEnabled === undefined) {
+		gameAttributes.feederEnabled = false;
+	}
+
 	if (gameAttributes.collegiateMode) {
 		gameAttributes.tradeDeadline = 1;
 		if (

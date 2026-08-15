@@ -307,6 +307,10 @@ type Action =
 			collegiateIncludeFcs: boolean;
 	  }
 	| {
+			type: "setFeederLinkedPro";
+			feederLinkedPro: boolean;
+	  }
+	| {
 			type: "setSeason";
 			season: number;
 	  }
@@ -516,6 +520,7 @@ const reducer = (state: State, action: Action): State => {
 				settings: {
 					...state.settings,
 					collegiateMode: collegiate,
+					feederLinkedPro: collegiate,
 					collegiateIncludeFcs:
 						collegiate && isSport("football") ? includeFcs : true,
 					salaryCap: collegiate
@@ -559,6 +564,15 @@ const reducer = (state: State, action: Action): State => {
 				},
 			};
 		}
+
+		case "setFeederLinkedPro":
+			return {
+				...state,
+				settings: {
+					...state.settings,
+					feederLinkedPro: action.feederLinkedPro,
+				},
+			};
 
 		case "setCollegiateIncludeFcs": {
 			const includeFcs = action.collegiateIncludeFcs;
@@ -858,6 +872,33 @@ const NewLeague = (props: View<"newLeague">) => {
 				newAllKeys: [],
 			});
 
+			// FIX: If collegiateMode is enabled by default, use college teams instead of pro teams
+			const includeFcs =
+				settings.collegiateMode && isSport("football")
+					? (settings.collegiateIncludeFcs ?? true)
+					: true;
+			const collegiateSetup = settings.collegiateMode
+				? applyCollegiateFcsLeagueSetup({
+						teams: helpers.addPopRank(COLLEGIATE_TEAMS),
+						confs: COLLEGIATE_CONFS,
+						divs: COLLEGIATE_DIVS,
+						includeFcs,
+					})
+				: undefined;
+
+			const initialTeams =
+				settings.collegiateMode && collegiateSetup
+					? collegiateSetup.teams
+					: teamsDefault;
+			const initialConfs =
+				settings.collegiateMode && collegiateSetup
+					? collegiateSetup.confs
+					: DEFAULT_CONFS;
+			const initialDivs =
+				settings.collegiateMode && collegiateSetup
+					? collegiateSetup.divs
+					: DEFAULT_DIVS;
+
 			return {
 				creating: false,
 				customize,
@@ -870,10 +911,10 @@ const NewLeague = (props: View<"newLeague">) => {
 				file: undefined,
 				url: undefined,
 				loadingLeagueFile: false,
-				teams: teamsDefault,
-				confs: DEFAULT_CONFS,
-				divs: DEFAULT_DIVS,
-				tid: getNewTid(prevTeamRegionName, teams),
+				teams: initialTeams,
+				confs: initialConfs,
+				divs: initialDivs,
+				tid: getNewTid(prevTeamRegionName, initialTeams),
 				pendingInitialLeagueInfo: true,
 				allKeys,
 				keptKeys,
@@ -899,8 +940,13 @@ const NewLeague = (props: View<"newLeague">) => {
 	}
 
 	const keptKeysIsAvailable = state.allKeys.length > 0;
+
+	// FIX: If collegiateMode is on, ALWAYS use state.teams (which the reducer set to college teams).
+	// Only fall back to teamsDefault if collegiate mode is OFF and we're importing a file that omitted teams.
 	const displayedTeams =
-		!keptKeysIsAvailable || state.keptKeys.includes("teams")
+		state.settings.collegiateMode ||
+		!keptKeysIsAvailable ||
+		state.keptKeys.includes("teams")
 			? state.teams
 			: teamsDefault;
 
@@ -1662,11 +1708,39 @@ const NewLeague = (props: View<"newLeague">) => {
 									<strong>Collegiate Mode</strong>
 								</label>
 								<div className="text-body-secondary small">
-									Enable realistic college sports dynamics including eligibility
-									clock, four-game eligibility preservation, dynamic booster NIL
-									budgets, transfer portals, and walk-ons.
+									Enable realistic college sports dynamics including a 5-for-5
+									eligibility clock, dynamic booster NIL budgets, transfer
+									portals, and walk-ons.
 								</div>
 							</div>
+
+							{state.settings.collegiateMode ? (
+								<div className="mb-3 form-check">
+									<input
+										id="new-league-feeder-linked-pro"
+										className="form-check-input"
+										type="checkbox"
+										checked={state.settings.feederLinkedPro ?? true}
+										onChange={(event) => {
+											dispatch({
+												type: "setFeederLinkedPro",
+												feederLinkedPro: event.target.checked,
+											});
+										}}
+									/>
+									<label
+										className="form-check-label"
+										htmlFor="new-league-feeder-linked-pro"
+									>
+										<strong>Linked pro league simulation</strong>
+									</label>
+									<div className="text-body-secondary small">
+										Auto-create a pro league, export graduating players into
+										that draft class each offseason, and simulate the pro draft
+										in the background.
+									</div>
+								</div>
+							) : null}
 
 							{state.settings.collegiateMode && isSport("football") ? (
 								<div className="mb-3 form-check">
@@ -1689,8 +1763,8 @@ const NewLeague = (props: View<"newLeague">) => {
 										<strong>Include FCS teams</strong>
 									</label>
 									<div className="text-body-secondary small">
-										All 126 FCS programs, including Ivy League (~257 teams).
-										Uncheck for a faster FBS-only league with ~131 teams.
+										All 121 FCS programs, including Ivy League (~259 teams).
+										Uncheck for a faster FBS-only league with ~138 teams.
 									</div>
 								</div>
 							) : null}

@@ -22,6 +22,7 @@ const defaultLocal: Local = {
 	realPlayerActiveSeasons: undefined,
 	seasonLeaders: undefined,
 	playingUntilEndOfRound: false,
+	skipPhaseRedirect: false,
 	statusText: "Idle",
 	undoLog: new UndoLog(),
 	unviewedSeasonSummary: false, // Set to true when a live game sim of the final game prevents an automatic redirect to the season summary page
@@ -50,6 +51,7 @@ const local: Local & {
 	playingUntilEndOfRound: defaultLocal.playingUntilEndOfRound,
 	realPlayerActiveSeasons: defaultLocal.realPlayerActiveSeasons,
 	seasonLeaders: defaultLocal.seasonLeaders,
+	skipPhaseRedirect: defaultLocal.skipPhaseRedirect,
 	statusText: defaultLocal.statusText,
 	undoLog: defaultLocal.undoLog,
 	unviewedSeasonSummary: defaultLocal.unviewedSeasonSummary,
@@ -73,6 +75,7 @@ const local: Local & {
 		local.playingUntilEndOfRound = defaultLocal.playingUntilEndOfRound;
 		local.realPlayerActiveSeasons = defaultLocal.realPlayerActiveSeasons; // Since there may be different tids in different leagues
 		local.seasonLeaders = defaultLocal.seasonLeaders;
+		local.skipPhaseRedirect = defaultLocal.skipPhaseRedirect;
 		local.statusText = defaultLocal.statusText;
 		local.unviewedSeasonSummary = defaultLocal.unviewedSeasonSummary;
 

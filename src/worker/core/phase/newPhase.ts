@@ -16,10 +16,14 @@ import {
 	lock,
 	logEvent,
 	updatePlayMenu,
+	updatePhase,
 	updateStatus,
 	local,
 } from "../../util/index.ts";
 import type { Conditions, Phase } from "../../../common/types.ts";
+import hasLinkedProLeague from "../feeder/hasLinkedProLeague.ts";
+import { prepareFeederProDraft } from "../feeder/runFeederProOffseason.ts";
+import updateFeederLinkToUI from "../../util/updateFeederLinkToUI.ts";
 
 /**
  * Set a new phase of the game.
@@ -30,13 +34,10 @@ import type { Conditions, Phase } from "../../../common/types.ts";
  * @return {Promise}
  */
 const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
-	const targetPhase =
+	const skipCollegeDraftPhases =
 		g.get("collegiateMode") &&
-		(phase === PHASE.DRAFT_LOTTERY ||
-			phase === PHASE.DRAFT ||
-			phase === PHASE.AFTER_DRAFT)
-			? PHASE.RESIGN_PLAYERS
-			: phase;
+		(phase === PHASE.DRAFT || phase === PHASE.AFTER_DRAFT);
+	const targetPhase = skipCollegeDraftPhases ? PHASE.RESIGN_PLAYERS : phase;
 
 	// Prevent at least some cases of code running twice
 	if (targetPhase === g.get("phase")) {
@@ -97,10 +98,32 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 			await updatePlayMenu();
 
 			if (g.get("collegiateMode") && phase === PHASE.DRAFT_LOTTERY) {
-				await newPhaseBeforeDraft(conditions, extra);
-				const result = await newPhaseResignPlayers(conditions);
+				const beforeDraftResult = await newPhaseBeforeDraft(conditions, extra);
+				const shouldPauseForProDraft =
+					!local.autoPlayUntil && (await hasLinkedProLeague());
 
-				await finalize(targetPhase, conditions, result);
+				if (shouldPauseForProDraft) {
+					const feederProLid = g.get("feederProLid");
+					await finalize(PHASE.DRAFT_LOTTERY, conditions, beforeDraftResult);
+					if (feederProLid !== undefined) {
+						try {
+							await prepareFeederProDraft({
+								collegeLid: g.get("lid"),
+								conditions,
+								proLid: feederProLid,
+								season: g.get("season"),
+							});
+						} catch (error) {
+							console.error(error);
+						}
+					}
+					await updatePhase();
+					await updatePlayMenu();
+					await updateFeederLinkToUI(g.get("lid"));
+				} else {
+					const result = await newPhaseResignPlayers(conditions);
+					await finalize(PHASE.RESIGN_PLAYERS, conditions, result);
+				}
 			} else if (doPhaseChange[targetPhase]) {
 				const result = await doPhaseChange[targetPhase](conditions, extra);
 

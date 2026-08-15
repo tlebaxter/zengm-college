@@ -4,6 +4,10 @@ const getValidNumPlayoffRounds = (
 	numPlayoffRounds: number,
 	numActiveTeams: number,
 ) => {
+	if (numActiveTeams < 2) {
+		return 0;
+	}
+
 	if (
 		typeof numPlayoffRounds !== "number" ||
 		Number.isNaN(numPlayoffRounds) ||
@@ -20,7 +24,7 @@ const getValidNumPlayoffRounds = (
 		}
 	}
 
-	throw new Error("Cannot find numPlayoffTeams less than numActiveTeams");
+	return 0;
 };
 
 // Ensure numGamesPlayoffSeries doesn't have an invalid value, relative to numActiveTeams. And if numPlayoffRounds is

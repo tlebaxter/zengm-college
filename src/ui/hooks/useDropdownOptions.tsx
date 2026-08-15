@@ -10,6 +10,7 @@ import type { LocalStateUI } from "../../common/types.ts";
 import { orderBy } from "../../common/utils.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
 import { makeResponsiveDropdownOption } from "../../common/makeResponsiveDropdownOption.tsx";
+import { getAwardRecordsDropdownLabel } from "../../common/awardDisplayNames.ts";
 
 export type ResponsiveOption = {
 	minWidth: number;
@@ -192,6 +193,7 @@ if (isSport("hockey")) {
 export const getDropdownValue = (
 	key: number | string,
 	sortedTeams: Record<string, string | ResponsiveOption[]>,
+	collegiateMode?: boolean,
 ) => {
 	if (typeof key === "number") {
 		return String(key);
@@ -199,6 +201,13 @@ export const getDropdownValue = (
 
 	if (sortedTeams[key] !== undefined) {
 		return sortedTeams[key];
+	}
+
+	if (collegiateMode !== undefined) {
+		const awardLabel = getAwardRecordsDropdownLabel(key, collegiateMode);
+		if (awardLabel !== undefined) {
+			return awardLabel;
+		}
 	}
 
 	if (dropdownValues[key] !== undefined) {
@@ -222,6 +231,7 @@ const useDropdownOptions = (
 	customOptions?: DropdownOption[],
 ) => {
 	const state = useLocal([
+		"collegiateMode",
 		"hideDisabledTeams",
 		"phase",
 		"season",
@@ -390,6 +400,7 @@ const useDropdownOptions = (
 				"second_team",
 				"third_team",
 				"all_league",
+				"all_conference",
 				"first_def",
 				"second_def",
 				"third_def",
@@ -416,6 +427,7 @@ const useDropdownOptions = (
 				"first_team",
 				"second_team",
 				"all_league",
+				"all_conference",
 				"all_star",
 				"all_star_mvp",
 				"pss_leader",
@@ -434,6 +446,7 @@ const useDropdownOptions = (
 				"first_team",
 				"second_team",
 				"all_league",
+				"all_conference",
 				"all_star",
 				"all_star_mvp",
 				"pts_leader",
@@ -491,7 +504,7 @@ const useDropdownOptions = (
 				: rawKey;
 		return {
 			key,
-			value: getDropdownValue(rawKey, sortedTeams),
+			value: getDropdownValue(rawKey, sortedTeams, state.collegiateMode),
 		};
 	});
 

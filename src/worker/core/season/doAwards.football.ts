@@ -6,6 +6,9 @@ import {
 	type AwardsByPlayer,
 	addSimpleAndTeamAwardsToAwardsByPlayer,
 	saveAwardsByPlayer,
+	buildTidToCidMap,
+	makeAllConferenceTeams,
+	makeRoyFilter,
 } from "./awards.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
@@ -373,18 +376,10 @@ export const mvpScore = (p: PlayerFiltered) => {
 };
 
 // This doesn't factor in players who didn't start playing right after being drafted, because currently that doesn't really happen in the game.
-const royFilter = (p: PlayerFiltered) => {
-	const repeatSeason = g.get("repeatSeason");
-	return (
-		p.draft.year === p.currentStats.season - 1 ||
-		(repeatSeason !== undefined &&
-			p.draft.year === repeatSeason.startingSeason - 1)
-	);
-};
-
 const doAwards = async (season: number, conditions: Conditions) => {
 	// Careful - this array is mutated in various functions called below
 	const awardsByPlayer: AwardsByPlayer = [];
+	const royFilter = makeRoyFilter(season);
 	const teams = await idb.getCopies.teamsPlus(
 		{
 			attrs: ["tid"],
@@ -525,6 +520,37 @@ const doAwards = async (season: number, conditions: Conditions) => {
 
 	const allLeague = makeTeams(offensePlayers, poyPlayers, dpoyPlayers);
 
+	const tidToCid = buildTidToCidMap(teams);
+	const allConference = makeAllConferenceTeams(
+		g.get("confs", season),
+		players,
+		tidToCid,
+		(confPlayers) => {
+			const confOffensePlayers = getTopPlayers(
+				{
+					amount: Infinity,
+					score: offScore,
+				},
+				confPlayers,
+			);
+			const confPoyPlayers = getTopPlayers(
+				{
+					amount: Infinity,
+					score: poyScore,
+				},
+				confPlayers,
+			);
+			const confDpoyPlayers = getTopPlayers(
+				{
+					amount: Infinity,
+					score: dpoyScore,
+				},
+				confPlayers,
+			);
+			return makeTeams(confOffensePlayers, confPoyPlayers, confDpoyPlayers);
+		},
+	);
+
 	const oroyPlayers = getTopPlayers(
 		{
 			amount: Infinity,
@@ -579,6 +605,7 @@ const doAwards = async (season: number, conditions: Conditions) => {
 		finalsMvp,
 		allLeague,
 		allRookie,
+		allConference,
 		season,
 	};
 	addSimpleAndTeamAwardsToAwardsByPlayer(awards, awardsByPlayer);

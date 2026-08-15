@@ -602,7 +602,8 @@ const getCollegiateClass = (
 	},
 	season: number,
 ): string => {
-	return getCollegiateEligibilityInfo(p, season).collegiateClass;
+	return getCollegiateEligibilityInfo(p, season, local.getState().phase)
+		.collegiateClass;
 };
 
 const getCollegiateEligibilityRemainingDisplay = (
@@ -616,7 +617,8 @@ const getCollegiateEligibilityRemainingDisplay = (
 	},
 	season: number,
 ): number => {
-	return getCollegiateEligibilityInfo(p, season).eligibilityRemaining;
+	return getCollegiateEligibilityInfo(p, season, local.getState().phase)
+		.eligibilityRemaining;
 };
 
 export const helpers = {

@@ -1,5 +1,8 @@
 import { assert, beforeAll, test } from "vitest";
-import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
+import {
+	COLLEGIATE_CONFS,
+	COLLEGIATE_TEAMS,
+} from "../../../common/collegeDefaultData.ts";
 import { applyCollegiateFcsToTeams } from "../../../common/collegiateLeagueSetup.ts";
 import { numInArrayEqualTo, resetG } from "../../../test/helpers.ts";
 import addDaysToSchedule from "./addDaysToSchedule.ts";
@@ -114,6 +117,36 @@ test("collegiate football schedule is packed into weeks", () => {
 
 	assert(maxDay <= 20, `Expected schedule to fit in <=20 weeks, got ${maxDay}`);
 	assert(maxDay < tids.length / 4);
+});
+
+test("collegiate football schedule with FCS gives 12 games per team", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("confs", COLLEGIATE_CONFS);
+
+	const teams = COLLEGIATE_TEAMS.map((t) => ({
+		tid: t.tid,
+		seasonAttrs: {
+			cid: t.cid,
+			did: t.did,
+		},
+	}));
+
+	const { tids, warning } = newScheduleGood(teams);
+	assert.strictEqual(warning, undefined);
+
+	const gamesByTid: Record<number, number> = {};
+	for (const matchup of tids) {
+		gamesByTid[matchup[0]] ??= 0;
+		gamesByTid[matchup[0]]! += 1;
+		gamesByTid[matchup[1]] ??= 0;
+		gamesByTid[matchup[1]]! += 1;
+	}
+
+	assert.strictEqual(Object.keys(gamesByTid).length, teams.length);
+	for (const numGames of Object.values(gamesByTid)) {
+		assert.strictEqual(numGames, 12);
+	}
 });
 
 test("collegiate football schedule without FCS gives 12 games per active team", () => {

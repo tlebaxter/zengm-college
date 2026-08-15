@@ -37,6 +37,9 @@ const getEligibilityMultiplier = (eligibilityRemaining: number) => {
 	if (eligibilityRemaining === 3) {
 		return 0.65;
 	}
+	if (eligibilityRemaining === 4) {
+		return 0.85;
+	}
 	return 0.85;
 };
 

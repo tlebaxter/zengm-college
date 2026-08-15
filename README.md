@@ -1,137 +1,119 @@
-# Basketball GM, Football GM, ZenGM Baseball, and ZenGM Hockey
+# ZenGM — collegiate fork
 
-Single-player sports simulation games. Make trades, set rosters, draft players,
-and try to build the next dynasty, all from within your web browser. The games
-are implemented entirely in client-side JavaScript, backed by IndexedDB.
+Personal fork of [ZenGM](https://zengm.com/) (Basketball GM, Football GM, ZenGM
+Baseball, ZenGM Hockey) extended for **collegiate simulation**, especially
+college football: real FBS/FCS teams, NIL budgets, 5-for-5 eligibility
+rules, a transfer portal instead of a pro-style draft, and an optional linked
+pro league that drafts your graduating players in the background.
 
-Copyright (C) ZenGM, LLC. All rights reserved.
+This repository is for **local development and private use** only. It is not
+affiliated with ZenGM, LLC, and is not intended for public redistribution of a
+playable fork. See [LICENSE.md](LICENSE.md).
 
-Email: <jeremy@zengm.com>
+**Full guide:** [docs/college-fork.md](docs/college-fork.md)
 
-Website: <https://zengm.com/>
+Copyright (C) ZenGM, LLC. All rights reserved (upstream). Additional
+college-specific data may have separate attribution; see the guide.
 
-Development: <https://github.com/zengm-games/zengm>
+## Fork features
 
-Discussion:
+- **Collegiate mode** — 5-for-5 eligibility clock, class years, walk-ons, and
+  college-specific award naming (All-American, All-Freshman, etc.).
+- **NIL finances** — Per-school NIL pool limits anchored to real program data
+  (prestige, alumni wealth, booster strength), not a single pro salary cap.
+- **Transfer portal** — Player movement during the portal window; high-school
+  signing class instead of a draft lottery.
+- **College football depth** — FBS/FCS conferences and teams, optional full FCS
+  (~257 teams), bowl/CFP postseason, 85–105 man rosters.
+- **Linked pro league** — Optionally auto-create a spectator pro league that
+  imports graduating college players and simulates a pro draft each offseason.
 
-- [Discord](https://zengm.com/discord/)
-- Reddit: [Basketball GM](https://www.reddit.com/r/BasketballGM/),
-  [Football GM](https://www.reddit.com/r/Football_GM/),
-  [ZenGM Baseball](https://www.reddit.com/r/ZenGMBaseball/),
-  [ZenGM Hockey](https://www.reddit.com/r/ZenGMHockey/)
+Collegiate mode can be toggled for other sports, but **football is the fully
+built experience**. See the guide for details.
 
 ## Who is this for?
 
-If you just want to play a game, go to <https://zengm.com/>. Instructions below
-are for developers who want to run a copy locally so they can make changes to
-the code.
+Developers running this fork locally to play or extend the college features.
+Official ZenGM games are at <https://zengm.com/>.
+
+## Quick start
+
+Install [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/) 11, then:
+
+    pnpm install
+
+For the college football experience, use:
+
+    SPORT=football node --run dev
+
+Open the URL printed in the terminal (usually <http://localhost:3000>). Create a
+new league and enable **Collegiate Mode** (and optional checkboxes described in
+[docs/college-fork.md](docs/college-fork.md)).
+
+Other sports use the same `SPORT` variable (`basketball` is the default if
+omitted):
+
+    SPORT=basketball node --run dev
+    SPORT=baseball node --run dev
+    SPORT=hockey node --run dev
+
+## Upstream relationship
+
+Based on [zengm-games/zengm](https://github.com/zengm-games/zengm). This branch
+diverges with collegiate and feeder-league code; changes here are not assumed to
+be upstreamable without coordination with ZenGM.
+
+Upstream links:
+
+- Website: <https://zengm.com/>
+- Development: <https://github.com/zengm-games/zengm>
+- Email: <jeremy@zengm.com>
+- [Discord](https://zengm.com/discord/)
 
 ## License and contributor license agreement
 
 **This project is NOT open source, but it is also not completely closed. Please
 see [LICENSE.md](LICENSE.md) for details.**
 
-If you want to contribute code to this project, you must sign a contributor
-license agreement. There are separate forms for individuals and entities (such
-as corporations):
+If you want to contribute code to **upstream ZenGM**, you must sign a contributor
+license agreement:
 
-- [Individual CLA](CLA-individual.md) (this is probably what you want)
+- [Individual CLA](CLA-individual.md)
 - [Entity CLA](CLA-entity.md)
 
-Make a copy of the form, fill in your information at the bottom, and send an
-email to jeremy@zengm.com with the subject line, "Contributor License Agreement
-from YOUR_NAME_HERE (GITHUB_USERNAME_HERE)".
+Send a completed form to jeremy@zengm.com with subject line: "Contributor License
+Agreement from YOUR_NAME_HERE (GITHUB_USERNAME_HERE)".
 
-## Setup
+College-specific data (for example NIL rankings sourced from [The
+Sideline](https://thesideline.co)) is documented in
+[docs/college-fork.md](docs/college-fork.md#data-sources-and-attribution).
 
-First install [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/) 11.
+## Development
 
-Then install the dependencies:
-
-    pnpm install
-
-and start the dev server, which watches the source code for changes:
-
-    node --run dev
-
-The `dev` script will tell you a URL to open in your browser to view the game,
-<http://localhost:3000> unless that port is already in use.
-
-By default this builds the basketball version of the game. For other sports, set
-the `SPORT` environment variable to `football`, `baseball`, or `hockey`, like:
-
-    SPORT=football node --run dev
-
-## Other dev info
-
-### Tests
-
-TypeScript and ESLint are used to enforce some coding standards. To run them on
-the entire codebase, run:
+### Tests and lint
 
     node --run lint
-
-Integration and unit tests spread out through the codebase in \*.test.ts files.
-Coverage is not great. They can be run from the command line with:
-
     node --run test
 
-Like the dev command, you can stick `SPORT=football ` or whatever in front of
-this command to run it for a non-basketball sport.
-
-### Git workflow
-
-If you want to contribute changes back to the project, first create a fork on
-GitHub. Then make your changes in a new branch. Confirm that the tests
-(hopefully including new ones you wrote!) and lint scripts all pass. Finally,
-send me a pull request.
-
-It's also probably a good idea to [create an issue on
-GitHub](https://github.com/zengm-games/zengm/issues) or [send me a
-message](https://zengm.com/contact/) before you start working on something. I
-don't want you to spend lots of time on something that I don't want to put in
-the game!
+Prefix with `SPORT=football` (or another sport) when testing non-basketball
+builds.
 
 ### Code overview
 
-This is a single-page app that runs almost entirely client-side by storing data
-in IndexedDB. The core of the game runs inside a Shared Worker (or a Web Worker
-in crappy browsers that don't support Shared Workers), and then each open tab
-runs only UI code that talks to the worker. The UI code is in the `src/ui`
-folder and the core game code is in the `src/worker` folder. They communicate
-through the `toUI` and `toWorker` functions.
+Single-page app: UI in `src/ui`, game logic in `src/worker`, communicating via
+`toUI` / `toWorker`. React + Bootstrap on the UI side; IndexedDB with a hot
+cache in `src/worker/db/Cache.ts` for performance.
 
-The UI is built with React and Bootstrap.
-
-In the worker, data is ultimately stored in IndexedDB, but for performance and
-cross-browser compatibility reasons, a cache (implemented in
-`src/worker/db/Cache.ts`) sits on top of the database containing all commonly
-accessed data. The idea is that IndexedDB should only be accessed for uncommon
-situations, like viewing stats from past seasons. For simulating games and
-viewing current data, only the cache should be necessary.
-
-The cache is overly complicated because (1) the values it returns are mutable,
-so you better not mess with them accidentally, and (2) when you do purposely
-mutate a value (like updating a player's stats), you need to remember to always
-write it back to the cache manually by calling `idb.cache.*.put`.
-
-In both the worker and UI processes, there is a global variable `self.bbgm`
-which gives you access to many of the internal functions of the game from
-within your browser.
+Collegiate and feeder-specific modules are listed in
+[docs/college-fork.md#developer-module-map](docs/college-fork.md#developer-module-map).
 
 ### Shared Worker debugging
 
-As mentioned above, the core of a game runs in a Shared Worker. This makes
-debugging a little tricky. For instance, in Chrome, if you `console.log`
-something inside the Shared Worker, you won't see it in the normal JS console.
-Instead, you need to go to chrome://inspect/#workers and click "Inspect" under
-<http://localhost/gen/worker.js>.
-
-In any browser, if you have two tabs open and you reload one of them, the worker
-process will not reload. So make sure you close all tabs except one before
-reloading if you want to see changes in the worker.
+Game logic runs in a Shared Worker. In Chrome, worker logs appear under
+chrome://inspect/#workers → Inspect on `http://localhost/gen/worker.js`. Close
+extra tabs before reloading so the worker restarts with your changes.
 
 ### Thank you BrowserStack
 
-Shout out to [BrowserStack](https://www.browserstack.com/) for helping with
-cross-browser testing.
+Shout out to [BrowserStack](https://www.browserstack.com/) for cross-browser
+testing (upstream).

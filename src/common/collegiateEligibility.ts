@@ -1,9 +1,9 @@
 import { PHASE } from "./constants.ts";
 import type { Phase } from "./types.ts";
 
-export const COLLEGIATE_ELIGIBILITY_SEASONS = 4;
+export const COLLEGIATE_ELIGIBILITY_SEASONS = 5;
 export const COLLEGIATE_ELIGIBILITY_CLOCK_YEARS = 5;
-export const COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD = 4;
+export const COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD = 1;
 
 type CollegiateStatsRow = {
 	gp?: number;
@@ -71,37 +71,65 @@ export const getCollegiateSeasonsUsed = (
 	return seasonsUsed;
 };
 
+const getResolvedCollegiateSeasonsUsed = (
+	p: CollegiateEligibilityInput,
+	season: number,
+) => {
+	if (Array.isArray(p.stats)) {
+		return getCollegiateSeasonsUsed(p, season);
+	}
+	if (typeof p.collegiateSeasonsUsed === "number") {
+		return p.collegiateSeasonsUsed;
+	}
+	return getCollegiateSeasonsUsed(p, season);
+};
+
 export const isCollegiateHsRecruit = (
 	p: CollegiateEligibilityInput,
 	season: number,
 ) => {
 	const classYear = p.highSchoolClassYear ?? p.draft.year;
-	const seasonsUsed =
-		typeof p.collegiateSeasonsUsed === "number"
-			? p.collegiateSeasonsUsed
-			: getCollegiateSeasonsUsed(p, season);
+	const seasonsUsed = getResolvedCollegiateSeasonsUsed(p, season);
 	return classYear === season && seasonsUsed === 0;
 };
+
+export const isCollegiateInSeasonPhase = (phase: Phase) =>
+	phase <= PHASE.PLAYOFFS;
 
 export const getCollegiateEligibilityInfo = (
 	p: CollegiateEligibilityInput,
 	season: number,
+	phase?: Phase,
 ) => {
-	const seasonsUsed =
-		typeof p.collegiateSeasonsUsed === "number"
-			? p.collegiateSeasonsUsed
-			: getCollegiateSeasonsUsed(p, season);
+	const seasonsUsed = getResolvedCollegiateSeasonsUsed(p, season);
 	const classYear = p.highSchoolClassYear ?? p.draft.year;
 	const seasonsSinceDraft = season - classYear;
 	const clockExpired = seasonsSinceDraft >= COLLEGIATE_ELIGIBILITY_CLOCK_YEARS;
+	const currentGamesPlayed = getCollegiateGamesPlayed(
+		getCollegiateStatsRows(p.stats),
+		season,
+	);
+	const usedFinalSeasonThisYear =
+		seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS &&
+		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
+	const delayGraduation =
+		phase !== undefined &&
+		isCollegiateInSeasonPhase(phase) &&
+		usedFinalSeasonThisYear &&
+		!clockExpired;
 	const outOfEligibility =
-		seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS || clockExpired;
-	const classes: readonly CollegiateClass[] = ["Fr", "So", "Jr", "Sr"];
+		!delayGraduation &&
+		(seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS || clockExpired);
+	const classes: readonly CollegiateClass[] = ["Fr", "So", "Jr", "Sr", "Grad"];
+	const usedCurrentSeason =
+		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
+	const classIndex =
+		usedCurrentSeason && seasonsUsed > 0 ? seasonsUsed - 1 : seasonsUsed;
 	const collegiateClass = outOfEligibility
 		? "Grad"
 		: isCollegiateHsRecruit(p, season)
 			? "HS"
-			: classes[Math.min(seasonsUsed, classes.length - 1)]!;
+			: classes[Math.min(classIndex, classes.length - 1)]!;
 	const seasonsBasedRemaining = Math.max(
 		0,
 		COLLEGIATE_ELIGIBILITY_SEASONS - seasonsUsed,
@@ -116,10 +144,7 @@ export const getCollegiateEligibilityInfo = (
 	return {
 		clockExpired,
 		collegiateClass,
-		currentGamesPlayed: getCollegiateGamesPlayed(
-			getCollegiateStatsRows(p.stats),
-			season,
-		),
+		currentGamesPlayed,
 		eligibilityRemaining,
 		outOfEligibility,
 		seasonsSinceDraft,
@@ -132,6 +157,7 @@ export const syncCollegiateEligibilityFields = <
 >(
 	p: T,
 	season: number,
+	phase?: Phase,
 ) => {
 	const eligibilityInfo = getCollegiateEligibilityInfo(
 		Array.isArray(p.stats)
@@ -141,23 +167,12 @@ export const syncCollegiateEligibilityFields = <
 				}
 			: p,
 		season,
+		phase,
 	);
 	p.collegiateSeasonsUsed = eligibilityInfo.seasonsUsed;
 	p.collegiateEligibilityRemaining = eligibilityInfo.eligibilityRemaining;
 	p.collegiateClass = eligibilityInfo.collegiateClass;
 	return eligibilityInfo;
-};
-
-export const shouldPreserveCollegiateEligibility = (
-	p: CollegiateEligibilityInput,
-	season: number,
-) => {
-	const eligibilityInfo = getCollegiateEligibilityInfo(p, season);
-	return (
-		!eligibilityInfo.outOfEligibility &&
-		eligibilityInfo.currentGamesPlayed <
-			COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD
-	);
 };
 
 export const getCollegiateContractStartSeason = (
@@ -167,12 +182,32 @@ export const getCollegiateContractStartSeason = (
 	return phase > PHASE.AFTER_TRADE_DEADLINE ? season + 1 : season;
 };
 
+export const getCollegiatePreferredContractExp = (
+	season: number,
+	phase: Phase,
+) => {
+	return getCollegiateContractStartSeason(season, phase);
+};
+
+export const COLLEGIATE_WALK_ON_MAX_CONTRACT_LENGTH = 1;
+
+export const getCollegiateWalkOnMaxContractExp = (
+	season: number,
+	phase: Phase,
+) => {
+	return (
+		getCollegiateContractStartSeason(season, phase) +
+		COLLEGIATE_WALK_ON_MAX_CONTRACT_LENGTH -
+		1
+	);
+};
+
 export const getCollegiatePortalMaxContractExp = (
 	p: CollegiateEligibilityInput,
 	season: number,
 	phase: Phase,
 ) => {
-	const eligibilityInfo = getCollegiateEligibilityInfo(p, season);
+	const eligibilityInfo = getCollegiateEligibilityInfo(p, season, phase);
 	if (eligibilityInfo.outOfEligibility) {
 		return;
 	}
@@ -188,30 +223,70 @@ export const getCollegiatePortalMaxContractExp = (
 	);
 };
 
+export const clampCollegiateContractExp = (
+	p: CollegiateEligibilityInput,
+	exp: number,
+	season: number,
+	phase: Phase,
+	amount?: number,
+) => {
+	const contractStart = getCollegiateContractStartSeason(season, phase);
+	const eligibilityMaxExp = getCollegiatePortalMaxContractExp(p, season, phase);
+	if (eligibilityMaxExp === undefined) {
+		return;
+	}
+
+	const walkOnMaxExp =
+		amount === 0 ? getCollegiateWalkOnMaxContractExp(season, phase) : undefined;
+	const maxExp =
+		walkOnMaxExp === undefined
+			? eligibilityMaxExp
+			: Math.min(eligibilityMaxExp, walkOnMaxExp);
+	const clampedExp = Math.min(exp, maxExp);
+	if (clampedExp < contractStart) {
+		return;
+	}
+
+	return clampedExp;
+};
+
 export const getCollegiatePortalContractBlockReason = (
 	p: CollegiateEligibilityInput,
 	exp: number,
 	season: number,
 	phase: Phase,
+	amount?: number,
 ) => {
 	const contractStart = getCollegiateContractStartSeason(season, phase);
 	if (exp < contractStart) {
 		return "Contract cannot cover a season before the current college season.";
 	}
 
-	const maxExp = getCollegiatePortalMaxContractExp(p, season, phase);
-	if (maxExp === undefined) {
+	const eligibilityMaxExp = getCollegiatePortalMaxContractExp(p, season, phase);
+	if (eligibilityMaxExp === undefined) {
 		return "This player has no college eligibility remaining and cannot be signed.";
 	}
 
+	const walkOnMaxExp =
+		amount === 0 ? getCollegiateWalkOnMaxContractExp(season, phase) : undefined;
+	const maxExp =
+		walkOnMaxExp === undefined
+			? eligibilityMaxExp
+			: Math.min(eligibilityMaxExp, walkOnMaxExp);
+
 	if (exp > maxExp) {
+		if (
+			walkOnMaxExp !== undefined &&
+			exp > walkOnMaxExp &&
+			exp <= eligibilityMaxExp
+		) {
+			return "Walk-on ($0 NIL) contracts can only be for 1 season.";
+		}
+
 		const seasons = maxExp - contractStart + 1;
 		return `Contract cannot extend beyond this player's remaining eligibility (${seasons} ${seasons === 1 ? "season" : "seasons"}).`;
 	}
 };
-
-export const isCollegiateInSeasonPhase = (phase: Phase) =>
-	phase <= PHASE.PLAYOFFS;
 
 export const hasCollegiateSeasonStatsWithOtherTeam = (
 	p: CollegiateEligibilityInput,

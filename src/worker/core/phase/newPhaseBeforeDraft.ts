@@ -29,7 +29,13 @@ import { env } from "../../util/env.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import { updateAlumniWealth } from "../collegiate/updateAlumniWealth.ts";
 import { computeStarBoosts } from "../collegiate/computeStarBoosts.ts";
-import { syncCollegiateEligibilityFields } from "../../../common/collegiateEligibility.ts";
+import {
+	clampCollegiateContractExp,
+	syncCollegiateEligibilityFields,
+} from "../../../common/collegiateEligibility.ts";
+import queueFeederDraftExport from "../feeder/exportCollegiateDraftClass.ts";
+import { preparePlayerForFeederRetire } from "../feeder/retireForFeederDraft.ts";
+import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -597,6 +603,9 @@ const newPhaseBeforeDraft = async (
 		await updateCollegiateMetrics(conditions);
 
 		const retiredPlayersByTeam = new Map<number, Player[]>();
+		const feederDraftPlayers: Player[] = [];
+		const feederEnabled = hasLinkedProAttributes();
+		const feederProLid = g.get("feederProLid");
 
 		for (const p of players) {
 			let update = false;
@@ -615,27 +624,18 @@ const newPhaseBeforeDraft = async (
 
 			if (!repeatSeasonType) {
 				if (await player.shouldRetire(p)) {
-					const handleAsProTransition = false;
-
-					if (handleAsProTransition) {
-						p.tid = PLAYER.UNDRAFTED;
-						p.draft.year = g.get("season");
-						p.contract = {
-							amount: g.get("minContract"),
-							exp: g.get("season"),
-						};
+					if (feederEnabled && isCollegePlayer && feederProLid !== undefined) {
+						if (p.tid >= 0) {
+							const retiredPlayers = retiredPlayersByTeam.getOrInsert(
+								p.tid,
+								[],
+							);
+							retiredPlayers.push(p);
+						}
+						preparePlayerForFeederRetire(p, feederProLid);
+						await player.retire(p, conditions, { logRetiredEvent: false });
+						feederDraftPlayers.push(p);
 						update = true;
-
-						logEvent(
-							{
-								type: "playerMovement",
-								text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${p.lastName}</a> has graduated/declared early from college and entered the Pro Draft pool.`,
-								showNotification: false,
-								pids: [p.pid],
-								tids: [p.tid],
-							},
-							conditions,
-						);
 					} else {
 						if (p.tid >= 0) {
 							const retiredPlayers = retiredPlayersByTeam.getOrInsert(
@@ -666,7 +666,7 @@ const newPhaseBeforeDraft = async (
 					const mood = await player.moodInfo(p, p.tid);
 					const lowPlayingTime = currentStats && currentStats.gp < 3;
 					const isGradTransfer =
-						eligibilityInfo.seasonsUsed === 3 && p.stats.length >= 3;
+						eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
 
 					if (
 						!eligibilityInfo.outOfEligibility &&
@@ -675,9 +675,17 @@ const newPhaseBeforeDraft = async (
 							(isGradTransfer && Math.random() < 0.7))
 					) {
 						p.tid = PLAYER.FREE_AGENT;
+						const amount = g.get("minContract");
+						const clampedExp = clampCollegiateContractExp(
+							p,
+							g.get("season") + 1,
+							g.get("season"),
+							g.get("phase"),
+							amount,
+						);
 						p.contract = {
-							amount: g.get("minContract"),
-							exp: g.get("season") + 1,
+							amount,
+							exp: clampedExp ?? g.get("season") + 1,
 						};
 						update = true;
 
@@ -721,7 +729,7 @@ const newPhaseBeforeDraft = async (
 					(p) =>
 						`<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${
 							p.lastName
-						}</a> retired.`,
+						}</a> ${feederEnabled ? "declared for the pro draft." : "retired."}`,
 				)
 				.join("<br>");
 			logEvent(
@@ -731,6 +739,34 @@ const newPhaseBeforeDraft = async (
 					showNotification: tid === g.get("userTid"),
 					pids: retiredPlayers.map((p) => p.pid),
 					tids: [tid],
+					saveToDb: false,
+				},
+				conditions,
+			);
+		}
+
+		if (
+			feederEnabled &&
+			feederProLid !== undefined &&
+			feederDraftPlayers.length > 0
+		) {
+			await queueFeederDraftExport({
+				collegeLid: g.get("lid"),
+				players: feederDraftPlayers,
+				proLid: feederProLid,
+				season: g.get("season"),
+			});
+			logEvent(
+				{
+					type: "playerMovement",
+					text: `${feederDraftPlayers.length} college player${
+						feederDraftPlayers.length === 1 ? "" : "s"
+					} entered the linked pro draft class.`,
+					showNotification: feederDraftPlayers.some((p) =>
+						p.statsTids.includes(g.get("userTid")),
+					),
+					pids: feederDraftPlayers.map((p) => p.pid),
+					tids: [g.get("userTid")],
 					saveToDb: false,
 				},
 				conditions,

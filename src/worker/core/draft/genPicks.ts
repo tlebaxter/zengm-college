@@ -83,6 +83,10 @@ const genPicks = async ({
 	afterDraft?: boolean;
 	realPlayers?: boolean;
 } = {}) => {
+	if (g.get("collegiateMode")) {
+		return;
+	}
+
 	// If a pick already exists, do nothing. Unless it needs to be deleted because of challenge mode or some other reason.
 	const existingPicks: (DraftPick & {
 		keep?: boolean;

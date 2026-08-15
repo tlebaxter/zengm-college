@@ -11,6 +11,8 @@ import groupScheduleSeries from "./groupScheduleSeries.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import groupScheduleCompact from "./groupScheduleCompact.ts";
 import { shuffle } from "../../../common/random.ts";
+import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
+import { IVY_LEAGUE_CID } from "../../../common/collegeDefaultData.ts";
 
 type MyTeam = {
 	seasonAttrs: {
@@ -859,13 +861,12 @@ const newScheduleGood = (
 	return tids;
 };
 
-const generateCollegiateSchedule = (teams: MyTeam[]): [number, number][] => {
-	const fbsTeams = teams.filter(
-		(t) => t.seasonAttrs.cid >= 0 && t.seasonAttrs.cid <= 9,
-	);
-	const fcsTeams = teams.filter(
-		(t) => t.seasonAttrs.cid >= 10 && t.seasonAttrs.cid <= 22,
-	);
+const generateCollegiateSchedule = (
+	teams: MyTeam[],
+	fcsCids: Set<number>,
+): [number, number][] => {
+	const fbsTeams = teams.filter((t) => !fcsCids.has(t.seasonAttrs.cid));
+	const fcsTeams = teams.filter((t) => fcsCids.has(t.seasonAttrs.cid));
 
 	const matches: [number, number][] = [];
 
@@ -880,8 +881,8 @@ const generateCollegiateSchedule = (teams: MyTeam[]): [number, number][] => {
 		else if (cid === 2)
 			target = 8; // ACC
 		else if (cid === 5)
-			target = 9; // Pac-12
-		else if (cid === 13) target = 7; // Ivy League
+			target = 7; // Pac-12
+		else if (cid === IVY_LEAGUE_CID) target = 7;
 		return Math.min(target, confSize - 1);
 	};
 
@@ -988,12 +989,15 @@ const generateCollegiateSchedule = (teams: MyTeam[]): [number, number][] => {
 		}
 	}
 
-	// Pair FBS and FCS teams for exactly one cross-subdivision non-conference game
+	// Pair FBS and FCS teams for exactly one cross-subdivision non-conference game. Every team plays
+	// an even number of games, so pairing an odd number of teams within a subdivision leaves an odd
+	// number of open slots there, which the remaining non-conference games can never fill exactly.
 	const shuffledFbs = [...fbsTeams];
 	shuffle(shuffledFbs);
 	const shuffledFcs = [...fcsTeams];
 	shuffle(shuffledFcs);
-	const numPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
+	const maxPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
+	const numPairs = maxPairs - (maxPairs % 2);
 	for (let i = 0; i < numPairs; i++) {
 		addMatch(shuffledFbs[i]!.tid, shuffledFcs[i]!.tid);
 	}
@@ -1118,7 +1122,7 @@ const newSchedule = (
 	settingsInput?: NewScheduleGoodSettings,
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
-		let tids = generateCollegiateSchedule(teams);
+		let tids = generateCollegiateSchedule(teams, getFcsCids(g.get("confs")));
 		if (isSport("football")) {
 			tids = groupScheduleCompact(tids);
 		}

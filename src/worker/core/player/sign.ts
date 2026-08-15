@@ -7,6 +7,7 @@ import setJerseyNumber from "./setJerseyNumber.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import {
 	getCollegiateGhostTransferBlockReason,
+	getCollegiatePortalContractBlockReason,
 	isCollegiateHsRecruit,
 } from "../../../common/collegiateEligibility.ts";
 
@@ -31,6 +32,17 @@ const sign = async (
 		);
 		if (blockReason) {
 			throw new Error(blockReason);
+		}
+
+		const contractBlockReason = getCollegiatePortalContractBlockReason(
+			p,
+			contract.exp,
+			g.get("season"),
+			phase,
+			contract.amount,
+		);
+		if (contractBlockReason) {
+			throw new Error(contractBlockReason);
 		}
 	}
 

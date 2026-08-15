@@ -33,14 +33,15 @@ test("drops modest one-year eligibility players to zero", () => {
 	const oneYearPlayer = makePlayer({
 		value: 55,
 		stats: [
-			{ gp: 4, season: 2020 },
-			{ gp: 4, season: 2021 },
-			{ gp: 4, season: 2022 },
+			{ gp: 1, season: 2020 },
+			{ gp: 1, season: 2021 },
+			{ gp: 1, season: 2022 },
+			{ gp: 1, season: 2023 },
 		],
 	});
 
 	assert.strictEqual(
-		getCollegiatePreseasonFreeAgentDemand(oneYearPlayer, 2023, true),
+		getCollegiatePreseasonFreeAgentDemand(oneYearPlayer, 2024, true),
 		0,
 	);
 });

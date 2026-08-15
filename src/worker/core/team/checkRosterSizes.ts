@@ -3,6 +3,10 @@ import {
 	PLAYER,
 	POSITION_COUNTS,
 } from "../../../common/constants.ts";
+import {
+	clampCollegiateContractExp,
+	getCollegiatePortalContractBlockReason,
+} from "../../../common/collegiateEligibility.ts";
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
 import { idb } from "../../db/index.ts";
@@ -188,10 +192,24 @@ const checkRosterSizes = async (
 				// Auto-add players
 				while (numPlayersOnRoster < g.get("minRosterSize")) {
 					// See also core.phase
-					let p: any = minFreeAgents.shift();
+					let p: Player | undefined = minFreeAgents.shift();
 
 					if (!p) {
 						p = await player.genRandomFreeAgent();
+					}
+
+					if (g.get("collegiateMode")) {
+						const clampedExp = clampCollegiateContractExp(
+							p,
+							p.contract.exp,
+							g.get("season"),
+							g.get("phase"),
+							p.contract.amount,
+						);
+						if (clampedExp === undefined) {
+							continue;
+						}
+						p.contract.exp = clampedExp;
 					}
 
 					await player.sign(p, tid, p.contract, g.get("phase"));
@@ -217,9 +235,24 @@ const checkRosterSizes = async (
 	// List of free agents looking for minimum contracts, sorted by value. This is used to bump teams up to the minimum roster size.
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 	for (const p of players) {
-		if (p.contract.amount === minDemand) {
-			minFreeAgents.push(p);
+		if (p.contract.amount !== minDemand) {
+			continue;
 		}
+
+		if (
+			g.get("collegiateMode") &&
+			getCollegiatePortalContractBlockReason(
+				p,
+				p.contract.exp,
+				g.get("season"),
+				g.get("phase"),
+				p.contract.amount,
+			)
+		) {
+			continue;
+		}
+
+		minFreeAgents.push(p);
 	}
 
 	minFreeAgents.sort((a, b) => b.value - a.value); // Make sure teams are all within the roster limits

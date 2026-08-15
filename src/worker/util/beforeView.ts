@@ -20,6 +20,7 @@ import { env } from "./env.ts";
 import { initUILocalGames } from "./initUILocalGames.ts";
 import backfillCollegiateEligibilityFields from "./backfillCollegiateEligibilityFields.ts";
 import backfillCollegiateIvyTier from "./backfillCollegiateIvyTier.ts";
+import updateFeederLinkToUI from "./updateFeederLinkToUI.ts";
 
 let heartbeatIntervalID: number;
 
@@ -88,7 +89,11 @@ const checkHeartbeat = async (lid: number) => {
 
 // beforeLeague runs when the user switches leagues (including the initial league selection).
 let loadingNewLid;
-export const beforeLeague = async (newLid: number, conditions?: Conditions) => {
+export const beforeLeague = async (
+	newLid: number,
+	conditions?: Conditions,
+	{ skipHeartbeat }: { skipHeartbeat?: boolean } = {},
+) => {
 	// Make sure league template FOR THE CURRENT LEAGUE is showing
 	loadingNewLid = newLid;
 	const switchingDatabaseLid = newLid !== g.get("lid");
@@ -104,7 +109,7 @@ export const beforeLeague = async (newLid: number, conditions?: Conditions) => {
 	// Check after every async action
 	// If this is a Web Worker, only one tab of a league can be open at a time
 
-	if (!env.useSharedWorker) {
+	if (!env.useSharedWorker && !skipHeartbeat) {
 		clearInterval(heartbeatIntervalID);
 		await checkHeartbeat(newLid);
 	}
@@ -165,6 +170,7 @@ export const beforeLeague = async (newLid: number, conditions?: Conditions) => {
 	}
 
 	await league.loadGameAttributes();
+	await updateFeederLinkToUI(newLid);
 	await cleanupCollegiateTradeDeadline();
 	await backfillCollegiateEligibilityFields();
 	await backfillCollegiateIvyTier();

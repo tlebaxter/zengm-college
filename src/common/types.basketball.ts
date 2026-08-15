@@ -123,6 +123,24 @@ export type Awards<
 	];
 	finalsMvp: PlayerOverride | undefined;
 	sfmvp: PlayerOverride[] | undefined;
+	allConference: Array<{
+		cid: number;
+		name: string;
+		teams: [
+			{
+				title: "First Team";
+				players: PlayerOverride[];
+			},
+			{
+				title: "Second Team";
+				players: PlayerOverride[];
+			},
+			{
+				title: "Third Team";
+				players: PlayerOverride[];
+			},
+		];
+	}>;
 };
 
 export type PlayerRatings = {

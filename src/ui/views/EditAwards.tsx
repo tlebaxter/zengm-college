@@ -10,6 +10,11 @@ import { AWARD_NAMES, SIMPLE_AWARDS } from "../../common/constants.ts";
 import { range } from "../../common/utils.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
 import { useLocal } from "../util/local.ts";
+import {
+	getAllConferenceTierLabel,
+	getHonorTeamSectionTitle,
+	getHonorTeamTierLabel,
+} from "../../common/awardDisplayNames.ts";
 
 const Position = ({ index, p }: { index: number; p: any }) => {
 	if (!isSport("football")) {
@@ -85,15 +90,25 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 		dropdownFields: { seasonsHistory: season },
 	});
 
-	const { godMode } = useLocal(["godMode"]);
+	const { godMode, collegiateMode } = useLocal(["godMode", "collegiateMode"]);
 
-	const [aws, setAws] = useState(() => helpers.deepCopy(awards));
+	const [aws, setAws] = useState(() => {
+		const copy = helpers.deepCopy(awards);
+		if (!copy.allConference) {
+			copy.allConference = [];
+		}
+		return copy;
+	});
 	useEffect(() => {
-		setAws(() => helpers.deepCopy(awards));
+		const copy = helpers.deepCopy(awards);
+		if (!copy.allConference) {
+			copy.allConference = [];
+		}
+		setAws(() => copy);
 	}, [awards, season]);
 
 	const handleChange =
-		(type: string, teamNumber = 0, playerNumber = 0) =>
+		(type: string, teamNumber = 0, playerNumber = 0, confNumber = 0) =>
 		(p: any) => {
 			let error = false;
 
@@ -154,12 +169,16 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 						);
 					}
 				}
-			} else if (type === "allLeague") {
+			} else if (type === "allLeague" || type === "allConference") {
+				const teams =
+					type === "allConference"
+						? newAwards.allConference[confNumber].teams
+						: newAwards.allLeague;
 				if (p?.pid == undefined) {
-					newAwards[type][teamNumber].players[playerNumber] = undefined;
+					teams[teamNumber].players[playerNumber] = undefined;
 				} else {
 					const arrayPids: number[] = [];
-					for (const team of newAwards[type]) {
+					for (const team of teams) {
 						for (const element of team.players) {
 							if (element != undefined) {
 								arrayPids.push(element.pid);
@@ -173,12 +192,9 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 						});
 						error = true;
 					} else {
-						newAwards[type][teamNumber].players[playerNumber] = makeAwardPlayer(
-							p,
-							{
-								pos: newAwards[type][teamNumber].players[playerNumber]?.pos,
-							},
-						);
+						teams[teamNumber].players[playerNumber] = makeAwardPlayer(p, {
+							pos: teams[teamNumber].players[playerNumber]?.pos,
+						});
 					}
 				}
 			} else if (
@@ -325,7 +341,13 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 
 								return [
 									<div className="col-lg-4 col-md-6" key={i}>
-										<h3 className="mt-4">{element.title} All-League</h3>
+										<h3 className="mt-4">
+											{getHonorTeamTierLabel(
+												element.title,
+												"allLeague",
+												collegiateMode,
+											)}
+										</h3>
 										{teamSelect}
 									</div>,
 								];
@@ -354,7 +376,13 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 
 								return [
 									<div className="col-lg-4 col-md-6" key={i}>
-										<h3 className="mt-4">{element.title} All-Defensive</h3>
+										<h3 className="mt-4">
+											{getHonorTeamTierLabel(
+												element.title,
+												"allDefensive",
+												collegiateMode,
+											)}
+										</h3>
 										{teamSelect}
 									</div>,
 								];
@@ -409,7 +437,9 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 					) : null}
 
 					<div className="col-md-4 col-6">
-						<h3 className="mt-4">All-Rookie Team</h3>
+						<h3 className="mt-4">
+							{getHonorTeamSectionTitle("allRookie", collegiateMode)}
+						</h3>
 						{aws.allRookie.map((player: any, i: number) => {
 							return (
 								<div className="d-flex" key={i}>
@@ -428,6 +458,46 @@ const EditAwards = ({ players, awards, season }: View<"editAwards">) => {
 							);
 						})}
 					</div>
+
+					{collegiateMode && !isSport("baseball")
+						? aws.allConference.flatMap((conf: any, confIndex: number) =>
+								conf.teams.map((element: any, i: number) => {
+									const teamSelect = element.players.map(
+										(player: any, j: number) => {
+											return (
+												<div className="d-flex" key={j}>
+													<Position index={j} p={player} />
+													<div className="mb-3 flex-grow-1">
+														<SelectMultiple
+															key={season}
+															options={players}
+															value={getPlayer(player)}
+															getOptionLabel={getOptionLabel("allConference")}
+															getOptionValue={(p) => String(p.pid)}
+															onChange={handleChange(
+																"allConference",
+																i,
+																j,
+																confIndex,
+															)}
+														/>
+													</div>
+												</div>
+											);
+										},
+									);
+
+									return (
+										<div className="col-lg-4 col-md-6" key={`${conf.cid}-${i}`}>
+											<h3 className="mt-4">
+												{getAllConferenceTierLabel(element.title, conf.name)}
+											</h3>
+											{teamSelect}
+										</div>
+									);
+								}),
+							)
+						: null}
 				</div>
 
 				<button className="btn btn-primary mt-3" disabled={!godMode}>

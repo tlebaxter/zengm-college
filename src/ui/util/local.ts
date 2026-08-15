@@ -58,6 +58,7 @@ const useLocalRaw = createWithEqualityFn<LocalStateWithActions>(
 		customMenu: undefined,
 		draftType: defaultGameAttributes.draftType,
 		email: undefined,
+		feederLink: undefined,
 		fantasyPoints: undefined,
 		flagOverrides: {},
 		fullNames: false,
@@ -153,6 +154,7 @@ const useLocalRaw = createWithEqualityFn<LocalStateWithActions>(
 				set({
 					alwaysShowCountry: false,
 					challengeNoRatings: false,
+					feederLink: undefined,
 					games: [],
 					godMode: false,
 					hideDisabledTeams: false,

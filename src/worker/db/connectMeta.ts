@@ -6,6 +6,7 @@ import type {
 } from "@dumbmatter/idb";
 import { isSport } from "../../common/sportFunctions.ts";
 import type {
+	FeederDraftExport,
 	League,
 	Options,
 	RealPlayerPhotos,
@@ -49,6 +50,14 @@ export interface MetaDB extends DBSchema {
 		key: number;
 		autoIncrementKeyPath: "lid";
 	};
+	feederDraftExports: {
+		value: FeederDraftExport;
+		key: number;
+		autoIncrementKeyPath: "id";
+		indexes: {
+			"collegeLid, season": [number, number];
+		};
+	};
 }
 
 const create = (db: IDBPDatabase<MetaDB>) => {
@@ -61,6 +70,14 @@ const create = (db: IDBPDatabase<MetaDB>) => {
 		keyPath: "lid",
 		autoIncrement: true,
 	});
+	const feederDraftExportsStore = db.createObjectStore("feederDraftExports", {
+		keyPath: "id",
+		autoIncrement: true,
+	});
+	feederDraftExportsStore.createIndex("collegeLid, season", [
+		"collegeLid",
+		"season",
+	]);
 	attributeStore.put(0, "nagged");
 	attributeStore.put(env.bbgmVersion, "lastChangesVersion");
 };
@@ -98,6 +115,17 @@ const migrate = async ({
 		}
 	}
 
+	if (oldVersion < 10) {
+		const feederDraftExportsStore = db.createObjectStore("feederDraftExports", {
+			keyPath: "id",
+			autoIncrement: true,
+		});
+		feederDraftExportsStore.createIndex("collegeLid, season", [
+			"collegeLid",
+			"season",
+		]);
+	}
+
 	if (oldVersion < 9) {
 		for await (const cursor of transaction.objectStore("leagues")) {
 			const league = cursor.value;
@@ -121,7 +149,7 @@ const migrate = async ({
 const connectMeta = () =>
 	connectIndexedDB<MetaDB>({
 		name: "meta",
-		version: 9,
+		version: 10,
 		lid: -1,
 		create,
 		migrate,

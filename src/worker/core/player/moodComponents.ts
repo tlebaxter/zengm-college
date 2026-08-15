@@ -112,6 +112,8 @@ const moodComponents = async (
 		rookieContract: 0,
 		difficulty: 0,
 		relatives: 0,
+		hometown: 0,
+		development: 0,
 	};
 
 	if (p.customMoodItems) {
@@ -133,8 +135,11 @@ const moodComponents = async (
 		if (p.proximityWeight === undefined) {
 			p.proximityWeight = Math.random() * 3 - 1; // uniform(-1, 2)
 		}
+		if (p.developmentWeight === undefined) {
+			p.developmentWeight = Math.random() * 2; // uniform(0, 2)
+		}
 
-		if (p.proximityWeight !== 0) {
+		if (p.proximityWeight !== 0 || p.developmentWeight !== 0) {
 			const stateMap: Record<string, string> = {
 				Boston: "MA",
 				"New York": "NY",
@@ -168,36 +173,148 @@ const moodComponents = async (
 				"San Antonio": "TX",
 			};
 			const tState = stateMap[t.region] || "Other";
-			const isClose = p.born.loc === tState;
+			const isSameState = p.born.loc === tState;
+
+			const REGION_MAP: Record<string, string> = {
+				TX: "South",
+				LA: "South",
+				OK: "South",
+				AR: "South",
+				GA: "South",
+				FL: "South",
+				SC: "South",
+				NC: "South",
+				TN: "South",
+				AL: "South",
+				VA: "South",
+				KY: "South",
+				MS: "South",
+				OH: "Midwest",
+				MI: "Midwest",
+				IL: "Midwest",
+				IN: "Midwest",
+				WI: "Midwest",
+				MN: "Midwest",
+				IA: "Midwest",
+				MO: "Midwest",
+				KS: "Midwest",
+				NE: "Midwest",
+				CA: "West",
+				OR: "West",
+				WA: "West",
+				NV: "West",
+				AZ: "West",
+				UT: "West",
+				CO: "West",
+				NY: "Northeast",
+				PA: "Northeast",
+				NJ: "Northeast",
+				MA: "Northeast",
+				CT: "Northeast",
+				Other: "Other",
+			};
+			const ADJACENT: Record<string, string[]> = {
+				TX: ["LA", "OK", "AR", "NM"],
+				GA: ["FL", "SC", "NC", "TN", "AL"],
+				FL: ["GA", "AL"],
+				OH: ["MI", "IN", "KY", "WV", "PA"],
+				PA: ["NY", "NJ", "DE", "MD", "WV", "OH"],
+				NY: ["PA", "NJ", "CT", "MA", "VT"],
+				MI: ["OH", "IN", "WI"],
+				IL: ["WI", "IN", "IA", "MO"],
+				NC: ["VA", "TN", "GA", "SC"],
+				VA: ["MD", "WV", "NC", "TN", "KY"],
+				AL: ["GA", "FL", "MS", "TN"],
+				SC: ["NC", "GA"],
+				TN: ["KY", "VA", "NC", "GA", "AL", "MS", "AR", "MO"],
+				UT: ["WY", "CO", "NV", "ID", "AZ", "NM"],
+				CO: ["WY", "NE", "KS", "OK", "NM", "AZ", "UT"],
+				WY: ["MT", "SD", "NE", "CO", "UT", "ID"],
+				ID: ["MT", "WY", "UT", "NV", "OR", "WA"],
+				NV: ["OR", "ID", "UT", "AZ", "CA"],
+				AZ: ["CA", "NV", "UT", "CO", "NM"],
+				NM: ["AZ", "UT", "CO", "OK", "TX"],
+				OR: ["WA", "ID", "NV", "CA"],
+				WA: ["ID", "OR"],
+				CA: ["OR", "NV", "AZ"],
+				MT: ["ND", "SD", "WY", "ID"],
+				ND: ["MN", "SD", "MT"],
+				SD: ["ND", "MN", "IA", "NE", "WY", "MT"],
+				NE: ["SD", "IA", "MO", "KS", "CO", "WY"],
+				KS: ["NE", "MO", "OK", "CO"],
+				OK: ["KS", "MO", "AR", "TX", "NM", "CO"],
+				AR: ["MO", "TN", "MS", "LA", "TX", "OK"],
+				LA: ["TX", "AR", "MS"],
+				MS: ["LA", "AR", "TN", "AL"],
+				KY: ["IL", "IN", "OH", "WV", "VA", "TN", "MO"],
+				WV: ["OH", "PA", "MD", "VA", "KY"],
+				MD: ["PA", "DE", "VA", "WV"],
+				DE: ["PA", "NJ", "MD"],
+				NJ: ["NY", "PA", "DE"],
+				CT: ["NY", "MA", "RI"],
+				MA: ["NY", "VT", "NH", "RI", "CT"],
+				VT: ["NY", "MA", "NH"],
+				NH: ["ME", "MA", "VT"],
+				ME: ["NH"],
+				RI: ["MA", "CT"],
+				IA: ["MN", "WI", "IL", "MO", "NE", "SD"],
+				WI: ["MI", "MN", "IA", "IL"],
+				MN: ["ND", "SD", "IA", "WI", "MI"],
+				IN: ["MI", "OH", "KY", "IL"],
+				MO: ["IA", "IL", "KY", "TN", "AR", "OK", "KS", "NE"],
+				Canada: ["NY", "VT", "NH", "ME", "MI", "MN", "ND", "MT", "WA", "ID"],
+			};
+
+			let proximityScore = 0;
+			if (isSameState) proximityScore = 2.5;
+			else if (ADJACENT[tState]?.includes(p.born.loc)) proximityScore = 1.5;
+			else if (
+				REGION_MAP[tState] === REGION_MAP[p.born.loc] &&
+				REGION_MAP[tState] !== "Other"
+			)
+				proximityScore = 0.75;
+
+			const recentSeasons = teamSeasons.filter((ts) => ts.season >= season - 2);
+			let devScore = 0;
+			if (recentSeasons.length > 0) {
+				const avgPlayoffRounds =
+					recentSeasons.reduce(
+						(sum, ts) => sum + (ts.playoffRoundsWon || 0),
+						0,
+					) / recentSeasons.length;
+				devScore = Math.min(2, avgPlayoffRounds * 1.5);
+			} else {
+				// Year 1 fallback: Baseline development appeal based on collegiate tier
+				if (t.collegiateTier === "Power 4") devScore = 1.5;
+				else if (t.collegiateTier === "G5") devScore = 1.0;
+				else if (t.collegiateTier === "FCS") devScore = 0.75;
+			}
 
 			if (!components.custom) {
 				components.custom = [];
 			}
 
-			if (p.proximityWeight > 0) {
-				if (isClose) {
-					components.custom.push({
-						amount: p.proximityWeight * 2.5,
-						text: "Desires to play close to home",
-					});
-				} else {
-					components.custom.push({
-						amount: -p.proximityWeight * 1.5,
-						text: "Prefers to be closer to home state",
-					});
-				}
-			} else {
-				if (isClose) {
-					components.custom.push({
-						amount: p.proximityWeight * 2.5,
-						text: "Wants to play far from home state",
-					});
-				} else {
-					components.custom.push({
-						amount: -p.proximityWeight * 1.5,
-						text: "Desires independence / new market",
-					});
-				}
+			if (p.proximityWeight > 0 && proximityScore > 0) {
+				components.hometown += proximityScore * (p.proximityWeight / 2);
+				components.custom.push({
+					amount: proximityScore * (p.proximityWeight / 2),
+					text: "Desires to play close to home",
+				});
+			} else if (p.proximityWeight < 0 && proximityScore > 0) {
+				components.hometown -=
+					proximityScore * (Math.abs(p.proximityWeight) / 2);
+				components.custom.push({
+					amount: -proximityScore * (Math.abs(p.proximityWeight) / 2),
+					text: "Wants to play far from home state",
+				});
+			}
+
+			if (p.developmentWeight > 0 && devScore > 0) {
+				components.development += devScore * (p.developmentWeight / 2);
+				components.custom.push({
+					amount: devScore * (p.developmentWeight / 2),
+					text: "Values program's recent developmental success",
+				});
 			}
 		}
 	}
@@ -491,6 +608,12 @@ const moodComponents = async (
 			components.marketSize *= 0.5;
 			components.playingTime *= 0.5;
 			components.teamPerformance *= 2.5;
+		}
+		if (p.moodTraits.includes("H")) {
+			components.hometown *= 2.5;
+		}
+		if (p.moodTraits.includes("D")) {
+			components.development *= 2.5;
 		}
 	}
 

@@ -6,7 +6,7 @@ import { DAILY_SCHEDULE } from "../../common/constants.ts";
 import { useLocal } from "../util/local.ts";
 
 const GodMode = () => {
-	const { godMode } = useLocal(["godMode"]);
+	const { collegiateMode, godMode } = useLocal(["collegiateMode", "godMode"]);
 
 	useTitleBar({ title: "God Mode" });
 
@@ -70,10 +70,15 @@ const GodMode = () => {
 								Tools &gt; Create A Player
 							</a>
 							. You can also edit, delete, and clone existing players from their
-							profile pages. Edit draft classes at{" "}
-							<a href={helpers.leagueUrl(["draft_scouting"])}>
-								Tools &gt; Draft &gt; Draft Scouting
-							</a>
+							profile pages
+							{collegiateMode ? null : (
+								<>
+									. Edit draft classes at{" "}
+									<a href={helpers.leagueUrl(["draft_scouting"])}>
+										Tools &gt; Draft &gt; Draft Scouting
+									</a>
+								</>
+							)}
 							. Import/export players between leagues at{" "}
 							<a href={helpers.leagueUrl(["export_players"])}>
 								Tools &gt; Import/Export Players
@@ -136,14 +141,25 @@ const GodMode = () => {
 				</div>
 				<div className="card border-top-sm-0 border-radius-top-sm-0">
 					<div className="card-body">
-						<h3 className="card-title">Edit Awards, Draft, Playoffs...</h3>
+						<h3 className="card-title">
+							Edit Awards{collegiateMode ? "" : ", Draft"}, Playoffs...
+						</h3>
 						<p className="card-text">
 							Decide who should win any end-of-season awards at{" "}
 							<a href={helpers.leagueUrl(["edit_awards"])}>
 								Tools &gt; Edit Awards
 							</a>
-							. Rig the{" "}
-							<a href={helpers.leagueUrl(["draft_lottery"])}>draft lottery</a>.
+							{collegiateMode ? (
+								"."
+							) : (
+								<>
+									. Rig the{" "}
+									<a href={helpers.leagueUrl(["draft_lottery"])}>
+										draft lottery
+									</a>
+									.
+								</>
+							)}{" "}
 							Pick new{" "}
 							<a href={helpers.leagueUrl(["playoffs"])}>playoff teams</a>. And
 							so much more!

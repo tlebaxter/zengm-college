@@ -25,6 +25,7 @@ import { choice } from "../../common/random.ts";
 import { getTeamColors } from "../util/getTeamColors.ts";
 import { getTeamInfoBySeason } from "../util/getTeamInfoBySeason.ts";
 import { processPlayersHallOfFame } from "../util/processPlayersHallOfFame.ts";
+import getCollegeRosterUrl from "../util/getCollegeRosterUrl.ts";
 
 export const getPlayerProfileStats = () => {
 	const stats = [];
@@ -135,6 +136,8 @@ export const getPlayer = async (
 			"collegiateEligibilityRemaining",
 			"collegiateSeasonsUsed",
 			"highSchoolClassYear",
+			"feederCareer",
+			"feederProSummary",
 		],
 		ratings: [
 			"season",
@@ -488,9 +491,16 @@ export const getCommon = async (
 		}
 	}
 
+	const collegeName = p.college && p.college !== "" ? p.college : undefined;
+	const collegeRosterURL =
+		collegeName !== undefined
+			? await getCollegeRosterUrl(pRaw, collegeName)
+			: undefined;
+
 	return {
 		type: "normal" as const,
 		bestPos,
+		collegeRosterURL,
 		customMenu,
 		jerseyNumberInfos,
 		pRaw,

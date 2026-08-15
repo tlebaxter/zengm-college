@@ -1273,15 +1273,12 @@ class GameSim extends GameSimBase {
 				const getAvailablePlayers = ({
 					allowFatigued,
 					allowInjured,
-					allowProtected,
 				}: {
 					allowFatigued: boolean;
 					allowInjured: boolean;
-					allowProtected: boolean;
 				}) =>
 					this.team[t].depth[pos]
 						.filter((p) => allowInjured || !p.injured)
-						.filter((p) => allowProtected || !p.preserveEligibility)
 						.filter((p) => !pidsUsed.has(p.id))
 						.filter((p) => {
 							if (allowFatigued || !FATIGUE_POS.has(pos)) {
@@ -1310,7 +1307,6 @@ class GameSim extends GameSimBase {
 					getAvailablePlayers({
 						allowFatigued: false,
 						allowInjured: false,
-						allowProtected: false,
 					}),
 				);
 
@@ -1320,30 +1316,17 @@ class GameSim extends GameSimBase {
 						getAvailablePlayers({
 							allowFatigued: true,
 							allowInjured: false,
-							allowProtected: false,
 						}),
 					);
 
 					if (playersOnFieldAtPos.length < numPlayers) {
-						// Retry without preserving eligibility
+						// Retry without ignoring injured players
 						addPlayers(
 							getAvailablePlayers({
 								allowFatigued: true,
-								allowInjured: false,
-								allowProtected: true,
+								allowInjured: true,
 							}),
 						);
-
-						// Retry without ignoring injured players
-						if (playersOnFieldAtPos.length < numPlayers) {
-							addPlayers(
-								getAvailablePlayers({
-									allowFatigued: true,
-									allowInjured: true,
-									allowProtected: true,
-								}),
-							);
-						}
 					}
 				}
 

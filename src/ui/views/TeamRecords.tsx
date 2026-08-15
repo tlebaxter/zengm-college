@@ -100,7 +100,7 @@ const TeamRecords = ({
 		dropdownView: "team_records",
 		dropdownFields: { teamRecordType: byType, teamRecordsFilter: filter },
 	});
-	const { userTid } = useLocal(["userTid"]);
+	const { userTid, collegiateMode } = useLocal(["userTid", "collegiateMode"]);
 
 	let displayName: string;
 	if (byType === "by_conf") {
@@ -130,6 +130,18 @@ const TeamRecords = ({
 		"Last",
 		...categories.map((category) => `count:${category}`),
 	]);
+
+	if (collegiateMode) {
+		for (const col of cols) {
+			if (col.key === "count:allLeague") {
+				col.desc = "All-American Team";
+				col.title = "AAT";
+			} else if (col.key === "count:allRookie") {
+				col.desc = "All-Freshman Team";
+				col.title = "AFT";
+			}
+		}
+	}
 
 	const lasts = cols.filter((col) => col.title === "Last");
 	lasts[0]!.desc = "Last Playoffs Appearance";

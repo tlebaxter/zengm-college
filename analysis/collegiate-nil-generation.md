@@ -1,5 +1,10 @@
 # Collegiate NIL Generation Logic
 
+> **Note:** This is an implementation design document for generated football
+> rosters and NIL payrolls. For a player- and developer-facing overview of the
+> college fork (collegiate mode, portal, feeder leagues), see
+> [docs/college-fork.md](../docs/college-fork.md).
+
 This document captures the intended business logic for generated collegiate football rosters and NIL payrolls. It is meant to preserve the design intent while the implementation evolves.
 
 ## Core Intent

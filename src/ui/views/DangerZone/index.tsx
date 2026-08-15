@@ -50,26 +50,41 @@ const DangerZone = ({ autoSave }: View<"dangerZone">) => {
 						>
 							Playoffs
 						</button>
-						<button
-							type="button"
-							className="btn btn-light-bordered"
-							disabled={!godMode}
-							onClick={() => {
-								toWorker("toolsMenu", "skipToBeforeDraft", undefined);
-							}}
-						>
-							Before draft
-						</button>
-						<button
-							type="button"
-							className="btn btn-light-bordered"
-							disabled={!godMode}
-							onClick={() => {
-								toWorker("toolsMenu", "skipToAfterDraft", undefined);
-							}}
-						>
-							After draft
-						</button>
+						{collegiateMode ? (
+							<button
+								type="button"
+								className="btn btn-light-bordered"
+								disabled={!godMode}
+								onClick={() => {
+									toWorker("toolsMenu", "skipToBeforeDraft", undefined);
+								}}
+							>
+								After playoffs
+							</button>
+						) : (
+							<>
+								<button
+									type="button"
+									className="btn btn-light-bordered"
+									disabled={!godMode}
+									onClick={() => {
+										toWorker("toolsMenu", "skipToBeforeDraft", undefined);
+									}}
+								>
+									Before draft
+								</button>
+								<button
+									type="button"
+									className="btn btn-light-bordered"
+									disabled={!godMode}
+									onClick={() => {
+										toWorker("toolsMenu", "skipToAfterDraft", undefined);
+									}}
+								>
+									After draft
+								</button>
+							</>
+						)}
 						<button
 							type="button"
 							className="btn btn-light-bordered"

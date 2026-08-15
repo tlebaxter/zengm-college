@@ -4,6 +4,7 @@ import { range } from "../../../common/utils.ts";
 import {
 	getCollegiateContractStartSeason,
 	getCollegiatePortalMaxContractExp,
+	getCollegiatePreferredContractExp,
 } from "../../../common/collegiateEligibility.ts";
 import { idb } from "../../db/index.ts";
 import g from "../../util/g.ts";
@@ -52,7 +53,8 @@ export const generateContractOptions = async (
 		const contractExp = exp + contractLength;
 		return (
 			(minExp === undefined || contractExp >= minExp) &&
-			(maxExp === undefined || contractExp <= maxExp)
+			(maxExp === undefined || contractExp <= maxExp) &&
+			!(g.get("collegiateMode") && contract.amount === 0 && contractLength > 1)
 		);
 	});
 	if (allowedLengths.length === 0) {
@@ -65,27 +67,47 @@ export const generateContractOptions = async (
 		amount: number;
 		smallestAmount: boolean;
 		disabledReason?: string;
-	}[] = allowedLengths.map((contractLength, i) => {
-		const contractOption = {
+	}[] = allowedLengths.map((contractLength) => {
+		return {
 			exp: exp + contractLength,
 			years: contractLength,
 			amount: 0,
 			smallestAmount: false,
 		};
-
-		if (contractOption.exp === contract.exp) {
-			contractOption.amount = contract.amount;
-			contractOption.smallestAmount = true;
-			found = i;
-		}
-
-		return contractOption;
 	});
+
+	if (g.get("collegiateMode")) {
+		const preferredExp = getCollegiatePreferredContractExp(
+			g.get("season"),
+			g.get("phase"),
+		);
+		found = contractOptions.findIndex(
+			(contractOption) => contractOption.exp === preferredExp,
+		);
+		if (found < 0) {
+			found = 0;
+		}
+	} else {
+		for (const [i, contractOption] of contractOptions.entries()) {
+			if (contractOption.exp === contract.exp) {
+				contractOption.amount = contract.amount;
+				contractOption.smallestAmount = true;
+				found = i;
+				break;
+			}
+		}
+	}
 
 	if (found === undefined) {
 		contractOptions[0]!.amount = contract.amount;
 		contractOptions[0]!.smallestAmount = true;
 		found = 0;
+	} else if (g.get("collegiateMode")) {
+		for (const contractOption of contractOptions) {
+			contractOption.smallestAmount = false;
+		}
+		contractOptions[found]!.amount = contract.amount;
+		contractOptions[found]!.smallestAmount = true;
 	}
 
 	// From the desired contract, ask for more money for less or more years
@@ -96,21 +118,30 @@ export const generateContractOptions = async (
 			helpers.roundContract(contractOption.amount * 1000) / 1000;
 	}
 
-	const possible = contractOptions.filter((contractOption) => {
-		if (contractOption.smallestAmount) {
-			return true;
-		}
+	const possible = contractOptions
+		.filter((contractOption) => {
+			if (contractOption.smallestAmount) {
+				return true;
+			}
 
-		if (
-			g.get("challengeNoFreeAgents") &&
-			g.get("phase") !== PHASE.RESIGN_PLAYERS &&
-			contractOption.amount * 1000 > g.get("minContract")
-		) {
-			return false;
-		}
+			if (
+				g.get("challengeNoFreeAgents") &&
+				g.get("phase") !== PHASE.RESIGN_PLAYERS &&
+				contractOption.amount * 1000 > g.get("minContract")
+			) {
+				return false;
+			}
 
-		return contractOption.amount * 1000 <= g.get("maxContract");
-	});
+			return contractOption.amount * 1000 <= g.get("maxContract");
+		})
+		.filter(
+			(contractOption) =>
+				!(
+					g.get("collegiateMode") &&
+					Math.round(contractOption.amount * 1000) === 0 &&
+					contractOption.years > 1
+				),
+		);
 
 	for (const row of possible) {
 		const disabledReason = await accept({

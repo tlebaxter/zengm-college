@@ -7,6 +7,9 @@ import {
 	teamAwards,
 	addSimpleAndTeamAwardsToAwardsByPlayer,
 	saveAwardsByPlayer,
+	buildTidToCidMap,
+	makeAllConferenceTeams,
+	makeRoyFilter,
 } from "./awards.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
@@ -292,14 +295,8 @@ export const getSmoyFilter = (players: PlayerFiltered[]) => {
 };
 
 // This doesn't factor in players who didn't start playing right after being drafted, because currently that doesn't really happen in the game.
-export const royFilter = (p: PlayerFiltered) => {
-	const repeatSeason = g.get("repeatSeason");
-	return (
-		p.draft.year === p.currentStats.season - 1 ||
-		(repeatSeason !== undefined &&
-			p.draft.year === repeatSeason.startingSeason - 1)
-	);
-};
+export const royFilter = (p: PlayerFiltered) =>
+	makeRoyFilter(p.currentStats.season)(p);
 
 const getMipFactor = () => g.get("numGames") * helpers.quarterLengthFactor();
 
@@ -433,6 +430,23 @@ const doAwards = async (conditions: Conditions) => {
 
 	const allLeague = makeTeams(mvpPlayers);
 
+	const tidToCid = buildTidToCidMap(teams);
+	const allConference = makeAllConferenceTeams(
+		g.get("confs"),
+		players,
+		tidToCid,
+		(confPlayers) =>
+			makeTeams(
+				getTopPlayersOffense(
+					{
+						amount: 15,
+						score: mvpScore,
+					},
+					confPlayers,
+				),
+			),
+	);
+
 	const [smoy] = getTopPlayersOffense(
 		{
 			filter: getSmoyFilter(players),
@@ -535,6 +549,7 @@ const doAwards = async (conditions: Conditions) => {
 		allLeague,
 		allDefensive,
 		allRookie,
+		allConference,
 		season: g.get("season"),
 	};
 	addSimpleAndTeamAwardsToAwardsByPlayer(awards, awardsByPlayer);

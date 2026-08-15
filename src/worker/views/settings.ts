@@ -1,4 +1,5 @@
 import { g } from "../util/index.ts";
+import { idb } from "../db/index.ts";
 import type {
 	GameAttributesLeague,
 	GetLeagueOptionsReal,
@@ -417,6 +418,12 @@ const updateSettings = async (inputs: unknown, updateEvents: UpdateEvents) => {
 			realStats: "none",
 			giveMeWorstRoster: false,
 			collegiateMode: g.get("collegiateMode"),
+			feederEnabled: g.get("feederEnabled"),
+			feederProLid: g.get("feederProLid"),
+			linkedProLeagueName:
+				g.get("feederProLid") !== undefined
+					? (await idb.meta.get("leagues", g.get("feederProLid")!))?.name
+					: undefined,
 		};
 
 		return {

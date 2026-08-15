@@ -105,7 +105,14 @@ export const MoreLinks = (
 						: ["game_log", `${abbrev}_${tid}`],
 				name: "Game Log",
 			},
-			{ url: ["draft_picks", `${abbrev}_${tid}`], name: "Draft Picks" },
+			...(collegiateMode
+				? []
+				: [
+						{
+							url: ["draft_picks", `${abbrev}_${tid}`],
+							name: "Draft Picks",
+						},
+					]),
 			{
 				url: ["team_history", `${abbrev}_${tid}`],
 				name: "History",

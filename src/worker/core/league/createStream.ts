@@ -1228,6 +1228,7 @@ const beforeDBStream = async ({
 		noStartingInjuries,
 		randomization,
 		repeatSeason,
+		feederLinkedPro,
 
 		// realStats is already in getLeagueOptions
 		realStats,
@@ -1655,7 +1656,7 @@ const afterDBStream = async ({
 	}
 
 	// For random debuts we don't want addDraftProspects to be called, since it will fill in with random players. However this does imply that future pick value is going to be messed up for those transition years between random debuts generations, since getPickValues does not support partial draft classes.
-	if (!randomDebuts) {
+	if (!randomDebuts && !g.get("collegiateMode")) {
 		await addDraftProspects({
 			players: activePlayers,
 			scoutingLevel,
@@ -1759,9 +1760,11 @@ const afterDBStream = async ({
 		await season.newSchedulePlayoffsDay();
 	}
 
-	await draft.genPicks({
-		realPlayers,
-	});
+	if (!g.get("collegiateMode")) {
+		await draft.genPicks({
+			realPlayers,
+		});
+	}
 
 	if (!extraFromStream.hasEvents) {
 		await logEvent({

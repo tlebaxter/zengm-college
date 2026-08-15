@@ -4,7 +4,7 @@ import { ActionButton } from "../../components/ActionButton.tsx";
 import { helpers } from "../../util/helpers.ts";
 import { showNotification } from "../../util/showNotification.ts";
 import { toWorker } from "../../util/toWorker.ts";
-import { localActions } from "../../util/local.ts";
+import { localActions, useLocal } from "../../util/local.ts";
 import { settings } from "./settings.tsx";
 import type { Key, Values } from "./types.ts";
 import type { Settings } from "../../../worker/views/settings.ts";
@@ -295,6 +295,8 @@ const SettingsForm = ({
 
 	const [showGodModeSettings, setShowGodModeSettings] = useState(true);
 
+	const { feederLink } = useLocal(["feederLink"]);
+
 	const {
 		godMode,
 		handleChange,
@@ -580,6 +582,30 @@ const SettingsForm = ({
 				className="flex-grow-1"
 				style={{ maxWidth: 2100 }}
 			>
+				{feederLink?.activeRole === "college" ? (
+					<div className="alert alert-info">
+						Linked pro league:{" "}
+						<a href={feederLink.proDashboardUrl}>{feederLink.proLeagueName}</a>
+					</div>
+				) : null}
+				{feederLink?.activeRole === "pro" ? (
+					<div className="alert alert-info">
+						Linked college league:{" "}
+						<a href={feederLink.collegeDashboardUrl}>
+							{feederLink.collegeTeamLabel} ({feederLink.collegeLeagueName})
+						</a>
+					</div>
+				) : null}
+				{feederLink === undefined &&
+				initialSettings.feederEnabled &&
+				initialSettings.feederProLid !== undefined ? (
+					<div className="alert alert-info">
+						Linked pro league:{" "}
+						<a href={`/l/${initialSettings.feederProLid}`}>
+							{initialSettings.linkedProLeagueName ?? "Pro league"}
+						</a>
+					</div>
+				) : null}
 				{showGodModeSettingsButton ? (
 					<GodModeSettingsButton
 						className="mb-5 d-sm-none"

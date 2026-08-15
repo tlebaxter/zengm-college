@@ -39,6 +39,7 @@ const overrides = {
 	MVSU: "Mississippi Valley State",
 	"SC State": "South Carolina State",
 	SEMO: "SE Missouri State",
+	UMass: "Massachusetts",
 };
 
 const tierFallbacks = {

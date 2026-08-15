@@ -9,6 +9,7 @@ import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
 import { orderTeams } from "../util/orderTeams.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getFeederDraftExport } from "../db/feederDraftExports.ts";
 
 const updateInbox = async (inputs: unknown, updateEvents: UpdateEvents) => {
 	if (updateEvents.includes("firstRun") || updateEvents.includes("newPhase")) {
@@ -655,6 +656,43 @@ const updateNewsFeed = async (inputs: unknown, updateEvents: UpdateEvents) => {
 	}
 };
 
+const updateFeeder = async () => {
+	if (!g.get("feederEnabled") || g.get("feederProLid") === undefined) {
+		return {};
+	}
+
+	const season = g.get("season");
+	const exportRow = await getFeederDraftExport(g.get("lid"), season);
+	const userTid = g.get("userTid");
+	let schoolCount = 0;
+	let draftedCount = 0;
+	if (exportRow) {
+		for (const exportPlayer of exportRow.players) {
+			const p = await idb.cache.players.get(exportPlayer.collegePid);
+			if (!p?.statsTids.includes(userTid)) {
+				continue;
+			}
+			schoolCount += 1;
+		}
+		for (const result of exportRow.draftResults ?? []) {
+			const p = await idb.cache.players.get(result.collegePid);
+			if (p?.statsTids.includes(userTid)) {
+				draftedCount += 1;
+			}
+		}
+	}
+
+	return {
+		feeder: {
+			exportStatus: exportRow?.status,
+			proLid: g.get("feederProLid"),
+			schoolCount,
+			draftedCount,
+			season,
+		},
+	};
+};
+
 export default async (inputs: unknown, updateEvents: UpdateEvents) => {
 	// Woo TypeScript, gotta break this up into 3 parts or it just says fuck it and calls it any
 	const part1 = Object.assign(
@@ -662,6 +700,7 @@ export default async (inputs: unknown, updateEvents: UpdateEvents) => {
 		await updateInbox(inputs, updateEvents),
 		await updateTeam(inputs, updateEvents),
 		await updatePayroll(inputs, updateEvents),
+		await updateFeeder(),
 	);
 	const part2 = Object.assign(
 		{},

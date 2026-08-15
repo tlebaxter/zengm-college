@@ -1,0 +1,34 @@
+import { league } from "../core/index.ts";
+import { idb } from "../db/index.ts";
+import { beforeLeague } from "./beforeView.ts";
+import { g } from "./index.ts";
+import type { Conditions } from "../../common/types.ts";
+
+const runOnLeague = async <T>(
+	lid: number,
+	fn: () => Promise<T>,
+	conditions: Conditions = {},
+): Promise<T> => {
+	const previousLid = g.get("lid");
+
+	if (previousLid === lid) {
+		return fn();
+	}
+
+	if (previousLid !== undefined) {
+		await league.close(true);
+	}
+
+	await beforeLeague(lid, conditions, { skipHeartbeat: true });
+
+	try {
+		return await fn();
+	} finally {
+		if (previousLid !== undefined && previousLid !== lid) {
+			await league.close(true);
+			await beforeLeague(previousLid, conditions, { skipHeartbeat: true });
+		}
+	}
+};
+
+export default runOnLeague;

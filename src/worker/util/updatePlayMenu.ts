@@ -5,6 +5,7 @@ import {
 	TIME_BETWEEN_GAMES,
 	getFreeAgencyPhaseText,
 } from "../../common/constants.ts";
+import { helpers as commonHelpers } from "../../common/helpers.ts";
 import { draft, season } from "../core/index.ts";
 import g from "./g.ts";
 import helpers from "./helpers.ts";
@@ -15,6 +16,12 @@ import type { Option } from "../../common/types.ts";
 import { idb } from "../db/index.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getExhibitionGameName } from "../../common/exhibitionGame.ts";
+import { hasLinkedProAttributes } from "../core/feeder/hasLinkedProLeague.ts";
+import {
+	getCollegeDraftLotteryPlayMenuKeys,
+	getProAfterDraftPlayMenuKeys,
+} from "../core/feeder/feederDraftPhase.ts";
+import { resolveAwaitingCollegeResign } from "./updateFeederLinkToUI.ts";
 
 const updatePlayMenu = async () => {
 	if (process.env.NODE_ENV === "test") {
@@ -95,6 +102,17 @@ const updatePlayMenu = async () => {
 			label: "Until draft",
 			keyboardShortcut: "secondary",
 		},
+		watchProDraft: {
+			url: commonHelpers.leagueUrlBase(g.get("feederProLid") ?? g.get("lid"), [
+				"draft",
+			]),
+			label: "Watch pro draft",
+			keyboardShortcut: "secondary",
+		},
+		returnToCollegeResign: {
+			label: "Return to college — re-sign players",
+			keyboardShortcut: "secondary",
+		},
 		onePick: {
 			label: "One pick",
 		},
@@ -109,8 +127,9 @@ const updatePlayMenu = async () => {
 			label: "View draft",
 		},
 		untilResignPlayers: {
-			label:
-				g.get("salaryCapType") === "hard" || !g.get("draftPickAutoContract")
+			label: collegiateMode
+				? "Until re-sign players"
+				: g.get("salaryCapType") === "hard" || !g.get("draftPickAutoContract")
 					? "Re-sign players and sign rookies"
 					: "Re-sign players with expiring contracts",
 		},
@@ -195,6 +214,9 @@ const updatePlayMenu = async () => {
 			keys = ["onePick", "untilYourNextPick", "viewDraft"];
 		} else {
 			keys = ["onePick", "untilEnd", "viewDraft"];
+		}
+		if (await resolveAwaitingCollegeResign(g.get("lid"))) {
+			keys.push("returnToCollegeResign");
 		}
 	} else if (g.get("phase") === PHASE.PRESEASON) {
 		// Preseason
@@ -297,7 +319,9 @@ const updatePlayMenu = async () => {
 		}
 	} else if (g.get("phase") === PHASE.DRAFT_LOTTERY) {
 		const repeatSeasonType = g.get("repeatSeason")?.type;
-		if (
+		if (collegiateMode) {
+			keys = getCollegeDraftLotteryPlayMenuKeys(hasLinkedProAttributes());
+		} else if (
 			repeatSeasonType === "playersAndRosters" ||
 			g.get("forceHistoricalRosters")
 		) {
@@ -322,8 +346,9 @@ const updatePlayMenu = async () => {
 			}
 		}
 	} else if (g.get("phase") === PHASE.AFTER_DRAFT) {
-		// Offseason - post draft
-		keys = ["untilResignPlayers"];
+		keys = getProAfterDraftPlayMenuKeys(
+			await resolveAwaitingCollegeResign(g.get("lid")),
+		);
 	} else if (g.get("phase") === PHASE.RESIGN_PLAYERS) {
 		// Offseason - re-sign players
 		keys = ["contractNegotiationList", "untilFreeAgency"];

@@ -99,6 +99,8 @@ const shouldRetire = async (p: Player): Promise<boolean> => {
 	const age = season - p.born.year;
 
 	if (g.get("collegiateMode")) {
+		// Offseason-only: g.phase may still be PLAYOFFS during the beforeDraft
+		// transition, so omit phase so finishing seniors are treated as Grad.
 		const eligibilityInfo = getCollegiateEligibilityInfo(p, season);
 
 		if (eligibilityInfo.outOfEligibility) {

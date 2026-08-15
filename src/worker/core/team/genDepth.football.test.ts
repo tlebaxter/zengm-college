@@ -11,17 +11,8 @@ const makeOvrs = (score: number): Record<Position, number> => {
 	return ovrs;
 };
 
-const makePlayer = ({
+const makePlayer = ({ pid, score }: { pid: number; score: number }) => ({
 	pid,
-	preserveEligibility,
-	score,
-}: {
-	pid: number;
-	preserveEligibility?: boolean;
-	score: number;
-}) => ({
-	pid,
-	preserveEligibility,
 	ratings: {
 		ovrs: makeOvrs(score),
 		pos: "WR",
@@ -29,76 +20,37 @@ const makePlayer = ({
 });
 
 describe("comparePlayersForFootballDepth", () => {
-	test("moves comparable protected players behind non-protected players", () => {
-		const protectedPlayer = makePlayer({
+	test("ranks the higher-rated player first", () => {
+		const better = makePlayer({
 			pid: 1,
-			preserveEligibility: true,
 			score: 75,
 		});
-		const availablePlayer = makePlayer({
+		const worse = makePlayer({
+			pid: 2,
+			score: 70,
+		});
+
+		assert(comparePlayersForFootballDepth(better, worse, "QB") < 0);
+		assert(comparePlayersForFootballDepth(worse, better, "QB") > 0);
+	});
+
+	test("breaks rating ties with a deterministic pid order", () => {
+		const lowerPid = makePlayer({
+			pid: 1,
+			score: 70,
+		});
+		const higherPid = makePlayer({
 			pid: 2,
 			score: 70,
 		});
 
 		assert.strictEqual(
-			comparePlayersForFootballDepth(
-				protectedPlayer,
-				availablePlayer,
-				"QB",
-				true,
-			),
+			comparePlayersForFootballDepth(lowerPid, higherPid, "QB"),
 			1,
 		);
 		assert.strictEqual(
-			comparePlayersForFootballDepth(
-				availablePlayer,
-				protectedPlayer,
-				"QB",
-				true,
-			),
+			comparePlayersForFootballDepth(higherPid, lowerPid, "QB"),
 			-1,
-		);
-	});
-
-	test("still plays protected players when they are clearly better", () => {
-		const protectedPlayer = makePlayer({
-			pid: 1,
-			preserveEligibility: true,
-			score: 90,
-		});
-		const availablePlayer = makePlayer({
-			pid: 2,
-			score: 70,
-		});
-
-		assert(
-			comparePlayersForFootballDepth(
-				protectedPlayer,
-				availablePlayer,
-				"QB",
-				true,
-			) < 0,
-		);
-	});
-
-	test("uses ratings order when eligibility preservation is disabled", () => {
-		const protectedPlayer = makePlayer({
-			pid: 1,
-			preserveEligibility: true,
-			score: 75,
-		});
-		const availablePlayer = makePlayer({
-			pid: 2,
-			score: 70,
-		});
-
-		assert(
-			comparePlayersForFootballDepth(
-				protectedPlayer,
-				availablePlayer,
-				"QB",
-				false,
-			) < 0,
 		);
 	});
 });

@@ -48,6 +48,7 @@ const LeagueDashboard = ({
 	nilPoolLimit,
 	nilPoolLimitDelta,
 	prestige,
+	feeder,
 }: View<"leagueDashboard">) => {
 	useTitleBar({ title: `${region} ${name} Dashboard` });
 
@@ -227,6 +228,32 @@ const LeagueDashboard = ({
 											» League Finances
 										</a>
 									</div>
+									{feeder ? (
+										<>
+											<h2>Alumni Pro Draft</h2>
+											<div className="mb-3">
+												{feeder.schoolCount} from your program in the{" "}
+												{feeder.season} pro draft class
+												{feeder.exportStatus === "complete"
+													? ` (${feeder.draftedCount} drafted)`
+													: feeder.exportStatus
+														? ` (status: ${feeder.exportStatus})`
+														: null}
+												<br />
+												<a href={helpers.leagueUrl(["feeder_alumni"])}>
+													» Alumni board
+												</a>
+												{feeder.proLid !== undefined ? (
+													<>
+														<br />
+														<a href={`/l/${feeder.proLid}`}>
+															» Open pro league
+														</a>
+													</>
+												) : null}
+											</div>
+										</>
+									) : null}
 								</div>
 							</div>
 						</div>

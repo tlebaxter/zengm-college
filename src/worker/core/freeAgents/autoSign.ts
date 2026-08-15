@@ -10,6 +10,8 @@ import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	getCollegiateGhostTransferBlockReason,
 	getCollegiatePortalContractBlockReason,
+	isCollegiateHsRecruit,
+	isCollegiateInSeasonPhase,
 } from "../../../common/collegiateEligibility.ts";
 
 /**
@@ -87,8 +89,15 @@ const autoSign = async () => {
 			salaryCapOverride = getTeamNilPoolLimit(t, ts);
 		}
 		const playersSortedForTeam = g.get("collegiateMode")
-			? playersSorted.filter(
-					(p) =>
+			? playersSorted.filter((p) => {
+					if (
+						isCollegiateInSeasonPhase(g.get("phase")) &&
+						isCollegiateHsRecruit(p, g.get("season"))
+					) {
+						return false;
+					}
+
+					return (
 						!getCollegiateGhostTransferBlockReason(
 							p,
 							t.tid,
@@ -100,8 +109,10 @@ const autoSign = async () => {
 							p.contract.exp,
 							g.get("season"),
 							g.get("phase"),
-						),
-				)
+							p.contract.amount,
+						)
+					);
+				})
 			: playersSorted;
 		const p = getBest(
 			playersOnRoster,

@@ -21,7 +21,7 @@ const backfillCollegiateEligibilityFields = async () => {
 			continue;
 		}
 
-		syncCollegiateEligibilityFields(p, g.get("season"));
+		syncCollegiateEligibilityFields(p, g.get("season"), g.get("phase"));
 		await idb.cache.players.put(p);
 	}
 };

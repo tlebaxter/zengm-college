@@ -35,6 +35,14 @@ import {
 	freeAgents,
 	season,
 } from "../core/index.ts";
+import updateMeta from "../core/league/updateMeta.ts";
+import importDraftClassPlayers from "../core/draft/importDraftClassPlayers.ts";
+import createLinkedProLeague from "../core/feeder/createLinkedProLeague.ts";
+import {
+	getFootballJerseyNumberSide,
+	sameJerseyNumberPool,
+	usesSplitJerseyPools,
+} from "../core/player/genJerseyNumber.ts";
 import { idb } from "../db/index.ts";
 import {
 	achievement,
@@ -168,7 +176,7 @@ import { checkChanges } from "../util/checkChanges.ts";
 import { checkAccount } from "../util/checkAccount.ts";
 import { generateFace } from "../util/face.ts";
 import { choice } from "../../common/random.ts";
-import { getNewLeagueLid } from "../util/getNewLeagueLid.ts";
+import { getFeederLidPair, getNewLeagueLid } from "../util/getNewLeagueLid.ts";
 import { env } from "../util/env.ts";
 import { recomputeLocalUITeamOvrs } from "../util/recomputeLocalUITeamOvrs.ts";
 import { initUILocalGames } from "../util/initUILocalGames.ts";
@@ -782,7 +790,18 @@ const createLeague = async (
 		throw new Error("No stream");
 	}
 
+	const wantsFeeder =
+		settings.collegiateMode && settings.feederLinkedPro && !importLid;
 	const lid = importLid ?? (await getNewLeagueLid());
+	const proLid = wantsFeeder ? getFeederLidPair(lid).proLid : undefined;
+
+	const collegeSettings = wantsFeeder
+		? {
+				...settings,
+				feederEnabled: true,
+				feederProLid: proLid,
+			}
+		: settings;
 
 	await league.createStream(stream, {
 		conditions,
@@ -794,7 +813,7 @@ const createLeague = async (
 		keptKeys: keys,
 		name,
 		setLeagueCreationStatus,
-		settings,
+		settings: collegeSettings,
 		shuffleRosters,
 		startingSeasonFromInput,
 		teamsFromInput,
@@ -805,6 +824,32 @@ const createLeague = async (
 
 	if (settings.giveMeWorstRoster) {
 		await league.swapWorstRoster(false);
+	}
+
+	if (wantsFeeder && proLid !== undefined) {
+		const startingSeason =
+			g.get("startingSeason") ??
+			(fromFile.startingSeason !== undefined
+				? Number(fromFile.startingSeason)
+				: undefined) ??
+			new Date().getFullYear();
+		await createLinkedProLeague({
+			collegeLid: lid,
+			collegeName: name,
+			conditions,
+			proLid,
+			startingSeason,
+		});
+		await updateMeta(
+			{
+				feederRole: "college",
+				linkedProLid: proLid,
+			},
+			lid,
+			true,
+		);
+
+		await beforeLeague(lid, conditions, { skipHeartbeat: true });
 	}
 
 	toUI(
@@ -1860,11 +1905,17 @@ const getJerseyNumberConflict = async ({
 	pid,
 	tid,
 	jerseyNumber,
+	pos,
 }: {
 	pid: number | undefined;
 	tid: number;
 	jerseyNumber: string;
+	pos?: string;
 }) => {
+	const side =
+		pos !== undefined && usesSplitJerseyPools()
+			? getFootballJerseyNumberSide(pos)
+			: undefined;
 	const conflicts = (
 		await idb.cache.players.indexGetAll("playersByTid", tid)
 	).filter((p) => {
@@ -1873,7 +1924,18 @@ const getJerseyNumberConflict = async ({
 			return false;
 		}
 
-		return helpers.getJerseyNumber(p) === jerseyNumber;
+		if (helpers.getJerseyNumber(p) !== jerseyNumber) {
+			return false;
+		}
+
+		if (
+			side !== undefined &&
+			getFootballJerseyNumberSide(last(p.ratings).pos) !== side
+		) {
+			return false;
+		}
+
+		return true;
 	});
 
 	if (conflicts.length === 0) {
@@ -2628,82 +2690,14 @@ const handleUploadedDraftClass = async ({
 		players = filtered;
 	}
 
-	// Get scouting rank, which is used in a couple places below
-	const scoutingLevel = await finances.getLevelLastThree("scouting", {
-		tid: g.get("userTid"),
+	await importDraftClassPlayers({
+		collegeLid: undefined,
+		draftYear,
+		keepStats: false,
+		leagueFileVersion: uploadedFile.version,
+		players,
+		uploadedSeason,
 	});
-
-	// Delete old players from draft class
-	const oldPlayers = await idb.cache.players.indexGetAll(
-		"playersByDraftYearRetiredYear",
-		[[draftYear], [draftYear, Infinity]],
-	);
-
-	const toRemove = [];
-	for (const p of oldPlayers) {
-		if (p.tid === PLAYER.UNDRAFTED) {
-			toRemove.push(p.pid);
-		}
-	}
-	await player.remove(toRemove);
-
-	// Add new players to database
-	for (const p of players) {
-		// Adjust age and seasons
-		p.ratings[0].season = draftYear;
-
-		const noDraftProperty = !p.draft;
-		if (noDraftProperty) {
-			// For college basketball imports
-			p.draft = {
-				round: 0,
-				pick: 0,
-				tid: -1,
-				originalTid: -1,
-				year: draftYear,
-				pot: 0,
-				ovr: 0,
-				skills: [],
-			};
-		}
-
-		if (uploadedSeason !== undefined) {
-			p.born.year = draftYear - (uploadedSeason - p.born.year);
-		} else if (noDraftProperty) {
-			// Hopefully never happens
-			p.born.year = draftYear - 19;
-		}
-
-		delete p.numPlayersTradedAwayNormalized;
-		p.numDaysFreeAgent = 0;
-		p.gamesUntilTradable = 0;
-		p.ptModifier = 1;
-
-		// Would be nice to allow keeping it, but it's kind of messy to duplicate the logic here and in importPlayers and to add a UI
-		delete p.stats;
-
-		// Make sure player object is fully defined
-		const p2 = await player.augmentPartialPlayer(
-			p,
-			scoutingLevel,
-			uploadedFile.version,
-		);
-		p2.draft.year = draftYear;
-		p2.ratings.at(-1)!.season = draftYear;
-		p2.tid = PLAYER.UNDRAFTED;
-
-		if (Object.hasOwn(p2, "pid")) {
-			// @ts-expect-error
-			delete p2.pid;
-		}
-
-		await player.updateValues(p2);
-
-		await idb.cache.players.add(p2);
-	}
-
-	// "Top off" the draft class if not enough players imported
-	await draft.genPlayers(draftYear, scoutingLevel);
 
 	await toUI("realtimeUpdate", [["playerMovement"]]);
 };
@@ -5057,7 +5051,12 @@ const upsertCustomizedPlayer = async (
 			// If jersey number is the same as a teammate, edit the teammate's
 			const conflicts = (
 				await idb.cache.players.indexGetAll("playersByTid", p.tid)
-			).filter((p2) => p2.pid !== p.pid && p2.jerseyNumber === jerseyNumber);
+			).filter(
+				(p2) =>
+					p2.pid !== p.pid &&
+					p2.jerseyNumber === jerseyNumber &&
+					sameJerseyNumberPool(last(p.ratings).pos, last(p2.ratings).pos),
+			);
 			for (const conflict of conflicts) {
 				const newJerseyNumber = await player.genJerseyNumber(conflict);
 				player.setJerseyNumber(conflict, newJerseyNumber);

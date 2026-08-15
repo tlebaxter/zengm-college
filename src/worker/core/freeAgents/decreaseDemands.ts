@@ -1,4 +1,5 @@
 import { PHASE, PLAYER } from "../../../common/constants.ts";
+import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 
@@ -54,6 +55,19 @@ const decreaseDemands = async () => {
 
 		if (p.contract.exp < minContractExp) {
 			p.contract.exp = minContractExp;
+		}
+
+		if (g.get("collegiateMode")) {
+			const clampedExp = clampCollegiateContractExp(
+				p,
+				p.contract.exp,
+				g.get("season"),
+				g.get("phase"),
+				p.contract.amount,
+			);
+			if (clampedExp !== undefined) {
+				p.contract.exp = clampedExp;
+			}
 		}
 
 		// Free agents' resistance to signing decays after every regular season game

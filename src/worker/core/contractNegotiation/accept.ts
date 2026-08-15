@@ -123,6 +123,7 @@ const accept = async <
 			exp,
 			g.get("season"),
 			g.get("phase"),
+			amount,
 		);
 		if (contractBlockReason) {
 			return contractBlockReason;

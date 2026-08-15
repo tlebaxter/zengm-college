@@ -524,7 +524,7 @@ const writePlayerStats = async (
 				}
 
 				if (g.get("collegiateMode") && !playoffs && p2.tid >= 0) {
-					syncCollegiateEligibilityFields(p2, g.get("season"));
+					syncCollegiateEligibilityFields(p2, g.get("season"), g.get("phase"));
 				}
 
 				await idb.cache.players.put(p2);

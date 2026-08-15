@@ -5,7 +5,7 @@ import {
 	PLAYER,
 	POSITION_COUNTS,
 } from "../../../../common/constants.ts";
-import { groupByUnique, orderBy } from "../../../../common/utils.ts";
+import { groupByUnique, last, orderBy } from "../../../../common/utils.ts";
 import type {
 	PlayerWithoutKey,
 	PlayerContract,
@@ -21,6 +21,10 @@ import {
 	getCollegiateRosterOrder,
 } from "../../../../common/collegiateProgramProfile.ts";
 import { isSport } from "../../../../common/sportFunctions.ts";
+import {
+	getFootballJerseyNumberSide,
+	usesSplitJerseyPools,
+} from "../../player/genJerseyNumber.ts";
 
 export const getNumPlayersPerTeam = () => {
 	if (g.get("collegiateMode") && isSport("football")) {
@@ -443,19 +447,31 @@ const createRandomPlayers = async ({
 		numPlayersByTid[tid2] = 0;
 	}
 
-	const teamJerseyNumbers: Record<number, string[]> = {};
+	const teamJerseyNumbersBySide: Record<
+		number,
+		{
+			offense: string[];
+			defense: string[];
+		}
+	> = {};
 
 	const teamsByTid = groupByUnique(teams, "tid");
 	const teamSeasonsByTid = teamSeasons ? groupByUnique(teamSeasons, "tid") : {};
 
 	const addPlayerToTeam = async (p: PlayerWithoutKey, tid2: number) => {
-		if (!teamJerseyNumbers[tid2]) {
-			teamJerseyNumbers[tid2] = [];
-		}
+		const occupiedBySide = teamJerseyNumbersBySide[tid2] ?? {
+			offense: [],
+			defense: [],
+		};
+		teamJerseyNumbersBySide[tid2] = occupiedBySide;
 
 		const t = teamsByTid[tid2];
 		const retiredJerseyNumbers =
 			t?.retiredJerseyNumbers?.map((row) => row.number) ?? [];
+		const side = getFootballJerseyNumberSide(last(p.ratings).pos);
+		const occupiedJerseyNumbers = usesSplitJerseyPools()
+			? occupiedBySide[side]
+			: [...occupiedBySide.offense, ...occupiedBySide.defense];
 
 		numPlayersByTid[tid2]! += 1;
 		p.tid = tid2;
@@ -468,13 +484,13 @@ const createRandomPlayers = async ({
 			p,
 			await player.genJerseyNumber(
 				p,
-				teamJerseyNumbers[tid2],
+				occupiedJerseyNumbers,
 				retiredJerseyNumbers,
 			),
 		);
 
 		if (p.jerseyNumber !== undefined) {
-			teamJerseyNumbers[tid2].push(p.jerseyNumber);
+			occupiedBySide[side].push(p.jerseyNumber);
 		}
 
 		// Keep rookie contract, or no?
@@ -650,18 +666,13 @@ const createRandomPlayers = async ({
 			);
 			p.contract.temp = true;
 
-			if (g.get("phase") > PHASE.PLAYOFFS) {
-				if (p.stats) {
-					for (const row of p.stats) {
-						row.tid = PLAYER.FREE_AGENT;
-					}
+			if (p.stats) {
+				for (const row of p.stats) {
+					row.tid = PLAYER.FREE_AGENT;
 				}
-
-				player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
-			} else {
-				p.tid = PLAYER.UNDRAFTED;
 			}
 
+			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			players.push(p);
 		}
 	};
@@ -697,7 +708,7 @@ const createRandomPlayers = async ({
 		}
 
 		for (const p of players) {
-			syncCollegiateEligibilityFields(p, g.get("season"));
+			syncCollegiateEligibilityFields(p, g.get("season"), g.get("phase"));
 		}
 	}
 

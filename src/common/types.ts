@@ -524,6 +524,8 @@ type FootballOvertime = "suddenDeath" | "exceptFg" | "bothPossess";
 export type GameAttributesLeague = {
 	collegiateMode: boolean;
 	collegiateIncludeFcs: boolean;
+	feederEnabled: boolean;
+	feederProLid?: number;
 	aiJerseyRetirement: boolean;
 	aiTradesFactor: number;
 	allStarGame: number | null;
@@ -814,6 +816,35 @@ export type GameAttribute<T extends GameAttributeKey> = {
 	value: GameAttributesLeagueWithHistory[T];
 };
 
+export type FeederRole = "college" | "pro";
+
+export type FeederCareer = {
+	lid: number;
+	pid?: number;
+};
+
+export type FeederProSummary = {
+	round: number;
+	pick: number;
+	proTid: number;
+	proAbbrev?: string;
+};
+
+export type FeederLinkLocal = {
+	activeRole: FeederRole;
+	awaitingCollegeResign: boolean;
+	collegeLid: number;
+	proLid: number;
+	collegeLeagueName: string;
+	proLeagueName: string;
+	collegeTeamLabel: string;
+	collegeDashboardUrl: string;
+	collegeRosterUrl: string;
+	collegeAlumniUrl: string;
+	proDashboardUrl: string;
+	proDraftUrl: string;
+};
+
 export type League = {
 	lid: number;
 	name: string;
@@ -830,6 +861,9 @@ export type League = {
 	startingSeason?: number;
 	season?: number;
 	imgURL?: string; // Should contain imgURLSmall if it exists
+	linkedProLid?: number;
+	linkedCollegeLid?: number;
+	feederRole?: FeederRole;
 };
 
 export type Locks = {
@@ -950,6 +984,7 @@ export type MenuItemHeader = {
 export type MenuItemText = {
 	type: "text";
 	text: string;
+	hideIfCollegiate?: true;
 };
 
 export type MoodComponents = {
@@ -963,13 +998,15 @@ export type MoodComponents = {
 	rookieContract: number;
 	difficulty: number;
 	relatives: number;
+	hometown: number;
+	development: number;
 	custom?: {
 		text: string;
 		amount: number;
 	}[];
 };
 
-export type MoodTrait = "F" | "L" | "$" | "W";
+export type MoodTrait = "F" | "L" | "$" | "W" | "H" | "D";
 
 export type Negotiation = {
 	pid: number;
@@ -1013,6 +1050,7 @@ type GameAttributesSyncedToUi = (typeof gameAttributesSyncedToUi)[number];
 export type LocalStateUI = {
 	customMenu?: MenuItemHeader;
 	email?: string;
+	feederLink?: FeederLinkLocal;
 	flagOverrides: Record<string, string>;
 	gameSimInProgress: boolean;
 	games: {
@@ -1157,7 +1195,11 @@ export type PlayerAward = {
 };
 
 export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
+	crossLeagueKey?: string;
+	feederCareer?: FeederCareer;
+	feederProSummary?: FeederProSummary;
 	proximityWeight?: number;
+	developmentWeight?: number;
 	collegiateClass?: "HS" | "Fr" | "So" | "Jr" | "Sr" | "Grad";
 	collegiateEligibilityRemaining?: number;
 	highSchoolClassYear?: number;
@@ -1284,6 +1326,49 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 export type Player<PlayerRatings = MinimalPlayerRatings> = {
 	pid: number;
 } & PlayerWithoutKey<PlayerRatings>;
+
+export type FeederDraftExportPlayer = {
+	born: PlayerWithoutKey["born"];
+	college: string;
+	draft: PlayerWithoutKey["draft"];
+	face: PlayerWithoutKey["face"];
+	firstName: string;
+	hgt: number;
+	imgURL: string;
+	injury: PlayerWithoutKey["injury"];
+	injuries: PlayerWithoutKey["injuries"];
+	lastName: string;
+	pos?: string;
+	ratings: PlayerWithoutKey["ratings"];
+	stats: PlayerWithoutKey["stats"];
+	awards?: PlayerAward[];
+	real?: boolean;
+	relatives: PlayerWithoutKey["relatives"];
+	srID?: string;
+	tid: number;
+	weight: number;
+	crossLeagueKey: string;
+	collegePid: number;
+};
+
+export type FeederDraftResult = {
+	crossLeagueKey: string;
+	collegePid: number;
+	proPid: number;
+	round: number;
+	pick: number;
+	proTid: number;
+};
+
+export type FeederDraftExport = {
+	id?: number;
+	collegeLid: number;
+	proLid: number;
+	season: number;
+	status: "pending" | "ingested" | "complete";
+	players: FeederDraftExportPlayer[];
+	draftResults?: FeederDraftResult[];
+};
 
 export type PlayerStatType = "per36" | "perGame" | "totals";
 
@@ -1441,6 +1526,7 @@ export type Local = {
 		  >
 		| undefined;
 	seasonLeaders: SeasonLeaders | undefined;
+	skipPhaseRedirect: boolean;
 	statusText: string;
 	undoLog: UndoLog;
 	unviewedSeasonSummary: boolean;

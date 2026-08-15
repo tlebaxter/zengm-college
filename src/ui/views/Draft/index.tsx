@@ -38,6 +38,7 @@ const Draft = ({
 		challengeNoRatings,
 		collegiateMode,
 		draftType,
+		feederLink,
 		godMode,
 		phase,
 		season,
@@ -49,6 +50,7 @@ const Draft = ({
 		"challengeNoRatings",
 		"collegiateMode",
 		"draftType",
+		"feederLink",
 		"godMode",
 		"phase",
 		"season",
@@ -465,6 +467,24 @@ const Draft = ({
 				</p>,
 			);
 		}
+	}
+
+	if (feederLink?.activeRole === "pro" && feederLink.awaitingCollegeResign) {
+		messages.push(
+			<div>
+				<p className="alert alert-info d-inline-block">
+					<button
+						className="btn btn-primary"
+						onClick={() => {
+							toWorker("playMenu", "returnToCollegeResign", undefined);
+						}}
+						type="button"
+					>
+						Return to college — re-sign players
+					</button>
+				</p>
+			</div>,
+		);
 	}
 
 	return (

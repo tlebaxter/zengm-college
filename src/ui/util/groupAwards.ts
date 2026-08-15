@@ -36,6 +36,7 @@ const awardsOrder = [
 	"First Team All-American",
 	"Second Team All-American",
 	"Third Team All-American",
+	"All-Conference",
 	"First Team All-Defensive",
 	"Second Team All-Defensive",
 	"Third Team All-Defensive",
@@ -44,6 +45,7 @@ const awardsOrder = [
 	"Second Team All-Defensive All-American",
 	"Third Team All-Defensive All-American",
 	"All-Rookie Team",
+	"All-Freshman Team",
 	"Freshman All-American Team",
 	"All-Star MVP",
 	"All-Star",
@@ -169,8 +171,19 @@ export const groupAwards = (awards: Player["awards"], shortNames?: boolean) => {
 			type = "All-Defensive";
 		} else if (type.includes("All-Rookie")) {
 			type = "All-Rookie";
+		} else if (type.includes("All-Freshman")) {
+			type = "All-Freshman";
 		} else if (type.includes("Freshman All-American")) {
 			type = "Freshman All-American";
+		} else if (
+			/^(First|Second|Third) Team All-/.test(type) &&
+			!type.includes("All-American") &&
+			!type.includes("All-League") &&
+			!type.includes("All-Defensive") &&
+			!type.includes("All-Rookie") &&
+			!type.includes("All-Freshman")
+		) {
+			type = "All-Conference";
 		} else if (type.endsWith("Leader")) {
 			type = type.replace("League ", "");
 		}
