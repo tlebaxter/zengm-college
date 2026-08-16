@@ -426,36 +426,8 @@ const createRandomPlayers = async ({
 
 			if (g.get("collegiateMode")) {
 				p.stats = [];
-				const currentSeason = g.get("season");
-
-				// Some veteran college players preserved eligibility in a past
-				// low-usage season, letting them stay within the five-year clock.
-				let hasPreservedEligibility = false;
-				if (numYearsAgo === 4) {
-					hasPreservedEligibility = true;
-				} else if (numYearsAgo > 0) {
-					hasPreservedEligibility = Math.random() < 0.25;
-				}
-
-				let preservedEligibilitySeasonIndex = -1;
-				if (hasPreservedEligibility && numYearsAgo > 0) {
-					preservedEligibilitySeasonIndex = Math.floor(
-						Math.random() * numYearsAgo,
-					);
-				}
-
-				// Populate past stats rows
-				for (let yearIdx = 0; yearIdx < numYearsAgo; yearIdx++) {
-					const pastSeason = currentSeason - numYearsAgo + yearIdx;
-					const preservedEligibility =
-						yearIdx === preservedEligibilitySeasonIndex;
-
-					p.stats.push({
-						season: pastSeason,
-						tid: PLAYER.UNDRAFTED, // Will be overridden or set correctly later in addPlayerToTeam
-						gp: preservedEligibility ? 3 : 10,
-						playoffs: false,
-					});
+				if (numYearsAgo > 0) {
+					p.collegiatePreLeagueSeasonsUsed = numYearsAgo;
 				}
 			}
 
@@ -570,11 +542,6 @@ const createRandomPlayers = async ({
 
 		numPlayersByTid[tid2]! += 1;
 		p.tid = tid2;
-		if (g.get("collegiateMode") && p.stats) {
-			for (const row of p.stats) {
-				row.tid = tid2;
-			}
-		}
 		player.setJerseyNumber(
 			p,
 			await player.genJerseyNumber(
@@ -730,12 +697,6 @@ const createRandomPlayers = async ({
 			// So half will be eligible to retire after the first season
 			p.yearsFreeAgent = Math.random() > 0.5 ? 1 : 0;
 
-			if (g.get("collegiateMode") && p.stats) {
-				for (const row of p.stats) {
-					row.tid = PLAYER.FREE_AGENT;
-				}
-			}
-
 			player.setContract(
 				p,
 				{
@@ -764,12 +725,6 @@ const createRandomPlayers = async ({
 				false,
 			);
 			p.contract.temp = true;
-
-			if (p.stats) {
-				for (const row of p.stats) {
-					row.tid = PLAYER.FREE_AGENT;
-				}
-			}
 
 			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			players.push(p);

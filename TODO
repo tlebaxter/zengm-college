@@ -20,11 +20,8 @@ collegiate mode (college football)
   - [x] Roster TopStuff + RosterSalarySummary NIL labels
   - [x] NegotiationModal Transfer Portal / NIL copy
   - [x] Free Agents worker view uses per-team NIL cap space
-  - [x] 4-year / 5-year eligibility clock + early declare logic
-  - [x] year-end redshirt finalize + portal auto-entry
-  - [x] redshirt UI
+  - [x] 5-for-5 eligibility clock + early declare logic
   - [x] class display on roster + player profile
-  - [x] stats table redshirt column
 - next features, prioritized
   - [x] P0: disable all trades in collegiate mode
     - block user trades in worker trade APIs
@@ -51,7 +48,6 @@ collegiate mode (college football)
     - add explicit persisted eligibility fields
     - show eligibility remaining on roster/player profile/negotiation views
     - pure college leagues should have players graduate/leave rather than enter a pro draft pool
-    - verify medical redshirt and grad-transfer rules
   - [x] P3: polish
     - Dashboard YoY NIL pool delta
     - remove getCollegiateNILPool alias

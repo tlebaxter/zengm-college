@@ -1,6 +1,7 @@
-import { finances, realRosters, season, team } from "../index.ts";
+import { finances, league, realRosters, season, team } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { achievement, g, helpers, local, logEvent } from "../../util/index.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import type {
 	Conditions,
 	PhaseReturn,
@@ -165,6 +166,18 @@ const newPhasePlayoffs = async (
 		bowls,
 		extraSeries,
 	} = await season.genPlayoffSeries();
+
+	if (g.get("collegiateMode") && isSport("football") && series.length > 0) {
+		const currentRounds = g.get("numGamesPlayoffSeries", "current");
+		const needsSync =
+			currentRounds.length !== series.length ||
+			currentRounds.some((numGames) => numGames !== 1);
+		if (needsSync) {
+			await league.setGameAttributes({
+				numGamesPlayoffSeries: series.map(() => 1),
+			});
+		}
+	}
 
 	const extraSeriesTids: number[] = [];
 	if (extraSeries?.[0]) {

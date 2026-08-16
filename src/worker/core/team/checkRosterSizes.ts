@@ -6,7 +6,11 @@ import {
 import {
 	clampCollegiateContractExp,
 	getCollegiatePortalContractBlockReason,
+	getCollegiatePreferredContractExp,
+	getCollegiateWalkOnMaxContractExp,
 } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
+import { isCollegiateSignableFreeAgent } from "../freeAgents/isCollegiateSignableFreeAgent.ts";
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
 import { idb } from "../../db/index.ts";
@@ -77,6 +81,18 @@ export const dropPlayers = async (players: Player[], numToDrop: number) => {
 	const releasedPIDs = [];
 	for (const p of players) {
 		if (
+			g.get("collegiateMode") &&
+			getServiceAcademyOutgoingPortalBlockReason(
+				p,
+				g.get("teamInfoCache")[p.tid]?.region,
+				g.get("season"),
+				g.get("phase"),
+			)
+		) {
+			continue;
+		}
+
+		if (
 			counts &&
 			bySport({
 				baseball: true,
@@ -135,11 +151,14 @@ const checkRosterSizes = async (
 	userOrOther: "user" | "other",
 ): Promise<string | undefined> => {
 	const minFreeAgents: Player[] = [];
+	const portalWalkOns: Player[] = [];
 	let userTeamSizeError: string | undefined;
 
 	const releasedPIDs: number[] = [];
 
 	const checkRosterSize = async (tid: number, userTeamAndActive: boolean) => {
+		const t = await idb.cache.teams.get(tid);
+		const teamRegion = t?.region;
 		const players = await idb.cache.players.indexGetAll("playersByTid", tid);
 		let numPlayersOnRoster = players.length;
 
@@ -190,11 +209,85 @@ const checkRosterSizes = async (
 				)}/yr contracts, even if you're over the cap!`;
 			} else {
 				// Auto-add players
+				let generatedAttempts = 0;
 				while (numPlayersOnRoster < g.get("minRosterSize")) {
 					// See also core.phase
-					let p: Player | undefined = minFreeAgents.shift();
+					let p: Player | undefined;
+					if (g.get("collegiateMode")) {
+						const minIndex = minFreeAgents.findIndex((candidate) =>
+							isCollegiateSignableFreeAgent(
+								candidate,
+								tid,
+								g.get("season"),
+								g.get("phase"),
+								teamRegion,
+							),
+						);
+						if (minIndex >= 0) {
+							p = minFreeAgents.splice(minIndex, 1)[0];
+						}
+					} else {
+						p = minFreeAgents.shift();
+					}
+					let generated = false;
+
+					if (!p && g.get("collegiateMode")) {
+						while (portalWalkOns.length > 0) {
+							const candidate = portalWalkOns.shift();
+							if (
+								!candidate ||
+								!isCollegiateSignableFreeAgent(
+									candidate,
+									tid,
+									g.get("season"),
+									g.get("phase"),
+									teamRegion,
+								)
+							) {
+								continue;
+							}
+
+							const amount = 0;
+							const preferredExp = getCollegiatePreferredContractExp(
+								g.get("season"),
+								g.get("phase"),
+							);
+							const clampedExp =
+								clampCollegiateContractExp(
+									candidate,
+									preferredExp,
+									g.get("season"),
+									g.get("phase"),
+									amount,
+								) ??
+								clampCollegiateContractExp(
+									candidate,
+									getCollegiateWalkOnMaxContractExp(
+										g.get("season"),
+										g.get("phase"),
+									),
+									g.get("season"),
+									g.get("phase"),
+									amount,
+								);
+							if (clampedExp === undefined) {
+								continue;
+							}
+							candidate.contract = {
+								amount,
+								exp: clampedExp,
+							};
+							p = candidate;
+							break;
+						}
+					}
 
 					if (!p) {
+						if (g.get("collegiateMode") && generatedAttempts >= 20) {
+							break;
+						}
+						generatedAttempts += 1;
+						generated = true;
 						p = await player.genRandomFreeAgent();
 					}
 
@@ -207,9 +300,29 @@ const checkRosterSizes = async (
 							p.contract.amount,
 						);
 						if (clampedExp === undefined) {
-							continue;
+							if (generated) {
+								const walkOnExp = getCollegiateWalkOnMaxContractExp(
+									g.get("season"),
+									g.get("phase"),
+								);
+								p.contract.amount = 0;
+								const forcedExp = clampCollegiateContractExp(
+									p,
+									walkOnExp,
+									g.get("season"),
+									g.get("phase"),
+									0,
+								);
+								if (forcedExp === undefined) {
+									continue;
+								}
+								p.contract.exp = forcedExp;
+							} else {
+								continue;
+							}
+						} else {
+							p.contract.exp = clampedExp;
 						}
-						p.contract.exp = clampedExp;
 					}
 
 					await player.sign(p, tid, p.contract, g.get("phase"));
@@ -221,7 +334,6 @@ const checkRosterSizes = async (
 
 		// Auto sort rosters (except player's team)
 		// This will sort all AI rosters before every game. Excessive? It could change some times, but usually it won't
-		const t = await idb.cache.teams.get(tid);
 		if (!userTeamAndActive || (t && t.keepRosterSorted)) {
 			await rosterAutoSort(tid);
 		}
@@ -233,11 +345,11 @@ const checkRosterSizes = async (
 	);
 
 	// List of free agents looking for minimum contracts, sorted by value. This is used to bump teams up to the minimum roster size.
-	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
+	const minContract = g.get("minContract");
 	for (const p of players) {
-		if (p.contract.amount !== minDemand) {
-			continue;
-		}
+		const isMinContractFa = g.get("collegiateMode")
+			? p.contract.amount <= minContract
+			: p.contract.amount === minContract;
 
 		if (
 			g.get("collegiateMode") &&
@@ -252,10 +364,15 @@ const checkRosterSizes = async (
 			continue;
 		}
 
-		minFreeAgents.push(p);
+		if (isMinContractFa) {
+			minFreeAgents.push(p);
+		} else if (g.get("collegiateMode")) {
+			portalWalkOns.push(p);
+		}
 	}
 
-	minFreeAgents.sort((a, b) => b.value - a.value); // Make sure teams are all within the roster limits
+	minFreeAgents.sort((a, b) => b.value - a.value);
+	portalWalkOns.sort((a, b) => b.value - a.value);
 
 	const teams = await idb.cache.teams.getAll();
 	for (const t of teams) {

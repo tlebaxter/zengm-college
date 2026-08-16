@@ -10,6 +10,12 @@ import { isSport } from "../../common/sportFunctions.ts";
 import clsx from "clsx";
 import { InjuryIcon } from "../components/InjuryIcon.tsx";
 import { useLocal } from "../util/local.ts";
+import {
+	getPlayerProfileOptions,
+	getPlayerProfileUrl,
+	hasLinkedCollegeCareer,
+	hasLinkedProCareer,
+} from "./Player/playerProfileNav.ts";
 
 type DecisionPlayer = {
 	w: number;
@@ -148,6 +154,7 @@ const wrappedBaseballDecision = (p: DecisionPlayer, hideRecord: boolean) => {
 
 const PlayerGameLog = ({
 	bestPos,
+	collegeRosterURL,
 	customMenu,
 	jerseyNumberInfos,
 	numGamesPlayoffSeires,
@@ -167,6 +174,21 @@ const PlayerGameLog = ({
 	stats,
 	superCols,
 }: View<"playerGameLog">) => {
+	const {
+		challengeNoRatings,
+		collegiateMode,
+		season: currentSeason,
+	} = useLocal(["challengeNoRatings", "collegiateMode", "season"]);
+	const showCollegeCareer = hasLinkedCollegeCareer(
+		player.feederCareer,
+		collegiateMode,
+	);
+	const showProCareer = hasLinkedProCareer(player.feederCareer, collegiateMode);
+	const playerProfileOptions = getPlayerProfileOptions({
+		showCollegeCareer,
+		showProCareer,
+	});
+
 	useTitleBar({
 		title: player.name,
 		customMenu,
@@ -180,21 +202,19 @@ const PlayerGameLog = ({
 				key: season,
 				value: String(season),
 			})),
+			...(playerProfileOptions ? { playerProfile: playerProfileOptions } : {}),
 		},
 		dropdownCustomURL: (fields) => {
-			const parts =
-				fields.playerProfile === "gameLog"
-					? ["player_game_log", player.pid, fields.seasons]
-					: ["player", player.pid];
-
-			return helpers.leagueUrl(parts);
+			return getPlayerProfileUrl({
+				playerProfile: String(fields.playerProfile),
+				pid: player.pid,
+				gameLogSeason: fields.seasons,
+				feederCareer: player.feederCareer,
+				collegiateMode,
+			});
 		},
 	});
 
-	const { challengeNoRatings, season: currentSeason } = useLocal([
-		"challengeNoRatings",
-		"season",
-	]);
 	const showRatings = !challengeNoRatings || retired;
 
 	const cols = getCols([
@@ -330,6 +350,7 @@ const PlayerGameLog = ({
 		<>
 			<TopStuff
 				bestPos={bestPos}
+				collegeRosterURL={collegeRosterURL}
 				currentSeason={currentSeason}
 				jerseyNumberInfos={jerseyNumberInfos}
 				player={player}

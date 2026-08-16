@@ -77,7 +77,7 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 		try {
 			await lock.set("newPhase", true);
 
-			if (
+			const reachedAutoPlayStop = !!(
 				local.autoPlayUntil &&
 				(local.autoPlayUntil.season < g.get("season") ||
 					(local.autoPlayUntil.season === g.get("season") &&
@@ -85,14 +85,20 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 					(local.autoPlayUntil.season === g.get("season") + 1 &&
 						local.autoPlayUntil.phase === PHASE.PRESEASON &&
 						targetPhase === PHASE.PRESEASON))
-			) {
+			);
+
+			const clearAutoPlayIfReached = () => {
+				if (!reachedAutoPlayStop || !local.autoPlayUntil) {
+					return;
+				}
+
 				console.log(
 					`Auto play done in ${
 						(Date.now() - local.autoPlayUntil.start) / 1000
 					} seconds`,
 				);
 				local.autoPlayUntil = undefined;
-			}
+			};
 
 			await updateStatus("Processing...");
 			await updatePlayMenu();
@@ -104,6 +110,7 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 
 				if (shouldPauseForProDraft) {
 					const feederProLid = g.get("feederProLid");
+					clearAutoPlayIfReached();
 					await finalize(PHASE.DRAFT_LOTTERY, conditions, beforeDraftResult);
 					if (feederProLid !== undefined) {
 						try {
@@ -122,11 +129,13 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 					await updateFeederLinkToUI(g.get("lid"));
 				} else {
 					const result = await newPhaseResignPlayers(conditions);
+					clearAutoPlayIfReached();
 					await finalize(PHASE.RESIGN_PLAYERS, conditions, result);
 				}
 			} else if (doPhaseChange[targetPhase]) {
 				const result = await doPhaseChange[targetPhase](conditions, extra);
 
+				clearAutoPlayIfReached();
 				await finalize(targetPhase, conditions, result);
 			} else {
 				throw new Error(`Unknown phase number ${targetPhase}`);

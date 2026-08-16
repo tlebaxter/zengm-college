@@ -2,6 +2,7 @@ import { PHASE } from "../../../common/constants.ts";
 import { league, phase, trade } from "../index.ts";
 import autoSign from "./autoSign.ts";
 import decreaseDemands from "./decreaseDemands.ts";
+import fillCollegiateRostersToCap from "./fillCollegiateRostersToCap.ts";
 import {
 	g,
 	lock,
@@ -31,6 +32,9 @@ async function play(
 		await updatePlayMenu(); // Check to see if free agency is over
 
 		if (g.get("daysLeft") <= 0) {
+			if (g.get("collegiateMode")) {
+				await fillCollegiateRostersToCap();
+			}
 			await updateStatus("Idle");
 			await phase.newPhase(PHASE.PRESEASON, conditions);
 		}

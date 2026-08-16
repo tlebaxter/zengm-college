@@ -10,6 +10,7 @@ import { isSport } from "../../../common/sportFunctions.ts";
 import { chunk, groupByUnique } from "../../../common/utils.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import {
+	getCollegiatePlayoffLastRoundIndex,
 	isCollegiateBowlFinished,
 	isCollegiatePostseasonComplete,
 } from "../../../common/collegiatePostseason.ts";
@@ -187,8 +188,12 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 
 	const rnd = playoffSeries.currentRound;
 	const tids: [number, number][] = [];
+	const numGamesPlayoffSeries = g.get("numGamesPlayoffSeries", "current");
+	const lastRoundIndex = g.get("collegiateMode")
+		? getCollegiatePlayoffLastRoundIndex(playoffSeries, numGamesPlayoffSeries)
+		: numGamesPlayoffSeries.length - 1;
 	const numGamesToWin = helpers.numGamesToWinSeries(
-		g.get("numGamesPlayoffSeries", "current")[rnd],
+		numGamesPlayoffSeries[rnd] ?? 1,
 	);
 
 	let minGamesPlayedThisRound = Infinity;
@@ -226,12 +231,7 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 			}
 
 			// Make sure to set home/away teams correctly! Home for the lower seed is 1st, 2nd, 5th, and 7th games.
-			if (
-				betterSeedHome(
-					g.get("numGamesPlayoffSeries", "current")[rnd]!,
-					numGames,
-				)
-			) {
+			if (betterSeedHome(numGamesPlayoffSeries[rnd] ?? 1, numGames)) {
 				tids.push([home.tid, away.tid]);
 			} else {
 				tids.push([away.tid, home.tid]);
@@ -250,12 +250,7 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 				if (numGames > minGamesPlayedThisRound) {
 					continue;
 				}
-				if (
-					betterSeedHome(
-						g.get("numGamesPlayoffSeries", "current")[rnd]!,
-						numGames,
-					)
-				) {
+				if (betterSeedHome(numGamesPlayoffSeries[rnd] ?? 1, numGames)) {
 					tids.push([home.tid, away.tid]);
 				} else {
 					tids.push([away.tid, home.tid]);
@@ -294,7 +289,7 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 	}
 
 	// If playoffs are over, update winner and go to next phase
-	if (rnd === g.get("numGamesPlayoffSeries", "current").length - 1) {
+	if (rnd === lastRoundIndex) {
 		const { away, home } = series[rnd]![0]!;
 		let key;
 
@@ -311,10 +306,7 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 		if (!teamSeason) {
 			throw new Error("No team season");
 		}
-		teamSeason.playoffRoundsWon = g.get(
-			"numGamesPlayoffSeries",
-			"current",
-		).length;
+		teamSeason.playoffRoundsWon = lastRoundIndex + 1;
 		teamSeason.hype += 0.05;
 
 		if (teamSeason.hype > 1) {
@@ -454,6 +446,10 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 		}
 
 		teamsWon = groups.flat();
+	}
+
+	if (!series[rnd + 1]) {
+		series[rnd + 1] = [];
 	}
 
 	for (let i = 0; i < teamsWon.length; i += 2) {

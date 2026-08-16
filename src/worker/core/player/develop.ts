@@ -1,5 +1,6 @@
 import {
 	NOT_REAL_POSITIONS,
+	PHASE,
 	PLAYER,
 	POSITIONS,
 } from "../../../common/constants.ts";
@@ -251,6 +252,7 @@ const develop = async (
 									stats: p.stats,
 								},
 								ratings.season,
+								g.get("phase") ?? PHASE.PRESEASON,
 							).collegiateClass;
 				const role = getCollegeRole(
 					getLastSeasonGamesPlayed(p.stats, ratings.season),

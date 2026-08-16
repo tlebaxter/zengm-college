@@ -16,6 +16,7 @@ import type { Conditions, PlayerFiltered } from "../../../common/types.ts";
 
 import type { AwardPlayer, Awards } from "../../../common/types.football.ts";
 import { orderBy } from "../../../common/utils.ts";
+import { getCollegiateChampionshipRounds } from "../../../common/collegiatePostseason.ts";
 
 const getPlayerInfo = (p: PlayerFiltered): AwardPlayer => {
 	return {
@@ -582,10 +583,14 @@ const doAwards = async (season: number, conditions: Conditions) => {
 
 	const allRookie = makeTeams(oroyPlayers, proyPlayers, droyPlayers, true);
 	let finalsMvp;
+	const numPlayoffRounds = g.get("collegiateMode")
+		? getCollegiateChampionshipRounds(
+				await idb.cache.playoffSeries.get(season),
+				g.get("numGamesPlayoffSeries", season),
+			)
+		: g.get("numGamesPlayoffSeries", season).length;
 	const champTeam = teams.find(
-		(t) =>
-			t.seasonAttrs.playoffRoundsWon ===
-			g.get("numGamesPlayoffSeries", season).length,
+		(t) => t.seasonAttrs.playoffRoundsWon === numPlayoffRounds,
 	);
 
 	if (champTeam) {

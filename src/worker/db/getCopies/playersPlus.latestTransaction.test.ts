@@ -92,14 +92,80 @@ test("collegiate freeAgent backfills prior school from stats rows", async () => 
 	assert.match(text!, new RegExp(fromName));
 });
 
-test("collegiate freeAgent backfills prior school from statsTids", async () => {
+test("collegiate freeAgent does not treat statsTids as the prior school", async () => {
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const text = await getLatestTransactionText(
+		makePlayer({
+			highSchoolClassYear: 2023,
+			collegiatePreLeagueSeasonsUsed: 3,
+			statsTids: [7, 5],
+			transactions: [
+				{
+					season: 2026,
+					phase: PHASE.PRESEASON,
+					tid: 5,
+					type: "freeAgent",
+				},
+			],
+		}),
+	);
+
+	assert.strictEqual(text, "Signed in 2026");
+});
+
+test("collegiate freeAgent uses the last signed school even with zero games there", async () => {
 	g.setWithoutSavingToDB("collegiateMode", true);
 	const fromTeam = g.get("teamInfoCache")[7]!;
 	const fromName = `${fromTeam.region} ${fromTeam.name}`;
 	const text = await getLatestTransactionText(
 		makePlayer({
-			statsTids: [7, 5],
+			highSchoolClassYear: 2023,
+			stats: [
+				{ season: 2025, tid: 2, gp: 10, playoffs: false, min: 200 },
+				{ season: 2026, tid: 7, gp: 0, playoffs: false, min: 0 },
+			],
 			transactions: [
+				{
+					season: 2025,
+					phase: PHASE.PRESEASON,
+					tid: 2,
+					type: "freeAgent",
+				},
+				{
+					season: 2026,
+					phase: PHASE.PRESEASON,
+					tid: 7,
+					type: "freeAgent",
+					fromTid: 2,
+				},
+				{
+					season: 2026,
+					phase: PHASE.PRESEASON,
+					tid: 5,
+					type: "freeAgent",
+				},
+			],
+		}),
+	);
+
+	assert.match(text!, /Transferred from/);
+	assert.match(text!, new RegExp(fromName));
+});
+
+test("collegiate freeAgent uses a prior signing when the player never played", async () => {
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const fromTeam = g.get("teamInfoCache")[3]!;
+	const fromName = `${fromTeam.region} ${fromTeam.name}`;
+	const text = await getLatestTransactionText(
+		makePlayer({
+			highSchoolClassYear: 2026,
+			transactions: [
+				{
+					season: 2026,
+					phase: PHASE.PRESEASON,
+					tid: 3,
+					type: "freeAgent",
+				},
 				{
 					season: 2026,
 					phase: PHASE.PRESEASON,

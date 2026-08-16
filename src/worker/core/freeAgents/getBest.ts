@@ -128,12 +128,16 @@ const getBest = <T extends PlayerWithoutKey>(
 			skipSalaryCapCheck ||
 			p.contract.amount + payroll <= salaryCap;
 
-		// Don't sign minimum contract players to fill out the roster
+		// Don't sign minimum contract players to fill out the roster, except in
+		// college where walk-ons should fill all the way to the roster cap.
+		const minContractRosterLimit = g.get("collegiateMode")
+			? maxRosterSize
+			: maxRosterSize - 2;
 		const shouldAddPlayerNormal =
 			salaryCapCheck && p.contract.amount > minContract;
 		const shouldAddPlayerMinContract =
 			p.contract.amount <= minContract &&
-			playersOnRoster.length < maxRosterSize - 2;
+			playersOnRoster.length < minContractRosterLimit;
 
 		// If none of the other checks were true and we can afford this player and it's at a position we have nobody at (like hockey goalie), go for it
 		const shouldAddPlayerPosition =

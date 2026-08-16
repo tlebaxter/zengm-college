@@ -71,6 +71,7 @@ beforeEach(async () => {
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("season", season);
 	g.setWithoutSavingToDB("phase", PHASE.PLAYOFFS);
+	g.setWithoutSavingToDB("numGamesPlayoffSeries", [1, 1, 1, 1, 1]);
 	await resetCache();
 	await idb.cache.teamSeasons.add({
 		tid: 0,
@@ -81,6 +82,56 @@ beforeEach(async () => {
 });
 
 describe("newSchedulePlayoffsDay collegiate postseason", () => {
+	test("plays the CFP championship before the draft when the league setting is still four rounds", async () => {
+		g.setWithoutSavingToDB("numGamesPlayoffSeries", [1, 1, 1, 1]);
+		for (const tid of [4, 5]) {
+			await idb.cache.teamSeasons.add({
+				tid,
+				season,
+				playoffRoundsWon: 0,
+				hype: 0.5,
+			} as never);
+		}
+		await idb.cache.playoffSeries.put({
+			season,
+			currentRound: 3,
+			series: [
+				[{ home: makeTeam(4, 1), away: makeTeam(10, 0) }],
+				[{ home: makeTeam(4, 1), away: makeTeam(11, 0) }],
+				[
+					{ home: makeTeam(4, 1), away: makeTeam(12, 0) },
+					{ home: makeTeam(5, 1), away: makeTeam(13, 0) },
+				],
+				[
+					{
+						home: makeTeam(4, 1),
+						away: makeTeam(1, 0),
+					},
+					{
+						home: makeTeam(5, 1),
+						away: makeTeam(3, 0),
+					},
+				],
+				[],
+			],
+		});
+
+		assert.strictEqual(await newSchedulePlayoffsDay(), false);
+
+		const playoffSeries = await idb.cache.playoffSeries.get(season);
+		assert.strictEqual(playoffSeries?.currentRound, 4);
+		assert.ok(playoffSeries?.series[4]?.[0]);
+		const schedule = await idb.cache.schedule.getAll();
+		assert.ok(schedule.length > 0);
+		const championshipTids = new Set(
+			[schedule[0]?.homeTid, schedule[0]?.awayTid].filter(
+				(tid): tid is number => tid !== undefined,
+			),
+		);
+		assert.ok(championshipTids.has(4));
+		assert.ok(championshipTids.has(5));
+	});
+
 	test("schedules an unfinished bowl after the CFP final and returns false", async () => {
 		await idb.cache.playoffSeries.put(
 			makePlayoffSeries({

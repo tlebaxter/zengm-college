@@ -36,14 +36,14 @@ const newPhasePreseason = async (
 	const forceHistoricalRosters = g.get("forceHistoricalRosters");
 	if (repeatSeason?.type !== "playersAndRosters" && !forceHistoricalRosters) {
 		await freeAgents.autoSign();
+		if (g.get("collegiateMode")) {
+			await freeAgents.fillCollegiateRostersToCap();
+		}
 	}
 	const newSeason = g.get("season") + 1;
 	await league.setGameAttributes({
 		season: newSeason,
 	});
-	if (g.get("collegiateMode")) {
-		await freeAgents.retireCollegiateOutOfEligibilityPlayers(conditions);
-	}
 	await toUI("updateLocal", [
 		{
 			games: [],

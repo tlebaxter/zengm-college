@@ -1,4 +1,4 @@
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 import { COLLEGIATE_ROSTER_THRESHOLDS } from "../../../common/collegiateProgramProfile.ts";
 import { idb } from "../../db/index.ts";
@@ -67,7 +67,11 @@ export const getCollegiatePreseasonFreeAgentDemand = (
 		return p.contract.amount;
 	}
 
-	const eligibilityInfo = getCollegiateEligibilityInfo(p, season);
+	const eligibilityInfo = getCollegiateEligibilityInfo(
+		p,
+		season,
+		PHASE.PRESEASON,
+	);
 	if (eligibilityInfo.outOfEligibility) {
 		return 0;
 	}

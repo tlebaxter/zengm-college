@@ -10,6 +10,11 @@ import {
 	getCollegiatePortalContractBlockReason,
 	isCollegiateHsRecruit,
 } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
+import {
+	clearCollegiatePortalFromTid,
+	getCollegiateTransferFromTid,
+} from "../../../common/collegiateTransferFrom.ts";
 
 const sign = async (
 	p: Player,
@@ -44,16 +49,24 @@ const sign = async (
 		if (contractBlockReason) {
 			throw new Error(contractBlockReason);
 		}
+
+		const resigningOwnPlayer = phase === PHASE.RESIGN_PLAYERS && p.tid === tid;
+		if (!resigningOwnPlayer) {
+			const incomingBlockReason = getServiceAcademyIncomingSignBlockReason(
+				p,
+				g.get("teamInfoCache")[tid]?.region,
+				g.get("season"),
+			);
+			if (incomingBlockReason) {
+				throw new Error(incomingBlockReason);
+			}
+		}
 	}
 
 	const collegiateTransferFromTid = g.get("collegiateMode")
-		? (p.statsTids?.filter((t) => t >= 0 && t !== tid).at(-1) ??
-			p.stats
-				.filter(
-					(row) =>
-						row.tid >= 0 && row.tid !== tid && row.season <= g.get("season"),
-				)
-				.at(-1)?.tid)
+		? getCollegiateTransferFromTid(p, tid, {
+				transactionSeason: g.get("season"),
+			})
 		: undefined;
 
 	p.tid = tid;
@@ -102,6 +115,10 @@ const sign = async (
 				? { fromTid: collegiateTransferFromTid }
 				: {}),
 		});
+	}
+
+	if (g.get("collegiateMode")) {
+		clearCollegiatePortalFromTid(p);
 	}
 
 	return eid;

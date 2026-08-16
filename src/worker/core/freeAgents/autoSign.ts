@@ -7,12 +7,7 @@ import { orderBy } from "../../../common/utils.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
-import {
-	getCollegiateGhostTransferBlockReason,
-	getCollegiatePortalContractBlockReason,
-	isCollegiateHsRecruit,
-	isCollegiateInSeasonPhase,
-} from "../../../common/collegiateEligibility.ts";
+import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
 
 /**
  * AI teams sign free agents.
@@ -53,6 +48,15 @@ const autoSign = async () => {
 			continue;
 		}
 
+		const playersOnRoster = await idb.cache.players.indexGetAll(
+			"playersByTid",
+			t.tid,
+		);
+
+		const underMinRoster =
+			g.get("collegiateMode") &&
+			playersOnRoster.length < g.get("minRosterSize");
+
 		let probSkip;
 		if (isSport("basketball")) {
 			probSkip = t.strategy === "rebuilding" ? 0.9 : 0.75;
@@ -60,15 +64,10 @@ const autoSign = async () => {
 			probSkip = 0.5;
 		}
 
-		// Skip teams sometimes
-		if (Math.random() < probSkip) {
+		// Skip teams sometimes, except college teams that are under the floor
+		if (!underMinRoster && Math.random() < probSkip) {
 			continue;
 		}
-
-		const playersOnRoster = await idb.cache.players.indexGetAll(
-			"playersByTid",
-			t.tid,
-		);
 
 		// With forceHistoricalRosters, only sign FAs if we have to
 		if (
@@ -89,30 +88,15 @@ const autoSign = async () => {
 			salaryCapOverride = getTeamNilPoolLimit(t, ts);
 		}
 		const playersSortedForTeam = g.get("collegiateMode")
-			? playersSorted.filter((p) => {
-					if (
-						isCollegiateInSeasonPhase(g.get("phase")) &&
-						isCollegiateHsRecruit(p, g.get("season"))
-					) {
-						return false;
-					}
-
-					return (
-						!getCollegiateGhostTransferBlockReason(
-							p,
-							t.tid,
-							g.get("season"),
-							g.get("phase"),
-						) &&
-						!getCollegiatePortalContractBlockReason(
-							p,
-							p.contract.exp,
-							g.get("season"),
-							g.get("phase"),
-							p.contract.amount,
-						)
-					);
-				})
+			? playersSorted.filter((p) =>
+					isCollegiateSignableFreeAgent(
+						p,
+						t.tid,
+						g.get("season"),
+						g.get("phase"),
+						t.region,
+					),
+				)
 			: playersSorted;
 		const p = getBest(
 			playersOnRoster,

@@ -62,7 +62,6 @@ const newPhaseFreeAgency = async (
 	await contractNegotiation.cancelAll();
 
 	if (g.get("collegiateMode")) {
-		await freeAgents.retireCollegiateOutOfEligibilityPlayers(conditions);
 		await generateCollegiateSigningClass();
 	} else {
 		await freeAgents.ensureEnoughPlayers();

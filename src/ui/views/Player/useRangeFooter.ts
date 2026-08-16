@@ -46,7 +46,11 @@ const getSeasons = (playerStats: PlayerStats) => {
 	return seasons;
 };
 
-export const useRangeFooter = (pid: number, playerStats: PlayerStats) => {
+export const useRangeFooter = (
+	pid: number,
+	playerStats: PlayerStats,
+	lid?: number,
+) => {
 	const getInitialState = (): State => {
 		const seasons = getSeasons(playerStats);
 
@@ -84,6 +88,7 @@ export const useRangeFooter = (pid: number, playerStats: PlayerStats) => {
 			p = await toWorker("main", "getPlayerRangeFooterStats", {
 				pid,
 				seasonRange,
+				lid,
 			});
 
 			if (latestLoadCount.current !== loadCount) {

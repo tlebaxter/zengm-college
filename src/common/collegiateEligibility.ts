@@ -17,6 +17,7 @@ type CollegiateEligibilityInput = {
 		year: number;
 	};
 	highSchoolClassYear?: number;
+	collegiatePreLeagueSeasonsUsed?: number;
 	collegiateSeasonsUsed?: number;
 	stats?: readonly CollegiateStatsRow[] | Record<string, unknown>;
 };
@@ -68,7 +69,15 @@ export const getCollegiateSeasonsUsed = (
 			seasonsUsed += 1;
 		}
 	}
-	return seasonsUsed;
+	const preLeagueSeasonsUsed =
+		typeof p.collegiatePreLeagueSeasonsUsed === "number"
+			? p.collegiatePreLeagueSeasonsUsed
+			: 0;
+	return preLeagueSeasonsUsed + seasonsUsed;
+};
+
+export const isCollegiateStubStatsRow = (row: object) => {
+	return !Object.hasOwn(row, "min");
 };
 
 const getResolvedCollegiateSeasonsUsed = (
@@ -94,21 +103,39 @@ export const isCollegiateHsRecruit = (
 };
 
 export const isCollegiateInSeasonPhase = (phase: Phase) =>
-	phase <= PHASE.PLAYOFFS;
+	phase >= PHASE.REGULAR_SEASON && phase <= PHASE.PLAYOFFS;
+
+const isCollegiatePostRolloverPhase = (phase: Phase) =>
+	phase >= PHASE.PRESEASON && phase <= PHASE.AFTER_TRADE_DEADLINE;
 
 export const getCollegiateEligibilityInfo = (
 	p: CollegiateEligibilityInput,
 	season: number,
 	phase?: Phase,
 ) => {
-	const seasonsUsed = getResolvedCollegiateSeasonsUsed(p, season);
 	const classYear = p.highSchoolClassYear ?? p.draft.year;
-	const seasonsSinceDraft = season - classYear;
-	const clockExpired = seasonsSinceDraft >= COLLEGIATE_ELIGIBILITY_CLOCK_YEARS;
 	const currentGamesPlayed = getCollegiateGamesPlayed(
 		getCollegiateStatsRows(p.stats),
 		season,
 	);
+	const playedCurrent =
+		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
+	const completedYears = Math.max(0, season - classYear);
+	const seasonsUsed = Math.max(
+		getResolvedCollegiateSeasonsUsed(p, season),
+		completedYears + (playedCurrent ? 1 : 0),
+	);
+	const seasonsSinceDraft = season - classYear;
+	const consumeCompletedClockYear =
+		(phase === undefined ||
+			(!isCollegiateInSeasonPhase(phase) &&
+				!isCollegiatePostRolloverPhase(phase))) &&
+		season > classYear &&
+		!isCollegiateHsRecruit(p, season);
+	const effectiveClockYears =
+		seasonsSinceDraft + (consumeCompletedClockYear ? 1 : 0);
+	const clockExpired =
+		effectiveClockYears >= COLLEGIATE_ELIGIBILITY_CLOCK_YEARS;
 	const usedFinalSeasonThisYear =
 		seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS &&
 		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
@@ -121,10 +148,7 @@ export const getCollegiateEligibilityInfo = (
 		!delayGraduation &&
 		(seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS || clockExpired);
 	const classes: readonly CollegiateClass[] = ["Fr", "So", "Jr", "Sr", "Grad"];
-	const usedCurrentSeason =
-		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
-	const classIndex =
-		usedCurrentSeason && seasonsUsed > 0 ? seasonsUsed - 1 : seasonsUsed;
+	const classIndex = seasonsUsed > 0 ? seasonsUsed - 1 : 0;
 	const collegiateClass = outOfEligibility
 		? "Grad"
 		: isCollegiateHsRecruit(p, season)
@@ -135,7 +159,7 @@ export const getCollegiateEligibilityInfo = (
 		COLLEGIATE_ELIGIBILITY_SEASONS - seasonsUsed,
 	);
 	const clockEligibilityRemaining =
-		COLLEGIATE_ELIGIBILITY_CLOCK_YEARS - seasonsSinceDraft;
+		COLLEGIATE_ELIGIBILITY_CLOCK_YEARS - effectiveClockYears;
 	const eligibilityRemaining = Math.max(
 		0,
 		Math.min(seasonsBasedRemaining, clockEligibilityRemaining),

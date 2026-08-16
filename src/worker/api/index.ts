@@ -130,6 +130,10 @@ import {
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
 import {
+	getServiceAcademyIncomingSignBlockReason,
+	getServiceAcademyOutgoingPortalBlockReason,
+} from "../../common/collegiateServiceAcademy.ts";
+import {
 	finalizePlayersRelativesList,
 	formatPlayerRelativesList,
 } from "../views/customizePlayer.ts";
@@ -150,6 +154,7 @@ import { getStats } from "../../common/advancedPlayerSearch.ts";
 import type { LookingFor } from "../core/trade/makeItWork.ts";
 import type { LookingForState } from "../../ui/views/TradingBlock/useLookingForState.ts";
 import { getPlayer } from "../views/player.ts";
+import runOnLeague from "../util/runOnLeague.ts";
 import type { NoteInfo } from "../../ui/views/Player/Note.tsx";
 import { beforeLeague, beforeNonLeague } from "../util/beforeView.ts";
 import loadData from "../core/realRosters/loadData.basketball.ts";
@@ -2028,6 +2033,15 @@ const getNegotiationProps = async (pid: number) => {
 		if (blockReason) {
 			return blockReason;
 		}
+
+		const incomingBlockReason = getServiceAcademyIncomingSignBlockReason(
+			p2,
+			g.get("teamInfoCache")[userTid]?.region,
+			g.get("season"),
+		);
+		if (incomingBlockReason) {
+			return incomingBlockReason;
+		}
 	}
 
 	p.mood = await player.moodInfos(p2);
@@ -2208,30 +2222,40 @@ const getPlayerBioInfoDefaults = initDefaults;
 const getPlayerRangeFooterStats = async ({
 	pid,
 	seasonRange,
+	lid,
 }: {
 	pid: number;
 	seasonRange: [number, number];
+	lid?: number;
 }) => {
-	const pRaw = await idb.getCopy.players(
-		{
-			pid,
-		},
-		"noCopyCache",
-	);
-	if (!pRaw) {
-		return;
+	const load = async () => {
+		const pRaw = await idb.getCopy.players(
+			{
+				pid,
+			},
+			"noCopyCache",
+		);
+		if (!pRaw) {
+			return;
+		}
+
+		const p = await getPlayer(pRaw, seasonRange);
+
+		if (p) {
+			// Would be nice to only return the one we need, but returning them all means tab changes are free
+			return {
+				careerStatsCombined: p.careerStatsCombined,
+				careerStatsPlayoffs: p.careerStatsPlayoffs,
+				careerStats: p.careerStats,
+			};
+		}
+	};
+
+	if (lid !== undefined && lid !== g.get("lid")) {
+		return runOnLeague(lid, load);
 	}
 
-	const p = await getPlayer(pRaw, seasonRange);
-
-	if (p) {
-		// Would be nice to only return the one we need, but returning them all means tab changes are free
-		return {
-			careerStatsCombined: p.careerStatsCombined,
-			careerStatsPlayoffs: p.careerStatsPlayoffs,
-			careerStats: p.careerStats,
-		};
-	}
+	return load();
 };
 
 const getPlayerWatch = async (pid: number) => {
@@ -3272,6 +3296,21 @@ const releasePlayer = async ({ pids }: { pids: number[] }) => {
 
 	if (players.some((p) => p.tid !== g.get("userTid"))) {
 		return "You aren't allowed to do this";
+	}
+
+	if (g.get("collegiateMode")) {
+		const userRegion = g.get("teamInfoCache")[g.get("userTid")]?.region;
+		for (const p of players) {
+			const blockReason = getServiceAcademyOutgoingPortalBlockReason(
+				p,
+				userRegion,
+				g.get("season"),
+				g.get("phase"),
+			);
+			if (blockReason) {
+				return blockReason;
+			}
+		}
 	}
 
 	for (const p of players) {

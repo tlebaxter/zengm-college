@@ -3,8 +3,11 @@ import { local } from "./local.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getCollegiateEligibilityInfo } from "../../common/collegiateEligibility.ts";
 
-const leagueUrl = (components: (number | string | undefined)[]): string => {
-	const lid = local.getState().lid;
+const leagueUrl = (
+	components: (number | string | undefined)[],
+	lidOverride?: number,
+): string => {
+	const lid = lidOverride ?? local.getState().lid;
 
 	if (typeof lid !== "number") {
 		return "/";
@@ -593,6 +596,7 @@ const formatCurrency = (
 
 const getCollegiateClass = (
 	p: {
+		collegiatePreLeagueSeasonsUsed?: number;
 		collegiateSeasonsUsed?: number;
 		draft: { year: number };
 		highSchoolClassYear?: number;
@@ -608,6 +612,7 @@ const getCollegiateClass = (
 
 const getCollegiateEligibilityRemainingDisplay = (
 	p: {
+		collegiatePreLeagueSeasonsUsed?: number;
 		collegiateSeasonsUsed?: number;
 		draft: { year: number };
 		highSchoolClassYear?: number;

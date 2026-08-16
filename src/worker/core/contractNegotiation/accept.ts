@@ -10,6 +10,7 @@ import {
 	getCollegiateGhostTransferBlockReason,
 	getCollegiatePortalContractBlockReason,
 } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { actualPhase } from "../../util/actualPhase.ts";
 
 /**
@@ -115,6 +116,15 @@ const accept = async <
 			);
 			if (blockReason) {
 				return blockReason;
+			}
+
+			const incomingBlockReason = getServiceAcademyIncomingSignBlockReason(
+				p,
+				g.get("teamInfoCache")[tid]?.region,
+				g.get("season"),
+			);
+			if (incomingBlockReason) {
+				return incomingBlockReason;
 			}
 		}
 

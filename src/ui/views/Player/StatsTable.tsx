@@ -42,6 +42,7 @@ const hasStats = (
 };
 
 export const StatsTable = ({
+	careerLid,
 	name,
 	onlyShowIf,
 	p,
@@ -49,6 +50,7 @@ export const StatsTable = ({
 	superCols,
 	leaders,
 }: {
+	careerLid?: number;
 	name: string;
 	onlyShowIf?: string[];
 	p: View<"player">["player"];
@@ -74,7 +76,7 @@ export const StatsTable = ({
 
 	let playerStats = p.stats.filter((ps) => ps.playoffs === playoffs);
 
-	const rangeFooter = useRangeFooter(p.pid, playerStats);
+	const rangeFooter = useRangeFooter(p.pid, playerStats, careerLid);
 
 	if (!hasRegularSeasonStats && !hasPlayoffStats) {
 		return null;
@@ -286,6 +288,7 @@ export const StatsTable = ({
 						<>
 							<SeasonLink
 								className={className}
+								lid={careerLid}
 								pid={p.pid}
 								season={ps.season}
 							/>{" "}
@@ -300,6 +303,7 @@ export const StatsTable = ({
 				wrappedTeamAbbrevLink({
 					abbrev: ps.abbrev,
 					className,
+					lid: careerLid,
 					season: ps.season,
 					tid: ps.tid,
 				}),

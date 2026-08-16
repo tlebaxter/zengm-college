@@ -5,10 +5,11 @@ type Props = {
 	tid: number;
 	abbrev: string;
 	className?: string;
+	lid?: number;
 	season?: number;
 };
 
-const TeamAbbrevLink = ({ tid, abbrev, className, season }: Props) => {
+const TeamAbbrevLink = ({ tid, abbrev, className, lid, season }: Props) => {
 	if (!abbrev) {
 		return null;
 	}
@@ -46,7 +47,7 @@ const TeamAbbrevLink = ({ tid, abbrev, className, season }: Props) => {
 	}
 
 	return (
-		<a className={className} href={helpers.leagueUrl(leagueUrlParam)}>
+		<a className={className} href={helpers.leagueUrl(leagueUrlParam, lid)}>
 			{abbrev}
 		</a>
 	);
@@ -56,6 +57,7 @@ export const wrappedTeamAbbrevLink = ({
 	tid,
 	abbrev,
 	className,
+	lid,
 	season,
 }: Props) => {
 	let text;
@@ -77,6 +79,7 @@ export const wrappedTeamAbbrevLink = ({
 				tid={tid}
 				abbrev={abbrev}
 				className={className}
+				lid={lid}
 				season={season}
 			/>
 		),

@@ -72,6 +72,7 @@ export { default as news } from "./news.ts";
 export { default as notes } from "./notes.ts";
 export { default as player } from "./player.ts";
 export { default as playerBios } from "./playerBios.ts";
+export { default as playerCollegeCareer } from "./playerCollegeCareer.ts";
 export { default as playerFeats } from "./playerFeats.ts";
 export { default as playerGameLog } from "./playerGameLog.ts";
 export { default as playerRatingDists } from "./playerRatingDists.ts";

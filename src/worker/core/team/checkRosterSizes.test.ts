@@ -204,3 +204,121 @@ test("skips a collegiate free agent whose contract exceeds remaining eligibility
 
 	g.setWithoutSavingToDB("collegiateMode", false);
 });
+
+test("college mode fills from min-contract portal players, not only $0 walk-ons", async () => {
+	resetG();
+	g.setWithoutSavingToDB("numTeams", 2);
+	g.setWithoutSavingToDB("numActiveTeams", 2);
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);
+	g.setWithoutSavingToDB("minRosterSize", 3);
+	g.setWithoutSavingToDB("maxRosterSize", 5);
+	g.setWithoutSavingToDB("minContract", 15);
+
+	const players: PlayerWithoutKey[] = [];
+	for (let i = 0; i < 3; i++) {
+		players.push(player.generate(0, 20, 2014, true, DEFAULT_LEVEL));
+	}
+	for (let i = 0; i < 2; i++) {
+		players.push(player.generate(1, 20, 2014, true, DEFAULT_LEVEL));
+	}
+	const fa = player.generate(PLAYER.FREE_AGENT, 18, 2016, true, DEFAULT_LEVEL);
+	fa.contract.amount = 15;
+	fa.contract.exp = g.get("season");
+	fa.highSchoolClassYear = 2014;
+	players.push(fa);
+
+	const teamsDefault = helpers.getTeamsDefault();
+	const teams = teamsDefault.slice(0, 2).map(team.generate);
+	await resetCache({
+		players,
+		teams,
+	});
+
+	const userTeamSizeError = await team.checkRosterSizes("user");
+	await team.checkRosterSizes("other");
+	assert.strictEqual(userTeamSizeError, undefined);
+
+	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	assert.strictEqual(aiRoster.length, 3);
+	assert.ok(aiRoster.some((p) => p.pid === fa.pid));
+
+	g.setWithoutSavingToDB("collegiateMode", false);
+});
+
+test("does not release a Navy junior to get under the roster cap", async () => {
+	resetG();
+	g.setWithoutSavingToDB("numTeams", 2);
+	g.setWithoutSavingToDB("numActiveTeams", 2);
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);
+	g.setWithoutSavingToDB("minRosterSize", 2);
+	g.setWithoutSavingToDB("maxRosterSize", 3);
+	g.setWithoutSavingToDB("minContract", 15);
+
+	const season = g.get("season");
+	const players: PlayerWithoutKey[] = [];
+	for (let i = 0; i < 3; i++) {
+		players.push(player.generate(0, 20, 2014, true, DEFAULT_LEVEL));
+	}
+	for (let i = 0; i < 3; i++) {
+		const p = player.generate(1, 20, season - 2, true, DEFAULT_LEVEL);
+		p.highSchoolClassYear = season - 2;
+		p.draft.year = season - 2;
+		p.collegiateSeasonsUsed = undefined;
+		p.stats = [
+			{ gp: 1, playoffs: false, season: season - 2, tid: 1 },
+			{ gp: 1, playoffs: false, season: season - 1, tid: 1 },
+			{ gp: 1, playoffs: false, season, tid: 1 },
+		];
+		p.value = 40 + i;
+		p.ratings[p.ratings.length - 1]!.pos = "WR";
+		players.push(p);
+	}
+	const sophomore = player.generate(1, 19, season - 1, true, DEFAULT_LEVEL);
+	sophomore.highSchoolClassYear = season - 1;
+	sophomore.draft.year = season - 1;
+	sophomore.collegiateSeasonsUsed = undefined;
+	sophomore.stats = [
+		{ gp: 1, playoffs: false, season: season - 1, tid: 1 },
+		{ gp: 1, playoffs: false, season, tid: 1 },
+	];
+	sophomore.value = 10;
+	sophomore.ratings[sophomore.ratings.length - 1]!.pos = "WR";
+	players.push(sophomore);
+
+	const teamsDefault = helpers.getTeamsDefault();
+	const teams = teamsDefault.slice(0, 2).map(team.generate);
+	teams[1]!.region = "Navy";
+	teams[1]!.collegiateTier = "G6";
+	g.setWithoutSavingToDB(
+		"teamInfoCache",
+		teams.map((t) => ({
+			abbrev: t.abbrev,
+			disabled: false,
+			imgURL: t.imgURL,
+			imgURLSmall: t.imgURLSmall,
+			name: t.name,
+			region: t.region,
+		})),
+	);
+
+	await resetCache({
+		players,
+		teams,
+	});
+
+	const before = await idb.cache.players.indexGetAll("playersByTid", 1);
+	const sophomorePid = before.find((p) => p.value === 10)?.pid;
+	assert.ok(sophomorePid !== undefined);
+
+	const userTeamSizeError = await team.checkRosterSizes("user");
+	await team.checkRosterSizes("other");
+	assert.strictEqual(userTeamSizeError, undefined);
+
+	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	assert.strictEqual(aiRoster.length, 3);
+	assert.ok(aiRoster.every((p) => p.pid !== sophomorePid));
+
+	g.setWithoutSavingToDB("collegiateMode", false);
+});

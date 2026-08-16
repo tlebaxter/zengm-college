@@ -13,7 +13,14 @@ import { idb } from "../index.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { actualPhase } from "../../util/actualPhase.ts";
 import { last } from "../../../common/utils.ts";
-import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
+import {
+	isCollegiateHsRecruit,
+	isCollegiateStubStatsRow,
+} from "../../../common/collegiateEligibility.ts";
+import {
+	getCollegiateSigningTidForSeason,
+	getCollegiateTransferFromTid,
+} from "../../../common/collegiateTransferFrom.ts";
 
 type PlayersPlusOptionsRequired = Required<
 	Omit<
@@ -50,37 +57,6 @@ const getLatestTransaction = (
 					return transactions[i];
 				}
 			}
-		}
-	}
-};
-
-const getCollegiateTransferFromTid = (
-	p: Player,
-	destinationTid: number,
-	transactionSeason: number,
-	transactionFromTid?: number,
-) => {
-	if (transactionFromTid !== undefined) {
-		return transactionFromTid;
-	}
-
-	if (p.statsTids) {
-		for (let i = p.statsTids.length - 1; i >= 0; i--) {
-			const t = p.statsTids[i]!;
-			if (t >= 0 && t !== destinationTid && t !== PLAYER.RETIRED) {
-				return t;
-			}
-		}
-	}
-
-	for (let i = p.stats.length - 1; i >= 0; i--) {
-		const row = p.stats[i]!;
-		if (
-			row.tid >= 0 &&
-			row.tid !== destinationTid &&
-			row.season <= transactionSeason
-		) {
-			return row.tid;
 		}
 	}
 };
@@ -369,12 +345,10 @@ const processAttrs = (
 					)} pick in the ${draftName}`;
 				} else if (transaction.type === "freeAgent") {
 					if (g.get("collegiateMode")) {
-						const fromTid = getCollegiateTransferFromTid(
-							p,
-							transaction.tid,
-							transaction.season,
-							transaction.fromTid,
-						);
+						const fromTid = getCollegiateTransferFromTid(p, transaction.tid, {
+							transactionFromTid: transaction.fromTid,
+							transactionSeason: transaction.season,
+						});
 						if (fromTid !== undefined) {
 							let abbrev;
 							try {
@@ -573,6 +547,10 @@ const processRatings = (
 					) {
 						tidTemp = ps.tid;
 					}
+				}
+
+				if (tidTemp === undefined && g.get("collegiateMode")) {
+					tidTemp = getCollegiateSigningTidForSeason(p, pr.season);
 				}
 
 				let tidTemp2;
@@ -833,6 +811,10 @@ const getPlayerStats = (
 		playerStats.filter((ps) => {
 			// Not sure why this is needed, but might fix an error someone reported
 			if (!ps) {
+				return false;
+			}
+
+			if (g.get("collegiateMode") && isCollegiateStubStatsRow(ps)) {
 				return false;
 			}
 
@@ -1517,12 +1499,10 @@ const getCopies = async (
 					transaction.type === "freeAgent" &&
 					g.get("collegiateMode")
 				) {
-					const fromTid = getCollegiateTransferFromTid(
-						p,
-						transaction.tid,
-						transaction.season,
-						transaction.fromTid,
-					);
+					const fromTid = getCollegiateTransferFromTid(p, transaction.tid, {
+						transactionFromTid: transaction.fromTid,
+						transactionSeason: transaction.season,
+					});
 					if (fromTid !== undefined) {
 						abbrevsCache.add(transaction.season, fromTid);
 					}
@@ -1538,6 +1518,21 @@ const getCopies = async (
 							(row.season >= seasonRange[0] && row.season <= seasonRange[1]))
 					) {
 						abbrevsCache.add(row.season, row.tid);
+					}
+				}
+
+				if (hasRatings && g.get("collegiateMode")) {
+					for (const pr of p.ratings) {
+						if (
+							(season === undefined || season === pr.season) &&
+							(seasonRange === undefined ||
+								(pr.season >= seasonRange[0] && pr.season <= seasonRange[1]))
+						) {
+							const signingTid = getCollegiateSigningTidForSeason(p, pr.season);
+							if (signingTid !== undefined) {
+								abbrevsCache.add(pr.season, signingTid);
+							}
+						}
 					}
 				}
 			}

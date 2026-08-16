@@ -1210,6 +1210,8 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	collegiateClass?: "HS" | "Fr" | "So" | "Jr" | "Sr" | "Grad";
 	collegiateEligibilityRemaining?: number;
 	highSchoolClassYear?: number;
+	collegiatePortalFromTid?: number;
+	collegiatePreLeagueSeasonsUsed?: number;
 	collegiateSeasonsUsed?: number;
 	awards: PlayerAward[];
 	born: {

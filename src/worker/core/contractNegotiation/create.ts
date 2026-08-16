@@ -3,6 +3,7 @@ import { player } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, lock } from "../../util/index.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 
 /**
  * Start a new contract negotiation with a player.
@@ -54,6 +55,15 @@ const create = async (
 			);
 			if (blockReason) {
 				return blockReason;
+			}
+
+			const incomingBlockReason = getServiceAcademyIncomingSignBlockReason(
+				p,
+				g.get("teamInfoCache")[tid]?.region,
+				g.get("season"),
+			);
+			if (incomingBlockReason) {
+				return incomingBlockReason;
 			}
 		}
 

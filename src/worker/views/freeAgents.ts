@@ -14,7 +14,7 @@ import { loadAbbrevs } from "./gameLog.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
-import retireCollegiateOutOfEligibilityPlayers from "../core/freeAgents/retireCollegiateOutOfEligibilityPlayers.ts";
+import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiateServiceAcademy.ts";
 
 export const addMood = async (players: Player[]) => {
 	const moods: Awaited<ReturnType<(typeof player)["moodInfos"]>>[] = [];
@@ -117,12 +117,17 @@ const getPlayers = async (
 					return {
 						...p,
 						collegiateSignBlocked: g.get("collegiateMode")
-							? getCollegiateGhostTransferBlockReason(
+							? (getCollegiateGhostTransferBlockReason(
 									p,
 									userTid,
 									g.get("season"),
 									g.get("phase"),
-								)
+								) ??
+								getServiceAcademyIncomingSignBlockReason(
+									p,
+									g.get("teamInfoCache")[userTid]?.region,
+									g.get("season"),
+								))
 							: undefined,
 						freeAgentType: "available",
 					};
@@ -147,10 +152,6 @@ const updateFreeAgents = async (
 		season !== state.season ||
 		type !== state.type
 	) {
-		if (g.get("collegiateMode") && season === "current") {
-			await retireCollegiateOutOfEligibilityPlayers();
-		}
-
 		const userTid = g.get("userTid");
 
 		let freeAgencySeason;

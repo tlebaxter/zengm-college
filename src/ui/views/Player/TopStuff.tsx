@@ -35,10 +35,12 @@ import { useLocal } from "../../util/local.ts";
 
 const Relatives = ({
 	gender,
+	lid,
 	pid,
 	relatives,
 }: {
 	gender: GameAttributesLeague["gender"];
+	lid?: number;
 	pid: number;
 	relatives: Player["relatives"];
 }) => {
@@ -57,7 +59,7 @@ const Relatives = ({
 				return (
 					<Fragment key={rel.pid}>
 						{helpers.getRelativeType(gender, rel.type)}:{" "}
-						<a href={helpers.leagueUrl(["player", rel.pid])}>{rel.name}</a>
+						<a href={helpers.leagueUrl(["player", rel.pid], lid)}>{rel.name}</a>
 						<br />
 					</Fragment>
 				);
@@ -75,7 +77,7 @@ const Relatives = ({
 					<br />
 				</>
 			) : null}
-			<a href={helpers.leagueUrl(["frivolities", "relatives", pid])}>
+			<a href={helpers.leagueUrl(["frivolities", "relatives", pid], lid)}>
 				(Family details)
 			</a>
 			<br />
@@ -280,6 +282,8 @@ const ComparePlayerButton = ({
 
 const TopStuff = ({
 	bestPos,
+	careerLid,
+	collegeCareerView,
 	collegeRosterURL,
 	currentSeason,
 	jerseyNumberInfos,
@@ -309,6 +313,8 @@ const TopStuff = ({
 	| "teamURL"
 	| "willingToSign"
 > & {
+	careerLid?: number;
+	collegeCareerView?: boolean;
 	currentSeason: number;
 	season?: number;
 	showRatings: boolean;
@@ -323,9 +329,10 @@ const TopStuff = ({
 			"userTid",
 		]);
 
+	const collegeBio = collegiateMode || collegeCareerView;
 	const freeAgent = player.tid === PLAYER.FREE_AGENT;
 	const injured = player.injury.gamesRemaining > 0;
-	const collegiateEligibilityRemaining = collegiateMode
+	const collegiateEligibilityRemaining = collegeBio
 		? helpers.getCollegiateEligibilityRemainingDisplay(player, currentSeason)
 		: undefined;
 	const showContract =
@@ -334,11 +341,10 @@ const TopStuff = ({
 		player.tid !== PLAYER.RETIRED;
 	const showTradeFor = player.tid !== userTid && player.tid >= 0;
 	const showTradingBlock = player.tid === userTid;
-	const showTradeActions =
-		!collegiateMode && (showTradeFor || showTradingBlock);
+	const showTradeActions = !collegeBio && (showTradeFor || showTradingBlock);
 
 	let draftInfo: ReactNode = null;
-	if (!collegiateMode && player.draft.round > 0) {
+	if (!collegeBio && player.draft.round > 0) {
 		draftInfo = (
 			<>
 				Draft:{" "}
@@ -357,7 +363,7 @@ const TopStuff = ({
 				<br />
 			</>
 		);
-	} else if (!collegiateMode) {
+	} else if (!collegeBio) {
 		draftInfo = (
 			<>
 				Undrafted:{" "}
@@ -370,12 +376,16 @@ const TopStuff = ({
 	}
 
 	let feederCareerInfo: ReactNode = null;
-	if (player.feederCareer?.pid !== undefined) {
+	if (!collegeCareerView && player.feederCareer?.pid !== undefined) {
 		feederCareerInfo = (
 			<>
 				{collegiateMode ? "Pro career" : "College career"}:{" "}
 				<a
-					href={`/l/${player.feederCareer.lid}/player/${player.feederCareer.pid}`}
+					href={
+						collegiateMode
+							? `/l/${player.feederCareer.lid}/player/${player.feederCareer.pid}`
+							: helpers.leagueUrl(["player_college_career", player.pid])
+					}
 				>
 					{collegiateMode ? "View pro profile" : "View college profile"}
 				</a>
@@ -600,12 +610,12 @@ const TopStuff = ({
 							<br />
 							{player.ageAtDeath === null || season !== undefined ? (
 								<>
-									{collegiateMode ? "Class" : "Age"}:{" "}
-									{collegiateMode
+									{collegeBio ? "Class" : "Age"}:{" "}
+									{collegeBio
 										? helpers.getCollegiateClass(player, currentSeason)
 										: player.age}
 									<br />
-									{collegiateMode ? (
+									{collegeBio ? (
 										<>
 											{collegiateEligibilityRemaining !== undefined ? (
 												<>
@@ -625,12 +635,13 @@ const TopStuff = ({
 							)}
 							<Relatives
 								gender={gender}
+								lid={careerLid}
 								pid={player.pid}
 								relatives={player.relatives}
 							/>
 							{draftInfo}
 							{feederCareerInfo}
-							{collegiateMode ? null : isSport("hockey") &&
+							{collegeBio ? null : isSport("hockey") &&
 							  college === "None" ? null : (
 								<>
 									College:{" "}
@@ -662,61 +673,63 @@ const TopStuff = ({
 						</div>
 					</div>
 
-					<div className="btn-group mt-2">
-						<a
-							href={helpers.leagueUrl(["customize_player", player.pid])}
-							className={clsx(
-								"btn",
-								godMode ? "btn-outline-god-mode" : "btn-light-bordered",
-							)}
-						>
-							Edit
-						</a>
-						{godMode ? (
-							<button
-								className="btn btn-outline-god-mode"
-								onClick={async () => {
-									const proceed = await confirm(
-										`Are you sure you want to delete ${player.name}?`,
-										{
-											okText: "Delete player",
-										},
-									);
-									if (proceed) {
-										await toWorker("main", "removePlayers", [player.pid]);
-
-										realtimeUpdate([], helpers.leagueUrl([]));
-									}
-								}}
-							>
-								Delete
-							</button>
-						) : null}
-						{godMode ? (
+					{collegeCareerView ? null : (
+						<div className="btn-group mt-2">
 							<a
-								href={helpers.leagueUrl([
-									"customize_player",
-									player.pid,
-									"clone",
-								])}
-								className="btn btn-outline-god-mode"
+								href={helpers.leagueUrl(["customize_player", player.pid])}
+								className={clsx(
+									"btn",
+									godMode ? "btn-outline-god-mode" : "btn-light-bordered",
+								)}
 							>
-								Clone
+								Edit
 							</a>
-						) : null}
-						{godMode && injured ? (
-							<button
-								className="btn btn-outline-god-mode"
-								onClick={async () => {
-									await toWorker("main", "clearInjuries", [player.pid]);
-								}}
-							>
-								Heal injury
-							</button>
-						) : null}
-						{!godMode ? buttonsAvailableOutsideGodMode : null}
-					</div>
-					{godMode ? (
+							{godMode ? (
+								<button
+									className="btn btn-outline-god-mode"
+									onClick={async () => {
+										const proceed = await confirm(
+											`Are you sure you want to delete ${player.name}?`,
+											{
+												okText: "Delete player",
+											},
+										);
+										if (proceed) {
+											await toWorker("main", "removePlayers", [player.pid]);
+
+											realtimeUpdate([], helpers.leagueUrl([]));
+										}
+									}}
+								>
+									Delete
+								</button>
+							) : null}
+							{godMode ? (
+								<a
+									href={helpers.leagueUrl([
+										"customize_player",
+										player.pid,
+										"clone",
+									])}
+									className="btn btn-outline-god-mode"
+								>
+									Clone
+								</a>
+							) : null}
+							{godMode && injured ? (
+								<button
+									className="btn btn-outline-god-mode"
+									onClick={async () => {
+										await toWorker("main", "clearInjuries", [player.pid]);
+									}}
+								>
+									Heal injury
+								</button>
+							) : null}
+							{!godMode ? buttonsAvailableOutsideGodMode : null}
+						</div>
+					)}
+					{collegeCareerView ? null : godMode ? (
 						<div className="mt-2">
 							<div className="btn-group">{buttonsAvailableOutsideGodMode}</div>
 						</div>
@@ -757,7 +770,7 @@ const TopStuff = ({
 								let onClick;
 								let extraText;
 								const t = info.t;
-								if (t && (t.tid === userTid || godMode)) {
+								if (!collegeCareerView && t && (t.tid === userTid || godMode)) {
 									const isCurrentTeamAndNumber =
 										info.end >= currentSeason && t.tid === player.tid;
 
@@ -806,16 +819,18 @@ const TopStuff = ({
 
 			<AwardsSummary awards={player.awards} />
 
-			<div className="mt-3">
-				<Note
-					key={player.pid}
-					note={player.note}
-					info={{
-						type: "player",
-						pid: player.pid,
-					}}
-				/>
-			</div>
+			{collegeCareerView ? null : (
+				<div className="mt-3">
+					<Note
+						key={player.pid}
+						note={player.note}
+						info={{
+							type: "player",
+							pid: player.pid,
+						}}
+					/>
+				</div>
+			)}
 
 			<NegotiationModal {...negotiationModal.props} />
 		</div>

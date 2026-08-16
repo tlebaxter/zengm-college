@@ -44,10 +44,9 @@ test("limits collegiate portal contract options to remaining eligibility", async
 		collegiateMode: true,
 		phase: PHASE.FREE_AGENCY,
 	});
-	p.highSchoolClassYear = g.get("season") - 3;
+	p.highSchoolClassYear = g.get("season") - 2;
 	p.collegiateSeasonsUsed = undefined;
 	p.stats = [
-		{ gp: 1, playoffs: false, season: g.get("season") - 3, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 1 },
 	];
@@ -126,10 +125,9 @@ test("offers only one-year portal options when one season of eligibility remains
 		collegiateMode: true,
 		phase: PHASE.FREE_AGENCY,
 	});
-	p.highSchoolClassYear = g.get("season") - 4;
+	p.highSchoolClassYear = g.get("season") - 3;
 	p.collegiateSeasonsUsed = 0;
 	p.stats = [
-		{ gp: 1, playoffs: false, season: g.get("season") - 4, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 3, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 1 },
@@ -174,15 +172,9 @@ test("limits collegiate re-sign contract options to remaining eligibility", asyn
 		collegiateMode: true,
 		phase: PHASE.RESIGN_PLAYERS,
 	});
-	p.highSchoolClassYear = g.get("season") - 4;
+	p.highSchoolClassYear = g.get("season") - 3;
 	p.collegiateSeasonsUsed = undefined;
 	p.stats = [
-		{
-			gp: 1,
-			playoffs: false,
-			season: g.get("season") - 4,
-			tid: g.get("userTid"),
-		},
 		{
 			gp: 1,
 			playoffs: false,
@@ -231,15 +223,9 @@ test("blocks collegiate re-sign contracts beyond remaining eligibility", async (
 		collegiateMode: true,
 		phase: PHASE.RESIGN_PLAYERS,
 	});
-	p.highSchoolClassYear = g.get("season") - 4;
+	p.highSchoolClassYear = g.get("season") - 3;
 	p.collegiateSeasonsUsed = undefined;
 	p.stats = [
-		{
-			gp: 1,
-			playoffs: false,
-			season: g.get("season") - 4,
-			tid: g.get("userTid"),
-		},
 		{
 			gp: 1,
 			playoffs: false,
@@ -290,15 +276,9 @@ test("clamps a too-long collegiate re-sign demand so player.sign succeeds", asyn
 		collegiateMode: true,
 		phase: PHASE.RESIGN_PLAYERS,
 	});
-	p.highSchoolClassYear = g.get("season") - 4;
+	p.highSchoolClassYear = g.get("season") - 3;
 	p.collegiateSeasonsUsed = undefined;
 	p.stats = [
-		{
-			gp: 1,
-			playoffs: false,
-			season: g.get("season") - 4,
-			tid: g.get("userTid"),
-		},
 		{
 			gp: 1,
 			playoffs: false,
@@ -601,5 +581,48 @@ test("sets collegiate free agent contract demands to one year", async () => {
 	assert.strictEqual(
 		updated.contract.exp,
 		getCollegiatePreferredContractExp(g.get("season"), g.get("phase")),
+	);
+});
+
+test("rejects a portal sign when the user team is Navy", async () => {
+	const pid = 0;
+	const p = await setupCollegiatePortalPlayer(pid, 73);
+
+	const teams = await idb.cache.teams.getAll();
+	const userTeam = teams.find((t) => t.tid === g.get("userTid"));
+	if (!userTeam) {
+		throw new Error("Expected a user team");
+	}
+	userTeam.region = "Navy";
+	userTeam.collegiateTier = "G6";
+	await idb.cache.teams.put(userTeam);
+
+	g.setWithoutSavingToDB(
+		"teamInfoCache",
+		g
+			.get("teamInfoCache")
+			.map((t, tid) =>
+				tid === g.get("userTid") ? { ...t, region: "Navy" } : t,
+			),
+	);
+
+	const negotiation = await contractNegotiation.create(pid, false);
+	if (typeof negotiation === "string") {
+		assert.strictEqual(
+			negotiation,
+			"Service academies cannot sign transfer portal players.",
+		);
+		return;
+	}
+
+	const error = await contractNegotiation.accept({
+		negotiation,
+		amount: p.contract.amount,
+		exp: p.contract.exp,
+		dryRun: false,
+	});
+	assert.strictEqual(
+		error,
+		"Service academies cannot sign transfer portal players.",
 	);
 });

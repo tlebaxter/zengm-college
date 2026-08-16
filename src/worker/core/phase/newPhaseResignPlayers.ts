@@ -17,9 +17,11 @@ import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	clampCollegiateContractExp,
+	getCollegiateEligibilityInfo,
 	getCollegiatePreferredContractExp,
 	isCollegiateHsRecruit,
 } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { finishFeederProOffseason } from "../feeder/runFeederProOffseason.ts";
 
 export const FREE_AGENCY_DAYS = 30;
@@ -200,6 +202,66 @@ const newPhaseResignPlayers = async (
 			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			await idb.cache.players.put(p);
 			continue;
+		}
+
+		if (g.get("collegiateMode") && p.tid >= 0) {
+			const academyLocked =
+				getServiceAcademyOutgoingPortalBlockReason(
+					p,
+					g.get("teamInfoCache")[p.tid]?.region,
+					season,
+					PHASE.RESIGN_PLAYERS,
+				) !== undefined &&
+				!getCollegiateEligibilityInfo(p, season, PHASE.RESIGN_PLAYERS)
+					.outOfEligibility;
+			if (academyLocked) {
+				const contract = {
+					...p.contract,
+				};
+				const mood = await player.moodInfo(p, p.tid, {
+					contractAmount: p.contract.amount,
+				});
+				contract.amount = mood.contractAmount;
+				contract.exp = getCollegiatePreferredContractExp(
+					season,
+					PHASE.RESIGN_PLAYERS,
+				);
+				const clampedExp = clampCollegiateContractExp(
+					p,
+					contract.exp,
+					season,
+					PHASE.RESIGN_PLAYERS,
+					contract.amount,
+				);
+				if (clampedExp !== undefined) {
+					contract.exp = clampedExp;
+					await player.sign(p, p.tid, contract, PHASE.RESIGN_PLAYERS);
+
+					const positionInfo = positionInfoByTid.get(p.tid);
+					const pos = last(p.ratings).pos;
+					if (positionInfo !== undefined && positionInfo[pos] !== undefined) {
+						positionInfo[pos].count -= 1;
+						if (p.value > positionInfo[pos].maxValue) {
+							positionInfo[pos].maxValue = p.value;
+						}
+					}
+
+					const payroll = payrollsByTid.get(p.tid);
+					if (payroll !== undefined) {
+						payrollsByTid.set(p.tid, contract.amount + payroll);
+					}
+
+					await valueChangeCalculator.invalidateCache({
+						teams: [p.tid],
+					});
+				}
+
+				if (expiredRookieContractPids.has(pid) || p.contract.rookieResign) {
+					delete p.contract.rookieResign;
+				}
+				await idb.cache.players.put(p);
+				continue;
+			}
 		}
 
 		const draftPick = isDraftPickResign(p);

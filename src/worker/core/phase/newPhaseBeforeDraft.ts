@@ -33,9 +33,12 @@ import {
 	clampCollegiateContractExp,
 	syncCollegiateEligibilityFields,
 } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
+import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
 import queueFeederDraftExport from "../feeder/exportCollegiateDraftClass.ts";
 import { preparePlayerForFeederRetire } from "../feeder/retireForFeederDraft.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
+import { getCollegiateChampionshipRounds } from "../../../common/collegiatePostseason.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -513,10 +516,14 @@ const newPhaseBeforeDraft = async (
 	);
 
 	// Give award to all players on the championship team
+	const numPlayoffRounds = g.get("collegiateMode")
+		? getCollegiateChampionshipRounds(
+				await idb.cache.playoffSeries.get(g.get("season")),
+				g.get("numGamesPlayoffSeries", "current"),
+			)
+		: g.get("numGamesPlayoffSeries", "current").length;
 	const t = teams.find(
-		(t2) =>
-			t2.seasonAttrs.playoffRoundsWon ===
-			g.get("numGamesPlayoffSeries", "current").length,
+		(t2) => t2.seasonAttrs.playoffRoundsWon === numPlayoffRounds,
 	);
 
 	if (t !== undefined) {
@@ -668,12 +675,22 @@ const newPhaseBeforeDraft = async (
 					const isGradTransfer =
 						eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
 
+					const academyPortalBlocked =
+						getServiceAcademyOutgoingPortalBlockReason(
+							p,
+							allTeams.find((team) => team.tid === p.tid)?.region,
+							g.get("season"),
+							g.get("phase"),
+						) !== undefined;
+
 					if (
+						!academyPortalBlocked &&
 						!eligibilityInfo.outOfEligibility &&
 						(mood.probWilling < 0.3 ||
 							lowPlayingTime ||
 							(isGradTransfer && Math.random() < 0.7))
 					) {
+						setCollegiatePortalFromTid(p);
 						p.tid = PLAYER.FREE_AGENT;
 						const amount = g.get("minContract");
 						const clampedExp = clampCollegiateContractExp(

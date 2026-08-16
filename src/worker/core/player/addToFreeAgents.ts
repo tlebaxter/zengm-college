@@ -1,5 +1,7 @@
 import { PLAYER } from "../../../common/constants.ts";
 import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
+import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
+import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
 import type { PlayerWithoutKey } from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 
@@ -16,6 +18,22 @@ const addToFreeAgents = async (
 	p: PlayerWithoutKey,
 	numPlayersTradedAwayNormalized: Record<number, number>,
 ) => {
+	if (g.get("collegiateMode") && p.tid >= 0) {
+		const blockReason = getServiceAcademyOutgoingPortalBlockReason(
+			p,
+			g.get("teamInfoCache")[p.tid]?.region,
+			g.get("season"),
+			g.get("phase"),
+		);
+		if (blockReason) {
+			return;
+		}
+	}
+
+	if (g.get("collegiateMode")) {
+		setCollegiatePortalFromTid(p);
+	}
+
 	p.tid = PLAYER.FREE_AGENT;
 	p.numDaysFreeAgent = 0;
 	p.ptModifier = 1;

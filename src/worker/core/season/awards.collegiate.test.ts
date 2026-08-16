@@ -42,10 +42,10 @@ describe("collegiate awards helpers", () => {
 	test("makeRoyFilter selects freshmen by collegiate class", () => {
 		const season = 2025;
 		const filter = makeRoyFilter(season);
-		const freshman = makePlayer(1, 0, season, season - 1, [
+		const freshman = makePlayer(1, 0, season, season, [
 			{ season, gp: 3, playoffs: false },
 		]);
-		const sophomore = makePlayer(2, 0, season, season - 2, [
+		const sophomore = makePlayer(2, 0, season, season - 1, [
 			{ season: season - 1, gp: 10, playoffs: false },
 			{ season, gp: 3, playoffs: false },
 		]);

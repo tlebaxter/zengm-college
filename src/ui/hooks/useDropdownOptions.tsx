@@ -165,6 +165,8 @@ const dropdownValues: Record<string, string | ResponsiveOption[]> = {
 	current: "Current",
 	overview: "Overview",
 	gameLog: "Game Log",
+	collegeCareer: "College Career",
+	proCareer: "Pro Career",
 	available: "Available",
 	signed: "Signed",
 	both: "Both",

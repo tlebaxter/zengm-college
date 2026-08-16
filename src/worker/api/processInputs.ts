@@ -1123,6 +1123,7 @@ export default {
 	notes,
 	player,
 	playerBios: playerRatings,
+	playerCollegeCareer: player,
 	playerFeats,
 	playerGameLog,
 	playerRatingDists: validateSeasonOnly,

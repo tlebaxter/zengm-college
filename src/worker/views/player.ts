@@ -69,6 +69,8 @@ export const getPlayer = async (
 				| "relatives"
 				| "awards"
 				| "srID"
+				| "feederCareer"
+				| "feederProSummary"
 		  > & {
 				age: number;
 				ageAtDeath: number | null;
@@ -164,8 +166,16 @@ export const getPlayer = async (
 		return;
 	}
 
-	// Filter out rows with no games played
-	p.stats = p.stats.filter((row) => row.gp! > 0);
+	// Filter out rows with no games played, and invented pre-league stub rows
+	p.stats = p.stats.filter((row) => {
+		if (row.gp! <= 0) {
+			return false;
+		}
+		if (g.get("collegiateMode") && !(row.min > 0)) {
+			return false;
+		}
+		return true;
+	});
 
 	return p;
 };
@@ -518,6 +528,80 @@ export const getCommon = async (
 	};
 };
 
+export const getPlayerPage = async (pid: number | undefined) => {
+	const topStuff = await getCommon(pid, undefined, "player");
+
+	if (topStuff.type === "error") {
+		return {
+			type: "error" as const,
+			errorMessage: topStuff.errorMessage,
+		};
+	}
+
+	const p = topStuff.player;
+
+	const eventsAll = orderBy(
+		[
+			...(await idb.getCopies.events(
+				{
+					pid: topStuff.pid,
+				},
+				"noCopyCache",
+			)),
+			...(p.draft.dpid !== undefined
+				? await idb.getCopies.events(
+						{
+							dpid: p.draft.dpid,
+						},
+						"noCopyCache",
+					)
+				: []),
+		],
+		"eid",
+		"asc",
+	);
+	const feats = eventsAll
+		.filter((event) => event.type === "playerFeat")
+		.map((event) => {
+			return {
+				eid: event.eid,
+				season: event.season,
+				text: helpers.correctLinkLid(g.get("lid"), event.text as any),
+			};
+		});
+	const eventsFiltered = eventsAll.filter((event) => {
+		// undefined is a temporary workaround for bug from commit 999b9342d9a3dc0e8f337696e0e6e664e7b496a4
+		return !(
+			event.type === "award" ||
+			event.type === "injured" ||
+			event.type === "healed" ||
+			event.type === "hallOfFame" ||
+			event.type === "playerFeat" ||
+			event.type === "tragedy" ||
+			event.type === undefined
+		);
+	});
+
+	const events = [];
+	for (const event of eventsFiltered) {
+		events.push({
+			eid: event.eid,
+			text: await formatEventText(event),
+			season: event.season,
+		});
+	}
+
+	const leaders = await player.getLeaders(topStuff.pRaw);
+
+	return {
+		...topStuff,
+		events,
+		feats,
+		leaders,
+		ratings: RATINGS,
+	};
+};
+
 const updatePlayer = async (
 	inputs: ViewInput<"player">,
 	updateEvents: UpdateEvents,
@@ -529,78 +613,15 @@ const updatePlayer = async (
 		!state.retired ||
 		state.pid !== inputs.pid
 	) {
-		const topStuff = await getCommon(inputs.pid, undefined, "player");
+		const page = await getPlayerPage(inputs.pid);
 
-		if (topStuff.type === "error") {
-			// https://stackoverflow.com/a/59923262/786644
-			const returnValue = {
-				errorMessage: topStuff.errorMessage,
+		if (page.type === "error") {
+			return {
+				errorMessage: page.errorMessage,
 			};
-			return returnValue;
 		}
 
-		const p = topStuff.player;
-
-		const eventsAll = orderBy(
-			[
-				...(await idb.getCopies.events(
-					{
-						pid: topStuff.pid,
-					},
-					"noCopyCache",
-				)),
-				...(p.draft.dpid !== undefined
-					? await idb.getCopies.events(
-							{
-								dpid: p.draft.dpid,
-							},
-							"noCopyCache",
-						)
-					: []),
-			],
-			"eid",
-			"asc",
-		);
-		const feats = eventsAll
-			.filter((event) => event.type === "playerFeat")
-			.map((event) => {
-				return {
-					eid: event.eid,
-					season: event.season,
-					text: helpers.correctLinkLid(g.get("lid"), event.text as any),
-				};
-			});
-		const eventsFiltered = eventsAll.filter((event) => {
-			// undefined is a temporary workaround for bug from commit 999b9342d9a3dc0e8f337696e0e6e664e7b496a4
-			return !(
-				event.type === "award" ||
-				event.type === "injured" ||
-				event.type === "healed" ||
-				event.type === "hallOfFame" ||
-				event.type === "playerFeat" ||
-				event.type === "tragedy" ||
-				event.type === undefined
-			);
-		});
-
-		const events = [];
-		for (const event of eventsFiltered) {
-			events.push({
-				eid: event.eid,
-				text: await formatEventText(event),
-				season: event.season,
-			});
-		}
-
-		const leaders = await player.getLeaders(topStuff.pRaw);
-
-		return {
-			...topStuff,
-			events,
-			feats,
-			leaders,
-			ratings: RATINGS,
-		};
+		return page;
 	}
 };
 

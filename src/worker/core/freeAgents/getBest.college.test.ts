@@ -64,3 +64,28 @@ test("prefers an in-range HS recruit over a slightly better distant one", () => 
 	);
 	assert.equal(picked, local);
 });
+
+test("signs a min-contract player up to the college roster cap when the NIL pool is full", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("maxRosterSize", 5);
+	g.setWithoutSavingToDB("minContract", 15);
+
+	const roster = Array.from({ length: 4 }, () => {
+		const p = player.generate(0, 20, g.get("season") - 2, true, DEFAULT_LEVEL);
+		p.contract.amount = 2000;
+		return p;
+	});
+	const walkOn = player.generate(
+		PLAYER.FREE_AGENT,
+		18,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	walkOn.contract.amount = 15;
+	walkOn.value = 40;
+
+	const picked = getBest(roster, [walkOn], 10000, 10000, "Texas A&M");
+	assert.equal(picked, walkOn);
+});

@@ -1,5 +1,8 @@
 import { assert, describe, test } from "vitest";
-import { isCollegiatePostseasonComplete } from "./collegiatePostseason.ts";
+import {
+	getCollegiatePlayoffLastRoundIndex,
+	isCollegiatePostseasonComplete,
+} from "./collegiatePostseason.ts";
 import type { PlayoffSeries } from "./types.ts";
 
 const makeTeam = (tid: number, won: number) => ({
@@ -53,6 +56,41 @@ describe("isCollegiatePostseasonComplete", () => {
 
 		assert.strictEqual(
 			isCollegiatePostseasonComplete(playoffSeries, [1]),
+			false,
+		);
+	});
+
+	test("uses the actual CFP bracket depth when the league setting is still four rounds", () => {
+		assert.strictEqual(
+			getCollegiatePlayoffLastRoundIndex(
+				{
+					series: [[], [], [], [], []],
+				},
+				[1, 1, 1, 1],
+			),
+			4,
+		);
+	});
+
+	test("returns false when the CFP championship slot is still empty", () => {
+		const playoffSeries: PlayoffSeries = {
+			byConf: false,
+			currentRound: 3,
+			season: 2025,
+			series: [
+				[],
+				[],
+				[],
+				[
+					{ home: makeTeam(0, 1), away: makeTeam(1, 0) },
+					{ home: makeTeam(2, 1), away: makeTeam(3, 0) },
+				],
+				[],
+			],
+		};
+
+		assert.strictEqual(
+			isCollegiatePostseasonComplete(playoffSeries, [1, 1, 1, 1]),
 			false,
 		);
 	});

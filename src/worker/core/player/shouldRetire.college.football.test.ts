@@ -57,3 +57,70 @@ test("a high-hype recruit who never leaped stays in school", async () => {
 
 	assert.equal(await shouldRetire(p as Player), false);
 });
+
+test("finishing fifth-year players leave before the pro draft", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("season", 2024);
+
+	const p = player.generate(0, 22, 2020, false, DEFAULT_LEVEL);
+	p.pid = 3;
+	p.tid = 0;
+	p.draft.year = 2020;
+	p.highSchoolClassYear = 2020;
+	p.stats = [
+		{ season: 2020, tid: 0, gp: 8, playoffs: false },
+		{ season: 2021, tid: 0, gp: 8, playoffs: false },
+		{ season: 2022, tid: 0, gp: 8, playoffs: false },
+		{ season: 2023, tid: 0, gp: 8, playoffs: false },
+		{ season: 2024, tid: 0, gp: 8, playoffs: false },
+	];
+
+	assert.equal(await shouldRetire(p as Player), true);
+});
+
+test("clock-expired players with an unused season leave before the pro draft", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("season", 2024);
+
+	const p = player.generate(0, 22, 2020, false, DEFAULT_LEVEL);
+	p.pid = 4;
+	p.tid = 0;
+	p.draft.year = 2020;
+	p.highSchoolClassYear = 2020;
+	p.stats = [
+		{ season: 2020, tid: 0, gp: 8, playoffs: false },
+		{ season: 2021, tid: 0, gp: 8, playoffs: false },
+		{ season: 2022, tid: 0, gp: 8, playoffs: false },
+		{ season: 2023, tid: 0, gp: 8, playoffs: false },
+	];
+
+	assert.equal(await shouldRetire(p as Player), true);
+});
+
+test("a player with one year left does not declare", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("season", 2027);
+	const t = makeCollegeTeam();
+	await resetCache({ teams: [t] });
+
+	const p = player.generate(t.tid, 21, 2024, false, DEFAULT_LEVEL);
+	p.pid = 5;
+	p.tid = t.tid;
+	p.draft.year = 2024;
+	p.highSchoolClassYear = 2024;
+	p.proCeiling = 52;
+	p.stats = [
+		{ season: 2024, tid: t.tid, gp: 8, playoffs: false },
+		{ season: 2025, tid: t.tid, gp: 8, playoffs: false },
+		{ season: 2026, tid: t.tid, gp: 8, playoffs: false },
+	];
+	const ratings = p.ratings[0]!;
+	ratings.ovr = 48;
+	ratings.pot = 55;
+	ratings.pos = "WR";
+
+	assert.equal(await shouldRetire(p as Player), false);
+});

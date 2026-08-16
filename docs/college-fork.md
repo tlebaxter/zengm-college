@@ -55,8 +55,8 @@ Implementation: [`src/ui/views/NewLeague/index.tsx`](../src/ui/views/NewLeague/i
 - Players have **class** (Fr, So, Jr, Sr, Grad) and **eligibility remaining**
   on roster, player profile, and negotiation views. Grad is the fifth year.
 - **5-for-5** eligibility: five playable seasons within a five-year clock from
-  high-school class year. Any regular-season game burns that season; there is
-  no redshirt.
+  high-school class year. Playing burns the current season immediately; sitting
+  burns it when the season rolls over. There is no redshirt.
 - Early declare / graduation handling at end of career.
 - Football rosters target up to **105** players with a hard minimum of **85** to
   field a team; other sports keep pro-style roster sizes.
@@ -88,8 +88,9 @@ Design detail for generated football payrolls:
   skipped; college leagues do not generate draft picks. Freshmen / HS signing
   class are added to the transfer portal (free agency) when it opens.
 - Players stay on the roster through bowls/CFP. They **graduate** or **declare
-  for the pro draft** only after the college season ends. The linked pro league
-  (if any) then runs its draft.
+  for the pro draft** once, immediately after the college season ends and
+  **before** the linked pro draft (if any). The transfer portal does not send
+  anyone else to that draft.
 
 Phase hooks: [`src/worker/core/phase/newPhaseBeforeDraft.ts`](../src/worker/core/phase/newPhaseBeforeDraft.ts),
 [`src/worker/core/phase/newPhaseResignPlayers.ts`](../src/worker/core/phase/newPhaseResignPlayers.ts)

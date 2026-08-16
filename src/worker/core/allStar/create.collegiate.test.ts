@@ -29,17 +29,23 @@ describe("collegiate senior bowl roster rules", () => {
 	test("pool excludes underclassmen and includes final-year seniors", () => {
 		const season = 2023;
 		const players = [
-			makePlayer([
-				{ gp: 1, season: 2020 },
-				{ gp: 1, season: 2021 },
-			]),
-			makePlayer([
-				{ gp: 1, season: 2020 },
-				{ gp: 1, season: 2021 },
-				{ gp: 1, season: 2022 },
-				{ gp: 1, season: 2023 },
-			]),
-			makePlayer([{ gp: 1, season: 2020 }]),
+			makePlayer(
+				[
+					{ gp: 1, season: 2021 },
+					{ gp: 1, season: 2022 },
+				],
+				2021,
+			),
+			makePlayer(
+				[
+					{ gp: 1, season: 2020 },
+					{ gp: 1, season: 2021 },
+					{ gp: 1, season: 2022 },
+					{ gp: 1, season: 2023 },
+				],
+				2020,
+			),
+			makePlayer([{ gp: 1, season: 2023 }], 2023),
 		];
 
 		const pool = players.filter((p) =>
