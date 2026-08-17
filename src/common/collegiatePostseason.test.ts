@@ -1,9 +1,50 @@
 import { assert, describe, test } from "vitest";
 import {
+	getCollegiateGameSides,
 	getCollegiatePlayoffLastRoundIndex,
 	isCollegiatePostseasonComplete,
 } from "./collegiatePostseason.ts";
 import type { PlayoffSeries } from "./types.ts";
+
+const makeGameSide = (id: number, pts: number, sPts?: number) => ({
+	id,
+	stat: sPts === undefined ? { pts } : { pts, sPts },
+});
+
+describe("getCollegiateGameSides", () => {
+	test("returns home as winner when home outscores away", () => {
+		const home = makeGameSide(10, 31);
+		const away = makeGameSide(20, 24);
+		const { winner, loser } = getCollegiateGameSides(home, away);
+
+		assert.strictEqual(winner.id, 10);
+		assert.strictEqual(winner.stat.pts, 31);
+		assert.strictEqual(loser.id, 20);
+		assert.strictEqual(loser.stat.pts, 24);
+	});
+
+	test("returns away as winner when away outscores home", () => {
+		const home = makeGameSide(10, 17);
+		const away = makeGameSide(20, 21);
+		const { winner, loser } = getCollegiateGameSides(home, away);
+
+		assert.strictEqual(winner.id, 20);
+		assert.strictEqual(winner.stat.pts, 21);
+		assert.strictEqual(loser.id, 10);
+		assert.strictEqual(loser.stat.pts, 17);
+	});
+
+	test("does not throw on a tie and still returns both sides", () => {
+		const home = makeGameSide(10, 24);
+		const away = makeGameSide(20, 24);
+		const { winner, loser } = getCollegiateGameSides(home, away);
+
+		assert.strictEqual(winner.id, 10);
+		assert.strictEqual(winner.stat.pts, 24);
+		assert.strictEqual(loser.id, 20);
+		assert.strictEqual(loser.stat.pts, 24);
+	});
+});
 
 const makeTeam = (tid: number, won: number) => ({
 	tid,

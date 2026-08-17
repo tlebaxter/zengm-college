@@ -9,7 +9,6 @@ import {
 	getCollegiatePreferredContractExp,
 	getCollegiateWalkOnMaxContractExp,
 } from "../../../common/collegiateEligibility.ts";
-import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { isCollegiateSignableFreeAgent } from "../freeAgents/isCollegiateSignableFreeAgent.ts";
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
@@ -80,18 +79,6 @@ export const dropPlayers = async (players: Player[], numToDrop: number) => {
 
 	const releasedPIDs = [];
 	for (const p of players) {
-		if (
-			g.get("collegiateMode") &&
-			getServiceAcademyOutgoingPortalBlockReason(
-				p,
-				g.get("teamInfoCache")[p.tid]?.region,
-				g.get("season"),
-				g.get("phase"),
-			)
-		) {
-			continue;
-		}
-
 		if (
 			counts &&
 			bySport({

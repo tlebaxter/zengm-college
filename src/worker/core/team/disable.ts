@@ -69,7 +69,7 @@ const disable = async (tid: number) => {
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of players) {
-		player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 		await idb.cache.players.put(p);
 
 		logEvent({

@@ -335,6 +335,7 @@ const createGameAttributes = async (
 		if (isSport("football")) {
 			gameAttributes.minRosterSize = 85;
 			gameAttributes.maxRosterSize = 105;
+			gameAttributes.maxOvertimes = wrapFromStart(null);
 			gameAttributes.numGamesPlayoffSeries = wrapFromStart([1, 1, 1, 1, 1]);
 			if (gameAttributes.collegiateIncludeFcs === undefined) {
 				gameAttributes.collegiateIncludeFcs = true;

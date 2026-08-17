@@ -34,6 +34,11 @@ export const playerToFeederDraftExport = (
 	season: number,
 	tier?: CollegiateTier,
 ): FeederDraftExportPlayer => {
+	const collegeTid =
+		getLastCollegeTid(p.stats, p.tid) ??
+		(p.collegiatePortalFromTid !== undefined && p.collegiatePortalFromTid >= 0
+			? p.collegiatePortalFromTid
+			: undefined);
 	const crossLeagueKey = p.crossLeagueKey ?? createCrossLeagueKey();
 	const campusRatings = last(p.ratings);
 	const translated = isSport("football")
@@ -53,7 +58,7 @@ export const playerToFeederDraftExport = (
 	return {
 		awards: p.awards,
 		born: p.born,
-		college: getCollegeName(p.tid, p.college) || p.college,
+		college: getCollegeName(collegeTid ?? p.tid, p.college) || p.college,
 		collegePid: p.pid,
 		crossLeagueKey,
 		draft: {

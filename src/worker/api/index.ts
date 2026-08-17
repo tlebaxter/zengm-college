@@ -129,10 +129,7 @@ import {
 } from "../../common/utils.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
-import {
-	getServiceAcademyIncomingSignBlockReason,
-	getServiceAcademyOutgoingPortalBlockReason,
-} from "../../common/collegiateServiceAcademy.ts";
+import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiateServiceAcademy.ts";
 import {
 	finalizePlayersRelativesList,
 	formatPlayerRelativesList,
@@ -3298,21 +3295,6 @@ const releasePlayer = async ({ pids }: { pids: number[] }) => {
 		return "You aren't allowed to do this";
 	}
 
-	if (g.get("collegiateMode")) {
-		const userRegion = g.get("teamInfoCache")[g.get("userTid")]?.region;
-		for (const p of players) {
-			const blockReason = getServiceAcademyOutgoingPortalBlockReason(
-				p,
-				userRegion,
-				g.get("season"),
-				g.get("phase"),
-			);
-			if (blockReason) {
-				return blockReason;
-			}
-		}
-	}
-
 	for (const p of players) {
 		const justDrafted = helpers.justDrafted(p, g.get("phase"), g.get("season"));
 
@@ -3352,7 +3334,7 @@ const removeLastTeam = async () => {
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of players) {
-		player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 		await idb.cache.players.put(p);
 	}
 
@@ -4864,7 +4846,7 @@ const upsertCustomizedPlayer = async (
 
 	// Handle making player a FA
 	if (p.tid === PLAYER.FREE_AGENT && originalTid !== PLAYER.FREE_AGENT) {
-		player.addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll());
+		await player.addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll());
 	}
 
 	p.imgURL = helpers.stripBbcode(p.imgURL);

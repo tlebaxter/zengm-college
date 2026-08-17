@@ -96,7 +96,7 @@ describe("getServiceAcademyOutgoingPortalBlockReason", () => {
 				season,
 				PHASE.DRAFT_LOTTERY,
 			),
-			"Service academy juniors and seniors cannot enter the transfer portal.",
+			"Service academy juniors, seniors, and graduates cannot enter the transfer portal.",
 		);
 	});
 

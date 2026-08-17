@@ -470,7 +470,7 @@ const processUnretirePlayer = async (pid: number) => {
 	}
 
 	p.retiredYear = Infinity;
-	player.addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll());
+	await player.addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll());
 	await idb.cache.players.put(p);
 
 	const ratings = last(p.ratings);

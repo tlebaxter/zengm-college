@@ -57,7 +57,7 @@ const afterPicks = async (draftOver: boolean, conditions: Conditions = {}) => {
 				const numPlayersTradedAwayNormalized =
 					await getNumPlayersTradedAwayNormalizedAll();
 				for (const p of playersUndrafted) {
-					player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+					await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 					await idb.cache.players.put(p);
 				}
 				await freeAgents.normalizeContractDemands({

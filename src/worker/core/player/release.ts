@@ -4,7 +4,6 @@ import { g, helpers, logEvent } from "../../util/index.ts";
 import type { Player } from "../../../common/types.ts";
 import { PHASE } from "../../../common/constants.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "./getNumPlayersTradedAwayNormalized.ts";
-import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 
 /**
  * Release player.
@@ -17,18 +16,6 @@ import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/coll
  * @return {Promise}
  */
 const release = async (p: Player, justDrafted: boolean) => {
-	if (g.get("collegiateMode") && p.tid >= 0) {
-		const blockReason = getServiceAcademyOutgoingPortalBlockReason(
-			p,
-			g.get("teamInfoCache")[p.tid]?.region,
-			g.get("season"),
-			g.get("phase"),
-		);
-		if (blockReason) {
-			throw new Error(blockReason);
-		}
-	}
-
 	// Keep track of player salary even when he's off the team, but make an exception for players who were just drafted.
 	if (!justDrafted) {
 		// ...and of course for players whose contracts have already expired.
@@ -64,7 +51,9 @@ const release = async (p: Player, justDrafted: boolean) => {
 		pids: [p.pid],
 		tids: [p.tid],
 	});
-	addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll());
+	await addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll(), {
+		force: true,
+	});
 	await idb.cache.players.put(p);
 };
 

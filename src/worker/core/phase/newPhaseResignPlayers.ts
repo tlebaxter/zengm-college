@@ -23,6 +23,10 @@ import {
 } from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { finishFeederProOffseason } from "../feeder/runFeederProOffseason.ts";
+import {
+	graduateAndExportIneligibleCollegiatePlayer,
+	isCollegiateOutOfEligibility,
+} from "../player/graduateIneligibleCollegiatePlayer.ts";
 
 export const FREE_AGENCY_DAYS = 30;
 
@@ -74,7 +78,7 @@ const newPhaseResignPlayers = async (
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of [...existingFreeAgents, ...undraftedPlayers]) {
-		player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 		await idb.cache.players.put(p);
 	}
 
@@ -196,10 +200,19 @@ const newPhaseResignPlayers = async (
 
 		if (
 			g.get("collegiateMode") &&
+			isCollegiateOutOfEligibility(p, season, PHASE.RESIGN_PLAYERS)
+		) {
+			await graduateAndExportIneligibleCollegiatePlayer(p, conditions);
+			await idb.cache.players.put(p);
+			continue;
+		}
+
+		if (
+			g.get("collegiateMode") &&
 			isCollegiateHsRecruit(p, season) &&
 			p.tid >= 0
 		) {
-			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			await idb.cache.players.put(p);
 			continue;
 		}
@@ -285,9 +298,12 @@ const newPhaseResignPlayers = async (
 		) {
 			const tid = p.tid;
 
-			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 
 			await idb.cache.players.put(p);
+			if (p.tid === PLAYER.RETIRED) {
+				continue;
+			}
 			const info = await contractNegotiation.create(p.pid, true, tid);
 
 			if (typeof info === "string") {
@@ -439,7 +455,7 @@ const newPhaseResignPlayers = async (
 			}
 
 			if (!reSignPlayer) {
-				player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+				await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			}
 
 			// Delete rookieResign for AI players, since we're done re-signing them. Leave it for user players.

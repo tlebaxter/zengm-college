@@ -34,7 +34,7 @@ const generateCollegiateSigningClass = async () => {
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of prospects) {
-		player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 		const amount = g.get("minContract");
 		const clampedExp = clampCollegiateContractExp(
 			p,
@@ -78,7 +78,7 @@ const newPhaseFreeAgency = async (
 	);
 	for (const p of players) {
 		if (p.yearsFreeAgent > 0) {
-			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			await idb.cache.players.put(p);
 		}
 	}

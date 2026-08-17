@@ -77,17 +77,14 @@ test("lets a Navy sophomore enter the portal", async () => {
 	assert.strictEqual(p.tid, PLAYER.FREE_AGENT);
 });
 
-test("refuses to release a Navy junior", async () => {
+test("graduates a player with no eligibility remaining instead of sending them to the portal", async () => {
+	const p = await setupNavy(5);
+	await addToFreeAgents(p, {});
+	assert.strictEqual(p.tid, PLAYER.RETIRED);
+});
+
+test("releases a Navy junior into the portal", async () => {
 	const p = await setupNavy(3);
-	let message: string | undefined;
-	try {
-		await player.release(p, false);
-	} catch (error) {
-		message = error instanceof Error ? error.message : String(error);
-	}
-	assert.strictEqual(
-		message,
-		"Service academy juniors and seniors cannot enter the transfer portal.",
-	);
-	assert.strictEqual(p.tid, 1);
+	await player.release(p, false);
+	assert.strictEqual(p.tid, PLAYER.FREE_AGENT);
 });

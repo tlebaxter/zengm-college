@@ -87,5 +87,5 @@ export const getServiceAcademyOutgoingPortalBlockReason = (
 		return;
 	}
 
-	return "Service academy juniors and seniors cannot enter the transfer portal.";
+	return "Service academy juniors, seniors, and graduates cannot enter the transfer portal.";
 };

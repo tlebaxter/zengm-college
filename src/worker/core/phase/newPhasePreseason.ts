@@ -25,6 +25,7 @@ import { applyRealTeamInfo } from "../../../common/applyRealTeamInfo.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { choice, randInt, uniform } from "../../../common/random.ts";
 import { env } from "../../util/env.ts";
+import { graduateIneligibleCollegiateFreeAgents } from "../player/graduateIneligibleCollegiatePlayer.ts";
 
 const newPhasePreseason = async (
 	conditions: Conditions,
@@ -44,6 +45,9 @@ const newPhasePreseason = async (
 	await league.setGameAttributes({
 		season: newSeason,
 	});
+	if (g.get("collegiateMode")) {
+		await graduateIneligibleCollegiateFreeAgents(conditions);
+	}
 	await toUI("updateLocal", [
 		{
 			games: [],

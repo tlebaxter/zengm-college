@@ -691,7 +691,7 @@ const createRandomPlayers = async ({
 		numPlayersTradedAwayNormalized[tid] = 0;
 	}
 
-	const addToFreeAgents = (p: PlayerWithoutKey | undefined) => {
+	const addToFreeAgents = async (p: PlayerWithoutKey | undefined) => {
 		// TEMP DISABLE WITH ESLINT 9 UPGRADE eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
 		if (p) {
 			// So half will be eligible to retire after the first season
@@ -706,12 +706,12 @@ const createRandomPlayers = async ({
 				false,
 			);
 			p.contract.temp = true;
-			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			players.push(p);
 		}
 	};
 
-	const addHsSigningClassPlayer = (p: PlayerWithoutKey | undefined) => {
+	const addHsSigningClassPlayer = async (p: PlayerWithoutKey | undefined) => {
 		// TEMP DISABLE WITH ESLINT 9 UPGRADE eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
 		if (p) {
 			p.yearsFreeAgent = 0;
@@ -726,7 +726,7 @@ const createRandomPlayers = async ({
 			);
 			p.contract.temp = true;
 
-			player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			players.push(p);
 		}
 	};
@@ -734,7 +734,7 @@ const createRandomPlayers = async ({
 	// Finally, free agents
 	if (Object.keys(POSITION_COUNTS).length === 0) {
 		for (let i = 0; i < maxNumFreeAgents; i++) {
-			addToFreeAgents(keptPlayers[i]);
+			await addToFreeAgents(keptPlayers[i]);
 		}
 	} else {
 		// POSITION_COUNTS exists, so use it to keep a balanced list of free agents
@@ -751,14 +751,14 @@ const createRandomPlayers = async ({
 			);
 
 			for (let i = 0; i < limit; i++) {
-				addToFreeAgents(groupedPlayers[pos]![i]);
+				await addToFreeAgents(groupedPlayers[pos]![i]);
 			}
 		}
 	}
 
 	if (g.get("collegiateMode")) {
 		for (const p of hsSigningClassPlayers) {
-			addHsSigningClassPlayer(p);
+			await addHsSigningClassPlayer(p);
 		}
 
 		for (const p of players) {

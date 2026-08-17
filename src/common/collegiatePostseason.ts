@@ -1,4 +1,24 @@
+import getWinner from "./getWinner.ts";
 import type { BowlMatchup, PlayoffSeries, PlayoffSeriesTeam } from "./types.ts";
+
+type CollegiateGameSide = {
+	id: number;
+	stat: {
+		pts: number;
+		sPts?: number;
+	};
+};
+
+export const getCollegiateGameSides = <T extends CollegiateGameSide>(
+	home: T,
+	away: T,
+): { winner: T; loser: T } => {
+	const winnerIdx = getWinner([home.stat, away.stat]);
+	if (winnerIdx === 1) {
+		return { winner: away, loser: home };
+	}
+	return { winner: home, loser: away };
+};
 
 const seriesHasWinner = (
 	home: PlayoffSeriesTeam,

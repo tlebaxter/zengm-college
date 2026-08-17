@@ -1,5 +1,5 @@
 import { assert, test } from "vitest";
-import { PHASE } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { g, helpers } from "../../util/index.ts";
@@ -94,4 +94,24 @@ test("keeps a Navy junior instead of sending them to the portal", async () => {
 	const navyRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
 	assert.strictEqual(navyRoster.length, 1);
 	assert.ok(navyRoster[0]!.contract.exp > g.get("season"));
+});
+
+test("graduates an expiring ineligible player instead of sending them to the portal", async () => {
+	await setupResign(5);
+	await newPhaseResignPlayers({});
+
+	const navyRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	assert.strictEqual(navyRoster.length, 0);
+
+	const portal = await idb.cache.players.indexGetAll(
+		"playersByTid",
+		PLAYER.FREE_AGENT,
+	);
+	assert.strictEqual(portal.length, 0);
+
+	const retired = await idb.cache.players.indexGetAll(
+		"playersByTid",
+		PLAYER.RETIRED,
+	);
+	assert.ok(retired.some((p) => p.stats.some((row) => row.tid === 1)));
 });

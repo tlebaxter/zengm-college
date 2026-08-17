@@ -252,17 +252,17 @@ const updateRoster = async (
 			}
 
 			for (const p of players) {
-				// Can always release players, even below the minimum roster limit. Pro leagues still protect playoff roster minimums.
+				// College coaches can cut anytime. Pro leagues still protect playoff roster minimums
+				// and block cuts during firing / job-offer / draft phases.
 				if (
 					inputs.tid === g.get("userTid") &&
 					(g.get("collegiateMode") ||
-						g.get("phase") !== PHASE.PLAYOFFS ||
-						(g.get("phase") === PHASE.PLAYOFFS &&
-							players.length > g.get("minRosterSize"))) &&
-					!g.get("gameOver") &&
-					!g.get("otherTeamsWantToHire") &&
-					g.get("phase") !== PHASE.FANTASY_DRAFT &&
-					g.get("phase") !== PHASE.EXPANSION_DRAFT
+						((g.get("phase") !== PHASE.PLAYOFFS ||
+							players.length > g.get("minRosterSize")) &&
+							!g.get("gameOver") &&
+							!g.get("otherTeamsWantToHire") &&
+							g.get("phase") !== PHASE.FANTASY_DRAFT &&
+							g.get("phase") !== PHASE.EXPANSION_DRAFT))
 				) {
 					p.canRelease = true;
 				} else {

@@ -14,7 +14,7 @@ import writeTeamStats from "../game/writeTeamStats.ts";
 import writeGameStats from "../game/writeGameStats.ts";
 import { GameSim } from "../index.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
-import getWinner from "../../../common/getWinner.ts";
+import { getCollegiateGameSides } from "../../../common/collegiatePostseason.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
 
 // FBS Independents (and any other small grouping) don't play a conference championship game
@@ -101,7 +101,7 @@ const newPhasePlayoffs = async (
 				}
 			}
 
-			const result = new GameSim({
+			const sim = new GameSim({
 				gid,
 				day: 0,
 				teams: teamsForSim,
@@ -111,7 +111,9 @@ const newPhasePlayoffs = async (
 				allStarGame: false,
 				baseInjuryRate: g.get("injuryRate"),
 				dh: false,
-			}).run();
+			});
+			sim.maxOvertimes = Infinity;
+			const result = sim.run();
 
 			await writePlayerStats([result], conditions);
 			const att = await writeTeamStats(result);
@@ -121,15 +123,14 @@ const newPhasePlayoffs = async (
 			await idb.cache.schedule.delete(gid);
 
 			// Log CCG event to feed
-			const winnerIdx = getWinner([
-				result.team[0].stat,
-				result.team[1].stat,
-			]) as 0 | 1;
-			const loserIdx = winnerIdx === 0 ? 1 : 0;
-			const winnerTid = result.team[winnerIdx].id;
-			const loserTid = result.team[loserIdx].id;
-			const winnerScore = result.team[winnerIdx].stat.pts;
-			const loserScore = result.team[loserIdx].stat.pts;
+			const { winner, loser } = getCollegiateGameSides(
+				result.team[0],
+				result.team[1],
+			);
+			const winnerTid = winner.id;
+			const loserTid = loser.id;
+			const winnerScore = winner.stat.pts;
+			const loserScore = loser.stat.pts;
 			const winnerName = g.get("teamInfoCache")[winnerTid]?.name;
 			const loserName = g.get("teamInfoCache")[loserTid]?.name;
 			const confName = conf.name;

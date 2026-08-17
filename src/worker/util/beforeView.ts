@@ -21,6 +21,7 @@ import { initUILocalGames } from "./initUILocalGames.ts";
 import backfillCollegiateEligibilityFields from "./backfillCollegiateEligibilityFields.ts";
 import backfillCollegiateIvyTier from "./backfillCollegiateIvyTier.ts";
 import updateFeederLinkToUI from "./updateFeederLinkToUI.ts";
+import { graduateIneligibleCollegiateFreeAgents } from "../core/player/graduateIneligibleCollegiatePlayer.ts";
 
 let heartbeatIntervalID: number;
 
@@ -175,6 +176,7 @@ export const beforeLeague = async (
 	await backfillCollegiateEligibilityFields();
 	await backfillCollegiateIvyTier();
 	if (g.get("collegiateMode") && g.get("phase") === PHASE.PRESEASON) {
+		await graduateIneligibleCollegiateFreeAgents();
 		await freeAgents.applyCollegiatePreseasonFreeAgentDiscounts();
 	}
 	await initUILocalGames();

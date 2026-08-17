@@ -35,9 +35,12 @@ import {
 } from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
-import queueFeederDraftExport from "../feeder/exportCollegiateDraftClass.ts";
-import { preparePlayerForFeederRetire } from "../feeder/retireForFeederDraft.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
+import {
+	exportGraduatedFeederPlayers,
+	graduateIneligibleCollegiatePlayer,
+	logCollegiateGraduationList,
+} from "../player/graduateIneligibleCollegiatePlayer.ts";
 import { getCollegiateChampionshipRounds } from "../../../common/collegiatePostseason.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
@@ -612,7 +615,6 @@ const newPhaseBeforeDraft = async (
 		const retiredPlayersByTeam = new Map<number, Player[]>();
 		const feederDraftPlayers: Player[] = [];
 		const feederEnabled = hasLinkedProAttributes();
-		const feederProLid = g.get("feederProLid");
 
 		for (const p of players) {
 			let update = false;
@@ -631,17 +633,21 @@ const newPhaseBeforeDraft = async (
 
 			if (!repeatSeasonType) {
 				if (await player.shouldRetire(p)) {
-					if (feederEnabled && isCollegePlayer && feederProLid !== undefined) {
-						if (p.tid >= 0) {
+					if (g.get("collegiateMode")) {
+						const result = await graduateIneligibleCollegiatePlayer(
+							p,
+							conditions,
+						);
+						if (result.collegeTid !== undefined) {
 							const retiredPlayers = retiredPlayersByTeam.getOrInsert(
-								p.tid,
+								result.collegeTid,
 								[],
 							);
 							retiredPlayers.push(p);
 						}
-						preparePlayerForFeederRetire(p, feederProLid);
-						await player.retire(p, conditions, { logRetiredEvent: false });
-						feederDraftPlayers.push(p);
+						if (result.feederPlayer) {
+							feederDraftPlayers.push(result.feederPlayer);
+						}
 						update = true;
 					} else {
 						if (p.tid >= 0) {
@@ -740,54 +746,14 @@ const newPhaseBeforeDraft = async (
 			}
 		}
 
-		for (const [tid, retiredPlayers] of retiredPlayersByTeam) {
-			const text = retiredPlayers
-				.map(
-					(p) =>
-						`<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${
-							p.lastName
-						}</a> ${feederEnabled ? "declared for the pro draft." : "retired."}`,
-				)
-				.join("<br>");
-			logEvent(
-				{
-					type: "retiredList",
-					text,
-					showNotification: tid === g.get("userTid"),
-					pids: retiredPlayers.map((p) => p.pid),
-					tids: [tid],
-					saveToDb: false,
-				},
-				conditions,
-			);
-		}
+		logCollegiateGraduationList(
+			retiredPlayersByTeam,
+			feederEnabled,
+			conditions,
+		);
 
-		if (
-			feederEnabled &&
-			feederProLid !== undefined &&
-			feederDraftPlayers.length > 0
-		) {
-			await queueFeederDraftExport({
-				collegeLid: g.get("lid"),
-				players: feederDraftPlayers,
-				proLid: feederProLid,
-				season: g.get("season"),
-			});
-			logEvent(
-				{
-					type: "playerMovement",
-					text: `${feederDraftPlayers.length} college player${
-						feederDraftPlayers.length === 1 ? "" : "s"
-					} entered the linked pro draft class.`,
-					showNotification: feederDraftPlayers.some((p) =>
-						p.statsTids.includes(g.get("userTid")),
-					),
-					pids: feederDraftPlayers.map((p) => p.pid),
-					tids: [g.get("userTid")],
-					saveToDb: false,
-				},
-				conditions,
-			);
+		if (feederDraftPlayers.length > 0) {
+			await exportGraduatedFeederPlayers(feederDraftPlayers, conditions);
 		}
 
 		const releasedPlayers = await idb.cache.releasedPlayers.getAll();
@@ -803,6 +769,13 @@ const newPhaseBeforeDraft = async (
 		const response = await season.updateOwnerMood();
 		if (response) {
 			await genMessage(response.deltas, response.cappedDeltas);
+		}
+
+		// College skips the draft phase that normally clears this after genMessage.
+		if (g.get("collegiateMode")) {
+			await league.setGameAttributes({
+				otherTeamsWantToHire: false,
+			});
 		}
 
 		if (!repeatSeasonType && !g.get("collegiateMode")) {
