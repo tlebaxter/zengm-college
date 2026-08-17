@@ -1,3 +1,4 @@
+import { TOUCHBACK_KICKOFF_COLLEGE } from "./collegiateFootballRules.ts";
 import { isSport } from "./sportFunctions.ts";
 import type {
 	GameAttributeWithHistory,
@@ -71,6 +72,15 @@ const simpleGameAttributesUpgrade = (
 			if ((conf as { collegiateTier?: string }).collegiateTier === "Ivy") {
 				conf.collegiateTier = "FCS";
 			}
+		}
+		if (isSport("football")) {
+			gameAttributes.numGames = [
+				{
+					start: -Infinity,
+					value: 12,
+				},
+			];
+			gameAttributes.scrimmageTouchbackKickoff = TOUCHBACK_KICKOFF_COLLEGE;
 		}
 	}
 

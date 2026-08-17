@@ -8,6 +8,7 @@ import developSeason from "./developSeason.ts";
 import ovr from "./ovr.ts";
 import pos from "./pos.ts";
 import skills from "./skills.ts";
+import { isCollegiateFootball } from "../../../common/collegiateFootballRules.ts";
 import { g, helpers } from "../../util/index.ts";
 import type {
 	MinimalPlayerRatings,
@@ -122,14 +123,6 @@ const COLLEGE_CLASSES: readonly CollegiateClass[] = [
 	"Grad",
 ];
 
-const isCollegiateFootball = () => {
-	return (
-		isSport("football") &&
-		Object.hasOwn(g, "collegiateMode") &&
-		g.get("collegiateMode")
-	);
-};
-
 const applyCollegeOvrAndPos = (
 	p: {
 		pos?: string;
@@ -230,7 +223,9 @@ const develop = async (
 ) => {
 	const ratings = last(p.ratings);
 	let age = ratings.season - p.born.year;
-	const collegeFootball = isCollegiateFootball();
+	const collegeFootball = isCollegiateFootball(
+		Object.hasOwn(g, "collegiateMode") ? g.get("collegiateMode") : false,
+	);
 
 	for (let i = 0; i < years; i++) {
 		// (CONFUSING!) Don't increment age for existing players developing one season (i.e. newPhasePreseason) because the season is already incremented before this function is called. But in other scenarios (new league and draft picks), the season is not changing, so age should be incremented every iteration of this loop.

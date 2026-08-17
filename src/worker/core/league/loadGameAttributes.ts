@@ -30,7 +30,11 @@ export const ALWAYS_WRAP = [
  *
  * @return {Promise}
  */
-const loadGameAttributes = async () => {
+const loadGameAttributes = async ({
+	skipUI,
+}: {
+	skipUI?: boolean;
+} = {}) => {
 	const gameAttributes = await idb.cache.gameAttributes.getAll();
 
 	for (const { key, value } of gameAttributes) {
@@ -101,7 +105,9 @@ const loadGameAttributes = async () => {
 		g.setWithoutSavingToDB("draftType", "nba2019");
 	}
 
-	await gameAttributesToUI(g as any);
+	if (!skipUI) {
+		await gameAttributesToUI(g as any);
+	}
 };
 
 export default loadGameAttributes;

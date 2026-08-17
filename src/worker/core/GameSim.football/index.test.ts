@@ -377,3 +377,37 @@ test("fumble recovered by offense should only cost one down", async () => {
 	assert.strictEqual(game.o, 0);
 	assert.strictEqual(game.d, 1);
 });
+
+test("college games do not trigger a two-minute warning", async () => {
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const game = await initGameSim();
+	game.awaitingKickoff = undefined;
+	game.o = 0;
+	game.d = 1;
+	game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+	game.team[1].stat.ptsQtrs = [0, 0, 0, 0];
+	game.down = 1;
+	game.toGo = 10;
+	game.scrimmage = 40;
+	game.clock = 2.05;
+	game.twoMinuteWarningHappened = false;
+	game.probPass = () => 0;
+	game.probFumble = () => 0;
+	game.doRun = () => 3;
+
+	game.simPlay();
+
+	assert.strictEqual(game.twoMinuteWarningHappened, false);
+	g.setWithoutSavingToDB("collegiateMode", false);
+});
+
+test("college OT 3 getPlayType is always a two-point conversion", async () => {
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const game = await initGameSim();
+	game.overtimeState = "ncaaTwoPointFirst";
+	game.awaitingKickoff = undefined;
+	game.awaitingAfterTouchdown = false;
+
+	assert.strictEqual(game.getPlayType(), "twoPointConversion");
+	g.setWithoutSavingToDB("collegiateMode", false);
+});

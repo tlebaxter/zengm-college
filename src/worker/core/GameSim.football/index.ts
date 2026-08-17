@@ -6,7 +6,7 @@ import PlayByPlayLogger, {
 import getCompositeFactor from "./getCompositeFactor.ts";
 import getPlayers from "./getPlayers.ts";
 import formations from "./formations.ts";
-import penalties from "./penalties.ts";
+import { getPenalties } from "./penalties.ts";
 import type { Position } from "../../../common/types.football.ts";
 import type {
 	CompositeRating,
@@ -17,11 +17,17 @@ import type {
 	Formation,
 } from "./types.ts";
 import getInjuryRate from "../GameSim.basketball/getInjuryRate.ts";
-import Play, {
-	SCRIMMAGE_EXTRA_POINT,
-	SCRIMMAGE_KICKOFF,
-	SCRIMMAGE_TWO_POINT_CONVERSION,
-} from "./Play.ts";
+import Play, { SCRIMMAGE_KICKOFF } from "./Play.ts";
+import {
+	getScrimmageExtraPoint,
+	getScrimmageTwoPointConversion,
+	isCollegiateFootball,
+	isNcaaOtState,
+	isNcaaOtTwoPointState,
+	NCAA_OT_TWO_POINT_PERIOD,
+	SCRIMMAGE_NCAA_OT,
+	TOUCHBACK_KICKOFF_COLLEGE,
+} from "../../../common/collegiateFootballRules.ts";
 import LngTracker from "./LngTracker.ts";
 import GameSimBase from "../GameSim/GameSimBase.ts";
 import { PHASE, STARTING_NUM_TIMEOUTS } from "../../../common/constants.ts";
@@ -86,7 +92,14 @@ class GameSim extends GameSimBase {
 		| "firstPossession"
 		| "secondPossession"
 		| "bothTeamsPossessed"
+		| "ncaaFirstSeries"
+		| "ncaaSecondSeries"
+		| "ncaaTwoPointFirst"
+		| "ncaaTwoPointSecond"
+		| "ncaaPeriodDone"
 		| "over";
+
+	ncaaOtFirstTeam: TeamNum = 0;
 
 	clock: number;
 
@@ -321,6 +334,7 @@ class GameSim extends GameSimBase {
 
 	doShootout() {
 		if (
+			this.collegeFootball() ||
 			this.shootoutRounds <= 0 ||
 			this.team[0].stat.pts !== this.team[1].stat.pts
 		) {
@@ -369,6 +383,12 @@ class GameSim extends GameSimBase {
 				}
 			}
 		}
+	}
+
+	collegeFootball() {
+		return isCollegiateFootball(
+			Object.hasOwn(g, "collegiateMode") ? g.get("collegiateMode") : false,
+		);
 	}
 
 	isFirstPeriodAfterHalftime(quarter: number) {
@@ -430,6 +450,11 @@ class GameSim extends GameSimBase {
 	}
 
 	simOvertime() {
+		if (this.collegeFootball()) {
+			this.simNcaaOvertime();
+			return;
+		}
+
 		this.clock = this.getOvertimeLength();
 
 		this.overtime = true;
@@ -466,6 +491,55 @@ class GameSim extends GameSimBase {
 		while (
 			(this.clock > 0 || this.playUntimedPossession) &&
 			this.overtimeState !== "over"
+		) {
+			this.simPlay();
+		}
+	}
+
+	simNcaaOvertime() {
+		this.overtime = true;
+		this.overtimes += 1;
+		this.clock = 15;
+		this.timeouts = [1, 1];
+		this.logTimeouts();
+		this.twoMinuteWarningHappened = true;
+		this.awaitingKickoff = undefined;
+		this.awaitingAfterSafety = false;
+		this.awaitingAfterTouchdown = false;
+		this.playUntimedPossession = false;
+		this.currentDrive = undefined;
+
+		if (this.overtimes === 1) {
+			this.ncaaOtFirstTeam = Math.random() < 0.5 ? 0 : 1;
+		} else {
+			this.ncaaOtFirstTeam = this.ncaaOtFirstTeam === 0 ? 1 : 0;
+		}
+
+		this.o = this.ncaaOtFirstTeam;
+		this.d = this.o === 0 ? 1 : 0;
+
+		const twoPointShootout = this.overtimes >= NCAA_OT_TWO_POINT_PERIOD;
+		this.overtimeState = twoPointShootout
+			? "ncaaTwoPointFirst"
+			: "ncaaFirstSeries";
+		this.scrimmage = twoPointShootout
+			? getScrimmageTwoPointConversion(true)
+			: SCRIMMAGE_NCAA_OT;
+		this.down = 1;
+		this.toGo = Math.min(10, 100 - this.scrimmage);
+
+		this.team[0].stat.ptsQtrs.push(0);
+		this.team[1].stat.ptsQtrs.push(0);
+		this.playByPlay.logEvent({
+			type: "overtime",
+			clock: this.clock,
+			overtimes: this.overtimes,
+			startsWithKickoff: false,
+		});
+
+		while (
+			this.overtimeState !== "over" &&
+			this.overtimeState !== "ncaaPeriodDone"
 		) {
 			this.simPlay();
 		}
@@ -618,12 +692,21 @@ class GameSim extends GameSimBase {
 	}
 
 	getPlayType() {
-		if (this.awaitingKickoff !== undefined) {
+		if (isNcaaOtTwoPointState(this.overtimeState)) {
+			return "twoPointConversion";
+		}
+
+		if (
+			this.awaitingKickoff !== undefined &&
+			!isNcaaOtState(this.overtimeState)
+		) {
 			return Math.random() < this.probOnside() ? "onsideKick" : "kickoff";
 		}
 
 		const ptsDown = this.team[this.d].stat.pts - this.team[this.o].stat.pts;
 		const quarter = this.team[0].stat.ptsQtrs.length;
+		const ncaaOt = isNcaaOtState(this.overtimeState);
+		const twoMinuteWarningTimeout = this.collegeFootball() ? 0 : 1;
 
 		if (this.awaitingAfterTouchdown) {
 			if (!g.get("twoPointConversions")) {
@@ -715,10 +798,11 @@ class GameSim extends GameSimBase {
 			return Math.random() < 0.95 ? "extraPoint" : "twoPointConversion";
 		}
 
-		if (quarter >= this.numPeriods && ptsDown < 0) {
+		if (!ncaaOt && quarter >= this.numPeriods && ptsDown < 0) {
 			// Does it make sense to kneel? Depends on clock time and opponent timeouts
 			const numTimeouts =
-				this.timeouts[this.d] + (this.clock > TWO_MINUTE_WARNING_TIME ? 1 : 0);
+				this.timeouts[this.d] +
+				(this.clock > TWO_MINUTE_WARNING_TIME ? twoMinuteWarningTimeout : 0);
 			const downsRemaining = NUM_DOWNS - this.down;
 			const timeoutDownsRemaining = Math.min(numTimeouts, downsRemaining);
 			const clockRunningDownsRemaining = downsRemaining - timeoutDownsRemaining;
@@ -744,13 +828,16 @@ class GameSim extends GameSimBase {
 		const needTouchdown =
 			quarter >= this.numPeriods &&
 			ptsDown > 3 &&
-			(this.clock <= 2 || this.overtimeState === "secondPossession");
+			(this.clock <= 2 ||
+				this.overtimeState === "secondPossession" ||
+				this.overtimeState === "ncaaSecondSeries");
 
 		let neverPunt = false;
 		if (quarter === this.numPeriods && ptsDown > 0) {
 			// Losing in 4th quarter, maybe don't punt if there's not much time left. Also depends on how many timeouts are left
 			const numTimeouts =
-				this.timeouts[this.o] + (this.clock > TWO_MINUTE_WARNING_TIME ? 1 : 0);
+				this.timeouts[this.o] +
+				(this.clock > TWO_MINUTE_WARNING_TIME ? twoMinuteWarningTimeout : 0);
 			const downsRemaining = NUM_DOWNS - 1;
 			const timeoutDownsRemaining = Math.min(numTimeouts, downsRemaining);
 			const clockRunningDownsRemaining = downsRemaining - timeoutDownsRemaining;
@@ -764,13 +851,14 @@ class GameSim extends GameSimBase {
 			if (timeRemainingAfterKeels < 0.5) {
 				neverPunt = true;
 			}
-		} else if (quarter > this.numPeriods && ptsDown > 0) {
-			// Losing in overtime, never punt
+		} else if ((quarter > this.numPeriods && ptsDown > 0) || ncaaOt) {
+			// Losing in overtime, never punt. NCAA OT series are untimed from the 25.
 			neverPunt = true;
 		}
 
 		// If there are under 10 seconds left in the half/overtime, maybe try a field goal
 		if (
+			!ncaaOt &&
 			this.clock <= 10 / 60 &&
 			this.kickoffAfterEndOfPeriod(quarter) &&
 			!needTouchdown &&
@@ -889,11 +977,11 @@ class GameSim extends GameSimBase {
 
 		// Set these before creating a new Play so they are updated in there too
 		if (playType === "extraPoint") {
-			this.scrimmage = SCRIMMAGE_EXTRA_POINT;
+			this.scrimmage = getScrimmageExtraPoint(this.collegeFootball());
 			this.down = 1;
 			this.toGo = 100 - this.scrimmage;
 		} else if (playType === "twoPointConversion") {
-			this.scrimmage = SCRIMMAGE_TWO_POINT_CONVERSION;
+			this.scrimmage = getScrimmageTwoPointConversion(this.collegeFootball());
 			this.down = 1;
 			this.toGo = 100 - this.scrimmage;
 		}
@@ -967,17 +1055,21 @@ class GameSim extends GameSimBase {
 
 		dt /= 60;
 		const quarter = this.team[0].stat.ptsQtrs.length;
+		const ncaaOt = isNcaaOtState(this.overtimeState);
 
 		const clockAtEndOfPlay = this.clock - dt;
 
 		const timeExpiredAtEndOfHalf =
-			clockAtEndOfPlay <= 0 && this.kickoffAfterEndOfPeriod(quarter);
+			!ncaaOt &&
+			clockAtEndOfPlay <= 0 &&
+			this.kickoffAfterEndOfPeriod(quarter);
 
 		this.currentPlay.commit(timeExpiredAtEndOfHalf);
 
 		// Two minute warning
 		let twoMinuteWarningHappening = false;
 		if (
+			!this.collegeFootball() &&
 			this.kickoffAfterEndOfPeriod(quarter) &&
 			clockAtEndOfPlay <= 2 &&
 			!this.twoMinuteWarningHappened
@@ -1050,6 +1142,7 @@ class GameSim extends GameSimBase {
 
 		// Check two minute warning again
 		if (
+			!this.collegeFootball() &&
 			this.kickoffAfterEndOfPeriod(quarter) &&
 			clockAtEndOfPlay - dtClockRunning <= 2 &&
 			!this.twoMinuteWarningHappened
@@ -1066,12 +1159,14 @@ class GameSim extends GameSimBase {
 		}
 
 		// Clock
-		dt += dtClockRunning;
-		this.clock -= dt;
+		if (!ncaaOt) {
+			dt += dtClockRunning;
+			this.clock -= dt;
 
-		if (this.clock < 0) {
-			dt += this.clock;
-			this.clock = 0;
+			if (this.clock < 0) {
+				dt += this.clock;
+				this.clock = 0;
+			}
 		}
 
 		this.updatePlayingTime(dt);
@@ -1080,6 +1175,7 @@ class GameSim extends GameSimBase {
 		}
 
 		if (
+			!isNcaaOtState(this.overtimeState) &&
 			this.team[0].stat.pts !== this.team[1].stat.pts &&
 			((this.overtimeState !== undefined &&
 				this.overtimeType === "suddenDeath") ||
@@ -1437,7 +1533,9 @@ class GameSim extends GameSimBase {
 				kickToRange = [-15 + adjust, 5 + adjust];
 
 				// If kickToRange is possibly a touchback, adjust likelihood of that based on touchback settings.
-				const scrimmageTouchbackKickoff = g.get("scrimmageTouchbackKickoff");
+				const scrimmageTouchbackKickoff = this.collegeFootball()
+					? TOUCHBACK_KICKOFF_COLLEGE
+					: g.get("scrimmageTouchbackKickoff");
 				if (scrimmageTouchbackKickoff > 25) {
 					/**
 					 * 25 -> -15
@@ -2679,7 +2777,7 @@ class GameSim extends GameSimBase {
 
 		const foulRateFactor = g.get("foulRateFactor");
 
-		let called = penalties.filter((pen) => {
+		let called = getPenalties().filter((pen) => {
 			if (!pen.playTypes.includes(playType)) {
 				return false;
 			}

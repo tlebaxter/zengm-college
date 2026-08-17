@@ -3,11 +3,23 @@ import { g } from "../../util/index.ts";
 import getBestPenaltyResult from "./getBestPenaltyResult.ts";
 import type { PlayerGameSim } from "./types.ts";
 import type { TeamNum } from "../../../common/types.ts";
+import {
+	getScrimmageTwoPointConversion,
+	isCollegiateFootball,
+	isNcaaOtSeriesState,
+	isNcaaOtState,
+	isNcaaOtTwoPointState,
+	SCRIMMAGE_EXTRA_POINT_NFL,
+	SCRIMMAGE_NCAA_OT,
+	SCRIMMAGE_TWO_POINT_CONVERSION_NFL,
+	TARGETING_PENALTY_NAME,
+	TOUCHBACK_KICKOFF_COLLEGE,
+} from "../../../common/collegiateFootballRules.ts";
 
 export const SCRIMMAGE_KICKOFF = 35;
 const SCRIMMAGE_KICKOFF_SAFETY = 20;
-export const SCRIMMAGE_EXTRA_POINT = 85;
-export const SCRIMMAGE_TWO_POINT_CONVERSION = 98;
+export const SCRIMMAGE_EXTRA_POINT = SCRIMMAGE_EXTRA_POINT_NFL;
+export const SCRIMMAGE_TWO_POINT_CONVERSION = SCRIMMAGE_TWO_POINT_CONVERSION_NFL;
 const SCRIMMAGE_TOUCHBACK = 20;
 
 const UPDATE_SPOT_OF_ENFORCEMENT = new Set<PlayType>([
@@ -240,6 +252,7 @@ type PlayState = Pick<
 	| "overtimeState"
 	| "overtimeType"
 	| "playUntimedPossession"
+	| "ncaaOtFirstTeam"
 >;
 
 type StatChange = Parameters<GameSim["recordStat"]>;
@@ -258,6 +271,8 @@ export class State {
 	overtimeState: PlayState["overtimeState"];
 	overtimeType: PlayState["overtimeType"];
 	playUntimedPossession: PlayState["playUntimedPossession"];
+	ncaaOtFirstTeam: PlayState["ncaaOtFirstTeam"];
+	ncaaOtSeriesEnded: boolean;
 
 	downIncremented: boolean;
 	firstDownLine: number;
@@ -279,6 +294,7 @@ export class State {
 			pts,
 			twoPointConversionTeam,
 			turnoverOnDowns,
+			ncaaOtSeriesEnded,
 		}: {
 			downIncremented: boolean;
 			firstDownLine: number | undefined;
@@ -288,6 +304,7 @@ export class State {
 			pts: [number, number];
 			twoPointConversionTeam: TeamNum | undefined;
 			turnoverOnDowns: boolean;
+			ncaaOtSeriesEnded?: boolean;
 		},
 	) {
 		this.down = gameSim.down;
@@ -303,6 +320,8 @@ export class State {
 		this.overtimeState = gameSim.overtimeState;
 		this.overtimeType = gameSim.overtimeType;
 		this.playUntimedPossession = gameSim.playUntimedPossession;
+		this.ncaaOtFirstTeam = gameSim.ncaaOtFirstTeam;
+		this.ncaaOtSeriesEnded = ncaaOtSeriesEnded ?? false;
 
 		this.downIncremented = downIncremented;
 		this.firstDownLine = firstDownLine ?? this.scrimmage + this.toGo;
@@ -324,6 +343,7 @@ export class State {
 			pts: [...this.pts],
 			twoPointConversionTeam: this.twoPointConversionTeam,
 			turnoverOnDowns: this.turnoverOnDowns,
+			ncaaOtSeriesEnded: this.ncaaOtSeriesEnded,
 		});
 	}
 
@@ -341,7 +361,9 @@ export class State {
 	}
 
 	possessionChange() {
-		if (this.overtimeState === "firstPossession") {
+		if (isNcaaOtSeriesState(this.overtimeState)) {
+			this.ncaaOtSeriesEnded = true;
+		} else if (this.overtimeState === "firstPossession") {
 			this.overtimeState = "secondPossession";
 		} else if (this.overtimeState === "secondPossession") {
 			this.overtimeState = "bothTeamsPossessed";
@@ -354,6 +376,51 @@ export class State {
 		this.isClockRunning = false;
 
 		this.numPossessionChanges += 1;
+	}
+
+	advanceNcaaOtAfterSeries() {
+		if (this.overtimeState === "ncaaFirstSeries") {
+			this.o = this.ncaaOtFirstTeam === 0 ? 1 : 0;
+			this.d = this.ncaaOtFirstTeam;
+			this.overtimeState = "ncaaSecondSeries";
+		} else if (this.overtimeState === "ncaaSecondSeries") {
+			if (this.pts[0] !== this.pts[1]) {
+				this.overtimeState = "over";
+			} else {
+				this.overtimeState = "ncaaPeriodDone";
+			}
+		}
+
+		this.scrimmage = SCRIMMAGE_NCAA_OT;
+		this.newFirstDown();
+		this.awaitingKickoff = undefined;
+		this.awaitingAfterSafety = false;
+		this.awaitingAfterTouchdown = false;
+		this.isClockRunning = false;
+		this.currentDrive = undefined;
+		this.ncaaOtSeriesEnded = false;
+	}
+
+	advanceNcaaOtTwoPoint() {
+		if (this.overtimeState === "ncaaTwoPointFirst") {
+			this.o = this.ncaaOtFirstTeam === 0 ? 1 : 0;
+			this.d = this.ncaaOtFirstTeam;
+			this.overtimeState = "ncaaTwoPointSecond";
+			this.scrimmage = getScrimmageTwoPointConversion(true);
+			this.newFirstDown();
+		} else if (this.overtimeState === "ncaaTwoPointSecond") {
+			if (this.pts[0] !== this.pts[1]) {
+				this.overtimeState = "over";
+			} else {
+				this.overtimeState = "ncaaPeriodDone";
+			}
+		}
+
+		this.awaitingKickoff = undefined;
+		this.awaitingAfterSafety = false;
+		this.awaitingAfterTouchdown = false;
+		this.isClockRunning = false;
+		this.currentDrive = undefined;
 	}
 }
 
@@ -750,7 +817,9 @@ class Play {
 		} else if (event.type === "k" || event.type === "onsideKick") {
 			state.scrimmage = 100 - event.kickTo;
 		} else if (event.type === "touchbackKick") {
-			state.scrimmage = g.get("scrimmageTouchbackKickoff");
+			state.scrimmage = isCollegiateFootball(g.get("collegiateMode"))
+				? TOUCHBACK_KICKOFF_COLLEGE
+				: g.get("scrimmageTouchbackKickoff");
 		} else if (event.type === "kr") {
 			state.scrimmage += event.yds;
 		} else if (event.type === "onsideKickRecovery") {
@@ -789,7 +858,11 @@ class Play {
 		} else if (event.type === "int") {
 			state.scrimmage += event.ydsReturn;
 		} else if (event.type === "fg" || event.type === "xp") {
-			if (event.type === "xp" || event.made) {
+			if (isNcaaOtSeriesState(state.overtimeState)) {
+				if (event.type === "xp" || event.made) {
+					state.ncaaOtSeriesEnded = true;
+				}
+			} else if (event.type === "xp" || event.made) {
 				state.awaitingKickoff = this.state.initial.o;
 				state.scrimmage = SCRIMMAGE_KICKOFF;
 			}
@@ -812,14 +885,25 @@ class Play {
 			state.d = state.o === 0 ? 1 : 0;
 
 			state.twoPointConversionTeam = undefined;
-			state.awaitingKickoff = event.t;
-			state.scrimmage = SCRIMMAGE_KICKOFF;
 			state.awaitingAfterTouchdown = false;
 			state.isClockRunning = false;
+
+			if (isNcaaOtTwoPointState(state.overtimeState)) {
+				state.advanceNcaaOtTwoPoint();
+			} else if (isNcaaOtSeriesState(state.overtimeState)) {
+				state.ncaaOtSeriesEnded = true;
+			} else {
+				state.awaitingKickoff = event.t;
+				state.scrimmage = SCRIMMAGE_KICKOFF;
+			}
 		} else if (event.type === "defSft") {
-			state.awaitingKickoff = state.o;
-			state.scrimmage = SCRIMMAGE_KICKOFF_SAFETY;
-			state.awaitingAfterSafety = true;
+			if (isNcaaOtSeriesState(state.overtimeState)) {
+				state.ncaaOtSeriesEnded = true;
+			} else {
+				state.awaitingKickoff = state.o;
+				state.scrimmage = SCRIMMAGE_KICKOFF_SAFETY;
+				state.awaitingAfterSafety = true;
+			}
 			state.isClockRunning = false;
 		} else if (event.type === "fmb") {
 			state.scrimmage += event.yds;
@@ -839,6 +923,10 @@ class Play {
 		if (event.type.endsWith("TD")) {
 			state.awaitingAfterTouchdown = true;
 			state.isClockRunning = false;
+			if (isNcaaOtSeriesState(state.overtimeState)) {
+				// Wait for the PAT before ending the NCAA OT series
+				state.ncaaOtSeriesEnded = false;
+			}
 
 			// This is to prevent weird bugs related to it thinking there is a turnover on downs after a TD is scored, see https://github.com/zengm-games/zengm/issues/397
 			state.down = 1;
@@ -900,7 +988,10 @@ class Play {
 		}
 
 		// Check for plays that should end the game immediately in overtime, without waiting for possession change
-		if (state.overtimeState !== undefined) {
+		if (
+			state.overtimeState !== undefined &&
+			!isNcaaOtState(state.overtimeState)
+		) {
 			if (event.type.endsWith("TD")) {
 				if (
 					(state.overtimeState === "initialKickoff" ||
@@ -931,9 +1022,10 @@ class Play {
 			state.pts[t] += pts;
 
 			if (
-				state.overtimeState === "secondPossession" ||
-				(state.overtimeState !== undefined &&
-					state.overtimeType === "suddenDeath")
+				!isNcaaOtState(state.overtimeState) &&
+				(state.overtimeState === "secondPossession" ||
+					(state.overtimeState !== undefined &&
+						state.overtimeType === "suddenDeath"))
 			) {
 				const t2 = t === 0 ? 1 : 0;
 
@@ -1334,6 +1426,22 @@ class Play {
 						tackOn: result.tackOn,
 						yds,
 					});
+
+					if (
+						decision === "accept" &&
+						penalty.event.name === TARGETING_PENALTY_NAME &&
+						penalty.event.p
+					) {
+						penalty.event.p.injured = true;
+						penalty.event.p.newInjury = true;
+						this.g.playByPlay.logEvent({
+							type: "injury",
+							clock: this.g.clock,
+							injuredPID: penalty.event.p.id,
+							names: [`${penalty.event.p.pos} ${penalty.event.p.name}`],
+							t: penalty.event.t,
+						});
+					}
 				}
 			}
 
@@ -1387,6 +1495,13 @@ class Play {
 	commit(timeExpiredAtEndOfHalf: boolean) {
 		this.checkDownAtEndOfPlay(this.state.current);
 		this.adjudicatePenalties(timeExpiredAtEndOfHalf);
+
+		if (
+			this.state.current.ncaaOtSeriesEnded &&
+			!this.state.current.awaitingAfterTouchdown
+		) {
+			this.state.current.advanceNcaaOtAfterSeries();
+		}
 
 		if (this.state.current.turnoverOnDowns) {
 			this.g.playByPlay.logEvent({

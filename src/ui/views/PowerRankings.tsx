@@ -54,9 +54,10 @@ const PowerRankings = ({
 
 	const {
 		challengeNoRatings,
+		collegiateMode,
 		season: currentSeason,
 		userTid,
-	} = useLocal(["challengeNoRatings", "season", "userTid"]);
+	} = useLocal(["challengeNoRatings", "collegiateMode", "season", "userTid"]);
 
 	const [showHealthy, setShowHealthy] = useState(true);
 	const actualShowHealthy = showHealthy || currentSeason !== season;
@@ -87,7 +88,7 @@ const PowerRankings = ({
 		},
 		{
 			title: "",
-			colspan: 5 + (ties ? 1 : 0) + (otl ? 1 : 0),
+			colspan: 5 + (ties ? 1 : 0) + (otl ? 1 : 0) + (collegiateMode ? 1 : 0),
 		},
 		{
 			title: (
@@ -124,6 +125,7 @@ const PowerRankings = ({
 		...(ties ? ["T"] : []),
 		"L10",
 		`stat:${isSport("basketball") ? "mov" : "diff"}`,
+		...(collegiateMode ? ["SOS"] : []),
 		"AvgAge",
 		...otherKeys.map((key) => `${otherKeysPrefix}:${key}`),
 	];
@@ -181,6 +183,17 @@ const PowerRankings = ({
 						: t.stats,
 					isSport("basketball") ? "mov" : "diff",
 				),
+				...(collegiateMode
+					? [
+							{
+								value:
+									t.powerRankings.sos !== undefined
+										? t.powerRankings.sos.toFixed(2)
+										: null,
+								sortValue: t.powerRankings.sos ?? Number.NEGATIVE_INFINITY,
+							},
+						]
+					: []),
 				t.powerRankings.avgAge?.toFixed(1),
 				...otherKeys.map((key) => ({
 					value: (
@@ -208,8 +221,14 @@ const PowerRankings = ({
 		<>
 			<p>
 				The power ranking is a combination of recent performance, margin of
-				victory, and team rating. Team rating is based only on the ratings of
-				players on each team.
+				victory
+				{collegiateMode
+					? ", team rating, and strength of schedule"
+					: ", and team rating"}
+				. Team rating is based only on the ratings of players on each team.
+				{collegiateMode
+					? " Strength of schedule is the average conference tier of each opponent (P4, G6, or FCS)."
+					: ""}
 			</p>
 			{playoffs === "playoffs" && isSport("basketball") ? (
 				<p>

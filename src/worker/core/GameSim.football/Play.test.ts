@@ -936,6 +936,151 @@ describe("overtime", () => {
 	});
 });
 
+describe("college football rules", () => {
+	const initCollegeGame = async () => {
+		g.setWithoutSavingToDB("collegiateMode", true);
+		const game = await initGameSim();
+		game.ncaaOtFirstTeam = 0;
+		game.o = 0;
+		game.d = 1;
+		return game;
+	};
+
+	test("extra point and two-point snaps are from the 3", async () => {
+		const game = await initCollegeGame();
+		assert.strictEqual(game.collegeFootball(), true);
+		g.setWithoutSavingToDB("collegiateMode", false);
+	});
+
+	test("first-possession TD does not end NCAA OT", async () => {
+		const game = await initCollegeGame();
+		game.overtimeState = "ncaaFirstSeries";
+		game.team[0].stat.ptsQtrs = [0, 0, 0, 0, 0];
+		game.team[1].stat.ptsQtrs = [0, 0, 0, 0, 0];
+		game.currentPlay = new Play(game);
+
+		game.updatePlayersOnField("run");
+		const p = game.pickPlayer(game.o);
+		const play = game.currentPlay;
+		play.addEvent({
+			type: "rusTD",
+			p,
+		});
+		play.commit(false);
+
+		assert.strictEqual(game.overtimeState, "ncaaFirstSeries");
+		assert.strictEqual(game.awaitingAfterTouchdown, true);
+		g.setWithoutSavingToDB("collegiateMode", false);
+	});
+
+	test("made FG on first NCAA OT series gives the other team a series from the 25", async () => {
+		const game = await initCollegeGame();
+		game.overtimeState = "ncaaFirstSeries";
+		game.scrimmage = 75;
+		game.currentPlay = new Play(game);
+
+		game.updatePlayersOnField("fieldGoal");
+		const p = game.pickPlayer(game.o);
+		const play = game.currentPlay;
+		play.addEvent({
+			type: "fg",
+			p,
+			distance: 42,
+			made: true,
+			late: false,
+		});
+		play.commit(false);
+
+		assert.strictEqual(game.overtimeState, "ncaaSecondSeries");
+		assert.strictEqual(game.o, 1);
+		assert.strictEqual(game.scrimmage, 75);
+		assert.strictEqual(game.awaitingKickoff, undefined);
+		g.setWithoutSavingToDB("collegiateMode", false);
+	});
+
+	test("second NCAA OT series score ends the period when the score is not tied", async () => {
+		const game = await initCollegeGame();
+		game.overtimeState = "ncaaSecondSeries";
+		game.ncaaOtFirstTeam = 0;
+		game.team[0].stat.pts = 0;
+		game.team[1].stat.pts = 0;
+		game.o = 1;
+		game.d = 0;
+		game.currentPlay = new Play(game);
+
+		game.updatePlayersOnField("fieldGoal");
+		const p = game.pickPlayer(game.o);
+		const play = game.currentPlay;
+		play.addEvent({
+			type: "fg",
+			p,
+			distance: 42,
+			made: true,
+			late: false,
+		});
+		play.commit(false);
+
+		assert.strictEqual(game.overtimeState, "over");
+		g.setWithoutSavingToDB("collegiateMode", false);
+	});
+
+	test("OT 3 two-point try advances to the other team", async () => {
+		const game = await initCollegeGame();
+		game.overtimeState = "ncaaTwoPointFirst";
+		game.ncaaOtFirstTeam = 0;
+		game.currentPlay = new Play(game);
+
+		const play = game.currentPlay;
+		play.addEvent({
+			type: "twoPointConversion",
+			t: 0,
+		});
+		play.addEvent({
+			type: "twoPointConversionDone",
+			t: 0,
+			made: false,
+		});
+		play.commit(false);
+
+		assert.strictEqual(game.overtimeState, "ncaaTwoPointSecond");
+		assert.strictEqual(game.o, 1);
+		assert.strictEqual(game.awaitingKickoff, undefined);
+		g.setWithoutSavingToDB("collegiateMode", false);
+	});
+
+	test("accepted targeting ejects the player", async () => {
+		const game = await initCollegeGame();
+		game.scrimmage = 40;
+		game.down = 1;
+		game.toGo = 10;
+		game.currentPlay = new Play(game);
+
+		game.updatePlayersOnField("run");
+		const p = game.pickPlayer(game.d);
+		p.injured = false;
+		const play = game.currentPlay;
+		play.addEvent({
+			type: "rus",
+			p: game.pickPlayer(game.o),
+			yds: 4,
+		});
+		play.addEvent({
+			type: "penalty",
+			p,
+			automaticFirstDown: true,
+			name: "Targeting",
+			penYds: 15,
+			spotYds: undefined,
+			t: game.d,
+			tackOn: true,
+		});
+		play.commit(false);
+
+		assert.strictEqual(p.injured, true);
+		g.setWithoutSavingToDB("collegiateMode", false);
+	});
+});
+
 describe("one penalty on each team", () => {
 	test("15 yard penalty overrules 5 yard penalty", async () => {
 		const game = await initGameSim();

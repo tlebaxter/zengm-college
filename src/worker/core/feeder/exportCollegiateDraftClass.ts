@@ -58,7 +58,10 @@ export const playerToFeederDraftExport = (
 	return {
 		awards: p.awards,
 		born: p.born,
-		college: getCollegeName(collegeTid ?? p.tid, p.college) || p.college,
+		college:
+			collegeTid !== undefined
+				? getCollegeName(collegeTid, p.college) || p.college
+				: p.college,
 		collegePid: p.pid,
 		crossLeagueKey,
 		draft: {

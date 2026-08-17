@@ -93,7 +93,7 @@ let loadingNewLid;
 export const beforeLeague = async (
 	newLid: number,
 	conditions?: Conditions,
-	{ skipHeartbeat }: { skipHeartbeat?: boolean } = {},
+	{ skipHeartbeat, skipUI }: { skipHeartbeat?: boolean; skipUI?: boolean } = {},
 ) => {
 	// Make sure league template FOR THE CURRENT LEAGUE is showing
 	loadingNewLid = newLid;
@@ -122,7 +122,9 @@ export const beforeLeague = async (
 	if (switchingDatabaseLid) {
 		// Clear old game attributes from g, just to be sure
 		helpers.resetG();
-		await toUI("resetLeague", []);
+		if (!skipUI) {
+			await toUI("resetLeague", []);
+		}
 
 		if (loadingNewLid !== newLid) {
 			return;
@@ -170,7 +172,13 @@ export const beforeLeague = async (
 		}
 	}
 
-	await league.loadGameAttributes();
+	await league.loadGameAttributes({ skipUI });
+
+	if (skipUI) {
+		local.leagueLoaded = true;
+		return;
+	}
+
 	await updateFeederLinkToUI(newLid);
 	await cleanupCollegiateTradeDeadline();
 	await backfillCollegiateEligibilityFields();

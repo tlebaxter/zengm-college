@@ -15,6 +15,7 @@ import { wrappedPlayerNameLabels } from "../components/PlayerNameLabels.tsx";
 import type { DataTableRow } from "../components/DataTable/index.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { useLocal } from "../util/local.ts";
+import { isPlayerFromLinkedCollege } from "../../common/isPlayerFromLinkedCollege.ts";
 
 const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 	useTitleBar({
@@ -28,9 +29,18 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 	const {
 		challengeNoRatings,
 		collegiateMode,
+		feederLink,
 		season: currentSeason,
 		userTid,
-	} = useLocal(["challengeNoRatings", "collegiateMode", "season", "userTid"]);
+	} = useLocal([
+		"challengeNoRatings",
+		"collegiateMode",
+		"feederLink",
+		"season",
+		"userTid",
+	]);
+	const userCollege =
+		feederLink?.activeRole === "pro" ? feederLink.collegeTeamLabel : undefined;
 
 	const cols = getCols([
 		"Name",
@@ -156,7 +166,9 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 			],
 			classNames: {
 				"table-danger": p.hof,
-				"table-info": p.stats.tid === userTid,
+				"table-info":
+					p.stats.tid === userTid ||
+					isPlayerFromLinkedCollege(p.college, userCollege),
 			},
 		};
 	});
@@ -164,7 +176,8 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 	return (
 		<>
 			<p>
-				Players on your team are{" "}
+				Players on your team
+				{userCollege ? ` and from ${userCollege}` : ""} are{" "}
 				<span className="text-info">highlighted in blue</span>. Players in the
 				Hall of Fame are <span className="text-danger">highlighted in red</span>
 				.

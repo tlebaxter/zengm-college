@@ -21,6 +21,7 @@ import {
 import { last } from "../../../common/utils.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../common/collegiateNilAsk.ts";
+import { TOUCHBACK_KICKOFF_COLLEGE } from "../../../common/collegiateFootballRules.ts";
 
 const createGameAttributes = async (
 	{
@@ -337,6 +338,8 @@ const createGameAttributes = async (
 			gameAttributes.maxRosterSize = 105;
 			gameAttributes.maxOvertimes = wrapFromStart(null);
 			gameAttributes.numGamesPlayoffSeries = wrapFromStart([1, 1, 1, 1, 1]);
+			gameAttributes.numGames = wrapFromStart(12);
+			gameAttributes.scrimmageTouchbackKickoff = TOUCHBACK_KICKOFF_COLLEGE;
 			if (gameAttributes.collegiateIncludeFcs === undefined) {
 				gameAttributes.collegiateIncludeFcs = true;
 			}

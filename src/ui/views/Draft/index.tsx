@@ -22,6 +22,7 @@ import { RosterComposition } from "../../components/RosterComposition.tsx";
 import { confirm } from "../../util/confirm.tsx";
 import { getCol } from "../../../common/getCol.ts";
 import { PHASE } from "../../../common/constants.ts";
+import { isPlayerFromLinkedCollege } from "../../../common/isPlayerFromLinkedCollege.ts";
 
 const Draft = ({
 	challengeNoDraftPicks,
@@ -60,6 +61,8 @@ const Draft = ({
 		"userTids",
 	]);
 	const expansionDraft = phase === PHASE.EXPANSION_DRAFT;
+	const showCollege = feederLink?.activeRole === "pro";
+	const userCollege = feederLink?.collegeTeamLabel;
 
 	const [drafting, setDrafting] = useState(false);
 
@@ -218,6 +221,10 @@ const Draft = ({
 			);
 		}
 
+		if (showCollege) {
+			data.splice(3, 0, p.college && p.college !== "" ? p.college : "None");
+		}
+
 		return {
 			key: p.pid,
 			metadata: {
@@ -227,6 +234,9 @@ const Draft = ({
 				playoffs: "regularSeason",
 			},
 			data,
+			classNames: {
+				"table-info": isPlayerFromLinkedCollege(p.college, userCollege),
+			},
 		};
 	});
 
@@ -237,6 +247,20 @@ const Draft = ({
 	if (expansionDraft) {
 		colsDrafted.splice(4, 1);
 		colsDrafted.splice(2, 0, getCol("From"));
+	}
+
+	if (showCollege) {
+		const undraftedPosIndex = colsUndrafted.findIndex(
+			(col) => col.title === "Pos",
+		);
+		if (undraftedPosIndex >= 0) {
+			colsUndrafted.splice(undraftedPosIndex + 1, 0, ...getCols(["College"]));
+		}
+
+		const draftedPosIndex = colsDrafted.findIndex((col) => col.title === "Pos");
+		if (draftedPosIndex >= 0) {
+			colsDrafted.splice(draftedPosIndex + 1, 0, ...getCols(["College"]));
+		}
 	}
 
 	const rowsDrafted: DataTableRow[] = draftedSorted.map((p, i) => {
@@ -374,6 +398,15 @@ const Draft = ({
 			);
 		}
 
+		if (showCollege) {
+			const posIndex = expansionDraft ? 4 : 3;
+			data.splice(
+				posIndex + 1,
+				0,
+				p.pid >= 0 && p.college && p.college !== "" ? p.college : null,
+			);
+		}
+
 		return {
 			key: p.draft.dpid,
 			metadata:
@@ -388,7 +421,9 @@ const Draft = ({
 			data,
 			classNames: {
 				"table-info":
-					userTids.includes(p.draft.tid) || userTids.includes(p.prevTid),
+					userTids.includes(p.draft.tid) ||
+					userTids.includes(p.prevTid) ||
+					isPlayerFromLinkedCollege(p.college, userCollege),
 			},
 		};
 	});
@@ -525,6 +560,13 @@ const Draft = ({
 						{helpers.plural("prospect", undrafted.length)}
 					</a>
 				</div>
+			) : null}
+
+			{showCollege && userCollege ? (
+				<p>
+					Players from {userCollege} are{" "}
+					<span className="text-info">highlighted in blue</span>.
+				</p>
 			) : null}
 
 			<div className={wrapperClasses}>

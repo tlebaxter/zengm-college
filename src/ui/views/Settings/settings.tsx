@@ -2364,6 +2364,8 @@ export const settings: Setting[] = (
 			key: "overtimeLength",
 			name: "Overtime Period Length (minutes)",
 			type: "float",
+			showOnlyIf: ({ collegiateMode }) =>
+				!(collegiateMode && isSport("football")),
 			validator: (value) => {
 				if (value <= 0) {
 					throw new Error("Value must be greater than 0");
@@ -2375,6 +2377,8 @@ export const settings: Setting[] = (
 			key: "overtimeLengthPlayoffs",
 			name: "Playoff Overtime Period Length (minutes)",
 			type: "floatOrNull",
+			showOnlyIf: ({ collegiateMode }) =>
+				!(collegiateMode && isSport("football")),
 			description:
 				"Leave blank and it will be the same as the normal Overtime Period Length.",
 			validator: (value) => {
@@ -2443,6 +2447,7 @@ export const settings: Setting[] = (
 					key,
 					name: `Overtime Type ${playoffs ? " (Playoffs)" : ""}`,
 					type: "string",
+					showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 					values: [
 						{ key: "bothPossess", value: "Both teams must possess" },
 						{

@@ -3502,6 +3502,11 @@ const cols: {
 		sortType: "number",
 	},
 	Skills: {},
+	SOS: {
+		desc: "Strength of Schedule (opponent conference tier: P4 1, G6 0, FCS -1)",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
 	Start: {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",

@@ -1,4 +1,9 @@
+import {
+	isCollegiateFootball,
+	TARGETING_PENALTY_NAME,
+} from "../../../common/collegiateFootballRules.ts";
 import type { Position } from "../../../common/types.football.ts";
+import { g } from "../../util/index.ts";
 import type { PenaltyPlayType } from "./types.ts";
 
 type Penalty = {
@@ -16,6 +21,9 @@ type Penalty = {
 
 	// Is penalty assessed after the completion of the play?
 	tackOn?: true;
+
+	// College targeting: player is ejected when the penalty is accepted
+	eject?: true;
 
 	// undefined means no player is assigned the penalty (like delay of game). An empty object means all players will be given equal weight.
 	posOdds?: Partial<Record<Position, number>>;
@@ -598,5 +606,47 @@ for (const pen of penalties) {
 	);
 	pen.probPerPlay = pen.numPerSeason / chances;
 }
+
+export const getPenalties = (): Penalty[] => {
+	const collegiateMode = Object.hasOwn(g, "collegiateMode")
+		? g.get("collegiateMode")
+		: false;
+	if (!isCollegiateFootball(collegiateMode)) {
+		return penalties;
+	}
+
+	return penalties.flatMap((pen) => {
+		if (pen.name === "Illegal contact") {
+			return [];
+		}
+		if (pen.name === "Lowering the head to initiate contact") {
+			return [
+				{
+					...pen,
+					name: TARGETING_PENALTY_NAME,
+					eject: true,
+				},
+			];
+		}
+		if (pen.name === "Pass interference" && pen.side === "defense") {
+			const { spotFoul: _spotFoul, ...rest } = pen;
+			return [
+				{
+					...rest,
+					yds: 15,
+				},
+			];
+		}
+		if (pen.name === "Holding" && pen.side === "defense") {
+			return [
+				{
+					...pen,
+					yds: 10,
+				},
+			];
+		}
+		return [pen];
+	});
+};
 
 export default penalties;

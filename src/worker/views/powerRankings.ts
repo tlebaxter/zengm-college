@@ -14,6 +14,12 @@ import {
 import hasTies from "../core/season/hasTies.ts";
 import { getActualPlayThroughInjuries } from "../core/game/loadTeams.ts";
 import { isSport } from "../../common/sportFunctions.ts";
+import {
+	getCollegiateSos,
+	getOpponentTiersFromHeadToHead,
+	getPowerRankingScore,
+	type CollegiateSosTier,
+} from "./powerRankingScore.ts";
 
 const otherToRanks = (
 	teams: {
@@ -53,6 +59,33 @@ export const addPowerRankingsStuffToTeams = async <
 	season: number,
 	playoffs: "regularSeason" | "playoffs",
 ) => {
+	const collegiateMode = Object.hasOwn(g, "collegiateMode")
+		? g.get("collegiateMode")
+		: false;
+	const sosByTid = new Map<number, number>();
+	if (collegiateMode) {
+		const headToHead = await idb.getCopy.headToHeads(
+			{
+				season,
+			},
+			"noCopyCache",
+		);
+		if (headToHead) {
+			const cacheTeams = await idb.cache.teams.getAll();
+			const tierByTid = new Map<number, CollegiateSosTier | undefined>(
+				cacheTeams.map((t) => [t.tid, t.collegiateTier]),
+			);
+			for (const t of teams) {
+				const sos = getCollegiateSos(
+					getOpponentTiersFromHeadToHead(t.tid, headToHead, tierByTid),
+				);
+				if (sos !== undefined) {
+					sosByTid.set(t.tid, sos);
+				}
+			}
+		}
+	}
+
 	// Calculate team ovr ratings
 	const teamsWithRankings = await Promise.all(
 		teams.map(async (t) => {
@@ -102,22 +135,21 @@ export const addPowerRankingsStuffToTeams = async <
 				playoffs: playoffs === "playoffs",
 			});
 
-			// Calculate score
-
-			// Start with MOV, scaled for games played
-			let score = (t.stats.mov * t.stats.gp) / g.get("numGames");
-
-			// Add estimated MOV from ovr (0/100 to -30/30)
-			const estimatedMOV = ovr * 0.6 - 30;
-			score += estimatedMOV;
 			let winsLastTen = Number.parseInt(t.seasonAttrs.lastTen.split("-")[0]!);
 
 			if (Number.isNaN(winsLastTen)) {
 				winsLastTen = 0;
 			}
 
-			// Modulate point differential by recent record: +10 for 10-0 in last 10 and -10 for 0-10
-			score += -10 + 2 * winsLastTen;
+			const collegiateSos = sosByTid.get(t.tid);
+			const score = getPowerRankingScore({
+				mov: t.stats.mov,
+				gp: t.stats.gp,
+				numGames: g.get("numGames"),
+				ovr,
+				winsLastTen,
+				collegiateSos,
+			});
 
 			const other: Record<string, number> = {};
 			const otherCurrent: Record<string, number> = {};
@@ -165,6 +197,7 @@ export const addPowerRankingsStuffToTeams = async <
 					other,
 					otherCurrent,
 					avgAge: team.avgAge(teamPlayers),
+					sos: collegiateSos,
 
 					// Placeholder
 					rank: -1,

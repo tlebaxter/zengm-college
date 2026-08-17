@@ -1,8 +1,17 @@
 import { PLAYER } from "../../../common/constants.ts";
-import type { FeederDraftExportPlayer } from "../../../common/types.ts";
+import type { FeederDraftExportPlayer, Player } from "../../../common/types.ts";
 import { draft, finances, player } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
+
+export const applyFeederCollegeFromExport = (
+	proPlayer: Pick<Player, "college">,
+	exportCollege: string,
+) => {
+	if (exportCollege) {
+		proPlayer.college = exportCollege;
+	}
+};
 
 const importDraftClassPlayers = async ({
 	players,
@@ -86,6 +95,7 @@ const importDraftClassPlayers = async ({
 				lid: collegeLid,
 				pid: exportPlayer.collegePid,
 			};
+			applyFeederCollegeFromExport(p2, exportPlayer.college);
 			if (exportPlayer.proCeiling !== undefined) {
 				p2.proCeiling = exportPlayer.proCeiling;
 			}

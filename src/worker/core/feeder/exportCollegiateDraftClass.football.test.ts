@@ -1,5 +1,6 @@
 import { assert, test } from "vitest";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
+import { PLAYER } from "../../../common/constants.ts";
 import { resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
 import type { Player } from "../../../common/types.ts";
@@ -37,6 +38,11 @@ test("football feeder export writes pro-scale ratings and keeps proCeiling", () 
 		"P4",
 	);
 
+	const collegeTeam = g.get("teamInfoCache")[5];
+	assert.equal(
+		exportPlayer.college,
+		`${collegeTeam.region} ${collegeTeam.name}`,
+	);
 	assert.equal(exportPlayer.collegePid, 42);
 	assert.equal(exportPlayer.proCeiling, 74);
 	assert.ok(exportPlayer.draft.ovr < campusOvr);
@@ -46,4 +52,29 @@ test("football feeder export writes pro-scale ratings and keeps proCeiling", () 
 		undefined,
 	);
 	assert.equal(p.ratings[0]!.ovr, campusOvr);
+});
+
+test("football feeder export uses last college team even when tid is undrafted", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const p = player.generate(5, 21, g.get("season"), true, DEFAULT_LEVEL);
+	p.pid = 42;
+	p.tid = PLAYER.UNDRAFTED;
+	p.college = "";
+	p.stats = [
+		{
+			season: g.get("season"),
+			tid: 5,
+			gp: 12,
+		},
+	];
+
+	const exportPlayer = playerToFeederDraftExport(p as Player, g.get("season"));
+	const collegeTeam = g.get("teamInfoCache")[5];
+
+	assert.equal(
+		exportPlayer.college,
+		`${collegeTeam.region} ${collegeTeam.name}`,
+	);
 });

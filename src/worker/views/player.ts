@@ -166,16 +166,9 @@ export const getPlayer = async (
 		return;
 	}
 
-	// Filter out rows with no games played, and invented pre-league stub rows
-	p.stats = p.stats.filter((row) => {
-		if (row.gp! <= 0) {
-			return false;
-		}
-		if (g.get("collegiateMode") && !(row.min > 0)) {
-			return false;
-		}
-		return true;
-	});
+	// Filter out unused roster rows. Pre-league stubs are already removed by
+	// isCollegiateStubStatsRow in playersPlus.
+	p.stats = p.stats.filter((row) => row.gp! > 0);
 
 	return p;
 };

@@ -1,5 +1,4 @@
 import { league } from "../core/index.ts";
-import { idb } from "../db/index.ts";
 import { beforeLeague } from "./beforeView.ts";
 import { g } from "./index.ts";
 import type { Conditions } from "../../common/types.ts";
@@ -19,14 +18,18 @@ const runOnLeague = async <T>(
 		await league.close(true);
 	}
 
-	await beforeLeague(lid, conditions, { skipHeartbeat: true });
+	// Temporary DB switch only — do not rewrite the URL or UI lid (that loops /l/1 ↔ /l/2).
+	await beforeLeague(lid, conditions, { skipHeartbeat: true, skipUI: true });
 
 	try {
 		return await fn();
 	} finally {
 		if (previousLid !== undefined && previousLid !== lid) {
 			await league.close(true);
-			await beforeLeague(previousLid, conditions, { skipHeartbeat: true });
+			await beforeLeague(previousLid, conditions, {
+				skipHeartbeat: true,
+				skipUI: true,
+			});
 		}
 	}
 };
