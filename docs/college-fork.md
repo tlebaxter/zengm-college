@@ -76,8 +76,11 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   row or booster math would raise it. Most recruits still ask full price. About
   one in fifty will take 60% of a normal ask to attend an academy, and about one
   in 250 (a military family) will come for **$0 NIL**, and only to an academy.
-  Academies can sign anyone willing to play for $0 at any point in recruiting.
-  They do not invent walk-ons and they do not sign transfers. Sophomores can still
+  During the portal, each ask falls by an even share of what is left that day, so
+  every demand reaches $0 on the last day. The pro league still uses a flat
+  dollar cut and stops at the minimum salary. Academies sign through that same
+  window, and when it closes they fill open spots with walk-ons the same way
+  every other school does. They do not sign transfers. Sophomores can still
   enter the portal. Juniors, seniors, and graduates cannot. Academy players
   remain eligible for the pro draft. Army–Air Force and Navy–Air Force are on
   the regular-season schedule every year. Army–Navy is played every year after

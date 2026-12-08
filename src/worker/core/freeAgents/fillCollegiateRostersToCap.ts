@@ -5,10 +5,7 @@ import {
 	getCollegiateWalkOnMaxContractExp,
 } from "../../../common/collegiateEligibility.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
-import {
-	getServiceAcademyContractAmount,
-	isServiceAcademy,
-} from "../../../common/collegiateServiceAcademy.ts";
+import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
@@ -114,7 +111,7 @@ const fillCollegiateRostersToCap = async () => {
 				t.region,
 			);
 
-			if (!p && eligible[0] && !isServiceAcademy(t.region)) {
+			if (!p && eligible[0]) {
 				p = eligible[0];
 				if (!applyWalkOnContract(p)) {
 					playersSorted = playersSorted.filter((p2) => p2 !== p);
@@ -123,10 +120,6 @@ const fillCollegiateRostersToCap = async () => {
 			}
 
 			if (!p) {
-				// Academies only sign players already willing to play for $0.
-				if (isServiceAcademy(t.region)) {
-					break;
-				}
 				if (generatedAttempts >= MAX_GENERATED_ATTEMPTS) {
 					break;
 				}

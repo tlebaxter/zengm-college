@@ -118,7 +118,7 @@ test("fills the user roster during autoplay", async () => {
 	);
 });
 
-test("Navy signs a $0 recruit and leaves portal players and paid recruits unsigned", async () => {
+test("Navy fills open spots with walk-ons and still skips portal transfers", async () => {
 	setupCollege();
 	const players: PlayerWithoutKey[] = [];
 	for (let i = 0; i < 5; i++) {
@@ -186,9 +186,11 @@ test("Navy signs a $0 recruit and leaves portal players and paid recruits unsign
 	await fillCollegiateRostersToCap();
 
 	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
-	assert.equal(aiRoster.length, 3);
+	assert.equal(aiRoster.length, 5);
 	assert.ok(aiRoster.some((p) => p.lastName === "ZeroAskRecruit"));
-	assert.ok(aiRoster.every((p) => p.lastName !== "PaidRecruit"));
+	const paid = aiRoster.find((p) => p.lastName === "PaidRecruit");
+	assert.ok(paid);
+	assert.equal(getContractSummaryOrThrow(paid).amount, 0);
 	assert.ok(aiRoster.every((p) => !portalPids.includes(p.pid)));
 });
 
