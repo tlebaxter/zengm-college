@@ -12,18 +12,34 @@ import {
 	wrappedContractExp,
 } from "../components/contract.tsx";
 import { wrappedPlayerNameLabels } from "../components/PlayerNameLabels.tsx";
+import { wrappedTeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
 import type { DataTableRow } from "../components/DataTable/index.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { useLocal } from "../util/local.ts";
 import { isPlayerFromLinkedCollege } from "../../common/isPlayerFromLinkedCollege.ts";
+import { wrappedLink } from "../components/wrappedLink.tsx";
 
-const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
+const PlayerBios = ({ players, season, stats, team }: View<"playerBios">) => {
 	useTitleBar({
 		title: "Player Bios",
 		jumpTo: true,
 		jumpToSeason: season,
-		dropdownView: "player_bios",
-		dropdownFields: { teamsAndAllWatchPlayoffs: abbrev, seasons: season },
+		dropdown: {
+			fields: [
+				{
+					key: "team",
+					options: {
+						type: "teams",
+						all: true,
+						remainingPlayoffTeams: true,
+						watch: true,
+					},
+					value: team,
+				},
+				{ key: "season", options: { type: "seasons" }, value: season },
+			],
+			view: "playerBios",
+		},
 	});
 
 	const {
@@ -63,7 +79,7 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 		...stats.map((stat) => `stat:${stat}`),
 	]);
 
-	const rows: DataTableRow[] = players.map((p) => {
+	const rows: DataTableRow<"player">[] = players.map((p) => {
 		const showRatings = !challengeNoRatings || p.tid === PLAYER.RETIRED;
 		const college = p.college && p.college !== "" ? p.college : "None";
 
@@ -90,25 +106,20 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 					neverShowCountry: true,
 				}),
 				p.ratings.pos,
-				<a
-					href={helpers.leagueUrl([
+				wrappedLink(
+					helpers.leagueUrl([
 						"frivolities",
 						"most",
 						"jersey_number",
 						p.stats.jerseyNumber,
-					])}
-				>
-					{p.stats.jerseyNumber}
-				</a>,
-				<a
-					href={helpers.leagueUrl([
-						"roster",
-						`${p.stats.abbrev}_${p.stats.tid}`,
-						season,
-					])}
-				>
-					{p.stats.abbrev}
-				</a>,
+					]),
+					p.stats.jerseyNumber,
+				),
+				wrappedTeamAbbrevLink({
+					tid: p.stats.tid,
+					abbrev: p.stats.abbrev,
+					season,
+				}),
 				p.age,
 				wrappedHeight(p.hgt),
 				wrappedWeight(p.weight),
@@ -146,16 +157,15 @@ const PlayerBios = ({ abbrev, players, season, stats }: View<"playerBios">) => {
 				...(collegiateMode
 					? []
 					: [
-							<a
-								href={helpers.leagueUrl([
+							wrappedLink(
+								helpers.leagueUrl([
 									"frivolities",
 									"most",
 									"college",
 									window.encodeURIComponent(college),
-								])}
-							>
-								{college}
-							</a>,
+								]),
+								college,
+							),
 						]),
 				p.draft.year,
 				p.draft.round > 0 ? `${p.draft.round}-${p.draft.pick}` : null,

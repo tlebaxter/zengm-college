@@ -1,234 +1,51 @@
 import { idb } from "../db/index.ts";
-import type { ViewInput, RealTeamInfo } from "../../common/types.ts";
+import { defineView } from "../util/defineView.ts";
 import { env } from "../util/env.ts";
-import type { Settings } from "./settings.ts";
+import {
+	getSettingsFromGameAttributes,
+	type NewLeagueSettings,
+} from "./settings.ts";
 import { unwrapGameAttribute } from "../../common/unwrapGameAttribute.ts";
-import goatFormula from "../util/goatFormula.ts";
-import { defaultTragicDeaths } from "../util/defaultTragicDeaths.ts";
-import { defaultInjuries } from "../util/defaultInjuries.ts";
 import { newLeagueGodModeLimits } from "../util/newLeagueGodModeLimits.ts";
 import { getNewLeagueLid } from "../util/getNewLeagueLid.ts";
 import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
+import type { RouteParams } from "../../ui/router/types.ts";
+import { getMetaAttribute } from "../db/metaAttributes.ts";
+
+const processInputs = (params: RouteParams<"newLeague">) => {
+	let type: "custom" | "random" | "real" | "legends" | "crossEra" = "custom";
+	let lid;
+	if (params.x === "random") {
+		type = "random";
+	} else if (params.x === "real") {
+		type = "real";
+	} else if (params.x === "legends") {
+		type = "legends";
+	} else if (params.x === "cross_era") {
+		type = "crossEra";
+	} else if (params.x !== undefined) {
+		lid = Number.parseInt(params.x);
+		if (Number.isNaN(lid)) {
+			lid = undefined;
+		}
+		type = "custom";
+	}
+
+	return {
+		lid,
+		type,
+	};
+};
 
 const getDefaultRealStats = () => {
 	return env.mobile ? "none" : "allActiveHOF";
 };
 
-export type NewLeagueSettings = Omit<Settings, "confs" | "numActiveTeams">;
-export const getDefaultSettings = () => {
-	const defaultSettings: NewLeagueSettings = {
-		godMode: unwrapGameAttribute(defaultGameAttributes, "godMode"),
-		godModeInPast: unwrapGameAttribute(defaultGameAttributes, "godModeInPast"),
-		numGames: unwrapGameAttribute(defaultGameAttributes, "numGames"),
-		numGamesDiv: unwrapGameAttribute(defaultGameAttributes, "numGamesDiv"),
-		numGamesConf: unwrapGameAttribute(defaultGameAttributes, "numGamesConf"),
-		quarterLength: unwrapGameAttribute(defaultGameAttributes, "quarterLength"),
-		maxRosterSize: unwrapGameAttribute(defaultGameAttributes, "maxRosterSize"),
-		minRosterSize: unwrapGameAttribute(defaultGameAttributes, "minRosterSize"),
-		salaryCap: unwrapGameAttribute(defaultGameAttributes, "salaryCap"),
-		minPayroll: unwrapGameAttribute(defaultGameAttributes, "minPayroll"),
-		luxuryPayroll: unwrapGameAttribute(defaultGameAttributes, "luxuryPayroll"),
-		luxuryTax: unwrapGameAttribute(defaultGameAttributes, "luxuryTax"),
-		minContract: unwrapGameAttribute(defaultGameAttributes, "minContract"),
-		maxContract: unwrapGameAttribute(defaultGameAttributes, "maxContract"),
-		minContractLength: unwrapGameAttribute(
-			defaultGameAttributes,
-			"minContractLength",
+export const getDefaultSettings = (): NewLeagueSettings => {
+	return {
+		...getSettingsFromGameAttributes((key) =>
+			unwrapGameAttribute(defaultGameAttributes, key),
 		),
-		maxContractLength: unwrapGameAttribute(
-			defaultGameAttributes,
-			"maxContractLength",
-		),
-		aiTradesFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"aiTradesFactor",
-		),
-		injuryRate: unwrapGameAttribute(defaultGameAttributes, "injuryRate"),
-		homeCourtAdvantage: unwrapGameAttribute(
-			defaultGameAttributes,
-			"homeCourtAdvantage",
-		),
-		rookieContractLengths: unwrapGameAttribute(
-			defaultGameAttributes,
-			"rookieContractLengths",
-		),
-		rookiesCanRefuse: unwrapGameAttribute(
-			defaultGameAttributes,
-			"rookiesCanRefuse",
-		),
-		tragicDeathRate: unwrapGameAttribute(
-			defaultGameAttributes,
-			"tragicDeathRate",
-		),
-		brotherRate: unwrapGameAttribute(defaultGameAttributes, "brotherRate"),
-		sonRate: unwrapGameAttribute(defaultGameAttributes, "sonRate"),
-		forceRetireAge: unwrapGameAttribute(
-			defaultGameAttributes,
-			"forceRetireAge",
-		),
-		forceRetireSeasons: unwrapGameAttribute(
-			defaultGameAttributes,
-			"forceRetireSeasons",
-		),
-		salaryCapType: unwrapGameAttribute(defaultGameAttributes, "salaryCapType"),
-		numGamesPlayoffSeries: unwrapGameAttribute(
-			defaultGameAttributes,
-			"numGamesPlayoffSeries",
-		),
-		numPlayoffByes: unwrapGameAttribute(
-			defaultGameAttributes,
-			"numPlayoffByes",
-		),
-		draftType: unwrapGameAttribute(defaultGameAttributes, "draftType"),
-		draftAges: unwrapGameAttribute(defaultGameAttributes, "draftAges"),
-		playersRefuseToNegotiate: unwrapGameAttribute(
-			defaultGameAttributes,
-			"playersRefuseToNegotiate",
-		),
-		allStarGame: unwrapGameAttribute(defaultGameAttributes, "allStarGame"),
-		allStarNum: unwrapGameAttribute(defaultGameAttributes, "allStarNum"),
-		allStarType: unwrapGameAttribute(defaultGameAttributes, "allStarType"),
-		budget: unwrapGameAttribute(defaultGameAttributes, "budget"),
-		numSeasonsFutureDraftPicks: unwrapGameAttribute(
-			defaultGameAttributes,
-			"numSeasonsFutureDraftPicks",
-		),
-		foulRateFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"foulRateFactor",
-		),
-		foulsNeededToFoulOut: unwrapGameAttribute(
-			defaultGameAttributes,
-			"foulsNeededToFoulOut",
-		),
-		foulsUntilBonus: unwrapGameAttribute(
-			defaultGameAttributes,
-			"foulsUntilBonus",
-		),
-		threePointers: unwrapGameAttribute(defaultGameAttributes, "threePointers"),
-		pace: unwrapGameAttribute(defaultGameAttributes, "pace"),
-		threePointTendencyFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"threePointTendencyFactor",
-		),
-		threePointAccuracyFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"threePointAccuracyFactor",
-		),
-		twoPointAccuracyFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"twoPointAccuracyFactor",
-		),
-		ftAccuracyFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"ftAccuracyFactor",
-		),
-		blockFactor: unwrapGameAttribute(defaultGameAttributes, "blockFactor"),
-		stealFactor: unwrapGameAttribute(defaultGameAttributes, "stealFactor"),
-		turnoverFactor: unwrapGameAttribute(
-			defaultGameAttributes,
-			"turnoverFactor",
-		),
-		orbFactor: unwrapGameAttribute(defaultGameAttributes, "orbFactor"),
-		challengeNoDraftPicks: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeNoDraftPicks",
-		),
-		challengeNoFreeAgents: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeNoFreeAgents",
-		),
-		challengeNoTrades: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeNoTrades",
-		),
-		challengeLoseBestPlayer: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeLoseBestPlayer",
-		),
-		challengeNoRatings: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeNoRatings",
-		),
-		challengeFiredLuxuryTax: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeFiredLuxuryTax",
-		),
-		challengeFiredMissPlayoffs: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeFiredMissPlayoffs",
-		),
-		challengeSisyphusMode: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeSisyphusMode",
-		),
-		challengeThanosMode: unwrapGameAttribute(
-			defaultGameAttributes,
-			"challengeThanosMode",
-		),
-		realPlayerDeterminism: unwrapGameAttribute(
-			defaultGameAttributes,
-			"realPlayerDeterminism",
-		),
-		repeatSeason:
-			unwrapGameAttribute(defaultGameAttributes, "repeatSeason")?.type ??
-			"disabled",
-		maxOvertimes: unwrapGameAttribute(defaultGameAttributes, "maxOvertimes"),
-		maxOvertimesPlayoffs: unwrapGameAttribute(
-			defaultGameAttributes,
-			"maxOvertimesPlayoffs",
-		),
-		shootoutRounds: unwrapGameAttribute(
-			defaultGameAttributes,
-			"shootoutRounds",
-		),
-		shootoutRoundsPlayoffs: unwrapGameAttribute(
-			defaultGameAttributes,
-			"shootoutRoundsPlayoffs",
-		),
-		otl: unwrapGameAttribute(defaultGameAttributes, "otl"),
-		spectator: unwrapGameAttribute(defaultGameAttributes, "spectator"),
-		elam: unwrapGameAttribute(defaultGameAttributes, "elam"),
-		elamASG: unwrapGameAttribute(defaultGameAttributes, "elamASG"),
-		elamMinutes: unwrapGameAttribute(defaultGameAttributes, "elamMinutes"),
-		elamOvertime: unwrapGameAttribute(defaultGameAttributes, "elamOvertime"),
-		elamPoints: unwrapGameAttribute(defaultGameAttributes, "elamPoints"),
-		playerMoodTraits: unwrapGameAttribute(
-			defaultGameAttributes,
-			"playerMoodTraits",
-		),
-		numPlayersOnCourt: unwrapGameAttribute(
-			defaultGameAttributes,
-			"numPlayersOnCourt",
-		),
-		numDraftRounds: unwrapGameAttribute(
-			defaultGameAttributes,
-			"numDraftRounds",
-		),
-		tradeDeadline: unwrapGameAttribute(defaultGameAttributes, "tradeDeadline"),
-		difficulty: unwrapGameAttribute(defaultGameAttributes, "difficulty"),
-		stopOnInjury: unwrapGameAttribute(defaultGameAttributes, "stopOnInjury"),
-		stopOnInjuryGames: unwrapGameAttribute(
-			defaultGameAttributes,
-			"stopOnInjuryGames",
-		),
-		aiJerseyRetirement: unwrapGameAttribute(
-			defaultGameAttributes,
-			"aiJerseyRetirement",
-		),
-		numPeriods: unwrapGameAttribute(defaultGameAttributes, "numPeriods"),
-		tiebreakers: unwrapGameAttribute(defaultGameAttributes, "tiebreakers"),
-		pointsFormula: unwrapGameAttribute(defaultGameAttributes, "pointsFormula"),
-		equalizeRegions: unwrapGameAttribute(
-			defaultGameAttributes,
-			"equalizeRegions",
-		),
-		hideDisabledTeams: unwrapGameAttribute(
-			defaultGameAttributes,
-			"hideDisabledTeams",
-		),
-		noStartingInjuries: false,
-		randomization: "none",
 		realStats: getDefaultRealStats(),
 		hofFactor: unwrapGameAttribute(defaultGameAttributes, "hofFactor"),
 		injuries: defaultInjuries,
@@ -465,59 +282,54 @@ export const getDefaultSettings = () => {
 			unwrapGameAttribute(defaultGameAttributes, "realDraftRatings") ??
 			"rookie",
 	};
-
-	return defaultSettings;
 };
 
 export const getRealTeamInfo = async () => {
-	const realTeamInfo = (await idb.meta.get("attributes", "realTeamInfo")) as
-		| RealTeamInfo
-		| undefined;
+	const realTeamInfo = await getMetaAttribute("realTeamInfo");
 
 	return realTeamInfo;
 };
 
-const updateNewLeague = async ({ lid, type }: ViewInput<"newLeague">) => {
-	const godModeLimits = newLeagueGodModeLimits();
+export default defineView({
+	id: "newLeague",
+	processInputs,
+	load: async ({ inputs: { lid, type } }) => {
+		const godModeLimits = newLeagueGodModeLimits();
 
-	const overrides = (await idb.meta.get(
-		"attributes",
-		"defaultSettingsOverrides",
-	)) as Settings | undefined;
+		const overrides = await getMetaAttribute("defaultSettingsOverrides");
 
-	const defaultSettings = {
-		...getDefaultSettings(),
-		...overrides,
-	};
+		const defaultSettings = {
+			...getDefaultSettings(),
+			...overrides,
+		};
 
-	if (lid !== undefined) {
-		// Importing!
-		const l = await idb.meta.get("leagues", lid);
+		if (lid !== undefined) {
+			// Importing!
+			const l = await idb.meta.get("leagues", lid);
 
-		if (l) {
-			return {
-				lid,
-				difficulty: l.difficulty,
-				name: l.name,
-				type,
-				godModeLimits,
-				defaultSettings,
-			};
+			if (l) {
+				return {
+					lid,
+					difficulty: l.difficulty,
+					name: l.name,
+					type,
+					godModeLimits,
+					defaultSettings,
+				};
+			}
 		}
-	}
 
-	// Find most recent league and add one to the LID
-	const newLid = await getNewLeagueLid();
+		// Find most recent league and add one to the LID
+		const newLid = await getNewLeagueLid();
 
-	return {
-		lid: undefined,
-		difficulty: defaultSettings.difficulty,
-		name: `League ${newLid}`,
-		realTeamInfo: await getRealTeamInfo(),
-		type,
-		godModeLimits,
-		defaultSettings,
-	};
-};
-
-export default updateNewLeague;
+		return {
+			lid: undefined,
+			difficulty: defaultSettings.difficulty,
+			name: `League ${newLid}`,
+			realTeamInfo: await getRealTeamInfo(),
+			type,
+			godModeLimits,
+			defaultSettings,
+		};
+	},
+});

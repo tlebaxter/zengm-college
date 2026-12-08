@@ -3,6 +3,7 @@ import { contractNegotiation, draft, league } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { g, local } from "../../util/index.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
+import { cancelReleasedContracts } from "../contract/index.ts";
 
 const newPhaseFantasyDraft = async (
 	conditions: Conditions,
@@ -14,7 +15,7 @@ const newPhaseFantasyDraft = async (
 	await league.setGameAttributes({
 		nextPhase: g.get("phase"),
 	});
-	await idb.cache.releasedPlayers.clear();
+	await cancelReleasedContracts();
 
 	// Protect draft prospects from being included in this
 	const playersUndrafted = await idb.cache.players.indexGetAll(
@@ -24,8 +25,8 @@ const newPhaseFantasyDraft = async (
 
 	for (const p of playersUndrafted) {
 		p.tid = PLAYER.UNDRAFTED_FANTASY_TEMP;
-		await idb.cache.players.put(p);
 	}
+	await idb.cache.players.putAll(playersUndrafted);
 
 	// Make all players draftable
 	const players = await idb.cache.players.indexGetAll("playersByTid", [
@@ -47,19 +48,18 @@ const newPhaseFantasyDraft = async (
 				p.stats.pop();
 			}
 		}
-
-		await idb.cache.players.put(p);
 	}
+	await idb.cache.players.putAll(players);
 
 	// Return traded draft picks to original teams
-	const draftPicks = await idb.cache.draftPicks.getAll();
+	const draftPicks = (await idb.cache.draftPicks.getAll()).filter(
+		(dp) => dp.tid !== dp.originalTid,
+	);
 
 	for (const dp of draftPicks) {
-		if (dp.tid !== dp.originalTid) {
-			dp.tid = dp.originalTid;
-			await idb.cache.draftPicks.put(dp);
-		}
+		dp.tid = dp.originalTid;
 	}
+	await idb.cache.draftPicks.putAll(draftPicks);
 
 	return {
 		updateEvents: ["playerMovement"],

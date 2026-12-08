@@ -19,7 +19,8 @@ import {
 export const SCRIMMAGE_KICKOFF = 35;
 const SCRIMMAGE_KICKOFF_SAFETY = 20;
 export const SCRIMMAGE_EXTRA_POINT = SCRIMMAGE_EXTRA_POINT_NFL;
-export const SCRIMMAGE_TWO_POINT_CONVERSION = SCRIMMAGE_TWO_POINT_CONVERSION_NFL;
+export const SCRIMMAGE_TWO_POINT_CONVERSION =
+	SCRIMMAGE_TWO_POINT_CONVERSION_NFL;
 const SCRIMMAGE_TOUCHBACK = 20;
 
 const UPDATE_SPOT_OF_ENFORCEMENT = new Set<PlayType>([
@@ -511,7 +512,7 @@ class Play {
 		return yds;
 	}
 
-	// state is state immedaitely before this event happens. But since possession changes happen only in discrete events, state.o is always the team with the ball, even for things like "int" and "kr"
+	// state is state immediately before this event happens. But since possession changes happen only in discrete events, state.o is always the team with the ball, even for things like "int" and "kr"
 	getStatChanges(event: PlayEvent, state: State) {
 		const statChanges: StatChange[] = [];
 
@@ -1013,6 +1014,13 @@ class Play {
 				if (losing) {
 					state.overtimeState = "over";
 				}
+			} else if (event.type === "twoPointConversionDone" && !event.made) {
+				// Failed 2 point conversion while losing. Use event.t rather than state.o because possession may have changed during the attempt
+				const t2 = event.t === 0 ? 1 : 0;
+				const losing = state.pts[event.t] < state.pts[t2];
+				if (losing) {
+					state.overtimeState = "over";
+				}
 			}
 		}
 
@@ -1344,6 +1352,11 @@ class Play {
 						// No state changes for offsetting penalties
 						if (offsetStatus === "offset") {
 							state.isClockRunning = false;
+
+							// Same as a defensive penalty, the down is replayed even if time expired. Not if they were both after a change of possession, since then the down is not replayed.
+							if (timeExpiredAtEndOfHalf && state.numPossessionChanges === 0) {
+								state.playUntimedPossession = true;
+							}
 						} else {
 							this.updateState(state, penalty.event);
 

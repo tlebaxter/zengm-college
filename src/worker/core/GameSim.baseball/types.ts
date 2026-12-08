@@ -20,6 +20,7 @@ export type PlayerGameSim = {
 	lineupPos: string;
 	pFatigue: number;
 	seasonStats: Record<string, number>;
+	injuryRate: number;
 
 	// Used for box score ordering only
 	battingOrder?: number;
@@ -31,7 +32,7 @@ export type TeamGameSim = {
 	cid: number;
 	stat: any;
 	player: PlayerGameSim[];
-	compositeRating: any;
+	compositeRating: unknown;
 	depth: Record<"L" | "LP" | "D" | "DP" | "P", PlayerGameSim[]>;
 	synergy: {
 		reb: number;

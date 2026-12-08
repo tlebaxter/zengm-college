@@ -15,6 +15,7 @@ const RANGE_FOOTER_NUM_SEASONS_CUTOFF = 3;
 type State =
 	| {
 			type: "disabled";
+			seasons: number[];
 	  }
 	| {
 			type: "closed";
@@ -116,7 +117,7 @@ export const useRangeFooter = (
 				type: "open",
 				seasons,
 				seasonRange,
-				p: p as any,
+				p,
 			});
 		}
 	};
@@ -134,6 +135,7 @@ export const useRangeFooter = (
 		if (seasons.length < RANGE_FOOTER_NUM_SEASONS_CUTOFF) {
 			setState({
 				type: "disabled",
+				seasons,
 			});
 		} else if (state.type === "closed" || state.type === "disabled") {
 			setState({

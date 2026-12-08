@@ -1,8 +1,40 @@
+import * as z from "zod";
+import type { IsExact } from "conditional-type-checks";
 import type { FaceConfig } from "facesjs";
 import type { ReactNode } from "react";
-import * as z from "zod";
-import type processInputs from "../worker/api/processInputs.ts";
 import type * as views from "../worker/views/index.ts";
+
+import {
+	awardSettingsSchema,
+	type AwardPlayer,
+	type AwardInfoCommon,
+	type AwardInfoIndividual,
+	type AwardInfoTeam,
+	type AwardSettingIndividual,
+	type AwardSettingTeam,
+	type AwardSettings,
+	type PlayerAwardBuiltIn,
+	type PlayerAwardSimple,
+	type PlayerAward,
+	type Award,
+	type Awards,
+} from "../../common/types.ts";
+
+export {
+	awardSettingsSchema,
+	type AwardPlayer,
+	type AwardInfoCommon,
+	type AwardInfoIndividual,
+	type AwardInfoTeam,
+	type AwardSettingIndividual,
+	type AwardSettingTeam,
+	type AwardSettings,
+	type PlayerAwardBuiltIn,
+	type PlayerAwardSimple,
+	type PlayerAward,
+	type Award,
+	type Awards,
+};
 
 // Would be nice to make .at(-1) return T but idk how, so use the `last` function instead!
 export type NonEmptyArray<T> = [T, ...T[]];
@@ -16,10 +48,10 @@ export type Env = {
 };
 
 declare global {
+	var bbgm: any; // Just for debugging, in worker and UI
+	var stream0: unknown; // Only in worker, see where it is assigned
 	interface Window {
-		bbgm: any; // Just for debugging
 		bbgmVersion: string;
-		bugsnagKey: string;
 		enableLogging: boolean;
 		freestar: any;
 		getTheme: () => "dark" | "light";
@@ -32,11 +64,13 @@ declare global {
 		withGoodWorker: () => void;
 	}
 
-	const process: {
-		env: {
-			NODE_ENV: "development" | "production" | "test";
-			SPORT: "basketball" | "football" | "baseball" | "hockey";
-		};
+	const __NODE_ENV: "development" | "production" | "test";
+	const __SPORT: "basketball" | "football" | "baseball" | "hockey";
+	const __JSON_URLS: {
+		names: string;
+		namesFemale: string;
+		realPlayerData: string;
+		realPlayerStats: string;
 	};
 }
 
@@ -45,15 +79,10 @@ type ViewsKeys = keyof typeof views;
 export type View<Name extends ViewsKeys> = Exclude<
 	Awaited<
 		Name extends ViewsKeys
-			? ReturnType<(typeof views)[Name]>
+			? ReturnType<(typeof views)[Name]["load"]>
 			: Record<string, unknown>
 	>,
 	void | { redirectUrl: string } | { errorMessage: string }
->;
-
-export type ViewInput<T extends keyof typeof processInputs> = Exclude<
-	ReturnType<(typeof processInputs)[T]>,
-	{ redirectUrl: string }
 >;
 
 export type AchievementWhen =
@@ -67,7 +96,7 @@ export type Achievement = {
 	name: string;
 	category: string;
 	desc: string;
-	check?: () => Promise<boolean>;
+	check?: () => boolean | Promise<boolean>;
 	when?: AchievementWhen;
 };
 
@@ -92,7 +121,7 @@ type DunkResult = {
 	// Last attempt is the first successful one
 	attempts: DunkAttempt[];
 
-	// Undefind until a successful dunk or LOWEST_POSSIBLE_SCORE
+	// undefined until a successful dunk or LOWEST_POSSIBLE_SCORE
 	score?: number;
 	made: boolean;
 };
@@ -259,7 +288,7 @@ type TradeEventAsset =
 	| {
 			pid: number;
 			name: string;
-			contract: PlayerContract;
+			contract: FlatContractInfo;
 			ratingsIndex: number;
 			statsIndex: number;
 	  }
@@ -319,7 +348,7 @@ export type EventBBGMWithoutKey =
 			tids: [number, number];
 			season: number;
 
-			// These three will only be undefind in legacy events
+			// These three will only be undefined in legacy events
 			phase?: Phase;
 			score?: number;
 			teams?: TradeEventTeams;
@@ -331,10 +360,10 @@ export type EventBBGMWithoutKey =
 			tids: [number];
 			season: number;
 
-			// These three will only be undefind in legacy events
+			// These three will only be undefined in legacy events
 			phase?: Phase;
 			score?: number;
-			contract?: PlayerContract;
+			contract?: FlatContractInfo;
 
 			// Never defined, just for TypeScript
 			dpids?: number[];
@@ -391,7 +420,7 @@ export type Game = {
 	numPlayersOnCourt?: number;
 	playoffs?: boolean;
 	overtimes: number;
-	scoringSummary?: any;
+	scoringSummary?: unknown;
 	season: number;
 	teams: [GameTeam, GameTeam];
 	won: {
@@ -435,9 +464,38 @@ export type ScheduledEventTeamInfo = {
 	};
 };
 
-export type ScheduledEventWithoutKey =
+// Changing conferences and divisions requires also specifying which division each team is in. Also there is no way to edit confs/divs from SettingsForm
+type ScheduledEventConfsDivs = {
+	type: "confsDivs";
+	season: number;
+	phase: Phase;
+	info: {
+		confs: GameAttributesLeague["confs"];
+		divs: GameAttributesLeague["divs"];
+
+		// Teams not listed here keep the did they had before
+		teams: {
+			tid: number;
+			did: number;
+		}[];
+	};
+};
+
+// No way to edit awards from SettingsForm
+type ScheduledEventAwards = {
+	type: "awards";
+	season: number;
+	phase: Phase;
+	info: {
+		awards: GameAttributesLeague["awards"];
+	};
+};
+
+export type ScheduledEventWithoutKey = (
 	| ScheduledEventTeamInfo
 	| ScheduledEventGameAttributes
+	| ScheduledEventConfsDivs
+	| ScheduledEventAwards
 	| {
 			type: "expansionDraft";
 			season: number;
@@ -460,13 +518,22 @@ export type ScheduledEventWithoutKey =
 			};
 	  }
 	| {
+			type: "retirePlayer";
+			season: number;
+			phase: Phase;
+			info: {
+				pid: number;
+			};
+	  }
+	| {
 			type: "unretirePlayer";
 			season: number;
 			phase: Phase;
 			info: {
 				pid: number;
 			};
-	  };
+	  }
+) & { id?: number };
 
 export type ScheduledEvent = ScheduledEventWithoutKey & { id: number };
 
@@ -504,10 +571,11 @@ export type NamesLegacy = {
 export type Conf = {
 	cid: number;
 	name: string;
+	abbrev?: string;
 	collegiateTier?: "P4" | "G6" | "FCS";
 	imgURL?: string;
 };
-export type Div = { cid: number; did: number; name: string };
+export type Div = { cid: number; did: number; name: string; abbrev?: string };
 
 export type InjuriesSetting = {
 	name: string;
@@ -557,6 +625,7 @@ export type GameAttributesLeague = {
 	autoRelocateGeo: "naFirst" | "naOnly" | "any";
 	autoRelocateRealign: boolean;
 	autoRelocateRebrand: boolean;
+	awards: AwardSettings;
 	brotherRate: number;
 	budget: boolean;
 	challengeNoDraftPicks: boolean;
@@ -612,6 +681,7 @@ export type GameAttributesLeague = {
 	inflationStd: number;
 	injuries?: InjuriesSetting;
 	injuryRate: number;
+	jerseyNumbers?: JerseyNumbers;
 	lid: number;
 	lowestDifficulty: number;
 	luxuryPayroll: number;
@@ -659,7 +729,7 @@ export type GameAttributesLeague = {
 	playoffsReseed: boolean;
 	quarterLength: number;
 	randomDebutsForever?: number;
-	realDraftRatings?: "draft" | "rookie";
+	realDraftRatings?: RealDraftRatingsSetting;
 	realPlayerDeterminism: number;
 	repeatSeason:
 		| undefined
@@ -670,7 +740,7 @@ export type GameAttributesLeague = {
 					number,
 					{
 						tid: number;
-						contract: PlayerContract;
+						contract: FlatContractInfo;
 						injury: PlayerInjury;
 					}
 				>;
@@ -867,15 +937,6 @@ export type League = {
 	feederRole?: FeederRole;
 };
 
-export type Locks = {
-	drafting: boolean;
-	gameSim: boolean;
-	newPhase: boolean;
-	stopGameSim: boolean;
-};
-
-export type LockName = "drafting" | "newPhase" | "gameSim" | "stopGameSim";
-
 export type LogEventType =
 	| "achievement"
 	| "ageFraud"
@@ -960,7 +1021,7 @@ export type MenuItemLink = {
 	commandPalette?: true;
 	commandPaletteOnly?: true;
 	onClick?: () => undefined | void | false | Promise<undefined | void | false>; // Return false to leave sidebar open
-	path?: string | (number | string)[];
+	path?: string | LeagueUrlParts;
 	prefix?: ReactNode;
 	text:
 		| Exclude<ReactNode, null | undefined | number | boolean>
@@ -1023,6 +1084,8 @@ export type Option = {
 	keyboardShortcut?: keyof KeyboardShortcuts["playMenu"];
 };
 
+export type GamePrediction = "probability" | "spread";
+
 export type Options = {
 	fullNames?: boolean;
 	phaseChangeRedirects: Phase[];
@@ -1064,6 +1127,7 @@ export type LocalStateUI = {
 		teams: [LocalStateUIGameTeam, LocalStateUIGameTeam];
 	}[];
 	fullNames: boolean;
+	gamePrediction: GamePrediction;
 	gold?: boolean;
 	keyboardShortcuts: KeyboardShortcutsLocal;
 	leagueCreation?: {
@@ -1085,17 +1149,12 @@ export type LocalStateUI = {
 	statusText: string;
 	units: "metric" | "us";
 	username?: string;
+	workerBusy: boolean;
 	title?: string;
 	hideNewWindow: boolean;
 	jumpTo: boolean;
-	jumpToSeason?: number | "all" | "career";
-	dropdownCustomOptions?: Record<string, DropdownOption[]>;
-	dropdownCustomURL?: (fields: Record<string, number | string>) => string;
-	dropdownView?: string;
-	dropdownFields?: {
-		[key: string]: number | string;
-	};
-	moreInfoAbbrev?: string;
+	jumpToSeason?: number | "all" | "career" | "peak";
+	dropdown?: TitleBarDropdown;
 	moreInfoSeason?: number;
 	moreInfoTid?: number;
 	stickyFooterAd: boolean;
@@ -1122,11 +1181,41 @@ export type PhaseReturn = {
 	updateEvents?: UpdateEvents;
 };
 
-export type PlayerContract = {
+// A flat contract, the same amount every season through exp. This is used for contract demands (what a player is asking for), and for snapshots of contracts in events and trades. Signed contracts are Contract objects in p.contracts.
+export type FlatContractInfo = {
 	amount: number;
 	exp: number;
-	rookie?: true; // If present, this is a rookie contract. Could be either a rookie scale auto sign, or negotiated.
-	rookieResign?: true; // Should only be present during re-signing phase for guys re-signing after rookie contracts, otherwise can't identify if previous contract was a rookie contract cause it's overwritten!
+	rookie?: true; // If present, this is (or signing it would make) a rookie contract. Could be either a rookie scale auto sign, or negotiated.
+};
+
+// "unknown" is for contracts where the type can't be determined, like contracts migrated from before contracts were tracked, or a rookie contract with an extension merged into it.
+export type ContractType = "rookie" | "reSign" | "freeAgent" | "unknown";
+
+export type ContractPayment = {
+	season: number;
+	tid: number; // PLAYER.DOES_NOT_EXIST if unknown, like for payments migrated from before contracts were tracked
+	amount: number;
+};
+
+// When a contract ended before it was fully paid, like when a player retires or is released. Why it ended is tracked elsewhere, like p.retiredYear or a "release" event.
+export type ContractEndedEarly = {
+	season: number;
+	phase: Phase;
+
+	// Team that released the player, which still owes the rest of the contract. Deleted once the contract is fully paid, so p.owedByTids only has teams that still owe something. After that, payments say which team paid.
+	tid?: number;
+};
+
+export type Contract = {
+	type: ContractType;
+
+	// The "freeAgent" or "reSigned" event for this signing, which says when and by which team it was signed. Undefined if there is none, like for rookie contracts (see p.draft instead), real players' contracts, contracts that came with a league file or imported player, and contracts created in Customize Player. The event can also be missing if old events were deleted.
+	eid?: number;
+
+	start: number; // First season paid
+	amounts: number[]; // One per season, so exp = start + amounts.length - 1
+	payments: ContractPayment[]; // Actually paid, added to every game
+	endedEarly?: ContractEndedEarly;
 };
 
 export type PlayerFeatWithoutKey = {
@@ -1150,22 +1239,40 @@ export type PlayerFeat = PlayerFeatWithoutKey & {
 	fid: number;
 };
 
-export type PlayerFiltered = any;
-
 export type PlayerInjury = {
 	gamesRemaining: number;
 	type: string;
 	score?: number;
 };
 
+// Only for legacy league files and the migration from before contracts were tracked
 type PlayerSalary = {
 	amount: number;
 	season: number;
 };
 
-// jerseyNumber: string | undefined;
-// *Max: [number, number] | null | undefined; - null is for new value, not yet initialized. undefined is for upgraded rows from before this existed
-export type PlayerStats = any;
+type PlayerStatsCommon = {
+	jerseyNumber?: string;
+	playoffs: boolean;
+	season: number;
+	tid: number;
+	yearsWithTeam: number;
+};
+
+// Input to processPlayerStats. Not just PlayerStats, it can also be a box score row, player feat, or sums of multiple rows (with extra properties like hasTot), and old rows can be missing stats or have ones that are no longer stored. So it is too varied to type precisely
+export type PlayerStatsToProcess = any;
+
+// Stats row as stored in the database, in p.stats. Like PlayerStatsPlus, this has the stats from all sports, because there is no good way to make it depend on the current sport. Numeric stats can be undefined in historical data from before a stat was tracked (even gp and min)
+export type PlayerStats = Omit<
+	MergeBySport<
+		PlayerStatsBaseball,
+		PlayerStatsBasketball,
+		PlayerStatsFootball,
+		PlayerStatsHockey
+	>,
+	keyof PlayerStatsCommon
+> &
+	PlayerStatsCommon;
 
 export type RelativeType = "brother" | "father" | "son";
 
@@ -1182,18 +1289,14 @@ export type MinimalPlayerRatings = {
 	pos: string;
 	skills: string[];
 	season: number;
-	ovrs?: any;
-	pots?: any;
+	// Only in sports with position-specific ratings (not basketball), where they have a value for every position
+	ovrs?: Record<string, number>;
+	pots?: Record<string, number>;
 	injuryIndex?: number;
 	hgt: number;
 	spd: number;
 	endu: number;
 	locked?: boolean;
-};
-
-export type PlayerAward = {
-	season: number;
-	type: string;
 };
 
 export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
@@ -1221,9 +1324,15 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 		lon?: number;
 	};
 	college: string;
-	contract: PlayerContract & {
-		temp?: true; // Used only on import
+
+	// What the player is asking for. Defined for free agents, draft prospects, and players on a team who need a new contract (unsigned draft picks, or expiring contracts while re-signing).
+	contractDemand?: FlatContractInfo & {
+		temp?: true; // Used only during league creation, to mark demands that need to be normalized
 	};
+
+	// Every contract the player signed, oldest first. If he's on a team, his current contract is the last one, unless it ended early.
+	contracts: Contract[];
+
 	customMoodItems?: {
 		amount: number;
 		text: string;
@@ -1262,6 +1371,10 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	note?: string;
 	noteBool?: 1; // Keep in sync with note - for indexing
 	numDaysFreeAgent: number;
+
+	// Teams that released this player and still owe him money, from endedEarly.tid of his contracts. This is only so the database can index players who are still owed, since IndexedDB can't index inside p.contracts. Missing if nobody owes him. Update with updateOwedByTids whenever endedEarly.tid changes.
+	owedByTids?: number[];
+
 	pid?: number;
 	pos?: string; // Only in players from custom league files
 	ptModifier: number;
@@ -1270,7 +1383,6 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	relatives: Relative[];
 	retiredYear: number;
 	rosterOrder: number;
-	salaries: PlayerSalary[];
 	srID?: string;
 	stats: PlayerStats[];
 	statsTids: number[];
@@ -1382,31 +1494,533 @@ export type FeederDraftExport = {
 	draftResults?: FeederDraftResult[];
 };
 
+// Contract info in the format from before p.contracts (league DB version 75). This can still be in league files, player exports, and real players data.
+export type LegacyPlayerContractInfo = {
+	contract?: FlatContractInfo & {
+		rookieResign?: true;
+		temp?: true;
+	};
+	salaries?: PlayerSalary[];
+};
+
 export type PlayerStatType = "per36" | "perGame" | "totals";
 
-export type PlayersPlusOptions = {
+// For keys present in multiple sports, the value type is the union of the types from each sport
+type MergeBySport<A, B, C, D> = {
+	[K in keyof A | keyof B | keyof C | keyof D]:
+		| (K extends keyof A ? A[K] : never)
+		| (K extends keyof B ? B[K] : never)
+		| (K extends keyof C ? C[K] : never)
+		| (K extends keyof D ? D[K] : never);
+};
+
+// Season rows are [value, gid]. Career rows add [abbrev, tid, season] of when the max happened. null means not yet initialized, undefined is for upgraded rows from before this existed
+export type PlayerStatMax =
+	| [number, number]
+	| [number, number, string, number, number]
+	| null
+	| undefined;
+
+// Not using a homomorphic mapped type, so optional properties become required but still include undefined, since player.formatAll always sets the key
+type PlayerKey = keyof Player;
+type PlayerAllKeys = {
+	[K in PlayerKey]: Player[K];
+};
+
+type PlayerAttrsPlus<Contract = FlatContractInfo> = Omit<
+	PlayerAllKeys,
+	"diedYear" | "draft" | "hof" | "jerseyNumber" | "ratings" | "stats" | "watch"
+> & {
+	abbrev: string;
+	age: number;
+	ageAtDeath: number | null;
+	contract: Contract;
+	diedYear: number | null;
+	draft: Player["draft"] & {
+		age: number;
+	};
+	draftAbbrev: string;
+	draftPosition: number;
+	experience: number;
+	hof: boolean;
+	jerseyNumber: string | undefined;
+	lastSalary: number | undefined;
+	latestTransaction: string;
+	latestTransactionSeason: number | undefined;
+	name: string;
+	numAllStar: number;
+	numBrothers: number;
+	numFathers: number;
+	numSons: number;
+	salaries: PlayerSalaryRow[];
+	salariesTotal: number;
+	salary: number;
+	untradable: boolean;
+	watch: number;
+};
+export type PlayerAttr = keyof PlayerAttrsPlus;
+
+// One row per season of each contract, for the player page
+export type PlayerSalaryRow = {
+	amount: number; // Paid for past seasons, contracted for current and future seasons
+	season: number;
+	type: "past" | "current" | "future";
+
+	// Teams that paid for this season (past), or are expected to pay (current/future), with the largest first. tid is PLAYER.DOES_NOT_EXIST (abbrev "DNE") if unknown, like for salaries from before this was tracked.
+	payers: {
+		tid: number;
+		abbrev: string;
+		amount: number;
+		released: boolean;
+	}[];
+};
+
+// Rating keys from all sports, like RATINGS
+export type PlayerRatingKey =
+	| RatingKeyBaseball
+	| RatingKeyBasketball
+	| RatingKeyFootball
+	| RatingKeyHockey;
+
+type PlayerRatingsPlus = Record<PlayerRatingKey, number> & {
+	abbrev: string;
+	age: number;
+	dovr: number;
+	dpot: number;
+	fuzz: number;
+	injuryIndex: number | undefined;
+	locked: boolean | undefined;
+	ovr: number;
+	pos: string;
+	pot: number;
+	season: number;
+	skills: string[];
+	tid: number | undefined;
+
+	// Not in basketball
+	ovrs: Record<PositionBaseball | PositionFootball | PositionHockey, number>;
+	pots: Record<PositionBaseball | PositionFootball | PositionHockey, number>;
+};
+export type PlayerRatingAttr = keyof PlayerRatingsPlus;
+
+type PlayerStatsPlusCommon = {
+	abbrev: string;
+	age: number;
+	jerseyNumber: string | undefined;
+	playoffs: boolean | "combined";
+	season: number;
+	tid: number;
+	yearsWithTeam: number;
+};
+type PlayerStatsPlus = Omit<
+	MergeBySport<
+		PlayerStatsPlusBaseball,
+		PlayerStatsPlusBasketball,
+		PlayerStatsPlusFootball,
+		PlayerStatsPlusHockey
+	>,
+	keyof PlayerStatsPlusCommon
+> &
+	PlayerStatsPlusCommon;
+export type PlayerStatAttr = keyof PlayerStatsPlus;
+
+export type PlayerStatsTables = Record<
+	string,
+	{
+		name: string;
+		onlyShowIf?: PlayerStatAttr[];
+
+		// "pos" is not a real stat, it's a column in baseball fielding tables filled in by expandFieldingStats
+		stats: (PlayerStatAttr | "pos")[];
+
+		superCols?: SuperCol[];
+
+		// Show career totals scaled to a full season, which is when the sum of gamesStats is fullSeasonFraction * numGames
+		scaledCareer?: {
+			gamesStats: PlayerStatAttr[];
+			fullSeasonFraction: number;
+		};
+	}
+>;
+
+export type PlayerSummary = Record<
+	string,
+	{
+		name: string;
+
+		// Positions, not stats
+		onlyShowIf?: string[];
+
+		stats: PlayerStatAttr[];
+		superCols?: SuperCol[];
+	}
+>;
+
+export type PlayerSeasonType = "regularSeason" | "playoffs" | "combined";
+
+export type PlayerFormatOptions = {
 	season?: number;
 	seasonRange?: [number, number];
 	tid?: number;
-	attrs?: string[];
-	ratings?: string[];
-	stats?: string[];
-	playoffs?: boolean;
-	regularSeason?: boolean;
-	combined?: boolean;
+	attrs?: Readonly<PlayerAttr[]>;
+	ratings?: Readonly<PlayerRatingAttr[]>;
+	stats?: Readonly<PlayerStatAttr[]>;
+
+	// A single value means exactly one season type, so if season is also specified then stats will be a single object. An array means stats will always be an array. Default is "regularSeason"
+	seasonType?: PlayerSeasonType | Readonly<PlayerSeasonType[]>;
+
 	showNoStats?: boolean;
 	showRookies?: boolean;
 	showDraftProspectRookieRatings?: boolean;
 	showRetired?: boolean;
 	fuzz?: boolean;
 	oldStats?: boolean;
-	numGamesRemaining?: number;
 	statType?: PlayerStatType;
 	mergeStats?: "none" | "totOnly" | "totAndTeams";
-	disableAbbrevsCacheDatabaseAccess?: boolean;
+
+	// With no season, also return career stats for each team, in careerStatsByTeam
+	careerStatsByTeam?: boolean;
+
+	// With no season, also return career stats scaled to a full season, in careerStatsScaled under the same keys
+	careerStatsScaled?: Readonly<Record<string, CareerStatsScaledOptions>>;
 };
 
+export type CareerStatsScaledOptions = {
+	// Stats that add up to the number of games played, like gpPit and gsPit for pitchers
+	gamesStats: Readonly<PlayerStatAttr[]>;
+
+	// Total of gamesStats in a full season
+	fullSeasonGames: number;
+};
+
+// Is SeasonType one of the values in the seasonType option? Distributes over unions, so if seasonType is a union of single values (like "playoffs" | "regularSeason"), the result is boolean because it's not known which one it is
+type SeasonTypeIncluded<
+	SeasonTypeOption extends PlayerFormatOptions["seasonType"],
+	SeasonType extends PlayerSeasonType,
+> =
+	SeasonTypeOption extends Readonly<(infer Values)[]>
+		? SeasonType extends Values
+			? true
+			: false
+		: SeasonType extends SeasonTypeOption
+			? true
+			: false;
+
+// Single seasonType value means a single stats row, array means an array of stats rows
+type SeasonTypeSingle<
+	SeasonTypeOption extends PlayerFormatOptions["seasonType"],
+> = SeasonTypeOption extends Readonly<unknown[]> ? false : true;
+
+type RowOrRows<
+	Single extends boolean,
+	Row,
+	SingleExtra = never,
+> = Single extends true ? Row | SingleExtra : Row[];
+
+// Rows added by showNoStats have no playoffs value
+type PlayerStatsRow<
+	Stats extends Readonly<PlayerStatAttr[]>,
+	Combined extends boolean,
+	ShowNoStats extends boolean,
+> = Pick<PlayerStatsPlus, Stats[number]> & {
+	playoffs:
+		| boolean
+		| ([Combined] extends [false] ? never : "combined")
+		| ([ShowNoStats] extends [false] ? never : undefined);
+	hasTot?: true;
+};
+
+// playoffs has the same value as in the rows being summed - false for careerStats, true for careerStatsPlayoffs, "combined" for careerStatsCombined
+type PlayerCareerStatsRow<
+	Stats extends Readonly<PlayerStatAttr[]>,
+	PlayoffsValue extends boolean | "combined",
+> = Omit<Pick<PlayerStatsPlus, Stats[number]>, "playoffs"> & {
+	playoffs: PlayoffsValue;
+	hasTot?: true;
+};
+
+// Career stats are only present when season is undefined and the corresponding flag is true. If either is ambiguous, it's optional
+type CareerStatsKey<
+	Key extends string,
+	Row,
+	Season extends number | undefined,
+	Flag extends boolean,
+> = [Season] extends [number]
+	? unknown
+	: [Flag] extends [false]
+		? unknown
+		: [Season] extends [undefined]
+			? [Flag] extends [true]
+				? { [K in Key]: Row }
+				: { [K in Key]?: Row }
+			: { [K in Key]?: Row };
+
+// A contract for showing in the UI. amount (what the player is paid this season, in millions of dollars) and exp are a summary of it, which is all most of the UI needs.
+export type FormattedContract = FlatContractInfo & {
+	// Breakdown of the summary by season, from this season through exp (amounts in millions of dollars). Only present if the amounts are different in different seasons, since otherwise the summary already describes the contract.
+	remainingSeasons?: {
+		season: number;
+		amount: number;
+	}[];
+};
+
+// With seasonRange and no season, contract is the sum of salaries in the range, with exp set to the (undefined) season
+type PlayerContractFiltered<
+	Season extends number | undefined,
+	SeasonRange extends [number, number] | undefined,
+> = [SeasonRange] extends [undefined]
+	? FormattedContract
+	: [Season] extends [number]
+		? FormattedContract
+		: Omit<FlatContractInfo, "exp"> & { exp: number | undefined };
+
+type PlayerAttrsPart<
+	Attrs extends Readonly<PlayerAttr[]>,
+	Season extends number | undefined,
+	SeasonRange extends [number, number] | undefined,
+> = Pick<
+	PlayerAttrsPlus<PlayerContractFiltered<Season, SeasonRange>>,
+	Attrs[number]
+> &
+	("untradable" extends Attrs[number] ? { untradableMsg?: string } : unknown);
+
+type PlayerRatingsPart<
+	Ratings extends Readonly<PlayerRatingAttr[]>,
+	Season extends number | undefined,
+> = {
+	// Never empty, because player.formatAll filters out players with no ratings rows
+	ratings: Season extends number
+		? Pick<PlayerRatingsPlus, Ratings[number]>
+		: NonEmptyArray<Pick<PlayerRatingsPlus, Ratings[number]>>;
+};
+
+// For a single season, stats can be undefined if showRookies kept a player with no stats rows. showNoStats prevents that by adding an empty row
+type PlayerStatsSingleUndefined<
+	ShowNoStats extends boolean,
+	ShowRookies extends boolean,
+> = [ShowRookies] extends [false]
+	? never
+	: [ShowNoStats] extends [true]
+		? never
+		: undefined;
+
+// Present if that season type was requested, optional if that's ambiguous
+type SeasonTypeKey<
+	Key extends PlayerSeasonType,
+	Value,
+	Flag extends boolean,
+> = [Flag] extends [false]
+	? unknown
+	: [Flag] extends [true]
+		? { [K in Key]: Value }
+		: { [K in Key]?: Value };
+
+type CareerStatsBySeasonType<
+	Stats extends Readonly<PlayerStatAttr[]>,
+	Playoffs extends boolean,
+	RegularSeason extends boolean,
+	Combined extends boolean,
+> = SeasonTypeKey<
+	"regularSeason",
+	PlayerCareerStatsRow<Stats, false>,
+	RegularSeason
+> &
+	SeasonTypeKey<"playoffs", PlayerCareerStatsRow<Stats, true>, Playoffs> &
+	SeasonTypeKey<"combined", PlayerCareerStatsRow<Stats, "combined">, Combined>;
+
+type CareerStatsTeam<Row> = {
+	tid: number;
+	abbrev: string;
+	numSeasons: number;
+	stats: Row;
+};
+
+type CareerStatsByTeamBySeasonType<
+	Stats extends Readonly<PlayerStatAttr[]>,
+	Playoffs extends boolean,
+	RegularSeason extends boolean,
+	Combined extends boolean,
+> = SeasonTypeKey<
+	"regularSeason",
+	CareerStatsTeam<PlayerCareerStatsRow<Stats, false>>[],
+	RegularSeason
+> &
+	SeasonTypeKey<
+		"playoffs",
+		CareerStatsTeam<PlayerCareerStatsRow<Stats, true>>[],
+		Playoffs
+	> &
+	SeasonTypeKey<
+		"combined",
+		CareerStatsTeam<PlayerCareerStatsRow<Stats, "combined">>[],
+		Combined
+	>;
+
+// Whether an option was requested, or boolean if that's ambiguous
+type OptionRequested<Option> = [Option] extends [undefined]
+	? false
+	: undefined extends Option
+		? boolean
+		: true;
+
+type PlayerStatsPart<
+	Stats extends Readonly<PlayerStatAttr[]>,
+	Season extends number | undefined,
+	Single extends boolean,
+	Playoffs extends boolean,
+	RegularSeason extends boolean,
+	Combined extends boolean,
+	ShowNoStats extends boolean,
+	ShowRookies extends boolean,
+	CareerStatsByTeam extends boolean,
+	CareerStatsScaled extends PlayerFormatOptions["careerStatsScaled"],
+> = {
+	stats: Season extends number
+		? RowOrRows<
+				Single,
+				PlayerStatsRow<Stats, Combined, ShowNoStats>,
+				PlayerStatsSingleUndefined<ShowNoStats, ShowRookies>
+			>
+		: PlayerStatsRow<Stats, Combined, ShowNoStats>[];
+} & CareerStatsKey<
+	"careerStats",
+	PlayerCareerStatsRow<Stats, false>,
+	Season,
+	RegularSeason
+> &
+	CareerStatsKey<
+		"careerStatsPlayoffs",
+		PlayerCareerStatsRow<Stats, true>,
+		Season,
+		Playoffs
+	> &
+	CareerStatsKey<
+		"careerStatsCombined",
+		PlayerCareerStatsRow<Stats, "combined">,
+		Season,
+		Combined
+	> &
+	CareerStatsKey<
+		"careerStatsByTeam",
+		CareerStatsByTeamBySeasonType<Stats, Playoffs, RegularSeason, Combined>,
+		Season,
+		CareerStatsByTeam
+	> &
+	CareerStatsKey<
+		"careerStatsScaled",
+		Record<
+			keyof NonNullable<CareerStatsScaled>,
+			CareerStatsBySeasonType<Stats, Playoffs, RegularSeason, Combined>
+		>,
+		Season,
+		OptionRequested<CareerStatsScaled>
+	>;
+
+// If it's not known whether attrs/ratings/stats were requested (like the type includes undefined), then its properties are optional
+type PlayerFilteredInner<
+	Attrs extends Readonly<PlayerAttr[]> | undefined,
+	Ratings extends Readonly<PlayerRatingAttr[]> | undefined,
+	Stats extends Readonly<PlayerStatAttr[]> | undefined,
+	Season extends number | undefined,
+	SeasonRange extends [number, number] | undefined,
+	Single extends boolean,
+	Playoffs extends boolean,
+	RegularSeason extends boolean,
+	Combined extends boolean,
+	ShowNoStats extends boolean,
+	ShowRookies extends boolean,
+	CareerStatsByTeam extends boolean,
+	CareerStatsScaled extends PlayerFormatOptions["careerStatsScaled"],
+> = ([Attrs] extends [undefined]
+	? unknown
+	: [Attrs] extends [Readonly<PlayerAttr[]>]
+		? PlayerAttrsPart<Attrs, Season, SeasonRange>
+		: Partial<PlayerAttrsPart<NonNullable<Attrs>, Season, SeasonRange>>) &
+	// Empty ratings array is the same as not requesting ratings
+	([Ratings] extends [undefined]
+		? unknown
+		: [NonNullable<Ratings>[number]] extends [never]
+			? unknown
+			: [Ratings] extends [Readonly<PlayerRatingAttr[]>]
+				? PlayerRatingsPart<Ratings, Season>
+				: Partial<PlayerRatingsPart<NonNullable<Ratings>, Season>>) &
+	([Stats] extends [undefined]
+		? unknown
+		: [Stats] extends [Readonly<PlayerStatAttr[]>]
+			? PlayerStatsPart<
+					Stats,
+					Season,
+					Single,
+					Playoffs,
+					RegularSeason,
+					Combined,
+					ShowNoStats,
+					ShowRookies,
+					CareerStatsByTeam,
+					CareerStatsScaled
+				>
+			: Partial<
+					PlayerStatsPart<
+						NonNullable<Stats>,
+						Season,
+						Single,
+						Playoffs,
+						RegularSeason,
+						Combined,
+						ShowNoStats,
+						ShowRookies,
+						CareerStatsByTeam,
+						CareerStatsScaled
+					>
+				>);
+
+// Value of an option, or its default value if it may be missing. Uses Options[Key] rather than inferring from an optional property, because that would drop undefined from the type
+type PlayerFormatOptionValue<
+	Options,
+	Key extends keyof PlayerFormatOptions,
+	Default,
+> = Key extends keyof Options
+	? | Exclude<Options[Key], undefined>
+		| (undefined extends Options[Key] ? Default : never)
+	: Default;
+
+type PlayerFilteredWithSeasonType<
+	Options extends PlayerFormatOptions,
+	SeasonTypeOption extends PlayerFormatOptions["seasonType"],
+> = PlayerFilteredInner<
+	PlayerFormatOptionValue<Options, "attrs", undefined>,
+	PlayerFormatOptionValue<Options, "ratings", undefined>,
+	PlayerFormatOptionValue<Options, "stats", undefined>,
+	PlayerFormatOptionValue<Options, "season", undefined>,
+	PlayerFormatOptionValue<Options, "seasonRange", undefined>,
+	SeasonTypeSingle<SeasonTypeOption>,
+	SeasonTypeIncluded<SeasonTypeOption, "playoffs">,
+	SeasonTypeIncluded<SeasonTypeOption, "regularSeason">,
+	SeasonTypeIncluded<SeasonTypeOption, "combined">,
+	PlayerFormatOptionValue<Options, "showNoStats", false>,
+	PlayerFormatOptionValue<Options, "showRookies", false>,
+	PlayerFormatOptionValue<Options, "careerStatsByTeam", false>,
+	PlayerFormatOptionValue<Options, "careerStatsScaled", undefined>
+>;
+
+// Output of player.formatAll for a given set of options
+export type PlayerFiltered<Options extends PlayerFormatOptions> =
+	PlayerFilteredWithSeasonType<
+		Options,
+		PlayerFormatOptionValue<Options, "seasonType", "regularSeason">
+	>;
+
 export type Race = "asian" | "black" | "brown" | "white";
+
+// Jersey number -> relative weight. Only numbers listed here can be generated, and a weight of 0 disables a number
+export type JerseyNumberWeights = Record<string, number>;
+
+export type JerseyNumbers = {
+	// Used for positions without their own entry, and as a uniform fallback when all of a position's numbers are taken
+	default: JerseyNumberWeights;
+
+	positions?: Record<string, JerseyNumberWeights>;
+};
 
 export type PlayerBioInfo = {
 	// This either overwrites a built-in country, or adds a new country
@@ -1462,8 +2076,10 @@ export type PlayerBioInfoProcessed = {
 
 export type Local = {
 	autoPlayUntil?: {
-		season: number;
+		reject: (error: Error) => void;
+		resolve: () => void;
 		phase: number;
+		season: number;
 
 		// Time in milliseconds of the start of auto play
 		start: number;
@@ -1568,6 +2184,13 @@ export type PlayoffSeriesTeam = {
 	sPts?: number; // undefined means game hasn't happened yet or there was no shootout
 };
 
+export type PlayoffSeriesTeamAugmented = PlayoffSeriesTeam & {
+	abbrev: string;
+	colors: [string, string, string];
+	region: string;
+	regularSeason: NonNullable<PlayoffSeriesTeam["regularSeason"]>;
+};
+
 type PlayInMatchup = {
 	home: PlayoffSeriesTeam;
 	away: PlayoffSeriesTeam;
@@ -1619,24 +2242,15 @@ export type ContractInfo = {
 	pos: string;
 	injury: PlayerInjury;
 	jerseyNumber: string | undefined;
-	amount: number;
+	amount: number; // Current amount, as counted in payroll
 	exp: number;
+
+	// Amount for each season, starting with start
+	start: number;
+	amounts: number[];
+
 	released: boolean;
 	watch: number;
-};
-
-export type ReleasedPlayerWithoutKey = {
-	rid?: number;
-	pid: number;
-	tid: number;
-	contract: {
-		amount: number;
-		exp: number;
-	};
-};
-
-export type ReleasedPlayer = ReleasedPlayerWithoutKey & {
-	rid: number;
 };
 
 export type ScheduleGameWithoutKey = {
@@ -1663,6 +2277,28 @@ export type SortType =
 	| "record"
 	| "string"
 	| "pos";
+
+export type Col = {
+	// Default is right for sortType "number", left otherwise
+	align?: "left" | "center" | "right";
+	classNames?: any; // Just header
+	desc?: string;
+	noSearch?: boolean;
+	sortSequence?: ReadonlyArray<SortOrder>;
+	sortType?: SortType;
+	searchType?: SortType;
+	// For a column with wrapping text, so it doesn't wrap at every word when the table is too wide for the screen
+	minWidth?: string;
+	title: string;
+	titleReact?: ReactNode;
+	width?: string;
+};
+
+export type SuperCol = {
+	colspan: number;
+	desc?: string;
+	title: ReactNode;
+};
 
 export type Team = {
 	collegiateTier?: "P4" | "G6" | "FCS";
@@ -1777,14 +2413,35 @@ type TeamSeasonPlus = Omit<TeamSeason, "lastTen"> & {
 export type TeamSeasonAttr = keyof TeamSeasonPlus;
 
 import type {
+	PlayerStats as PlayerStatsBaseball,
+	PlayerStatsPlus as PlayerStatsPlusBaseball,
+	Position as PositionBaseball,
+	RatingKey as RatingKeyBaseball,
 	TeamStatAttr as TeamStatAttrBaseball,
 	TeamStatAttrByPos as TeamStatAttrByPosBaseball,
 } from "./types.baseball.ts";
-import type { TeamStatAttr as TeamStatAttrBasketball } from "./types.basketball.ts";
-import type { TeamStatAttr as TeamStatAttrFootball } from "./types.football.ts";
-import type { TeamStatAttr as TeamStatAttrHockey } from "./types.hockey.ts";
-import type { TIEBREAKERS } from "./constants.ts";
-import type { DropdownOption } from "../ui/hooks/useDropdownOptions.tsx";
+import type {
+	PlayerStats as PlayerStatsBasketball,
+	PlayerStatsPlus as PlayerStatsPlusBasketball,
+	RatingKey as RatingKeyBasketball,
+	TeamStatAttr as TeamStatAttrBasketball,
+} from "./types.basketball.ts";
+import type {
+	PlayerStats as PlayerStatsFootball,
+	PlayerStatsPlus as PlayerStatsPlusFootball,
+	Position as PositionFootball,
+	RatingKey as RatingKeyFootball,
+	TeamStatAttr as TeamStatAttrFootball,
+} from "./types.football.ts";
+import type {
+	PlayerStats as PlayerStatsHockey,
+	PlayerStatsPlus as PlayerStatsPlusHockey,
+	Position as PositionHockey,
+	RatingKey as RatingKeyHockey,
+	TeamStatAttr as TeamStatAttrHockey,
+} from "./types.hockey.ts";
+import type { REAL_DRAFT_RATINGS, TIEBREAKERS } from "./constants.ts";
+import type { TitleBarDropdown } from "../ui/components/Dropdown.tsx";
 import type { LookingForState } from "../ui/views/TradingBlock/useLookingForState.ts";
 import type { ALWAYS_WRAP } from "../worker/core/league/loadGameAttributes.ts";
 import type {
@@ -1793,6 +2450,8 @@ import type {
 } from "../ui/util/keyboardShortcuts.ts";
 import type { gameAttributesSyncedToUi } from "./gameAttributesSyncedToUi.ts";
 import type { UndoLog } from "../worker/util/UndoLog.ts";
+import type { LeagueUrlParts } from "../ui/router/types.ts";
+
 type TeamStatsPlus = Record<TeamStatAttrBaseball, number> &
 	Record<TeamStatAttrByPosBaseball, number[]> &
 	Record<TeamStatAttrBasketball, number> &
@@ -1979,12 +2638,17 @@ type TradeSummaryTeam = {
 		desc: string;
 	}[];
 	total: number;
-	trade: PlayerFiltered[];
+	trade: PlayerFiltered<{
+		attrs: ["pid", "name", "contract", "draft"];
+		season: number;
+		showRookies: true;
+		showNoStats: true;
+	}>[];
 };
 
 export type TradeSummary = {
 	teams: [TradeSummaryTeam, TradeSummaryTeam];
-	warning: null | string;
+	warning?: string;
 	warningAmount?: number;
 };
 
@@ -2005,7 +2669,7 @@ export type Trade = {
 	teams: TradeTeams;
 };
 
-export type UpdateEvents = (
+export type UpdateEvent =
 	| "account"
 	| "allStarDunk"
 	| "allStarThree"
@@ -2030,13 +2694,62 @@ export type UpdateEvents = (
 	| "undoTrade"
 
 	// This should be used for things that do stuff like "select all players on watch list", not updating the watch property for individual players. crossTabEmit handles that automatically.
-	| "watchList"
-)[];
+	| "watchList";
 
-export const RealPlayerPhotosSchema = z.record(z.string(), z.string());
-export type RealPlayerPhotos = z.infer<typeof RealPlayerPhotosSchema>;
+export type UpdateEvents = UpdateEvent[];
 
-export const IndividualRealTeamInfoSchema = z.object({
+const idSchema = z.object({ id: z.string() });
+
+const faceConfigStrictSchema = z.object({
+	fatness: z.number(),
+	teamColors: z.tuple([z.string(), z.string(), z.string()]),
+	hairBg: idSchema,
+	body: z.object({ id: z.string(), color: z.string(), size: z.number() }),
+	jersey: idSchema,
+	ear: z.object({ id: z.string(), size: z.number() }),
+	head: z.object({ id: z.string(), shave: z.string() }),
+	eyeLine: idSchema,
+	smileLine: z.object({ id: z.string(), size: z.number() }),
+	miscLine: idSchema,
+	facialHair: idSchema,
+	eye: z.object({ id: z.string(), angle: z.number() }),
+	eyebrow: z.object({ id: z.string(), angle: z.number() }),
+	hair: z.object({ id: z.string(), color: z.string(), flip: z.boolean() }),
+	mouth: z.object({ id: z.string(), flip: z.boolean() }),
+	nose: z.object({ id: z.string(), flip: z.boolean(), size: z.number() }),
+	glasses: idSchema,
+	accessories: idSchema,
+});
+
+// Compile error if FaceConfig and the schema ever differ, in either direction
+true satisfies IsExact<FaceConfig, z.infer<typeof faceConfigStrictSchema>>;
+
+// Unknown properties are kept rather than rejected or stripped
+const faceConfigSchema = faceConfigStrictSchema.loose();
+
+// Each value is either an imgURL or a facesjs face. Not z.union, because that only reports "Invalid input" for a bad face, rather than which property of the face is wrong.
+const realPlayerPhotoSchema = z
+	.unknown()
+	.transform((value, ctx): string | FaceConfig => {
+		const result = (
+			typeof value === "string" ? z.string() : faceConfigSchema
+		).safeParse(value);
+		if (!result.success) {
+			for (const issue of result.error.issues) {
+				ctx.addIssue({ ...issue });
+			}
+			return z.NEVER;
+		}
+		return result.data;
+	});
+
+export const realPlayerPhotosSchema = z.record(
+	z.string(),
+	realPlayerPhotoSchema,
+);
+export type RealPlayerPhotos = z.infer<typeof realPlayerPhotosSchema>;
+
+export const individualRealTeamInfoSchema = z.object({
 	abbrev: z.string().exactOptional(),
 	region: z.string().exactOptional(),
 	name: z.string().exactOptional(),
@@ -2047,16 +2760,23 @@ export const IndividualRealTeamInfoSchema = z.object({
 	jersey: z.string().exactOptional(),
 });
 export type IndividualRealTeamInfo = z.infer<
-	typeof IndividualRealTeamInfoSchema
+	typeof individualRealTeamInfoSchema
 >;
 
-export const RealTeamInfoSchema = z.record(
+export const realTeamInfoSchema = z.record(
 	z.string(),
-	IndividualRealTeamInfoSchema.extend({
-		seasons: z.record(z.number(), IndividualRealTeamInfoSchema).exactOptional(),
+	individualRealTeamInfoSchema.extend({
+		seasons: z.record(z.number(), individualRealTeamInfoSchema).exactOptional(),
 	}),
 );
-export type RealTeamInfo = z.infer<typeof RealTeamInfoSchema>;
+export type RealTeamInfo = z.infer<typeof realTeamInfoSchema>;
+
+export type RealDraftRatings = (typeof REAL_DRAFT_RATINGS)[number];
+
+// Either one mode, or a weighted mixture of several
+export type RealDraftRatingsSetting =
+	| RealDraftRatings
+	| Record<RealDraftRatings, number>;
 
 export type GetLeagueOptionsReal = {
 	type: "real";
@@ -2064,7 +2784,7 @@ export type GetLeagueOptionsReal = {
 	phase: Phase;
 	randomDebuts: boolean;
 	randomDebutsKeepCurrent: boolean;
-	realDraftRatings: "draft" | "rookie";
+	realDraftRatings: RealDraftRatingsSetting;
 	realStats: "none" | "lastSeason" | "allActive" | "allActiveHOF" | "all";
 	includePlayers: boolean;
 
@@ -2129,8 +2849,6 @@ export type HeadToHead = {
 		>
 	>;
 };
-
-export type GetCopyType = "noCopyCache";
 
 export type SeasonLeaders = {
 	season: number;

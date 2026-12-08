@@ -1,14 +1,13 @@
 import addDaysToSchedule from "./addDaysToSchedule.ts";
-import doAwards from "./doAwards.ts";
+import deleteScheduledTradeDeadline from "./deleteScheduledTradeDeadline.ts";
 import genPlayoffSeeds from "./genPlayoffSeeds.ts";
 import genPlayoffSeries from "./genPlayoffSeries.ts";
-import getAwardCandidates from "./getAwardCandidates.ts";
 import getDaysLeftSchedule from "./getDaysLeftSchedule.ts";
 import getInitialNumGamesConfDivSettings from "./getInitialNumGamesConfDivSettings.ts";
 import getLeaderRequirements from "./getLeaderRequirements.ts";
 import { getNumPlayoffByes } from "./getNumPlayoffByes.ts";
 import getNumPlayoffTeams from "./getNumPlayoffTeams.ts";
-import getPlayoffsByConf from "./getPlayoffsByConf.ts";
+import { getPlayoffsByConf } from "./getPlayoffsByConf.ts";
 import getSchedule from "./getSchedule.ts";
 import getSeasonLeaders from "./getSeasonLeaders.ts";
 import hasTies from "./hasTies.ts";
@@ -20,10 +19,9 @@ import validatePlayoffSettings from "./validatePlayoffSettings.ts";
 
 export default {
 	addDaysToSchedule,
-	doAwards,
+	deleteScheduledTradeDeadline,
 	genPlayoffSeeds,
 	genPlayoffSeries,
-	getAwardCandidates,
 	getDaysLeftSchedule,
 	getInitialNumGamesConfDivSettings,
 	getLeaderRequirements,

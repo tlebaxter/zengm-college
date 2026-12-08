@@ -1,4 +1,5 @@
 import useTitleBar from "../hooks/useTitleBar.tsx";
+import { dropdownOptions } from "../hooks/useDropdownOptions.tsx";
 import type { View } from "../../common/types.ts";
 import TopStuff from "./Player/TopStuff.tsx";
 import { helpers } from "../util/helpers.ts";
@@ -6,16 +7,16 @@ import { getCols } from "../../common/getCols.ts";
 import { DataTable } from "../components/DataTable/index.tsx";
 import { NoGamesMessage } from "./GameLog.tsx";
 import type { DataTableRow } from "../components/DataTable/index.tsx";
-import { isSport } from "../../common/sportFunctions.ts";
 import clsx from "clsx";
 import { InjuryIcon } from "../components/InjuryIcon.tsx";
 import { useLocal } from "../util/local.ts";
 import {
 	getPlayerProfileOptions,
-	getPlayerProfileUrl,
 	hasLinkedCollegeCareer,
 	hasLinkedProCareer,
 } from "./Player/playerProfileNav.ts";
+import { isAllStarTid } from "../../common/specialGames.ts";
+import { wrappedTeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
 
 type DecisionPlayer = {
 	w: number;
@@ -135,8 +136,25 @@ export const BaseballDecision = ({
 	return null;
 };
 
+const wrappedSeedAndTeamAbbrevLink = (
+	seed: number | undefined,
+	props: Parameters<typeof wrappedTeamAbbrevLink>[0],
+) => {
+	const cell = wrappedTeamAbbrevLink(props);
+
+	return {
+		...cell,
+		value: (
+			<>
+				{seed !== undefined ? `${seed}. ` : null}
+				{cell.value}
+			</>
+		),
+	};
+};
+
 const wrappedBaseballDecision = (p: DecisionPlayer, hideRecord: boolean) => {
-	let searchValue;
+	let searchValue: string | undefined;
 	let sortValue = ""; // Otherwise it doesn't work if undefined
 	const decision = baseballDecision(p);
 	if (decision !== undefined) {
@@ -157,7 +175,7 @@ const PlayerGameLog = ({
 	collegeRosterURL,
 	customMenu,
 	jerseyNumberInfos,
-	numGamesPlayoffSeires,
+	numGamesPlayoffSeries,
 	player,
 	randomDebutsForeverPids,
 	retired,
@@ -192,26 +210,38 @@ const PlayerGameLog = ({
 	useTitleBar({
 		title: player.name,
 		customMenu,
-		dropdownView: "player_game_log",
-		dropdownFields: {
-			playerProfile: "gameLog",
-			seasons: season,
-		},
-		dropdownCustomOptions: {
-			seasons: seasonsWithStats.map((season) => ({
-				key: season,
-				value: String(season),
-			})),
-			...(playerProfileOptions ? { playerProfile: playerProfileOptions } : {}),
-		},
-		dropdownCustomURL: (fields) => {
-			return getPlayerProfileUrl({
-				playerProfile: String(fields.playerProfile),
-				pid: player.pid,
-				gameLogSeason: fields.seasons,
-				feederCareer: player.feederCareer,
-				collegiateMode,
-			});
+		dropdown: {
+			fields: [
+				{
+					key: "profile",
+					label: "Player page",
+					options:
+						playerProfileOptions?.map((o) => ({
+							key: o.key,
+							label:
+								(o as unknown as { value?: string; label?: string }).value ??
+								(o as unknown as { label?: string }).label ??
+								String(o.key),
+						})) ?? dropdownOptions.playerProfile,
+					value: "gameLog",
+				},
+				{
+					key: "season",
+					label: "Season",
+					options: seasonsWithStats.map((season) => ({
+						key: season,
+						label: String(season),
+					})),
+					value: season,
+					buttons: "reverse",
+				},
+			],
+			urlOverride: ({ profile, season }) =>
+				profile === "gameLog"
+					? ["player_game_log", player.pid, season]
+					: profile === "collegeCareer"
+						? ["player_college_career", player.pid]
+						: ["player", player.pid],
 		},
 	});
 
@@ -225,48 +255,30 @@ const PlayerGameLog = ({
 		"Result",
 		"Record",
 		"",
-		...(isSport("baseball") && showDecisionColumn ? ["Decision"] : []),
+		...(__SPORT === "baseball" && showDecisionColumn ? ["Decision"] : []),
 		...stats.map((stat) => `stat:${stat}`),
 	]);
 
 	const makeRow = (game: (typeof gameLog)[number], i: number): DataTableRow => {
-		const allStarGame = game.tid === -1 || game.tid === -2;
+		const allStarGame = isAllStarTid(game.tid);
 
 		return {
 			key: i,
 			data: [
 				i + 1,
-				<>
-					{game.seed !== undefined ? `${game.seed}. ` : null}
-					<a
-						href={helpers.leagueUrl([
-							"roster",
-							`${game.abbrev}_${game.tid}`,
-							season,
-						])}
-					>
-						{game.abbrev}
-					</a>
-				</>,
+				wrappedSeedAndTeamAbbrevLink(game.seed, {
+					tid: game.tid,
+					abbrev: game.abbrev,
+					oppTid: game.oppTid,
+					season,
+				}),
 				game.away ? "@" : "",
-				{
-					value: (
-						<>
-							{game.oppSeed !== undefined ? `${game.oppSeed}. ` : null}
-							<a
-								href={helpers.leagueUrl([
-									"roster",
-									`${game.oppAbbrev}_${game.oppTid}`,
-									season,
-								])}
-							>
-								{game.oppAbbrev}
-							</a>
-						</>
-					),
-					sortValue: game.oppAbbrev,
-					searchValue: game.oppAbbrev,
-				},
+				wrappedSeedAndTeamAbbrevLink(game.oppSeed, {
+					tid: game.oppTid,
+					abbrev: game.oppAbbrev,
+					oppTid: game.tid,
+					season,
+				}),
 				{
 					value: (
 						<a
@@ -290,7 +302,7 @@ const PlayerGameLog = ({
 					searchValue: game.injury.gamesRemaining,
 					classNames: "text-center",
 				},
-				...(isSport("baseball") && showDecisionColumn
+				...(__SPORT === "baseball" && showDecisionColumn
 					? [wrappedBaseballDecision(game.stats as any, allStarGame)]
 					: []),
 				...stats.map((stat) =>
@@ -311,7 +323,7 @@ const PlayerGameLog = ({
 
 	// Add separators to playoff series when there is one more than a single game
 	let striped;
-	if (numGamesPlayoffSeires.some((numGames) => numGames > 1)) {
+	if (numGamesPlayoffSeries.some((numGames) => numGames > 1)) {
 		striped = false;
 
 		let prevOppTid;

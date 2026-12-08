@@ -7,9 +7,11 @@ import StartingLineup from "./StartingLineup.tsx";
 import TeamStats from "./TeamStats.tsx";
 import type { View } from "../../../common/types.ts";
 import Headlines from "./Headlines.tsx";
+import { Inbox } from "./Inbox.tsx";
 import { useLocal } from "../../util/local.ts";
 
 const LeagueDashboard = ({
+	abbrev,
 	att,
 	cash,
 	confOrAllTeams,
@@ -19,7 +21,6 @@ const LeagueDashboard = ({
 	maxPlayoffSeed,
 	maxPlayoffSeedNoPlayIn,
 	messages,
-	name,
 	numGamesToWinSeries,
 	numPlayersOnCourt,
 	otl,
@@ -29,7 +30,6 @@ const LeagueDashboard = ({
 	pointsFormula,
 	profit,
 	rank,
-	region,
 	revenue,
 	roundsWonText,
 	series,
@@ -40,6 +40,7 @@ const LeagueDashboard = ({
 	teamLeaders,
 	teamStats,
 	teams,
+	tid,
 	tied,
 	usePts,
 	won,
@@ -50,23 +51,24 @@ const LeagueDashboard = ({
 	prestige,
 	feeder,
 }: View<"leagueDashboard">) => {
-	useTitleBar({ title: `${region} ${name} Dashboard` });
+	useTitleBar({
+		title: "Dashboard",
+		dropdown: {
+			view: "leagueDashboard",
+			fields: [{ key: "team", options: { type: "teams" }, value: tid }],
+		},
+	});
 
-	const {
-		luxuryPayroll,
-		salaryCap,
-		salaryCapType,
-		season,
-		userTid,
-		collegiateMode,
-	} = useLocal([
-		"luxuryPayroll",
-		"salaryCap",
-		"salaryCapType",
-		"season",
-		"userTid",
-		"collegiateMode",
-	]);
+	const { luxuryPayroll, salaryCap, salaryCapType, season, collegiateMode } =
+		useLocal([
+			"luxuryPayroll",
+			"salaryCap",
+			"salaryCapType",
+			"season",
+			"collegiateMode",
+		]);
+
+	const teamUrlPart = `${abbrev}_${tid}`;
 
 	return (
 		<>
@@ -83,9 +85,8 @@ const LeagueDashboard = ({
 										expandTeamNames
 										numGamesToWinSeries={numGamesToWinSeries}
 										season={season}
-										// @ts-expect-error
 										series={series}
-										userTid={userTid}
+										userTid={tid}
 									/>
 									<div className="mt-1 mb-sm-3">
 										<a href={helpers.leagueUrl(["playoffs"])}>» Playoffs</a>
@@ -100,7 +101,7 @@ const LeagueDashboard = ({
 									playoffsByConf={playoffsByConf}
 									pointsFormula={pointsFormula}
 									usePts={usePts}
-									userTid={userTid}
+									tid={tid}
 								/>
 							</div>
 						</div>
@@ -129,40 +130,9 @@ const LeagueDashboard = ({
 									<Leaders
 										leagueLeaders={leagueLeaders}
 										teamLeaders={teamLeaders}
+										teamUrlPart={teamUrlPart}
 									/>
-									<h2>Inbox</h2>
-									{messages.length === 0 ? (
-										<p>No messages!</p>
-									) : (
-										<>
-											<table className="table table-sm messages-table">
-												<tbody>
-													{messages.map((m) => (
-														<tr
-															key={m.mid}
-															className={m.read ? undefined : "fw-bold"}
-														>
-															<td className="year">
-																<a href={helpers.leagueUrl(["message", m.mid])}>
-																	{m.year}
-																</a>
-															</td>
-															<td className="from">
-																<a href={helpers.leagueUrl(["message", m.mid])}>
-																	{m.from}
-																</a>
-															</td>
-														</tr>
-													))}
-												</tbody>
-											</table>
-											<p>
-												<a href={helpers.leagueUrl(["inbox"])}>
-													» All Messages
-												</a>
-											</p>
-										</>
-									)}
+									{messages ? <Inbox messages={messages} /> : null}
 								</div>
 								<div className="col-6">
 									<TeamStats teamStats={teamStats} />
@@ -220,7 +190,7 @@ const LeagueDashboard = ({
 											</>
 										)}
 										<br />
-										<a href={helpers.leagueUrl(["team_finances"])}>
+										<a href={helpers.leagueUrl(["team_finances", teamUrlPart])}>
 											» Team Finances
 										</a>
 										<br />
@@ -262,15 +232,11 @@ const LeagueDashboard = ({
 						numPlayersOnCourt={numPlayersOnCourt}
 						starters={starters}
 						startersStats={startersStats}
+						teamUrlPart={teamUrlPart}
 					/>
 				</div>
 				<div className="col-xl-5 col-lg-4 mb-3">
-					<Headlines
-						events={events}
-						season={season}
-						teams={teams}
-						userTid={userTid}
-					/>
+					<Headlines events={events} season={season} teams={teams} tid={tid} />
 				</div>
 			</div>
 		</>

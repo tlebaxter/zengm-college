@@ -1,9 +1,11 @@
+import { getContractSummaryOrThrow } from "../contract/index.ts";
 import { PHASE } from "../../../common/constants.ts";
 import { player } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import {
 	g,
 	helpers,
+	local,
 	logEvent,
 	toUI,
 	updatePlayMenu,
@@ -31,6 +33,7 @@ const processTrade = async (
 	if (g.get("collegiateMode")) {
 		throw new Error("Trades are not allowed in collegiate leagues.");
 	}
+	local.undoLog.invalidate("transaction");
 
 	const tids: [number, number] = [rawTeams[0].tid, rawTeams[1].tid];
 	const pids: [number[], number[]] = [rawTeams[0].pids, rawTeams[1].pids];
@@ -77,27 +80,25 @@ const processTrade = async (
 			undoInfoTeams[j].numPlayersTradedAway = teamSeason.numPlayersTradedAway;
 		}
 
-		const players = await idb.getCopies.players(
-			{ pids: pids[j] },
-			"noCopyCache",
-		);
+		const players = await idb.merged.players.getAll({ pids: pids[j] });
 		if (players.length !== pids[j].length) {
 			throw new Error("Invalid pid");
 		}
 
 		const duringSeason = g.get("phase") <= PHASE.PLAYOFFS;
 
+		const playersToSave = [];
 		for (const p of players) {
-			p.tid = tids[k];
-
-			// p.gamesUntilTradable = 14; // Don't make traded players untradable
-			p.ptModifier = 1; // Reset
-
 			undoInfoPlayers.set(p.pid, {
 				jerseyNumber: p.jerseyNumber,
 				ptModifier: p.ptModifier,
 				rosterOrder: p.rosterOrder,
 			});
+
+			p.tid = tids[k];
+
+			// p.gamesUntilTradable = 14; // Don't make traded players untradable
+			p.ptModifier = 1; // Reset
 
 			if (duringSeason) {
 				// If two players being traded for each other have the same jersey number, that shouldn't be treated as conflict and they should be able to keep their jersey numbers - that's what the pids[k] part does.
@@ -133,17 +134,26 @@ const processTrade = async (
 
 			playerTransactionInfo.set(p, { fromTid: tids[j] });
 
-			await idb.cache.players.put(p);
+			playersToSave.push(p);
 
+			const contract = getContractSummaryOrThrow(p);
 			teams[k].assets.push({
 				pid: p.pid,
 				name: `${p.firstName} ${p.lastName}`,
-				contract: p.contract,
+				contract,
 				ratingsIndex: p.ratings.length - 1,
 				statsIndex: p.stats.length - (duringSeason ? 0 : 1), // Used to always have 1 subtracted from it until addStatsRow was removed. This is kind of weird - statsIndex references the first stats row for the new team for trades before the playoffs end, and the last stats row for the old team for trades after the playoffs. This logic is kept just to maintain backwards compatibility, it's handled in tradeSummary.ts too.
 			});
 
-			if (teamSeason) {
+			// Players who were just drafted were never really part of the team, so they don't count either
+			if (
+				teamSeason &&
+				!helpers.justDrafted(
+					{ draft: p.draft, contract },
+					g.get("phase"),
+					g.get("season"),
+				)
+			) {
 				// Bad players do not actually count as a "player traded away"
 				teamSeason.numPlayersTradedAway += helpers.sigmoid(
 					p.valueNoPot / 100,
@@ -152,18 +162,20 @@ const processTrade = async (
 				);
 			}
 		}
+		await idb.cache.players.putAll(playersToSave);
 
 		if (teamSeason) {
 			await idb.cache.teamSeasons.put(teamSeason);
 		}
 
+		const draftPicksToSave = [];
 		for (const dpid of dpids[j]) {
 			const dp = await idb.cache.draftPicks.get(dpid);
 			if (!dp) {
 				throw new Error("Invalid dpid");
 			}
 			dp.tid = tids[k];
-			await idb.cache.draftPicks.put(dp);
+			draftPicksToSave.push(dp);
 
 			teams[k].assets.push({
 				dpid: dp.dpid,
@@ -172,6 +184,7 @@ const processTrade = async (
 				originalTid: dp.originalTid,
 			});
 		}
+		await idb.cache.draftPicks.putAll(draftPicksToSave);
 	}
 
 	// Need to reset roserOrder for other players on roster on undo
@@ -250,10 +263,7 @@ const processTrade = async (
 		const draftPicks: [DraftPick[], DraftPick[]] = [[], []];
 		for (const i of [0, 1] as const) {
 			const j = i === 0 ? 1 : 0;
-			players[i] = await idb.getCopies.players(
-				{ pids: pids[i] },
-				"noCopyCache",
-			);
+			players[i] = await idb.merged.players.getAll({ pids: pids[i] });
 			if (players[i].length !== pids[i].length) {
 				return false;
 			}
@@ -290,14 +300,13 @@ const processTrade = async (
 				if (info) {
 					Object.assign(p, info);
 				}
-
-				await idb.cache.players.put(p);
 			}
+			await idb.cache.players.putAll(players[i]);
 
 			for (const dp of draftPicks[i]) {
 				dp.tid = tids[i];
-				await idb.cache.draftPicks.put(dp);
 			}
+			await idb.cache.draftPicks.putAll(draftPicks[i]);
 		}
 
 		// Restore other various state

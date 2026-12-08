@@ -3,6 +3,7 @@ import { local } from "./local.ts";
 import { notify } from "./notify.ts";
 import { toWorker } from "./toWorker.ts";
 import type { LogEventType } from "../../common/types.ts";
+import { registerGlobal } from "../../common/registerGlobal.ts";
 
 export type ShowNotificationOptions = {
 	extraClass?: string;
@@ -68,9 +69,11 @@ export const showNotification = ({
 		if (persistent) {
 			toWorker("main", "getLocal", "autoPlayUntil").then((autoPlayUntil) => {
 				if (!autoPlayUntil) {
-					toWorker("main", "lockSet", ["stopGameSim", true]);
+					toWorker("playMenu", "stop", undefined);
 				}
 			});
 		}
 	}
 };
+
+registerGlobal({ showNotification });

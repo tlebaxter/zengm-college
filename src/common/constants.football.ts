@@ -1,4 +1,11 @@
-import type { CompositeWeights, Conf, Div, NonEmptyArray } from "./types.ts";
+import type {
+	CompositeWeights,
+	Conf,
+	Div,
+	NonEmptyArray,
+	PlayerStatsTables,
+	PlayerSummary,
+} from "./types.ts";
 import type { Position, PrimaryPosition, RatingKey } from "./types.football.ts";
 
 export const COMPOSITE_WEIGHTS: CompositeWeights<RatingKey> = {
@@ -290,10 +297,11 @@ export const PLAYER_SUMMARY = {
 		onlyShowIf: ["DL", "LB", "CB", "S"],
 		stats: ["gp", "av", "defTck", "defSk", "defFmbRec", "defInt"],
 	},
-};
+} satisfies PlayerSummary;
 export const PLAYER_STATS_TABLES = {
 	passing: {
 		name: "Passing",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["pss"],
 		stats: [
 			"gp",
@@ -324,6 +332,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	rushingReceiving: {
 		name: "Rushing and Receiving",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["rus", "rec"],
 		stats: [
 			"gp",
@@ -356,6 +365,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	blocking: {
 		name: "Blocking",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["pba", "rba"],
 		stats: [
 			"gp",
@@ -373,6 +383,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	defense: {
 		name: "Defense, Fumbles, and Penalties",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["gp"],
 		stats: [
 			"gp",
@@ -402,6 +413,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	kicking: {
 		name: "Kicking",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["fga", "xpa", "ko"],
 		stats: [
 			"gp",
@@ -438,6 +450,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	punting: {
 		name: "Punting",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["pnt"],
 		stats: [
 			"pnt",
@@ -454,6 +467,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	returns: {
 		name: "Kick and Punt Returns",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		onlyShowIf: ["pr", "kr"],
 		stats: [
 			"gp",
@@ -472,7 +486,7 @@ export const PLAYER_STATS_TABLES = {
 			"av",
 		],
 	},
-};
+} satisfies PlayerStatsTables;
 export const TEAM_STATS_TABLES = {
 	summary: {
 		name: "Summary",
@@ -699,7 +713,7 @@ export const TEAM_STATS_TABLES = {
 			"oppPtsPerDrive",
 		],
 	},
-	opponnetPassing: {
+	opponentPassing: {
 		name: "Opponent Passing",
 		stats: [
 			"oppPssCmp",
@@ -721,20 +735,6 @@ export const TEAM_STATS_TABLES = {
 			"oppPssSkPct",
 			"oppPssNetYdsPerAtt",
 			"oppPssAdjNetYdsPerAtt",
-		],
-	},
-	opponnetRushing: {
-		name: "Opponent Rushing",
-		stats: [
-			"oppRus",
-			"oppRusYds",
-			"oppRusTD",
-			"oppRusLng",
-			"oppRusYdsPerAtt",
-			"oppRusYdsPerGame",
-			"oppRusPerGame",
-			"oppFmb",
-			"oppFmbLost",
 		],
 	},
 	opponentRushingReceiving: {
@@ -778,7 +778,7 @@ export const TEAM_STATS_TABLES = {
 			"oppSkAlwPct",
 		],
 	},
-	opponnetDefense: {
+	opponentDefense: {
 		name: "Opponent Defense",
 		stats: [
 			"oppDefInt",
@@ -803,7 +803,7 @@ export const TEAM_STATS_TABLES = {
 			"oppPenYds",
 		],
 	},
-	opponnetKicking: {
+	opponentKicking: {
 		name: "Opponent Kicking",
 		stats: [
 			"oppFg0",
@@ -846,7 +846,7 @@ export const TEAM_STATS_TABLES = {
 			"oppPntBlk",
 		],
 	},
-	opponnetReturns: {
+	opponentReturns: {
 		name: "Opponent Returns",
 		stats: [
 			"oppPr",
@@ -862,7 +862,7 @@ export const TEAM_STATS_TABLES = {
 			"oppAllPurposeYds",
 		],
 	},
-	opponnetScoring: {
+	opponentScoring: {
 		name: "Opponent Scoring",
 		stats: [
 			"oppRusTD",
@@ -950,28 +950,6 @@ export const RATINGS: RatingKey[] = [
 	"ppw",
 	"pac",
 ];
-
-export const SIMPLE_AWARDS = [
-	"mvp",
-	"opoy",
-	"poy",
-	"dpoy",
-	"oroy",
-	"droy",
-	"finalsMvp",
-] as const;
-
-export const AWARD_NAMES = {
-	mvp: "Most Valuable Player",
-	opoy: "Offensive Player of the Year",
-	poy: "Protector of the Year",
-	dpoy: "Defensive Player of the Year",
-	oroy: "Offensive Rookie of the Year",
-	droy: "Defensive Rookie of the Year",
-	finalsMvp: "Finals MVP",
-	allLeague: "All-League",
-	allRookie: "All-Rookie Team",
-} as const;
 
 export const DEFAULT_CONFS: NonEmptyArray<Conf> = [
 	{

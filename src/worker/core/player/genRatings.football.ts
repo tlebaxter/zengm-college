@@ -1,5 +1,6 @@
 import genFuzz from "./genFuzz.ts";
 import limitRating from "./limitRating.ts";
+import { heightToInches } from "./heightToInches.ts";
 import { g, helpers } from "../../util/index.ts";
 //import posFootball from "./pos.football";
 import {
@@ -7,27 +8,13 @@ import {
 	POSITION_COUNTS,
 } from "../../../common/constants.football.ts";
 import type { PlayerRatings } from "../../../common/types.football.ts";
-import { truncGauss, randInt } from "../../../common/random.ts";
+import { choice, truncGauss, randInt } from "../../../common/random.ts";
 
 const getPos = () => {
 	const positionCounts = g.get("collegiateMode")
 		? COLLEGIATE_POSITION_COUNTS
 		: POSITION_COUNTS;
-	const numPlayers = Object.values(positionCounts).reduce((sum, val) => {
-		return sum + val;
-	}, 0);
-	const rand = Math.random() * numPlayers;
-	let cumsum = 0;
-
-	for (const [pos, count] of Object.entries(positionCounts)) {
-		cumsum += count;
-
-		if (rand < cumsum) {
-			return pos;
-		}
-	}
-
-	throw new Error("No position found - this should never happen!");
+	return choice(helpers.keys(positionCounts), (pos) => positionCounts[pos]);
 };
 
 const getRatingsToBoost = (pos: string) => {
@@ -234,11 +221,6 @@ const getRatingsToBoost = (pos: string) => {
 	throw new Error(`Invalid position "${pos}"`);
 };
 
-// 5'4" to 6'10"
-const heightToInches = (hgt: number) => {
-	return Math.round(64 + (hgt * (82 - 64)) / 100);
-};
-
 /*const info: any = {};
 const infoIn: any = {};
 const infoOut: any = {};
@@ -297,8 +279,7 @@ const genRatings = (
 
 	const ratingsToBoost = getRatingsToBoost(pos);
 
-	for (const rating of helpers.keys(ratingsToBoost)) {
-		const factor = ratingsToBoost[rating];
+	for (const [rating, factor] of helpers.entries(ratingsToBoost)) {
 		if (factor !== undefined) {
 			rawRatings[rating] = limitRating(
 				(rawRatings[rating] += factor * truncGauss(10, 20, 10, 30)),

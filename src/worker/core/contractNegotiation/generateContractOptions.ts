@@ -1,5 +1,5 @@
 import { PHASE } from "../../../common/constants.ts";
-import type { Negotiation, PlayerContract } from "../../../common/types.ts";
+import type { Negotiation, FlatContractInfo } from "../../../common/types.ts";
 import { range } from "../../../common/utils.ts";
 import {
 	getCollegiateContractStartSeason,
@@ -10,22 +10,19 @@ import { getCollegiateNilContractLengthMultiplier } from "../../../common/colleg
 import { idb } from "../../db/index.ts";
 import g from "../../util/g.ts";
 import helpers from "../../util/helpers.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
 import accept from "./accept.ts";
 
 export const generateContractOptions = async (
 	negotiation: Negotiation,
-	contract: PlayerContract,
+	contract: FlatContractInfo,
 	ovr: number,
 ) => {
 	let growthFactor = 0.15;
 
 	// Modulate contract amounts based on last digit of ovr (add some deterministic noise)
 	growthFactor += (ovr % 10) * 0.01 - 0.05;
-	let exp = g.get("season");
-
-	if (g.get("phase") <= PHASE.AFTER_TRADE_DEADLINE) {
-		exp -= 1;
-	}
+	const startSeason = getContractStartSeason();
 	let found: number | undefined;
 
 	let minExp: number | undefined;
@@ -51,7 +48,7 @@ export const generateContractOptions = async (
 		g.get("minContractLength"),
 		g.get("maxContractLength") + 1,
 	).filter((contractLength) => {
-		const contractExp = exp + contractLength;
+		const contractExp = startSeason + contractLength - 1;
 		return (
 			(minExp === undefined || contractExp >= minExp) &&
 			(maxExp === undefined || contractExp <= maxExp) &&
@@ -68,9 +65,9 @@ export const generateContractOptions = async (
 		amount: number;
 		smallestAmount: boolean;
 		disabledReason?: string;
-	}[] = allowedLengths.map((contractLength) => {
-		return {
-			exp: exp + contractLength,
+	}[] = allowedLengths.map((contractLength, i) => {
+		const contractOption = {
+			exp: startSeason + contractLength - 1,
 			years: contractLength,
 			amount: 0,
 			smallestAmount: false,

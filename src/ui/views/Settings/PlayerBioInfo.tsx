@@ -21,10 +21,11 @@ import { Modal } from "../../components/Modal.tsx";
 import { orderBy } from "../../../common/utils.ts";
 import { confirm } from "../../util/confirm.tsx";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
+import { validateWeights } from "./WeightedRowsEditor.tsx";
 
 export type Defaults = Awaited<ReturnType<typeof initDefaults>>;
 
-export const objectToArray = <T extends string>(
+const objectToArray = <T extends string>(
 	object: Record<string, number>,
 	key: T,
 	sortKey: string,
@@ -44,7 +45,7 @@ export const objectToArray = <T extends string>(
 		order,
 	);
 
-export const arrayToObject = <T extends string>(
+const arrayToObject = <T extends string>(
 	array: Record<T | "frequency", string>[],
 	key: T,
 ): Record<string, number> => {
@@ -262,9 +263,6 @@ export const formatPlayerBioInfoState = (
 
 export type PlayerBioInfoState = ReturnType<typeof formatPlayerBioInfoState>;
 
-export const isInvalidNumber = (number: number) =>
-	Number.isNaN(number) || number <= 0;
-
 // Assume it's all already validated by sub-pages, except the list of countries
 export const parseAndValidate = (state: PlayerBioInfoState) => {
 	const output: Required<PlayerBioInfo> = {
@@ -279,6 +277,8 @@ export const parseAndValidate = (state: PlayerBioInfoState) => {
 		frequencies: {},
 	};
 
+	validateWeights(state.countries, (row) => row.country, "country");
+
 	for (const row of state.countries) {
 		if (Object.hasOwn(output.frequencies, row.country)) {
 			throw new Error(
@@ -286,13 +286,7 @@ export const parseAndValidate = (state: PlayerBioInfoState) => {
 			);
 		}
 
-		const frequency = helpers.localeParseFloat(row.frequency);
-		if (Number.isNaN(frequency)) {
-			throw new Error(
-				`Invalid frequency "${row.frequency}" for country "${row.country}"`,
-			);
-		}
-		output.frequencies[row.country] = frequency;
+		output.frequencies[row.country] = helpers.localeParseFloat(row.frequency);
 
 		const country: (typeof output)["countries"][string] = {};
 		for (const type of ["first", "last"] as const) {
@@ -704,7 +698,7 @@ const PlayerBioInfo2 = ({
 						onSetDefault={(type, i) => {
 							const country = infoState.countries[i]!.country;
 
-							let array: any;
+							let array: unknown;
 
 							if (type === "colleges") {
 								array = [...infoState.defaultColleges];

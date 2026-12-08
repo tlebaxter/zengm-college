@@ -8,7 +8,6 @@ import {
 import type { Div, GameAttributesLeague } from "../../../common/types.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "./getInitialNumGamesConfDivSettings.ts";
 import groupScheduleSeries from "./groupScheduleSeries.ts";
-import { isSport } from "../../../common/sportFunctions.ts";
 import groupScheduleCompact from "./groupScheduleCompact.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
@@ -872,16 +871,11 @@ const generateCollegiateSchedule = (
 
 	const getTargetConfGames = (cid: number, confSize: number): number => {
 		let target = 8;
-		if (cid === 0)
-			target = 9; // SEC
-		else if (cid === 1)
-			target = 9; // Big Ten
-		else if (cid === 3)
-			target = 9; // Big 12
-		else if (cid === 2)
-			target = 8; // ACC
-		else if (cid === 5)
-			target = 7; // Pac-12
+		if (cid === 0) target = 9; // SEC
+		else if (cid === 1) target = 9; // Big Ten
+		else if (cid === 3) target = 9; // Big 12
+		else if (cid === 2) target = 8; // ACC
+		else if (cid === 5) target = 7; // Pac-12
 		else if (cid === IVY_LEAGUE_CID) target = 7;
 		return Math.min(target, confSize - 1);
 	};
@@ -1168,7 +1162,7 @@ const newSchedule = (
 	if (Object.hasOwn(g, "groupScheduleSeries") && g.get("groupScheduleSeries")) {
 		// Group schedule into series
 		tids = groupScheduleSeries(tids);
-	} else if (isSport("football")) {
+	} else if (__SPORT === "football") {
 		// For football, ideally we'd have explicit bye weeks, but failing that we should at least make the schedule as compact as possible. Whereas the code below makes it only somewhat compact.
 		tids = groupScheduleCompact(tids);
 	} else {

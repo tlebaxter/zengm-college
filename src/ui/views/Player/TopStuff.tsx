@@ -1,12 +1,15 @@
+import { last } from "../../../common/utils.ts";
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { WatchBlock } from "../../components/WatchBlock.tsx";
+import { ContractAmount } from "../../components/contract.tsx";
 import { helpers } from "../../util/helpers.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import type {
 	GameAttributesLeague,
 	Phase,
 	Player,
+	PlayerStatAttr,
 	View,
 } from "../../../common/types.ts";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
@@ -26,10 +29,10 @@ import { Weight } from "../../components/Weight.tsx";
 import { confirm } from "../../util/confirm.tsx";
 import { realtimeUpdate } from "../../util/realtimeUpdate.ts";
 import { getCols } from "../../../common/getCols.ts";
-import { bySport, isSport } from "../../../common/sportFunctions.ts";
+import { bySport } from "../../../common/sportFunctions.ts";
 import {
 	NegotiationModal,
-	useNegotiaionModal,
+	useNegotiationModal,
 } from "../../components/NegotiationModal.tsx";
 import { useLocal } from "../../util/local.ts";
 
@@ -67,7 +70,7 @@ const Relatives = ({
 			{numToHide > 0 ? (
 				<>
 					<button
-						className="btn btn-link p-0 m-0 border-0"
+						className="btn btn-link p-0 m-0 border-0 align-baseline"
 						onClick={() => {
 							setShowAll(true);
 						}}
@@ -102,7 +105,7 @@ const StatsSummary = ({
 	position: string;
 	currentSeason: number;
 	season?: number;
-	stats: string[];
+	stats: PlayerStatAttr[];
 }) => {
 	if (onlyShowIf !== undefined) {
 		if (!onlyShowIf.includes(position)) {
@@ -208,7 +211,7 @@ const StatsSummary = ({
 											"table-separator-left": separatorAfter.includes(i),
 										})}
 									>
-										{helpers.roundStat((ps as any)[stat], stat)}
+										{helpers.roundStat(ps[stat], stat)}
 									</td>
 								);
 							})}
@@ -228,7 +231,7 @@ const StatsSummary = ({
 										"table-separator-left": separatorAfter.includes(i),
 									})}
 								>
-									{helpers.roundStat(p.careerStats[stat]!, stat)}
+									{helpers.roundStat(p.careerStats[stat], stat)}
 								</td>
 							);
 						})}
@@ -355,10 +358,10 @@ const TopStuff = ({
 				<a
 					href={helpers.leagueUrl([
 						"draft_team_history",
-						`${player.draft.abbrev}_${player.draft.tid}`,
+						`${player.draftAbbrev}_${player.draft.tid}`,
 					])}
 				>
-					{player.draft.abbrev}
+					{player.draftAbbrev}
 				</a>
 				<br />
 			</>
@@ -414,19 +417,22 @@ const TopStuff = ({
 
 	let contractInfo: ReactNode = null;
 	if (season !== undefined || showContract) {
-		let amount;
+		let amount: ReactNode;
 		let exp;
 		if (season === undefined || season === currentSeason) {
-			amount = player.contract.amount;
+			amount = <ContractAmount p={player} />;
 			exp = player.contract.exp;
 		} else {
-			amount = player.salaries.findLast((row) => row.season === season)?.amount;
+			const salary = player.salaries.findLast(
+				(row) => row.season === season,
+			)?.amount;
+			amount =
+				salary !== undefined ? helpers.formatCurrency(salary, "M") : "???";
 		}
 
 		contractInfo = (
 			<>
-				{freeAgent ? "Asking for" : "Contract"}:{" "}
-				{amount !== undefined ? helpers.formatCurrency(amount, "M") : "???"}/yr
+				{freeAgent ? "Asking for" : "Contract"}: {amount}
 				{exp !== undefined ? ` thru ${exp}` : null}
 				<br />
 			</>
@@ -450,7 +456,7 @@ const TopStuff = ({
 			skills = player.ratings.find((row) => row.season === season)?.skills;
 		}
 		if (!skills) {
-			skills = player.ratings.at(-1)!.skills;
+			skills = last(player.ratings).skills;
 		}
 
 		statusInfo = (
@@ -492,7 +498,7 @@ const TopStuff = ({
 	const college =
 		player.college && player.college !== "" ? player.college : "None";
 
-	const negotiationModal = useNegotiaionModal();
+	const negotiationModal = useNegotiationModal();
 
 	const buttonsAvailableOutsideGodMode = (
 		<>
@@ -531,7 +537,7 @@ const TopStuff = ({
 			<ComparePlayerButton
 				pid={player.pid}
 				randomDebutsForeverPids={randomDebutsForeverPids}
-				season={retired ? "career" : player.ratings.at(-1)!.season}
+				season={retired ? "career" : last(player.ratings).season}
 			/>
 		</>
 	);
@@ -641,7 +647,7 @@ const TopStuff = ({
 							/>
 							{draftInfo}
 							{feederCareerInfo}
-							{collegeBio ? null : isSport("hockey") &&
+							{collegeBio ? null : __SPORT === "hockey" &&
 							  college === "None" ? null : (
 								<>
 									College:{" "}
@@ -674,7 +680,7 @@ const TopStuff = ({
 					</div>
 
 					{collegeCareerView ? null : (
-						<div className="btn-group mt-2">
+						<div className="d-flex gap-2 mt-2">
 							<a
 								href={helpers.leagueUrl(["customize_player", player.pid])}
 								className={clsx(
@@ -731,7 +737,9 @@ const TopStuff = ({
 					)}
 					{collegeCareerView ? null : godMode ? (
 						<div className="mt-2">
-							<div className="btn-group">{buttonsAvailableOutsideGodMode}</div>
+							<div className="d-flex gap-2">
+								{buttonsAvailableOutsideGodMode}
+							</div>
 						</div>
 					) : null}
 					{player.careerStats.gp! > 0 ? (
@@ -741,7 +749,7 @@ const TopStuff = ({
 									key={name}
 									name={name}
 									onlyShowIf={onlyShowIf}
-									position={player.ratings.at(-1)!.pos}
+									position={last(player.ratings).pos}
 									phase={phase}
 									currentSeason={currentSeason}
 									season={season}

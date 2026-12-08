@@ -4,17 +4,25 @@ import { helpers } from "../../util/helpers.ts";
 import { useLocal } from "../../util/local.ts";
 import React, { memo, type ReactNode } from "react";
 import { TeamLogoInline } from "../TeamLogoInline.tsx";
-import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { PlayerNameLabels } from "../PlayerNameLabels.tsx";
 import getWinner from "../../../common/getWinner.ts";
 import { getCol } from "../../../common/getCol.ts";
 import { getBestPlayerBoxScore } from "../../../common/getBestPlayerBoxScore.ts";
-import { bySport, isSport } from "../../../common/sportFunctions.ts";
+import { bySport } from "../../../common/sportFunctions.ts";
 import { getExhibitionTeamNamesDefault } from "../../../common/exhibitionGame.ts";
-
-const roundHalf = (x: number) => {
-	return Math.round(x * 2) / 2;
-};
+import {
+	isAllStarGame,
+	isTradeDeadline,
+} from "../../../common/specialGames.ts";
+import {
+	formatGameSpreads,
+	getGamePrediction,
+	getWinProbability,
+	roundWinPercents,
+} from "../../../common/gamePrediction.ts";
+import { WinPercent } from "../WinProbability.tsx";
+import { toWorker } from "../../util/toWorker.ts";
+import type { GamePrediction } from "../../../common/types.ts";
 
 type Team = {
 	// pts/players are undefined for upcoming games. Others are undefined only for legacy objects
@@ -24,7 +32,7 @@ type Team = {
 	lost?: number;
 	tied?: number;
 	otl?: number;
-	players?: any[];
+	players?: unknown[];
 	playoffs?: {
 		seed: number;
 		won: number;
@@ -59,8 +67,41 @@ const getRecord = (t: Team) => {
 		return "";
 	}
 
-	// @ts-expect-error
-	return helpers.formatRecord(t);
+	return helpers.formatRecord({ ...t, won: t.won, lost: t.lost });
+};
+
+// Clicking a prediction switches every score box between win probability and point spread
+const GamePredictionToggle = ({
+	children,
+	final,
+	gamePrediction,
+}: {
+	children: ReactNode;
+	final: boolean;
+	gamePrediction: GamePrediction;
+}) => {
+	let title;
+	let otherGamePrediction: GamePrediction;
+	if (gamePrediction === "probability") {
+		title = `Win probability${final ? " before the game" : ""} - click to show point spreads`;
+		otherGamePrediction = "spread";
+	} else {
+		title = `Point spread${final ? " before the game" : ""} - click to show win probabilities`;
+		otherGamePrediction = "probability";
+	}
+
+	return (
+		<button
+			type="button"
+			className="btn btn-link p-0 border-0 align-baseline text-reset"
+			onClick={async () => {
+				await toWorker("main", "updateGamePrediction", otherGamePrediction);
+			}}
+			title={title}
+		>
+			{children}
+		</button>
+	);
 };
 
 const smallStyle = {
@@ -104,6 +145,7 @@ export const ScoreBox = memo(
 		const {
 			challengeNoRatings,
 			collegiateMode,
+			gamePrediction,
 			homeCourtAdvantage,
 			neutralSite,
 			numPeriods,
@@ -115,6 +157,7 @@ export const ScoreBox = memo(
 		} = useLocal([
 			"challengeNoRatings",
 			"collegiateMode",
+			"gamePrediction",
 			"homeCourtAdvantage",
 			"neutralSite",
 			"numPeriods",
@@ -141,69 +184,30 @@ export const ScoreBox = memo(
 			userTid === game.teams[0].tid || userTid === game.teams[1].tid;
 
 		let spreads: [string | undefined, string | undefined] | undefined;
+		let winPercents: ReturnType<typeof roundWinPercents> | undefined;
 		if (
 			game.teams[0].ovr !== undefined &&
 			game.teams[1].ovr !== undefined &&
 			(!small || !final)
 		) {
-			let actualHomeCourtAdvantage;
-			if (game.neutralSite) {
-				// Completed game at neutral site
-				actualHomeCourtAdvantage = 0;
-			} else if (neutralSite === "finals" && game.finals) {
-				// Upcoming game at neutral site
-				actualHomeCourtAdvantage = 0;
-			} else if (neutralSite === "playoffs" && phase === PHASE.PLAYOFFS) {
-				// Upcoming game at neutral site
-				actualHomeCourtAdvantage = 0;
+			// game.neutralSite is for completed games, the others are for upcoming games
+			const neutral =
+				!!game.neutralSite ||
+				(neutralSite === "finals" && !!game.finals) ||
+				(neutralSite === "playoffs" && phase === PHASE.PLAYOFFS);
+
+			const prediction = getGamePrediction({
+				homeCourtAdvantage,
+				neutral,
+				numPeriods,
+				ovrs: [game.teams[0].ovr, game.teams[1].ovr],
+				quarterLength,
+			});
+
+			if (gamePrediction === "probability") {
+				winPercents = roundWinPercents(getWinProbability(prediction));
 			} else {
-				// From @nicidob https://github.com/nicidob/bbgm/blob/master/team_win_testing.ipynb
-				// Default homeCourtAdvantage is 1
-				actualHomeCourtAdvantage =
-					bySport({
-						baseball: 1,
-						basketball: 3.3504,
-						football: 3,
-						hockey: 0.25,
-					}) * homeCourtAdvantage;
-			}
-
-			const ovr0 = game.teams[0].ovr;
-			const ovr1 = game.teams[1].ovr;
-			let spread = bySport({
-				baseball: () => (1 / 10) * (ovr0 - ovr1) + actualHomeCourtAdvantage,
-
-				basketball: () => (15 / 50) * (ovr0 - ovr1) + actualHomeCourtAdvantage,
-
-				football: () => (3 / 10) * (ovr0 - ovr1) + actualHomeCourtAdvantage,
-
-				hockey: () => (1.8 / 100) * (ovr0 - ovr1) + actualHomeCourtAdvantage,
-			})();
-
-			// Adjust for game length
-			spread *=
-				(numPeriods * quarterLength) /
-				(defaultGameAttributes.numPeriods *
-					defaultGameAttributes.quarterLength);
-
-			spread = roundHalf(spread);
-
-			if (spread > 0) {
-				spreads = [
-					(-spread).toLocaleString("en-US", {
-						maximumFractionDigits: 1,
-					}),
-					undefined,
-				];
-			} else if (spread < 0) {
-				spreads = [
-					undefined,
-					spread.toLocaleString("en-US", {
-						maximumFractionDigits: 1,
-					}),
-				];
-			} else {
-				spreads = [undefined, "PK"];
+				spreads = formatGameSpreads(prediction.spread);
 			}
 		}
 
@@ -211,9 +215,9 @@ export const ScoreBox = memo(
 
 		const gameSeason = game.season ?? season;
 
-		const allStarGame = game.teams[0].tid === -1 && game.teams[1].tid === -2;
+		const allStarGame = isAllStarGame(game.teams[0].tid, game.teams[1].tid);
 		const tradeDeadline =
-			!collegiateMode && game.teams[0].tid === -3 && game.teams[1].tid === -3;
+			!collegiateMode && isTradeDeadline(game.teams[0].tid, game.teams[1].tid);
 
 		if (actions.length === 0 && final && !small) {
 			actions = [
@@ -317,7 +321,7 @@ export const ScoreBox = memo(
 							let teamName;
 							let rosterURL;
 							if (allStarGame) {
-								imgURL = `https://zengm.com/files/logo-${process.env.SPORT}.svg`;
+								imgURL = `https://zengm.com/files/logo-${__SPORT}.svg`;
 								teamName = small
 									? collegiateMode
 										? `SB${i === 0 ? 2 : 1}`
@@ -363,9 +367,9 @@ export const ScoreBox = memo(
 											}`,
 											basketball: `${
 												!challengeNoRatings ? ", " : ""
-											}${p.stats.pts.toFixed(1)} / ${p.stats.trb.toFixed(
-												1,
-											)} / ${p.stats.ast.toFixed(1)}`,
+											}${(p.stats.pts ?? 0).toFixed(1)} / ${(
+												p.stats.trb ?? 0
+											).toFixed(1)} / ${(p.stats.ast ?? 0).toFixed(1)}`,
 											football: null,
 											hockey: `${!challengeNoRatings && p.stats.keyStats ? ", " : ""}${
 												p.stats.keyStats
@@ -382,7 +386,7 @@ export const ScoreBox = memo(
 
 										let title = col.title;
 										// Add back in prefix for some football ones
-										if (isSport("football")) {
+										if (__SPORT === "football") {
 											if (!stat.startsWith("def")) {
 												title = helpers.upperCaseFirstLetter(stat);
 											}
@@ -412,7 +416,8 @@ export const ScoreBox = memo(
 									)}
 								>
 									{imgURL ? (
-										<a href={rosterURL}>
+										// Hidden from screen readers and keyboard navigation because it duplicates the team name link next to it
+										<a href={rosterURL} aria-hidden tabIndex={-1}>
 											<TeamLogoInline
 												imgURL={imgURL}
 												includePlaceholderIfNoLogo
@@ -457,10 +462,28 @@ export const ScoreBox = memo(
 															</span>
 														</>
 													) : null}
+													{winPercents ? (
+														<>
+															,{" "}
+															<GamePredictionToggle
+																final={final}
+																gamePrediction={gamePrediction}
+															>
+																<WinPercent
+																	i={i}
+																	preGame={final}
+																	winPercents={winPercents}
+																/>
+															</GamePredictionToggle>
+														</>
+													) : null}
 													{spreads?.[i] ? (
 														<>
 															,{" "}
-															<span title="Point spread or betting line">
+															<GamePredictionToggle
+																final={final}
+																gamePrediction={gamePrediction}
+															>
 																<span
 																	className={
 																		!final ? "text-success" : undefined
@@ -469,15 +492,26 @@ export const ScoreBox = memo(
 																	{spreads[i]}
 																</span>{" "}
 																spread
-															</span>
+															</GamePredictionToggle>
 														</>
 													) : null}
 												</div>
 											) : null}
 										</div>
-										{spreads && small ? (
+										{(spreads || winPercents) && small ? (
 											<div className="text-end score-box-score me-2">
-												{spreads[i]}
+												{winPercents || spreads?.[i] ? (
+													<GamePredictionToggle
+														final={final}
+														gamePrediction={gamePrediction}
+													>
+														{winPercents ? (
+															<WinPercent i={i} winPercents={winPercents} />
+														) : (
+															spreads?.[i]
+														)}
+													</GamePredictionToggle>
+												) : null}
 											</div>
 										) : null}
 										{final ? (

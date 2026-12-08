@@ -9,6 +9,7 @@ import {
 import { DataTable } from "../../components/DataTable/index.tsx";
 import { MoreLinks } from "../../components/MoreLinks.tsx";
 import useTitleBar from "../../hooks/useTitleBar.tsx";
+import { dropdownOptions } from "../../hooks/useDropdownOptions.tsx";
 import { helpers } from "../../util/helpers.ts";
 import { showNotification } from "../../util/showNotification.ts";
 import { toWorker } from "../../util/toWorker.ts";
@@ -36,6 +37,7 @@ import { gradientStyleFactory } from "../../util/gradientStyleFactory.ts";
 import { BarGraph } from "./BarGraph.tsx";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
+import { formatDecimal } from "../../../common/formatDecimal.ts";
 
 const paddingLeft85 = { paddingLeft: 85 };
 
@@ -50,13 +52,10 @@ const formatTicketPrice = (ticketPrice: number) => {
 type BudgetKey = "scouting" | "coaching" | "health" | "facilities";
 
 const roundEffect = (effect: number, includePlusSign: boolean) => {
-	return `${includePlusSign && effect >= 0 ? "+" : ""}${effect.toLocaleString(
-		"en-US",
-		{
-			maximumFractionDigits: 2,
-			minimumFractionDigits: 0,
-		},
-	)}`;
+	return `${includePlusSign && effect >= 0 ? "+" : ""}${formatDecimal(effect, {
+		maximumFractionDigits: 2,
+		minimumFractionDigits: 0,
+	})}`;
 };
 
 const GradientStyle = ({
@@ -389,6 +388,7 @@ const FinancesForm = ({
 										<input
 											type="text"
 											className="form-control text-center"
+											aria-label={`${expenseCategory.title} expense level`}
 											disabled={formDisabledKey}
 											onChange={handleChange(expenseCategory.key)}
 											value={level}
@@ -476,6 +476,7 @@ const FinancesForm = ({
 						<input
 							type="text"
 							className="form-control"
+							aria-label="Ticket price"
 							disabled
 							value={formatTicketPrice(autoTicketPrice)}
 						/>
@@ -483,6 +484,7 @@ const FinancesForm = ({
 						<input
 							type="text"
 							className="form-control"
+							aria-label="Ticket price"
 							disabled={formDisabled || state.autoTicketPrice}
 							onChange={handleChange("ticketPrice")}
 							value={state.ticketPrice}
@@ -743,7 +745,6 @@ const highlightZeroNegative = (amount: number) => {
 };
 
 const TeamFinances = ({
-	abbrev,
 	autoTicketPrice,
 	barData,
 	contractTotals,
@@ -761,8 +762,18 @@ const TeamFinances = ({
 }: View<"teamFinances">) => {
 	useTitleBar({
 		title: "Team Finances",
-		dropdownView: "team_finances",
-		dropdownFields: { teams: abbrev, shows: show },
+		dropdown: {
+			fields: [
+				{ key: "team", options: { type: "teams" }, value: tid },
+				{
+					key: "show",
+					label: "Seasons shown",
+					options: dropdownOptions.shows,
+					value: show,
+				},
+			],
+			view: "teamFinances",
+		},
 	});
 
 	const {
@@ -887,7 +898,7 @@ const TeamFinances = ({
 
 	return (
 		<>
-			<MoreLinks type="team" page="team_finances" abbrev={abbrev} tid={tid} />
+			<MoreLinks type="team" page="team_finances" tid={tid} />
 
 			<PayrollInfo
 				luxuryTaxAmount={luxuryTaxAmount}
@@ -1081,7 +1092,6 @@ const TeamFinances = ({
 				cols={cols}
 				defaultSort={[3, "desc"]}
 				name="TeamFinances"
-				nonfluid
 				footer={footer}
 				rows={rows}
 			/>

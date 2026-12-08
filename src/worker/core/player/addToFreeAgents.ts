@@ -2,18 +2,28 @@ import { PLAYER } from "../../../common/constants.ts";
 import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
-import type { Player, PlayerWithoutKey } from "../../../common/types.ts";
+import { getCurrentContract } from "../../../common/contracts.ts";
+import type {
+	ContractEndedEarly,
+	Player,
+	PlayerWithoutKey,
+} from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 import {
 	graduateAndExportIneligibleCollegiatePlayer,
 	isCollegiateOutOfEligibility,
 } from "./graduateIneligibleCollegiatePlayer.ts";
+import {
+	endContract,
+	isContractFullyPaid,
+	setContractDemandFromCurrentContract,
+	updateOwedByTids,
+} from "../contract/index.ts";
 
 /**
  * Adds player to the free agents list.
  *
- * This should be THE ONLY way that players are added to the free agents
- * list, because this will also calculate their demanded contract and mood.
+ * This should be THE ONLY way that players are added to the free agents list.
  *
  * @memberOf core.player
  * @param {Object} p Player object.
@@ -21,9 +31,7 @@ import {
 const addToFreeAgents = async (
 	p: PlayerWithoutKey,
 	numPlayersTradedAwayNormalized: Record<number, number>,
-	options?: {
-		force?: boolean;
-	},
+	releasedByTid: number | undefined | "noContractToEnd",
 ) => {
 	if (g.get("collegiateMode")) {
 		if (isCollegiateOutOfEligibility(p, g.get("season"), g.get("phase"))) {
@@ -36,7 +44,7 @@ const addToFreeAgents = async (
 			return;
 		}
 
-		if (p.tid >= 0 && !options?.force) {
+		if (p.tid >= 0) {
 			const blockReason = getServiceAcademyOutgoingPortalBlockReason(
 				p,
 				g.get("teamInfoCache")[p.tid]?.region,
@@ -49,6 +57,30 @@ const addToFreeAgents = async (
 		}
 
 		setCollegiatePortalFromTid(p);
+	}
+
+	const contract = getCurrentContract(p);
+
+	// Free agents always have a contract demand. This is based on his contract, so its before his contract ends.
+	setContractDemandFromCurrentContract(p);
+
+	// His contract ends, so he has no current contract as a free agent
+	if (contract && !isContractFullyPaid(contract)) {
+		if (releasedByTid === "noContractToEnd") {
+			throw new Error(
+				`Contract for ${p.firstName} ${p.lastName} (pid ${p.pid}) is not fully paid, so it needs a reason to end`,
+			);
+		}
+
+		const endedEarly: ContractEndedEarly = {
+			season: g.get("season"),
+			phase: g.get("phase"),
+		};
+		if (releasedByTid !== undefined) {
+			endedEarly.tid = releasedByTid;
+		}
+		endContract(contract, endedEarly);
+		updateOwedByTids(p);
 	}
 
 	p.tid = PLAYER.FREE_AGENT;

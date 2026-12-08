@@ -9,7 +9,7 @@ const genDepth = async (
 	players: Player[],
 	initialDepth?: Team["depth"],
 	onlyNewPlayers?: boolean,
-	pos?: "L" | "LP" | "D" | "DP" | "P" | Position | "F" | "D" | "G",
+	pos?: "L" | "LP" | "D" | "DP" | "P" | Position | "F" | "G",
 ) => {
 	if (!initialDepth) {
 		initialDepth = bySport({
@@ -49,12 +49,7 @@ const genDepth = async (
 		basketball: undefined as any,
 		football: genDepthFootball,
 		hockey: genDepthHockey,
-	})?.(
-		players,
-		initialDepth as any,
-		onlyNewPlayers,
-		pos as any,
-	)) as Team["depth"];
+	})?.(players, initialDepth, onlyNewPlayers, pos)) as Team["depth"];
 
 	return depth;
 };

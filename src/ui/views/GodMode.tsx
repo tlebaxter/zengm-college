@@ -145,9 +145,10 @@ const GodMode = () => {
 							Edit Awards{collegiateMode ? "" : ", Draft"}, Playoffs...
 						</h3>
 						<p className="card-text">
-							Decide who should win any end-of-season awards at{" "}
-							<a href={helpers.leagueUrl(["edit_awards"])}>
-								Tools &gt; Edit Awards
+							Decide who should win any end-of-season awards (or create your own
+							awards) at{" "}
+							<a href={helpers.leagueUrl(["edit_award_winners"])}>
+								Tools &gt; Edit Award Winners
 							</a>
 							{collegiateMode ? (
 								"."

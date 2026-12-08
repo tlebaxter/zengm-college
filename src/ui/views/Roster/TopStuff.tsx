@@ -6,12 +6,12 @@ import { toWorker } from "../../util/toWorker.ts";
 import InstructionsAndSortButtons from "./InstructionsAndSortButtons.tsx";
 import PlayThroughInjurySliders from "./PlayThroughInjuriesSliders.tsx";
 import { type LocalStateUI, type View } from "../../../common/types.ts";
-import { bySport } from "../../../common/sportFunctions.ts";
 import Note from "../Player/Note.tsx";
 import { RosterComposition } from "../../components/RosterComposition.tsx";
 import { PlusMinus } from "../../components/PlusMinus.tsx";
 import { useLocal } from "../../util/local.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getTeamMov } from "../../components/MovOrDiff.tsx";
 
 const fontSizeLarger = { fontSize: "larger" };
 
@@ -36,13 +36,14 @@ const TeamRating = ({
 
 	return (
 		<>
-			<a
-				className="cursor-pointer"
+			<button
+				type="button"
+				className="btn btn-link p-0 border-0 align-baseline"
 				title={title}
 				onClick={() => setShowCurrent(!showCurrent)}
 			>
 				<span className={className}>{rating}</span>/100
-			</a>
+			</button>
 		</>
 	);
 };
@@ -128,13 +129,7 @@ const PayrollAndPenalties = ({
 			}
 			rootClose
 		>
-			<button
-				className="btn btn-link p-0 border-0 text-danger"
-				style={{
-					// Without this, alignment is a bit off compared to the text version
-					verticalAlign: "baseline",
-				}}
-			>
+			<button className="btn btn-link p-0 border-0 align-baseline text-danger">
 				{payrollString}
 			</button>
 		</OverlayTrigger>
@@ -142,7 +137,6 @@ const PayrollAndPenalties = ({
 };
 
 const TopStuff = ({
-	abbrev,
 	currentSeason,
 	editable,
 	luxuryTaxAmount,
@@ -160,7 +154,6 @@ const TopStuff = ({
 	usePts,
 }: Pick<
 	View<"roster">,
-	| "abbrev"
 	| "editable"
 	| "luxuryTaxAmount"
 	| "minPayrollAmount"
@@ -213,7 +206,6 @@ const TopStuff = ({
 			<>
 				Record:{" "}
 				<RecordAndPlayoffs
-					abbrev={abbrev}
 					season={season}
 					won={t.seasonAttrs.won}
 					lost={t.seasonAttrs.lost}
@@ -221,28 +213,13 @@ const TopStuff = ({
 					tied={t.seasonAttrs.tied}
 					roundsWonText={t.roundsWonText}
 					option="noSeason"
-					tid={tid}
 				/>
 			</>
 		) : (
 			"Season not found"
 		);
 
-	let marginOfVictory = 0;
-	if (
-		bySport({
-			baseball: true,
-			basketball: false,
-			football: true,
-			hockey: true,
-		})
-	) {
-		if (t.stats.gp !== 0) {
-			marginOfVictory = (t.stats.pts - t.stats.oppPts) / t.stats.gp;
-		}
-	} else {
-		marginOfVictory = t.stats.pts - t.stats.oppPts;
-	}
+	const marginOfVictory = getTeamMov(t.stats);
 
 	const isCurrentSeason = season === currentSeason;
 
@@ -268,7 +245,7 @@ const TopStuff = ({
 								<div>
 									{helpers.ordinal(t.rank)} in{" "}
 									{playoffsByConf ? "conference" : "league"}
-									{t.gb > 0 ? (
+									{t.gb >= 0 && t.rank > 1 ? (
 										<>
 											, {t.gb}{" "}
 											{usePts ? (
@@ -277,7 +254,16 @@ const TopStuff = ({
 												<span title="Games Back">GB</span>
 											)}
 										</>
-									) : null}
+									) : (
+										<>
+											, {-t.gb}{" "}
+											{usePts ? (
+												<span title="Points Ahead">PA</span>
+											) : (
+												<span title="Games Ahead">GA</span>
+											)}
+										</>
+									)}
 								</div>
 							) : null}
 							{!challengeNoRatings ? (

@@ -22,7 +22,12 @@ import { showNotification } from "../../util/showNotification.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import RatingsForm from "./RatingsForm.tsx";
 import RelativesForm from "./RelativesForm.tsx";
-import type { View, Phase, PlayerWithoutKey } from "../../../common/types.ts";
+import type {
+	View,
+	Phase,
+	FlatContractInfo,
+	PlayerWithoutKey,
+} from "../../../common/types.ts";
 import { posRatings } from "../../../common/posRatings.ts";
 import { last, orderBy } from "../../../common/utils.ts";
 import CustomMoodItemsForm from "./CustomMoodItemsForm.tsx";
@@ -32,18 +37,32 @@ import { CurrencyInputGroup } from "../../components/CurrencyInputGroup.tsx";
 import { realtimeUpdate } from "../../util/realtimeUpdate.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { useLocal } from "../../util/local.ts";
+import clsx from "clsx";
+
+// In the form, the contract fields are the player's current contract or contract demand
+type PlayerWithContract = PlayerWithoutKey & {
+	contract: FlatContractInfo;
+};
+
+// Allow any value, even above or below normal limits, but round and convert from M to k
+const parseContractAmount = (amount: string, minContract: number) => {
+	const parsed = roundContract(
+		1000 * helpers.localeParseFloat(amount),
+		minContract,
+	);
+	if (Number.isNaN(parsed)) {
+		return minContract;
+	}
+	return parsed;
+};
 
 const copyValidValues = (
-	source: PlayerWithoutKey,
-	target: PlayerWithoutKey,
+	source: PlayerWithContract,
+	target: PlayerWithContract,
 	minContract: number,
 	phase: Phase,
 	season: number,
 ) => {
-	// Should be true if a player is becoming "active" (moving to a team from a non-team, such as free agent, retired, draft prospect, or new player)
-	// @ts-expect-error
-	const activated = source.tid >= 0 && Number.parseInt(target.tid) < 0;
-
 	for (const attr of ["hgt", "tid", "weight"] as const) {
 		// @ts-expect-error
 		const val = Number.parseInt(source[attr]);
@@ -62,7 +81,8 @@ const copyValidValues = (
 	if (target.hof !== source.hof) {
 		// Always remove old entries, so there are never duplicates
 		target.awards = target.awards.filter(
-			(award) => !award.type.includes("Hall of Fame"),
+			(award) =>
+				award.type === undefined || !award.type.includes("Hall of Fame"),
 		);
 		if (!target.hof && source.hof) {
 			// Add to HoF
@@ -133,28 +153,10 @@ const copyValidValues = (
 		}
 	}
 
-	// This preserves contract.rookie
-	const oldContract = {
-		...target.contract,
-	};
-
-	let contractChanged = false;
-
-	{
-		// Allow any value, even above or below normal limits, but round and convert from M to k
-		let amount = roundContract(
-			1000 * helpers.localeParseFloat(String(source.contract.amount)),
-			minContract,
-		);
-		if (Number.isNaN(amount)) {
-			amount = minContract;
-		}
-
-		if (target.contract.amount !== amount) {
-			target.contract.amount = amount;
-			contractChanged = true;
-		}
-	}
+	target.contract.amount = parseContractAmount(
+		String(source.contract.amount),
+		minContract,
+	);
 
 	{
 		// @ts-expect-error
@@ -170,39 +172,7 @@ const copyValidValues = (
 				exp += 1;
 			}
 
-			if (target.contract.exp !== exp) {
-				target.contract.exp = exp;
-				contractChanged = true;
-			}
-		}
-	}
-
-	// Keep salaries log updated with contract
-	if (contractChanged || activated) {
-		// This code is similar to player.setContract
-
-		// Is this contract beginning with an in-progress season, or next season?
-		let start = season;
-
-		if (phase > PHASE.AFTER_TRADE_DEADLINE) {
-			start += 1;
-		}
-
-		if (contractChanged && !activated) {
-			// Remove entries from old contract
-			target.salaries = target.salaries.filter((salary) => {
-				return salary.season < start || salary.amount !== oldContract.amount;
-			});
-		}
-
-		if (target.tid >= 0) {
-			// Add entries for new contract
-			for (let i = start; i <= target.contract.exp; i++) {
-				target.salaries.push({
-					season: i,
-					amount: target.contract.amount,
-				});
-			}
+			target.contract.exp = exp;
 		}
 	}
 
@@ -244,8 +214,9 @@ const copyValidValues = (
 	{
 		const sourceRatings = last(source.ratings);
 		const targetRatings = last(target.ratings);
+		const ratingKeys: readonly string[] = RATINGS;
 		for (const rating of Object.keys(sourceRatings)) {
-			if (RATINGS.includes(rating)) {
+			if (ratingKeys.includes(rating)) {
 				const val = helpers.bound(
 					Number.parseInt((sourceRatings as any)[rating]),
 					0,
@@ -356,19 +327,41 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 	]);
 
 	const [state, setState] = useState(() => {
-		const p = helpers.deepCopy(props.p);
-		if (p) {
-			(p as any).age = season - p.born.year;
-			p.contract.amount /= 1000;
-			(p as any).face = JSON.stringify(p.face, null, 2);
-		}
+		const p: PlayerWithContract = {
+			...helpers.deepCopy(props.p),
+			contract: {
+				...props.contract,
+				amount: props.contract.amount / 1000,
+			},
+		};
+		(p as any).age = season - p.born.year;
+		(p as any).face = JSON.stringify(p.face, null, 2);
 
 		return {
 			appearanceOption: props.appearanceOption,
 			saving: false,
 			p,
+
+			// Different amounts in different seasons, in millions of dollars, starting at props.contractSeasons.start
+			contractVariable: props.contractVariable,
+			contractAmounts: props.contractSeasons.amounts.map((amount) =>
+				String(amount / 1000),
+			),
 		};
 	});
+
+	// Contract demands always have the same amount every season, so different amounts are only possible for a player who will have a signed contract. This matches applyCustomizedContract in the worker.
+	const tid = Number.parseInt(String(state.p.tid));
+	let canBeVariable;
+	if (props.hasCurrentContract) {
+		// He keeps his contract, unless he's moved off his team
+		canBeVariable = tid >= 0 || tid === props.originalTid;
+	} else {
+		// He signs a contract if he's moved onto a team. A player who was already on a team without a contract is an unsigned draft pick.
+		const fromTeam = props.originalTid !== undefined && props.originalTid >= 0;
+		canBeVariable = tid >= 0 && !fromTeam;
+	}
+	const contractVariable = canBeVariable && state.contractVariable;
 
 	const [autoPos, setAutoPos] = useState(props.initialAutoPos);
 
@@ -395,25 +388,39 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 			saving: true,
 		}));
 
-		const p = props.p;
-
-		// Copy over values from state, if they're valid
-		const recomputePosOvrPot = copyValidValues(
-			state.p,
-			p,
-			minContract,
-			phase,
-			season,
-		);
-
-		// Only save image URL if it's selected
-		if (state.appearanceOption !== "Image URL") {
-			p.imgURL = "";
-		}
-
 		try {
+			const p: PlayerWithContract = {
+				...helpers.deepCopy(props.p),
+				contract: helpers.deepCopy(props.contract),
+			};
+
+			// Copy over values from state, if they're valid
+			const recomputePosOvrPot = copyValidValues(
+				state.p,
+				p,
+				minContract,
+				phase,
+				season,
+			);
+
+			// Only save image URL if it's selected
+			if (state.appearanceOption !== "Image URL") {
+				p.imgURL = "";
+			}
+
+			let contractSeasons;
+			if (contractVariable) {
+				contractSeasons = {
+					start: props.contractSeasons.start,
+					amounts: state.contractAmounts.map((amount) =>
+						parseContractAmount(amount, minContract),
+					),
+				};
+			}
+
 			const pid = await toWorker("main", "upsertCustomizedPlayer", {
 				p,
+				contractSeasons,
 				originalTid: props.originalTid,
 				season,
 				recomputePosOvrPot,
@@ -431,6 +438,40 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 				saving: false,
 			}));
 		}
+	};
+
+	// Switching modes keeps the same contract, as close as possible
+	const handleContractVariableChange = () => {
+		setState((prevState) => {
+			const { start } = props.contractSeasons;
+			if (prevState.contractVariable) {
+				const amount = helpers.localeParseFloat(prevState.contractAmounts[0]!);
+				return {
+					...prevState,
+					contractVariable: false,
+					p: {
+						...prevState.p,
+						contract: {
+							...prevState.p.contract,
+							amount: Number.isNaN(amount)
+								? prevState.p.contract.amount
+								: amount,
+							exp: start + prevState.contractAmounts.length - 1,
+						},
+					},
+				};
+			}
+
+			const exp = Number.parseInt(String(prevState.p.contract.exp));
+			const numSeasons = Number.isNaN(exp) ? 1 : Math.max(exp - start + 1, 1);
+			return {
+				...prevState,
+				contractVariable: true,
+				contractAmounts: Array(numSeasons).fill(
+					String(prevState.p.contract.amount),
+				),
+			};
+		});
 	};
 
 	const handleChange = (
@@ -546,7 +587,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 
 	const r = p.ratings.length - 1;
 
-	const adjustRatings = (amount: number) => async (event: MouseEvent) => {
+	const adjustRatings = (amount: number) => (event: MouseEvent) => {
 		event.preventDefault();
 		setState((prevState) => {
 			const p = prevState.p;
@@ -604,6 +645,26 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 		p.draft.tid === PLAYER.UNDRAFTED ||
 		(p.draft.tid as any) === String(PLAYER.UNDRAFTED);
 
+	let invalidDraftYear:
+		| "activeBeforeDraftClass"
+		| "statsBeforeDraftClass"
+		| undefined;
+	if (p.tid !== PLAYER.UNDRAFTED) {
+		const draftYear = Number.parseInt(p.draft.year as any);
+		if (!Number.isNaN(draftYear)) {
+			if (draftYear > season || (draftYear === season && phase < PHASE.DRAFT)) {
+				invalidDraftYear = "activeBeforeDraftClass";
+			} else {
+				const firstStatSeason = p.stats.find(
+					(row) => row.tid !== PLAYER.DOES_NOT_EXIST,
+				)?.season;
+				if (firstStatSeason !== undefined && firstStatSeason <= draftYear) {
+					invalidDraftYear = "statsBeforeDraftClass";
+				}
+			}
+		}
+	}
+
 	return (
 		<>
 			{!godMode ? (
@@ -633,17 +694,22 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 
 						<div className="row">
 							<div className="col-sm-6 mb-3">
-								<label className="form-label">Name</label>
+								<label className="form-label" htmlFor="customize-player-name">
+									Name
+								</label>
 								<div className="input-group">
 									<input
+										id="customize-player-name"
 										type="text"
 										className="form-control"
+										aria-label="First name"
 										onChange={handleChange.bind(null, "root", "firstName")}
 										value={p.firstName}
 									/>
 									<input
 										type="text"
 										className="form-control"
+										aria-label="Last name"
 										onChange={handleChange.bind(null, "root", "lastName")}
 										value={p.lastName}
 									/>
@@ -678,8 +744,11 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</div>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Age</label>
+								<label className="form-label" htmlFor="customize-player-age">
+									Age
+								</label>
 								<input
+									id="customize-player-age"
 									type="text"
 									className="form-control"
 									onChange={handleChange.bind(null, "root", "age")}
@@ -688,8 +757,11 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								/>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Team</label>
+								<label className="form-label" htmlFor="customize-player-team">
+									Team
+								</label>
 								<select
+									id="customize-player-team"
 									className="form-select"
 									onChange={handleChange.bind(null, "root", "tid")}
 									value={p.tid}
@@ -708,7 +780,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</select>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">
+								<label className="form-label" htmlFor="customize-player-height">
 									Height (in){" "}
 									<HelpPopover title="Height (inches)">
 										Height (inches) is just for show. The height rating is what
@@ -718,12 +790,13 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								<input
 									type="text"
 									className="form-control"
+									id="customize-player-height"
 									onChange={handleChange.bind(null, "root", "hgt")}
 									value={p.hgt}
 								/>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">
+								<label className="form-label" htmlFor="customize-player-weight">
 									Weight (lbs){" "}
 									<HelpPopover title="Weight (lbs)">
 										Weight (lbs) is just for show. The height and strength
@@ -733,12 +806,16 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								<input
 									type="text"
 									className="form-control"
+									id="customize-player-weight"
 									onChange={handleChange.bind(null, "root", "weight")}
 									value={p.weight}
 								/>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">
+								<label
+									className="form-label"
+									htmlFor="customize-player-position"
+								>
 									Position{" "}
 									<HelpPopover title="Position">
 										<p>
@@ -755,6 +832,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</label>
 								<select
 									className="form-select"
+									id="customize-player-position"
 									onChange={handleChange.bind(null, "root", "pos")}
 									value={p.pos ?? "auto"}
 									disabled={!godMode && p.tid !== PLAYER.RETIRED}
@@ -774,9 +852,15 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</select>
 							</div>
 							<div className="col-6 col-sm-3 mb-3">
-								<label className="form-label">Jersey Number</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-jersey-number"
+								>
+									Jersey Number
+								</label>
 								<div className="input-group">
 									<input
+										id="customize-player-jersey-number"
 										type="text"
 										className="form-control"
 										onChange={handleChange.bind(null, "root", "jerseyNumber")}
@@ -833,9 +917,15 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								) : null}
 							</div>
 							<div className="col-6 mb-3">
-								<label className="form-label">Country</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-country"
+								>
+									Country
+								</label>
 								<div className="input-group">
 									<input
+										id="customize-player-country"
 										type="text"
 										className="form-control"
 										onChange={handleChange.bind(null, "born", "loc")}
@@ -877,9 +967,15 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 							</div>
 							{collegiateMode ? null : (
 								<div className="col-6 mb-3">
-									<label className="form-label">College</label>
+									<label
+										className="form-label"
+										htmlFor="customize-player-college"
+									>
+										College
+									</label>
 									<div className="input-group">
 										<input
+											id="customize-player-college"
 											type="text"
 											className="form-control"
 											onChange={handleChange.bind(null, "root", "college")}
@@ -916,18 +1012,44 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</div>
 							)}
 							<div className="col-3 mb-3">
-								<label className="form-label">Draft Class</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-draft-class"
+								>
+									Draft Class
+								</label>
 								<input
+									id="customize-player-draft-class"
 									type="text"
-									className="form-control"
+									className={clsx(
+										"form-control",
+										invalidDraftYear !== undefined ? "is-invalid" : undefined,
+									)}
 									onChange={handleChange.bind(null, "draft", "year")}
 									value={p.draft.year}
 									disabled={!godMode}
 								/>
+								{invalidDraftYear === "activeBeforeDraftClass" ? (
+									<div className="invalid-feedback">
+										Some things may break if you have a draft class in the
+										future for a player who is not a draft prospect.
+									</div>
+								) : invalidDraftYear === "statsBeforeDraftClass" ? (
+									<div className="invalid-feedback">
+										Some things may break if you have a player with stats before
+										or during his draft class year.
+									</div>
+								) : null}
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Draft Round</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-draft-round"
+								>
+									Draft Round
+								</label>
 								<input
+									id="customize-player-draft-round"
 									type="text"
 									className="form-control"
 									onChange={handleChange.bind(null, "draft", "round")}
@@ -936,8 +1058,14 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								/>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Draft Pick</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-draft-pick"
+								>
+									Draft Pick
+								</label>
 								<input
+									id="customize-player-draft-pick"
 									type="text"
 									className="form-control"
 									onChange={handleChange.bind(null, "draft", "pick")}
@@ -946,8 +1074,14 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								/>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Draft Team</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-draft-team"
+								>
+									Draft Team
+								</label>
 								<select
+									id="customize-player-draft-team"
 									className="form-select"
 									onChange={handleChange.bind(null, "draft", "tid")}
 									value={p.draft.tid}
@@ -964,8 +1098,14 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</select>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Year of Death</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-year-of-death"
+								>
+									Year of Death
+								</label>
 								<input
+									id="customize-player-year-of-death"
 									type="text"
 									className="form-control"
 									onChange={handleChange.bind(null, "root", "diedYear")}
@@ -974,8 +1114,14 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								/>
 							</div>
 							<div className="col-3 mb-3">
-								<label className="form-label">Hall of Fame</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-hall-of-fame"
+								>
+									Hall of Fame
+								</label>
 								<select
+									id="customize-player-hall-of-fame"
 									className="form-select"
 									onChange={handleChange.bind(null, "root", "hof")}
 									value={p.hof ? "yes" : "no"}
@@ -986,11 +1132,15 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 								</select>
 							</div>
 							<div className="col-sm-6 mb-3">
-								<label className="form-label">Injury and Games Out</label>
+								<label className="form-label" htmlFor="customize-player-injury">
+									Injury and Games Out
+								</label>
 								<div className="input-group">
 									<input
+										id="customize-player-injury"
 										type="text"
 										className="form-control"
+										aria-label="Injury"
 										onChange={handleChange.bind(null, "injury", "type")}
 										value={p.injury.type}
 										disabled={!godMode}
@@ -998,6 +1148,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 									<input
 										type="text"
 										className="form-control"
+										aria-label="Games out"
 										onChange={handleChange.bind(
 											null,
 											"injury",
@@ -1014,7 +1165,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 										<button
 											className="btn btn-secondary"
 											type="button"
-											onClick={async (event) => {
+											onClick={(event) => {
 												event.preventDefault();
 
 												setState((prevState) => {
@@ -1073,31 +1224,155 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 							</div>
 						</div>
 						<div className="row">
-							<div className="col-6 mb-3">
-								<label className="form-label">Contract Amount</label>
-								<CurrencyInputGroup displayUnit="M">
+							<div
+								className="col-12 mb-3"
+								role="group"
+								aria-labelledby="customize-player-contract"
+							>
+								<div className="form-label" id="customize-player-contract">
+									Contract
+								</div>
+								<div className="form-check form-switch mb-2">
 									<input
-										type="text"
-										className="form-control"
-										onChange={handleChange.bind(null, "contract", "amount")}
-										value={p.contract.amount}
-										disabled={!godMode}
+										className="form-check-input"
+										type="checkbox"
+										role="switch"
+										id="customize-player-contract-variable"
+										checked={contractVariable}
+										onChange={handleContractVariableChange}
+										disabled={!godMode || !canBeVariable}
+										aria-describedby={
+											canBeVariable
+												? undefined
+												: "customize-player-contract-variable-note"
+										}
 									/>
-								</CurrencyInputGroup>
-							</div>
-							<div className="col-6 mb-3">
-								<label className="form-label">Contract Expiration</label>
-								<input
-									type="text"
-									className="form-control"
-									onChange={handleChange.bind(null, "contract", "exp")}
-									value={p.contract.exp}
-									disabled={!godMode}
-								/>
+									<label
+										className="form-check-label"
+										htmlFor="customize-player-contract-variable"
+									>
+										Different amounts in different seasons
+									</label>
+									{canBeVariable ? null : (
+										<div
+											className="form-text mt-0"
+											id="customize-player-contract-variable-note"
+										>
+											Currently only players signed to a team can have variable
+											contracts.
+										</div>
+									)}
+								</div>
+								{contractVariable ? (
+									<>
+										{state.contractAmounts.map((amount, i) => {
+											const contractSeason = props.contractSeasons.start + i;
+											const isLast = i === state.contractAmounts.length - 1;
+											return (
+												<div
+													className="d-flex align-items-center gap-2 mb-2"
+													key={i}
+												>
+													<span>{contractSeason}</span>
+													<CurrencyInputGroup
+														displayUnit="M"
+														style={{ width: "auto" }}
+													>
+														<input
+															type="text"
+															className="form-control"
+															aria-label={`Contract amount for ${contractSeason}`}
+															onChange={(event) => {
+																const value = event.target.value;
+																setState((prevState) => ({
+																	...prevState,
+																	contractAmounts:
+																		prevState.contractAmounts.map(
+																			(amount2, j) =>
+																				j === i ? value : amount2,
+																		),
+																}));
+															}}
+															value={amount}
+															disabled={!godMode}
+														/>
+													</CurrencyInputGroup>
+													{isLast && state.contractAmounts.length > 1 ? (
+														<button
+															type="button"
+															className="btn btn-link text-danger p-0"
+															onClick={() => {
+																setState((prevState) => ({
+																	...prevState,
+																	contractAmounts:
+																		prevState.contractAmounts.slice(0, -1),
+																}));
+															}}
+															disabled={!godMode}
+															title="Remove last season"
+														>
+															Remove
+														</button>
+													) : null}
+												</div>
+											);
+										})}
+										<button
+											type="button"
+											className="btn btn-secondary btn-sm"
+											onClick={() => {
+												setState((prevState) => ({
+													...prevState,
+													contractAmounts: [
+														...prevState.contractAmounts,
+														prevState.contractAmounts.at(-1)!,
+													],
+												}));
+											}}
+											disabled={!godMode}
+										>
+											Add season
+										</button>
+									</>
+								) : (
+									<div className="d-flex align-items-center gap-2">
+										<CurrencyInputGroup
+											displayUnit="M"
+											style={{ width: "auto" }}
+										>
+											<input
+												id="customize-player-contract-amount"
+												type="text"
+												className="form-control"
+												aria-label="Contract amount"
+												onChange={handleChange.bind(null, "contract", "amount")}
+												value={p.contract.amount}
+												disabled={!godMode}
+											/>
+										</CurrencyInputGroup>
+										<span>thru</span>
+										<input
+											id="customize-player-contract-exp"
+											type="text"
+											className="form-control"
+											style={{ width: "6rem" }}
+											aria-label="Contract expiration"
+											onChange={handleChange.bind(null, "contract", "exp")}
+											value={p.contract.exp}
+											disabled={!godMode}
+										/>
+									</div>
+								)}
 							</div>
 							{playerMoodTraits ? (
-								<div className="col-3 mb-3">
-									<label className="form-label">Mood Traits</label>
+								<div
+									className="col-3 mb-3"
+									role="group"
+									aria-labelledby="customize-player-mood-traits"
+								>
+									<div className="form-label" id="customize-player-mood-traits">
+										Mood Traits
+									</div>
 									{helpers.keys(MOOD_TRAITS).map((trait) => (
 										<div className="form-check" key={trait}>
 											<label className="form-check-label">
@@ -1118,8 +1393,15 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 									))}
 								</div>
 							) : null}
-							<div className="col-sm-9 mb-3">
-								<label className="form-label">
+							<div
+								className="col-sm-9 mb-3"
+								role="group"
+								aria-labelledby="customize-player-custom-mood-items"
+							>
+								<div
+									className="form-label"
+									id="customize-player-custom-mood-items"
+								>
 									Custom Mood Items{" "}
 									<HelpPopover title="Custom Mood Items">
 										Add custom entries to a player's mood calculation. By
@@ -1128,7 +1410,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 										any numeric value to alter a player's mood towards a
 										specific team or towards all teams.
 									</HelpPopover>
-								</label>
+								</div>
 								<CustomMoodItemsForm
 									godMode={godMode}
 									handleChange={handleChange}
@@ -1140,11 +1422,15 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 						<h2>Appearance</h2>
 
 						<div>
-							<label className="form-label">
+							<label
+								className="form-label"
+								htmlFor="customize-player-appearance"
+							>
 								You can either create a cartoon face or specify the URL to an
 								image.
 							</label>
 							<select
+								id="customize-player-appearance"
 								className="form-select"
 								onChange={handleChangeAppearanceOption}
 								style={{ maxWidth: "150px" }}
@@ -1174,8 +1460,14 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 							/>
 						) : (
 							<div className="my-3">
-								<label className="form-label">Image URL</label>
+								<label
+									className="form-label"
+									htmlFor="customize-player-img-url"
+								>
+									Image URL
+								</label>
 								<input
+									id="customize-player-img-url"
 									type="text"
 									className="form-control"
 									onChange={handleChange.bind(null, "root", "imgURL")}
@@ -1256,6 +1548,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 									className="btn btn-secondary btn-sm"
 									onClick={adjustRatings(-1)}
 									disabled={!godMode}
+									aria-label="Decrease all ratings"
 								>
 									<span className="glyphicon glyphicon-minus" />
 								</button>
@@ -1264,6 +1557,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 									className="btn btn-secondary btn-sm"
 									onClick={adjustRatings(1)}
 									disabled={!godMode}
+									aria-label="Increase all ratings"
 								>
 									<span className="glyphicon glyphicon-plus" />
 								</button>

@@ -1,3 +1,5 @@
+import { formatDecimal } from "../../common/formatDecimal.ts";
+
 export const PlusMinus = ({
 	children,
 	decimalPlaces = 1,
@@ -5,11 +7,11 @@ export const PlusMinus = ({
 	children: number | null | undefined;
 	decimalPlaces?: number;
 }) => {
-	if (children == undefined) {
+	if (children === null || children === undefined) {
 		return null;
 	}
 
-	const formattedNumber = children.toLocaleString("en-US", {
+	const formattedNumber = formatDecimal(children, {
 		maximumFractionDigits: decimalPlaces,
 		minimumFractionDigits: decimalPlaces,
 	});
@@ -34,4 +36,15 @@ export const PlusMinus = ({
 			)}
 		</>
 	);
+};
+
+export const wrappedPlusMinus = (
+	value: number | undefined,
+	decimalPlaces?: number,
+) => {
+	return {
+		value: <PlusMinus decimalPlaces={decimalPlaces}>{value}</PlusMinus>,
+		searchValue: value,
+		sortValue: value,
+	};
 };

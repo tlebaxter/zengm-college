@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { Player } from "../../common/types.ts";
+import type { Col, Player } from "../../common/types.ts";
 
 const prefixCount = (text: string, count: number) => {
 	if (count <= 1) {
@@ -8,6 +8,11 @@ const prefixCount = (text: string, count: number) => {
 
 	return `${count}x ${text}`;
 };
+
+// Use for year columns with SeasonIcons after the year. Left aligned so the icons can hang off the right side without shifting the year.
+export const seasonWithIconsCol = {
+	align: "left",
+} as const satisfies Partial<Col>;
 
 // If no season, then check whole career
 export const SeasonIcons = ({
@@ -44,10 +49,16 @@ export const SeasonIcons = ({
 				award.type === "Heisman Trophy" ||
 				award.type === "Naismith Trophy" ||
 				award.type === "Golden Spikes Award" ||
-				award.type === "Hobey Baker Award"
+				award.type === "Hobey Baker Award" ||
+				(award.type === undefined &&
+					award.numTeams === undefined &&
+					award.actAs === "mvp" &&
+					award.rank === 1)
 			) {
 				countMVP += 1;
-				mvpName = award.type;
+				if (award.type !== undefined) {
+					mvpName = award.type;
+				}
 				if (season !== undefined) {
 					break;
 				}

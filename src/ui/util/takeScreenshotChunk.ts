@@ -3,35 +3,63 @@ import {
 	GAME_NAME,
 	SUBREDDIT_NAME,
 	TWITTER_HANDLE,
+	WEBSITE_ROOT,
 } from "../../common/constants.ts";
+import { MAIN_CONTENT_ID } from "./mainContent.ts";
 import { showNotification } from "./showNotification.ts";
 import { fetchWrapper } from "../../common/fetchWrapper.ts";
-import { isSport } from "../../common/sportFunctions.ts";
+import { getLogoSpinnerUrl } from "../../../common/logoSpinners.ts";
+
+// The logo is an animated sprite sheet (a row of square frames, see
+// tools/logo-spinners/render/renderSpinner.ts), which html2canvas doesn't draw
+// correctly. So make a static SVG of just the first frame. The gold colors are
+// normally applied by the #gold URL fragment, which html2canvas also ignores,
+// so for gold they're applied directly.
+const getLogoFirstFrame = async (gold: boolean) => {
+	const response = await fetch(getLogoSpinnerUrl(false));
+	let svg = await response.text();
+
+	// Frames are square, so the first one is as wide as the sheet is tall
+	const viewBoxRegex = /viewBox="0 0 [\d.]+ ([\d.]+)"/;
+	if (!viewBoxRegex.test(svg)) {
+		throw new Error("Unexpected logo SVG format");
+	}
+	svg = svg.replace(viewBoxRegex, 'viewBox="0 0 $1 $1" width="18" height="18"');
+
+	if (gold) {
+		svg = svg.replace("#gold:target~*", "#gold~*");
+	}
+
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
 
 const takeScreenshotChunk = async () => {
 	const theme = window.getTheme();
 
-	const contentEl = document.getElementById("actual-actual-content");
+	const contentEl = document.getElementById(MAIN_CONTENT_ID);
 	if (!contentEl) {
-		throw new Error("Missing DOM element #actual-actual-content");
+		throw new Error(`Missing DOM element #${MAIN_CONTENT_ID}`);
 	}
+
+	const logo = document.querySelector(".navbar-brand .logo-spinner img");
+	if (!(logo instanceof HTMLImageElement)) {
+		throw new Error("Should never happen");
+	}
+	const logoSrc = await getLogoFirstFrame(logo.src.endsWith("#gold"));
 
 	// Add watermark
 	contentEl.style.display = "inline-block";
 	const watermark = document.createElement("div");
-	const logo = document.querySelector(".spin");
-	if (!(logo instanceof HTMLImageElement)) {
-		throw new Error("Should never happen");
-	}
-	const logoHTML = `<img src="${logo.src}" width="18" height="18"> `;
+	const logoHTML = `<img src="${logoSrc}" width="18" height="18"> `;
 	watermark.innerHTML = `<nav class="navbar navbar-light bg-light rounded-3 px-3"><a class="navbar-brand me-auto" href="#">${logoHTML}${GAME_NAME}</a><div class="flex-grow-1"></div><span class="navbar-text" style="color: ${
 		theme === "dark" ? "#fff" : "#000"
-	}; font-weight: bold">Play your own league free at ${process.env.SPORT}${
-		!isSport("hockey") ? "-gm" : ".zengm"
-	}.com</span></nav>
-	<nav class="navbar navbar-border navbar-light mb-2 px-0"><h1 class="mb-0">${
-		document.title
-	}</nav>`;
+	}; font-weight: bold">Play your own league free at ${WEBSITE_ROOT}</span></nav>
+	<nav class="navbar navbar-border navbar-light mb-2 px-0"><h1 class="mb-0"></h1></nav>`;
+	const titleEl = watermark.querySelector("h1");
+	if (!titleEl) {
+		throw new Error("Should never happen");
+	}
+	titleEl.textContent = document.title;
 	contentEl.insertBefore(watermark, contentEl.firstChild);
 	contentEl.style.padding = "8px";
 
@@ -90,6 +118,19 @@ const takeScreenshotChunk = async () => {
 	});
 
 	try {
+		const blob = await new Promise<Blob>((resolve, reject) => {
+			// Would be nice to make this webp rather than the default png, but the imgur API returns a 400 error when I try
+			canvas.toBlob((blob) => {
+				if (blob) {
+					resolve(blob);
+				} else {
+					reject(new Error("Could not create blob"));
+				}
+			});
+		});
+
+		const formData = new FormData();
+		formData.append("image", blob);
 		const data = await fetchWrapper({
 			url: "https://imgur-apiv3.p.rapidapi.com/3/image",
 			method: "POST",
@@ -98,9 +139,7 @@ const takeScreenshotChunk = async () => {
 				"x-rapidapi-host": "imgur-apiv3.p.rapidapi.com",
 				"x-rapidapi-key": "H6XlGK0RRnmshCkkElumAWvWjiBLp1ItTOBjsncst1BaYKMS8H",
 			},
-			data: {
-				image: canvas.toDataURL().split(",")[1]!,
-			},
+			data: formData,
 		});
 
 		if (data.data.error) {

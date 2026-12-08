@@ -19,11 +19,10 @@ import type {
 import { helpers } from "../../util/helpers.ts";
 import { showNotification } from "../../util/showNotification.ts";
 import { toWorker } from "../../util/toWorker.ts";
-import { getText, makeAnchorProps } from "../Controller/SideBar.tsx";
-import {
-	getFreeAgentsLabel,
-	REAL_PLAYERS_INFO,
-} from "../../../common/constants.ts";
+import { runPlayMenuOption } from "../../util/runPlayMenuOption.ts";
+import { focusOnMount } from "../../util/refCallbacks.ts";
+import { getText, makeAnchorProps } from "../../util/menuItemLinks.ts";
+import { getFreeAgentsLabel } from "../../../common/constants.ts";
 import { Modal } from "../Modal.tsx";
 import { normalizeIntl } from "../../../common/normalizeIntl.ts";
 import {
@@ -33,8 +32,8 @@ import {
 import { menuItems } from "../../util/menuItems.tsx";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
 import { local, useLocal } from "../../util/local.ts";
-import { realtimeUpdate } from "../../util/realtimeUpdate.ts";
 import { relativeTime } from "../../util/relativeTime.ts";
+import { router } from "../../router/index.ts";
 
 const TWO_MONTHS_IN_MILLISECONDS = 2 * 30 * 24 * 60 * 60 * 1000;
 const ONE_WEEK_IN_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
@@ -202,10 +201,10 @@ const getResultsGroupedDefault = ({
 				onClick: () => {
 					onHide();
 					if (!option.url) {
-						toWorker("playMenu", option.id as any, undefined);
+						void runPlayMenuOption(option.id);
 					}
 				},
-			} as AnchorProps,
+			},
 		})),
 	);
 
@@ -260,7 +259,7 @@ const getResultsGroupedTeams = ({
 			anchorProps: {
 				href: helpers.leagueUrl(["roster", `${t.abbrev}_${tid}`]),
 				onClick: onHide,
-			} as AnchorProps,
+			},
 		}))
 		.filter((t) => !hideDisabledTeams || !t.disabled);
 
@@ -290,36 +289,19 @@ const getResultsGroupedLeagues = async ({
 }) => {
 	const leagues = await toWorker("main", "getLeagues", undefined);
 
-	const newLeagueResults = [];
-	if (REAL_PLAYERS_INFO) {
-		newLeagueResults.push(
-			{
-				text: "New League - Real Players",
-				href: "/new_league/real",
-			},
-			{
-				text: "New League - Random Players",
-				href: "/new_league/random",
-			},
-		);
-
-		if (REAL_PLAYERS_INFO.legends) {
-			newLeagueResults.push({
-				text: "New League - Legends",
-				href: "/new_league/legends",
-			});
-		}
-
-		newLeagueResults.push({
-			text: "New League - Custom",
-			href: "/new_league",
-		});
-	} else {
-		newLeagueResults.push({
-			text: "New League",
-			href: "/new_league",
-		});
-	}
+	const newLeagueResults = menuItems
+		.filter(
+			(menuItem): menuItem is MenuItemLink & { path: string; text: string } =>
+				menuItem.type === "link" &&
+				!!menuItem.commandPalette &&
+				typeof menuItem.path === "string" &&
+				menuItem.path.startsWith("/new_league") &&
+				typeof menuItem.text === "string",
+		)
+		.map((menuItem) => ({
+			text: menuItem.text,
+			href: menuItem.path,
+		}));
 
 	const results: {
 		category: string | undefined;
@@ -423,7 +405,7 @@ const getResultsGroupedPlayers = async ({
 				anchorProps: {
 					href: helpers.leagueUrl(["player", p.pid]),
 					onClick: onHide,
-				} as AnchorProps,
+				},
 			};
 		},
 	);
@@ -710,6 +692,7 @@ const SearchResults = memo(
 								{results.map((result, j) => {
 									const active = activeIndex === index;
 									const highlightedResult = highlightedResults[index];
+									// eslint-disable-next-line react-hooks/immutability -- https://github.com/react/react/issues/31569
 									index += 1;
 
 									return (
@@ -760,15 +743,7 @@ const ModeText = ({ inLeague }: { inLeague: boolean }) => {
 	);
 };
 
-const CommandPaletteInner = ({
-	show,
-	onHide,
-}: {
-	show: boolean;
-	onHide: () => void;
-}) => {
-	const searchInputRef = useRef<HTMLInputElement | null>(null);
-
+const CommandPaletteInner = ({ onHide }: { onHide: () => void }) => {
 	const {
 		challengeNoRatings,
 		collegiateMode,
@@ -840,28 +815,14 @@ const CommandPaletteInner = ({
 	]);
 
 	useEffect(() => {
-		if (show) {
-			if (searchInputRef.current) {
-				searchInputRef.current.focus();
-			}
-
-			saveLastUsed();
-		} else {
-			setSearchTextInput("");
-			setMode(undefined);
-			setActiveIndex(undefined);
-		}
-	}, [show]);
+		saveLastUsed();
+	}, []);
 
 	useKeyboardShortcuts({
 		category: "commandPallete",
 		actions: KEYBOARD_SHORTCUT_KEYS_OTHER,
 		callback: useCallback(
 			(action) => {
-				if (!show) {
-					return;
-				}
-
 				if (action === "up") {
 					setActiveIndex((index) => {
 						if (index === undefined) {
@@ -888,19 +849,15 @@ const CommandPaletteInner = ({
 					});
 				}
 			},
-			[count, setActiveIndex, show],
+			[count, setActiveIndex],
 		),
 
 		// This is so it works while search box is active
 		disableWhileEditing: false,
 	});
 
-	if (!show) {
-		return null;
-	}
-
 	return (
-		<Modal show={show} onHide={onHide} scrollable>
+		<Modal show onHide={onHide} scrollable>
 			<Modal.Header className="ps-3 pe-0 py-1">
 				<span
 					className="glyphicon glyphicon-search"
@@ -926,7 +883,9 @@ const CommandPaletteInner = ({
 											if (result.anchorProps.target) {
 												window.open(result.anchorProps.href);
 											} else {
-												realtimeUpdate([], result.anchorProps.href);
+												void router.navigate(result.anchorProps.href, {
+													scrollToTop: true,
+												});
 											}
 										}
 
@@ -948,7 +907,7 @@ const CommandPaletteInner = ({
 							</span>
 						) : null}
 						<input
-							ref={searchInputRef}
+							ref={focusOnMount}
 							className="form-control shadow-none border-0 ps-1 pe-0"
 							type="text"
 							placeholder={`Search ${mode?.description ?? "pages"}...`}
@@ -1050,7 +1009,7 @@ export const CommandPalette = () => {
 	}, []);
 
 	if (show) {
-		return <CommandPaletteInner show={show} onHide={onHide} />;
+		return <CommandPaletteInner onHide={onHide} />;
 	}
 
 	return null;

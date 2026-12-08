@@ -13,6 +13,7 @@ import {
 	wrappedContractExp,
 } from "../../components/contract.tsx";
 import { wrappedPlayerNameLabels } from "../../components/PlayerNameLabels.tsx";
+import { wrappedTeamAbbrevLink } from "../../components/TeamAbbrevLink.tsx";
 import type { DataTableRow } from "../../components/DataTable/index.tsx";
 import { arrayMove } from "@dnd-kit/sortable";
 import { groupByUnique } from "../../../common/utils.ts";
@@ -23,6 +24,19 @@ import { confirm } from "../../util/confirm.tsx";
 import { getCol } from "../../../common/getCol.ts";
 import { PHASE } from "../../../common/constants.ts";
 import { isPlayerFromLinkedCollege } from "../../../common/isPlayerFromLinkedCollege.ts";
+import { getNumericStat } from "../../../common/statValue.ts";
+import { wrappedActionCell } from "../../components/wrappedActionCell.ts";
+
+const DRAFT_BAR_HEIGHT = 82;
+
+type DraftedRow = View<"draft">["drafted"][number];
+
+// Placeholder rows for remaining draft picks have pid -1
+type RemainingPick = Extract<DraftedRow, { pid: -1 }>;
+type DraftedPlayer = Exclude<DraftedRow, RemainingPick>;
+
+const isDraftedPlayer = (p: DraftedRow): p is DraftedPlayer => p.pid >= 0;
+const isRemainingPick = (p: DraftedRow): p is RemainingPick => p.pid < 0;
 
 const Draft = ({
 	challengeNoDraftPicks,
@@ -78,30 +92,38 @@ const Draft = ({
 	}
 
 	// Use the result of drag and drop to sort drafted players and picks, before the "official" order comes back as props
-	let draftedSorted: typeof drafted;
+	let draftedSorted: DraftedRow[];
 	if (sortedDpids !== undefined) {
-		const draftedByDpid = groupByUnique(drafted, (p) => p.draft.dpid);
-		const draftedPlayers = drafted.filter((p) => p.pid >= 0);
-		const dpids = drafted.map((row) => row.draft.dpid);
+		const draftedPlayers = drafted.filter(isDraftedPlayer);
+		const remainingPicksUnsorted = drafted.filter(isRemainingPick);
+		const remainingPicksByDpid = groupByUnique(
+			remainingPicksUnsorted,
+			(p) => p.draft.dpid,
+		);
 		draftedSorted = [
 			// Drafted players always at top
 			...draftedPlayers,
 
 			// Then draft picks follow
-			...sortedDpids.map((dpid, i) => {
-				const unsortedDpid = dpids[i + draftedPlayers.length];
-				const dpToTakeOrderFrom = draftedByDpid[unsortedDpid].draft;
+			...sortedDpids.flatMap((dpid, i) => {
+				const row = remainingPicksByDpid[dpid];
+				const dpToTakeOrderFrom = remainingPicksUnsorted[i]?.draft;
+				if (!row || !dpToTakeOrderFrom) {
+					return [];
+				}
 
-				return {
-					...draftedByDpid[dpid],
-					draft: {
-						...draftedByDpid[dpid].draft,
+				return [
+					{
+						...row,
+						draft: {
+							...row.draft,
 
-						// Need to manually update round/pick for instant feedback rather than waiting for the server to update, because otherwise all this sortedDpids stuff is useless because the sort of the DataTable overrides it
-						round: dpToTakeOrderFrom.round,
-						pick: dpToTakeOrderFrom.pick,
+							// Need to manually update round/pick for instant feedback rather than waiting for the server to update, because otherwise all this sortedDpids stuff is useless because the sort of the DataTable overrides it
+							round: dpToTakeOrderFrom.round,
+							pick: dpToTakeOrderFrom.pick,
+						},
 					},
-				};
+				];
 			}),
 		];
 	} else {
@@ -125,7 +147,7 @@ const Draft = ({
 				? "Expansion Draft"
 				: "Draft",
 	});
-	const remainingPicks = draftedSorted.filter((p) => p.pid < 0);
+	const remainingPicks = draftedSorted.filter(isRemainingPick);
 	const nextPick = remainingPicks[0];
 	const usersTurn = !!(nextPick && userTids.includes(nextPick.draft.tid));
 
@@ -154,8 +176,8 @@ const Draft = ({
 		colsUndrafted.splice(3, 0, ...getCols(["Team"]));
 	}
 
-	const rowsUndrafted: DataTableRow[] = undrafted.map((p) => {
-		const data = [
+	const rowsUndrafted: DataTableRow<"player">[] = undrafted.map((p) => {
+		const data: DataTableRow["data"] = [
 			p.rank,
 			wrappedPlayerNameLabels({
 				pid: p.pid,
@@ -170,31 +192,33 @@ const Draft = ({
 			p.age,
 			!challengeNoRatings ? p.ratings.ovr : null,
 			!challengeNoRatings ? p.ratings.pot : null,
-			spectator ? null : (
-				<div
-					className="btn-group"
-					style={{
-						display: "flex",
-					}}
-				>
-					<button
-						className="btn btn-xs btn-primary"
-						disabled={!usersTurn || drafting}
-						onClick={() => draftUser(p.pid)}
-						title="Draft player"
-					>
-						Draft
-					</button>
-					<button
-						className="btn btn-xs btn-light-bordered"
-						disabled={!usersTurn || drafting}
-						onClick={() => draftUser(p.pid, true)}
-						title="Draft player and sim to your next pick or end of draft"
-					>
-						and sim
-					</button>
-				</div>
-			),
+			spectator
+				? null
+				: wrappedActionCell(
+						<div
+							className="btn-group"
+							style={{
+								display: "flex",
+							}}
+						>
+							<button
+								className="btn btn-xs btn-primary"
+								disabled={!usersTurn || drafting}
+								onClick={() => draftUser(p.pid)}
+								title="Draft player"
+							>
+								Draft
+							</button>
+							<button
+								className="btn btn-xs btn-light-bordered"
+								disabled={!usersTurn || drafting}
+								onClick={() => draftUser(p.pid, true)}
+								title="Draft player and sim to your next pick or end of draft"
+							>
+								and sim
+							</button>
+						</div>,
+					),
 		];
 
 		if (fantasyDraft || expansionDraft) {
@@ -203,11 +227,7 @@ const Draft = ({
 				0,
 				wrappedContractAmount(p),
 				wrappedContractExp(p),
-				...stats.map((stat) =>
-					p.pid >= 0 && p.stats && typeof p.stats[stat] === "number"
-						? helpers.roundStat(p.stats[stat], stat)
-						: p.stats[stat],
-				),
+				...stats.map((stat) => helpers.roundStat(p.stats[stat], stat)),
 			);
 		}
 
@@ -215,9 +235,7 @@ const Draft = ({
 			data.splice(
 				3,
 				0,
-				<a href={helpers.leagueUrl(["roster", `${p.abbrev}_${p.tid}`])}>
-					{p.abbrev}
-				</a>,
+				wrappedTeamAbbrevLink({ tid: p.tid, abbrev: p.abbrev }),
 			);
 		}
 
@@ -263,8 +281,12 @@ const Draft = ({
 		}
 	}
 
-	const rowsDrafted: DataTableRow[] = draftedSorted.map((p, i) => {
-		const data = [
+	const rowsDrafted: DataTableRow<"player">[] = draftedSorted.map((p) => {
+		// Team before the draft, for fantasy/expansion drafts
+		const prevAbbrev = isDraftedPlayer(p) ? p.prevAbbrev : undefined;
+		const prevTid = isDraftedPlayer(p) ? p.prevTid : undefined;
+
+		const data: DataTableRow["data"] = [
 			`${p.draft.round}-${p.draft.pick}`,
 			wrappedDraftAbbrev(
 				{
@@ -275,116 +297,121 @@ const Draft = ({
 				},
 				teamInfoCache,
 			),
-			p.pid >= 0 ? (
-				wrappedPlayerNameLabels({
-					pid: p.pid,
-					injury: p.injury,
-					skills: p.ratings.skills,
-					defaultWatch: p.watch,
-					firstName: p.firstName,
-					firstNameShort: p.firstNameShort,
-					lastName: p.lastName,
-				})
-			) : (
-				<>
-					<button
-						className="btn btn-xs btn-light-bordered"
-						disabled={drafting}
-						onClick={async () => {
-							if (!spectator) {
-								let numUserPicksBefore = 0;
-								for (const p2 of draftedSorted) {
-									if (p2.draft.dpid === p.draft.dpid) {
-										break;
-									}
-
-									if (p2.pid === -1 && userTids.includes(p2.draft.tid)) {
-										numUserPicksBefore += 1;
-									}
-								}
-
-								if (numUserPicksBefore > 0) {
-									const proceed = await confirm(
-										`Your ${helpers.plural(
-											"team controls",
-											userTids.length,
-											"teams control",
-										)} ${numUserPicksBefore} ${helpers.plural(
-											"pick",
-											numUserPicksBefore,
-										)} before this one. The AI will make ${helpers.plural(
-											"that draft pick",
-											numUserPicksBefore,
-											"those draft picks",
-										)} for you if you choose to sim to this pick.`,
-										{
-											okText: `Let AI Make My ${helpers.plural(
-												"Pick",
-												numUserPicksBefore,
-											)}`,
-											cancelText: "Cancel",
-										},
-									);
-
-									if (!proceed) {
-										return;
-									}
-								}
-							}
-
-							await toWorker("actions", "untilPick", p.draft.dpid);
-						}}
-					>
-						Sim to pick
-					</button>
-					{!collegiateMode && !fantasyDraft && !expansionDraft && !spectator ? (
-						userTid === p.draft.tid ? (
+			isDraftedPlayer(p)
+				? wrappedPlayerNameLabels({
+						pid: p.pid,
+						injury: p.injury,
+						skills: p.ratings.skills,
+						defaultWatch: p.watch,
+						firstName: p.firstName,
+						firstNameShort: p.firstNameShort,
+						lastName: p.lastName,
+					})
+				: wrappedActionCell(
+						<>
 							<button
-								className="btn btn-xs btn-light-bordered ms-2"
+								className="btn btn-xs btn-light-bordered"
 								disabled={drafting}
 								onClick={async () => {
-									await toWorker("actions", "addToTradingBlock", {
-										dpids: [p.draft.dpid],
-									});
+									if (!spectator) {
+										let numUserPicksBefore = 0;
+										for (const p2 of draftedSorted) {
+											if (p2.draft.dpid === p.draft.dpid) {
+												break;
+											}
+
+											if (p2.pid === -1 && userTids.includes(p2.draft.tid)) {
+												numUserPicksBefore += 1;
+											}
+										}
+
+										if (numUserPicksBefore > 0) {
+											const proceed = await confirm(
+												`Your ${helpers.plural(
+													"team controls",
+													userTids.length,
+													"teams control",
+												)} ${numUserPicksBefore} ${helpers.plural(
+													"pick",
+													numUserPicksBefore,
+												)} before this one. The AI will make ${helpers.plural(
+													"that draft pick",
+													numUserPicksBefore,
+													"those draft picks",
+												)} for you if you choose to sim to this pick.`,
+												{
+													okText: `Let AI Make My ${helpers.plural(
+														"Pick",
+														numUserPicksBefore,
+													)}`,
+													cancelText: "Cancel",
+												},
+											);
+
+											if (!proceed) {
+												return;
+											}
+										}
+									}
+
+									await toWorker("actions", "untilPick", p.draft.dpid);
 								}}
 							>
-								Trade away pick
+								Sim to pick
 							</button>
-						) : (
-							<button
-								className="btn btn-xs btn-light-bordered ms-2"
-								disabled={drafting}
-								onClick={async () => {
-									await toWorker("actions", "tradeFor", {
-										dpid: p.draft.dpid,
-										tid: p.draft.tid,
-									});
-								}}
-							>
-								Trade for pick
-							</button>
-						)
-					) : null}
-				</>
-			),
-			p.pid >= 0 ? p.ratings.pos : null,
-			p.pid >= 0 ? p.age : null,
-			p.pid >= 0 && !challengeNoRatings ? p.ratings.ovr : null,
-			p.pid >= 0 && !challengeNoRatings ? p.ratings.pot : null,
+							{!collegiateMode &&
+							!fantasyDraft &&
+							!expansionDraft &&
+							!spectator ? (
+								userTid === p.draft.tid ? (
+									<button
+										className="btn btn-xs btn-light-bordered ms-2"
+										disabled={drafting}
+										onClick={async () => {
+											await toWorker("actions", "addToTradingBlock", {
+												dpids: [p.draft.dpid],
+											});
+										}}
+									>
+										Trade away pick
+									</button>
+								) : (
+									<button
+										className="btn btn-xs btn-light-bordered ms-2"
+										disabled={drafting}
+										onClick={async () => {
+											await toWorker("actions", "tradeFor", {
+												dpid: p.draft.dpid,
+												tid: p.draft.tid,
+											});
+										}}
+									>
+										Trade for pick
+									</button>
+								)
+							) : null}
+						</>,
+					),
+			isDraftedPlayer(p) ? p.ratings.pos : null,
+			isDraftedPlayer(p) ? p.age : null,
+			isDraftedPlayer(p) && !challengeNoRatings ? p.ratings.ovr : null,
+			isDraftedPlayer(p) && !challengeNoRatings ? p.ratings.pot : null,
 		];
 
 		if (fantasyDraft || expansionDraft) {
 			data.splice(
 				7,
 				0,
-				...(p.pid >= 0
+				...(isDraftedPlayer(p)
 					? [wrappedContractAmount(p), p.contract.exp]
 					: [null, null]),
-				...stats.map((stat) =>
-					p.pid >= 0 && p.stats && typeof p.stats[stat] === "number"
-						? helpers.roundStat(p.stats[stat], stat)
-						: null,
-				),
+				...stats.map((stat) => {
+					// stats can be undefined for drafted players with no stats this season
+					const value = isDraftedPlayer(p)
+						? getNumericStat(p.stats?.[stat])
+						: undefined;
+					return value !== undefined ? helpers.roundStat(value, stat) : null;
+				}),
 			);
 		}
 
@@ -392,9 +419,7 @@ const Draft = ({
 			data.splice(
 				2,
 				0,
-				<a href={helpers.leagueUrl(["roster", `${p.prevAbbrev}_${p.prevTid}`])}>
-					{p.prevAbbrev}
-				</a>,
+				wrappedTeamAbbrevLink({ tid: prevTid, abbrev: prevAbbrev }),
 			);
 		}
 
@@ -408,22 +433,23 @@ const Draft = ({
 		}
 
 		return {
-			key: p.draft.dpid,
-			metadata:
-				p.pid >= 0
-					? {
-							type: "player",
-							pid: p.pid,
-							season,
-							playoffs: "regularSeason",
-						}
-					: undefined,
+			// Drafted players may not have a dpid
+			key: p.draft.dpid ?? `pid-${p.pid}`,
+			metadata: isDraftedPlayer(p)
+				? {
+						type: "player",
+						pid: p.pid,
+						season,
+						playoffs: "regularSeason",
+					}
+				: undefined,
 			data,
 			classNames: {
 				"table-info":
 					userTids.includes(p.draft.tid) ||
-					userTids.includes(p.prevTid) ||
-					isPlayerFromLinkedCollege(p.college, userCollege),
+					(prevTid !== undefined && userTids.includes(prevTid)) ||
+					(isDraftedPlayer(p) &&
+						isPlayerFromLinkedCollege(p.college, userCollege)),
 			},
 		};
 	});
@@ -477,7 +503,7 @@ const Draft = ({
 							setEditDraftOrder((value) => !value);
 						}}
 					>
-						Edit draft order
+						{editDraftOrder ? "Done editing order" : "Edit draft order"}
 					</button>
 				</div>,
 			);
@@ -570,7 +596,13 @@ const Draft = ({
 			) : null}
 
 			<div className={wrapperClasses}>
-				<div className={undraftedColClasses} id="table-undrafted">
+				<div
+					className={undraftedColClasses}
+					id="table-undrafted"
+					style={{
+						scrollMarginTop: DRAFT_BAR_HEIGHT,
+					}}
+				>
 					<h2>
 						Undrafted Players
 						<span className="float-end">
@@ -581,9 +613,6 @@ const Draft = ({
 									const target = document.getElementById("table-draft-results");
 									if (target) {
 										target.scrollIntoView(true);
-
-										// Fixed navbar
-										window.scrollBy(0, -142);
 									}
 								}}
 							>
@@ -596,12 +625,19 @@ const Draft = ({
 						cols={colsUndrafted}
 						defaultSort={[0, "asc"]}
 						defaultStickyCols={window.mobile ? 1 : 2}
+						fluid
 						name="Draft:Undrafted"
 						pagination={rowsDrafted.length > 100}
 						rows={rowsUndrafted}
 					/>
 				</div>
-				<div className={draftedColClasses} id="table-draft-results">
+				<div
+					className={draftedColClasses}
+					id="table-draft-results"
+					style={{
+						scrollMarginTop: DRAFT_BAR_HEIGHT,
+					}}
+				>
 					<h2>
 						Draft Results
 						<span className="float-end">
@@ -612,9 +648,6 @@ const Draft = ({
 									const target = document.getElementById("table-undrafted");
 									if (target) {
 										target.scrollIntoView(true);
-
-										// Fixed navbar
-										window.scrollBy(0, -142);
 									}
 								}}
 							>
@@ -625,16 +658,19 @@ const Draft = ({
 
 					<DataTable
 						cols={colsDrafted}
-						defaultSort={sortableRows ? "disableSort" : [0, "asc"]}
+						defaultSort={[0, "asc"]}
 						defaultStickyCols={window.mobile ? 1 : 2}
-						hideAllControls={sortableRows}
+						fluid
 						name="Draft:Drafted"
-						pagination={sortableRows ? false : rowsDrafted.length > 100}
+						pagination={rowsDrafted.length > 100}
 						rows={rowsDrafted}
 						sortableRows={
 							sortableRows
 								? {
-										disableRow: (index) => draftedSorted[index].pid >= 0,
+										disableRow: (index) => {
+											const row = draftedSorted[index];
+											return row !== undefined && isDraftedPlayer(row);
+										},
 										onChange: async ({ oldIndex, newIndex }) => {
 											if (oldIndex === newIndex) {
 												return;
@@ -659,11 +695,16 @@ const Draft = ({
 												draftedSorted.length - remainingPicks.length;
 											const i1 = index1 - numDraftedPlayers;
 											const i2 = index2 - numDraftedPlayers;
+											const pick1 = remainingPicks[i1];
+											const pick2 = remainingPicks[i2];
+											if (!pick1 || !pick2) {
+												return;
+											}
 											const newSortedDpids = remainingPicks.map(
 												(row) => row.draft.dpid,
 											);
-											newSortedDpids[i1] = remainingPicks[i2].draft.dpid;
-											newSortedDpids[i2] = remainingPicks[i1].draft.dpid;
+											newSortedDpids[i1] = pick2.draft.dpid;
+											newSortedDpids[i2] = pick1.draft.dpid;
 											setSortedDpids(newSortedDpids);
 											await toWorker(
 												"main",

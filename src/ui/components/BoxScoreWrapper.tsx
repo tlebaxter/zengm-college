@@ -19,7 +19,14 @@ import { TeamLogoInline } from "./TeamLogoInline.tsx";
 import { useKeyboardShortcuts } from "../util/keyboardShortcuts.ts";
 import { gradientStyleFactory } from "../util/gradientStyleFactory.ts";
 import { useLocal } from "../util/local.ts";
-import { isSport } from "../../common/sportFunctions.ts";
+import {
+	isSportStateBaseball,
+	type LiveGameSportState,
+} from "../util/LiveGamePlayback.ts";
+import {
+	TEAM_NUMS_DISPLAY_ORDER,
+	teamsInDisplayOrder,
+} from "../util/boxScoreDisplayOrder.ts";
 
 const TeamNameLink = ({
 	children,
@@ -91,6 +98,22 @@ const TeamLogo = ({
 			</div>
 		</div>
 	) : null;
+};
+
+// Historical games will have boxScore.won.name and boxScore.lost.name so use that for ordering (winner first), but live games won't, so for them show the away team first. This is hacky, because the existence of this property is just a historical coincidence, and maybe it'll change in the future.
+const getHeadlineTeams = (boxScore: any) => {
+	if (boxScore.won?.name !== undefined) {
+		return {
+			t0: boxScore.won,
+			t1: boxScore.lost,
+		};
+	}
+
+	const [t0Num, t1Num] = TEAM_NUMS_DISPLAY_ORDER;
+	return {
+		t0: boxScore.teams[t0Num],
+		t1: boxScore.teams[t1Num],
+	};
 };
 
 const TeamNameAndScore = ({
@@ -187,13 +210,7 @@ export const HeadlineScoreLive = ({
 	boxScore: any;
 	isStuck: boolean;
 }) => {
-	// Historical games will have boxScore.won.name and boxScore.lost.name so use that for ordering, but live games
-	// won't. This is hacky, because the existence of this property is just a historical coincidence, and maybe it'll
-	// change in the future.
-	const t0 =
-		boxScore.won?.name !== undefined ? boxScore.won : boxScore.teams[0];
-	const t1 =
-		boxScore.lost?.name !== undefined ? boxScore.lost : boxScore.teams[1];
+	const { t0, t1 } = getHeadlineTeams(boxScore);
 
 	const shootout = t0.sPts !== undefined;
 
@@ -201,7 +218,7 @@ export const HeadlineScoreLive = ({
 		? "F"
 		: boxScore.elamTarget !== undefined
 			? `Target: ${boxScore.elamTarget} pts`
-			: isSport("baseball")
+			: __SPORT === "baseball"
 				? `${
 						boxScore.teams[0].ptsQtrs.length ===
 						boxScore.teams[1].ptsQtrs.length
@@ -218,7 +235,7 @@ export const HeadlineScoreLive = ({
 				<div className="d-flex h2 mb-0">
 					<TeamNameAndScore
 						boxScore={boxScore}
-						possessionNum={0}
+						possessionNum={TEAM_NUMS_DISPLAY_ORDER[0]}
 						live
 						shootout={shootout}
 						t={t0}
@@ -227,7 +244,7 @@ export const HeadlineScoreLive = ({
 				<div className="d-flex h2 mb-0 ms-3">
 					<TeamNameAndScore
 						boxScore={boxScore}
-						possessionNum={1}
+						possessionNum={TEAM_NUMS_DISPLAY_ORDER[1]}
 						live
 						shootout={shootout}
 						t={t1}
@@ -251,13 +268,7 @@ export const HeadlineScoreLive = ({
 };
 
 const HeadlineScore = ({ boxScore }: { boxScore: any }) => {
-	// Historical games will have boxScore.won.name and boxScore.lost.name so use that for ordering, but live games
-	// won't. This is hacky, because the existence of this property is just a historical coincidence, and maybe it'll
-	// change in the future.
-	const t0 =
-		boxScore.won?.name !== undefined ? boxScore.won : boxScore.teams[0];
-	const t1 =
-		boxScore.lost?.name !== undefined ? boxScore.lost : boxScore.teams[1];
+	const { t0, t1 } = getHeadlineTeams(boxScore);
 
 	const shootout = t0.sPts !== undefined;
 
@@ -267,7 +278,7 @@ const HeadlineScore = ({ boxScore }: { boxScore: any }) => {
 				<div className="d-flex">
 					<TeamNameAndScore
 						boxScore={boxScore}
-						possessionNum={0}
+						possessionNum={TEAM_NUMS_DISPLAY_ORDER[0]}
 						live={false}
 						shootout={shootout}
 						t={t0}
@@ -276,7 +287,7 @@ const HeadlineScore = ({ boxScore }: { boxScore: any }) => {
 				<div className="d-flex">
 					<TeamNameAndScore
 						boxScore={boxScore}
-						possessionNum={1}
+						possessionNum={TEAM_NUMS_DISPLAY_ORDER[1]}
 						live={false}
 						shootout={shootout}
 						t={t1}
@@ -299,7 +310,7 @@ const HeadlineScore = ({ boxScore }: { boxScore: any }) => {
  * Do those calculations for each team, then do the difference so things approximately add up to the final score difference.
  */
 const getFourFactorsNetPoints = (teams: any[]) => {
-	// These should be adjusted for league averages, but doens't seem to matter much, so whatever
+	// These should be adjusted for league averages, but doesn't seem to matter much, so whatever
 	const lgEffic = 1.15;
 	const lgOrbPct = 0.28;
 
@@ -402,7 +413,7 @@ const FourFactorsTotalLine = ({
 const FourFactors = ({ teams }: { teams: any[] }) => {
 	const fourFactorsNetPoints = getFourFactorsNetPoints(teams);
 
-	// +10 shows up in the gradient as maximum color, unless there is one component beyond that, in which case we use that value to highlight how extreme it is. But keeping +10 as the minumum possible max is good to show when they are all pretty close.
+	// +10 shows up in the gradient as maximum color, unless there is one component beyond that, in which case we use that value to highlight how extreme it is. But keeping +10 as the minimum possible max is good to show when they are all pretty close.
 	const maxMagnitude = Math.max(
 		Math.max(...Object.values(fourFactorsNetPoints).map((x) => Math.abs(x))),
 		10,
@@ -652,29 +663,26 @@ const NextButton = ({
 
 	useEffect(() => {
 		let mounted = true;
-		const whatever = async () => {
-			if (autoGoToNext && nextGid !== undefined) {
-				setAutoGoToNext(false);
-				// Hack, because otherwise the updateEvent with "gameSim" comes before this one, but doesn't finish yet, so in updatePage this update gets canceled even though it's a new URL (because it's the same page)
-				setTimeout(() => {
-					realtimeUpdate(
-						[],
-						helpers.leagueUrl([
-							"game_log",
-							`${abbrev}_${tid}`,
-							boxScore.season,
-							nextGid,
-						]),
-					);
 
-					if (mounted) {
-						setClickedGoToNext(false);
-					}
-				}, 10);
-			}
-		};
+		if (autoGoToNext && nextGid !== undefined) {
+			setAutoGoToNext(false);
+			// Hack, because otherwise the updateEvent with "gameSim" comes before this one, but doesn't finish yet, so in updatePage this update gets canceled even though it's a new URL (because it's the same page)
+			setTimeout(() => {
+				realtimeUpdate(
+					[],
+					helpers.leagueUrl([
+						"game_log",
+						`${abbrev}_${tid}`,
+						boxScore.season,
+						nextGid,
+					]),
+				);
 
-		whatever();
+				if (mounted) {
+					setClickedGoToNext(false);
+				}
+			}, 10);
+		}
 
 		return () => {
 			mounted = false;
@@ -718,6 +726,7 @@ const NextButton = ({
 						boxScore.season,
 						nextGid,
 					])}
+					data-no-scroll-reset
 				>
 					Next
 				</a>
@@ -817,12 +826,15 @@ const DetailedScore = ({
 	nextGid?: number;
 	prevGid?: number;
 	showNextPrev?: boolean;
-	sportState: any;
+	sportState: LiveGameSportState;
 	tid?: number;
 }) => {
-	// Quarter/overtime labels
+	const teams = teamsInDisplayOrder(boxScore.teams as [any, any]);
+
+	// Quarter/overtime labels. Check both teams because in baseball the home team may have fewer innings
 	const numPeriods = Math.max(
 		boxScore.teams[0].ptsQtrs.length,
+		boxScore.teams[1].ptsQtrs.length,
 		boxScore.numPeriods ?? 0,
 	);
 	const qtrs: {
@@ -832,13 +844,13 @@ const DetailedScore = ({
 	}[] = range(numPeriods).map((i) => {
 		return {
 			label:
-				i < boxScore.numPeriods || isSport("baseball")
+				i < boxScore.numPeriods || __SPORT === "baseball"
 					? `${i + 1}`
 					: `OT${i - boxScore.numPeriods + 1}`,
 		};
 	});
 
-	if (isSport("baseball")) {
+	if (__SPORT === "baseball") {
 		qtrs.push(
 			{
 				label: "R",
@@ -893,6 +905,7 @@ const DetailedScore = ({
 							boxScore.season,
 							prevGid,
 						])}
+						data-no-scroll-reset
 					>
 						Prev
 					</a>
@@ -916,7 +929,7 @@ const DetailedScore = ({
 							</tr>
 						</thead>
 						<tbody>
-							{boxScore.teams.map((t: any) => (
+							{teams.map((t) => (
 								<tr key={t.abbrev}>
 									<th>
 										{t.tid >= 0 ? (
@@ -940,7 +953,7 @@ const DetailedScore = ({
 										<td key={i}>-</td>
 									))}
 									<th>{t.pts}</th>
-									{isSport("baseball") ? (
+									{__SPORT === "baseball" ? (
 										<>
 											<th>{t.h}</th>
 											<th>
@@ -959,24 +972,26 @@ const DetailedScore = ({
 						</tbody>
 					</table>
 				</div>
-				{isSport("baseball") && liveGameSim ? (
+				{__SPORT === "baseball" &&
+				liveGameSim &&
+				isSportStateBaseball(sportState) ? (
 					<div className="ms-4 mx-xs-auto d-sm-inline-block text-start">
 						<BaseballDiamond {...sportState} />
 					</div>
 				) : null}
-				{isSport("basketball") ? (
+				{__SPORT === "basketball" ? (
 					<div className="ms-4 mx-xs-auto d-sm-inline-block text-center">
-						<FourFactors teams={boxScore.teams} />
+						<FourFactors teams={teams} />
 					</div>
 				) : null}
-				{isSport("football") ? (
+				{__SPORT === "football" ? (
 					<div className="ms-4 mx-xs-auto d-sm-inline-block text-center">
-						<FourFactorsFootball teams={boxScore.teams} />
+						<FourFactorsFootball teams={teams} />
 					</div>
 				) : null}
-				{isSport("hockey") ? (
+				{__SPORT === "hockey" ? (
 					<div className="ms-4 mx-xs-auto d-sm-inline-block text-center">
-						<FourFactorsHockey teams={boxScore.teams} />
+						<FourFactorsHockey teams={teams} />
 					</div>
 				) : null}
 			</div>
@@ -1090,15 +1105,15 @@ export const BoxScoreWrapper = ({
 	playIndex?: number;
 	prevGid?: number;
 	showNextPrev?: boolean;
-	sportState: any;
+	sportState: LiveGameSportState;
 	tid?: number;
-	Row: any;
+	Row: unknown;
 }) => {
 	const prevPlayIndex = useRef(playIndex);
 	useEffect(() => {
 		prevPlayIndex.current = playIndex;
 	}, [playIndex]);
-	// If more than one play has happend between renders, force update of every row of the live box score, in case a player was subbed out in the missing play
+	// If more than one play has happened between renders, force update of every row of the live box score, in case a player was subbed out in the missing play
 	let forceRowUpdate =
 		playIndex !== undefined &&
 		prevPlayIndex.current !== undefined &&
@@ -1139,13 +1154,7 @@ export const BoxScoreWrapper = ({
 		),
 	});
 
-	// Historical games will have boxScore.won.name and boxScore.lost.name so use that for ordering, but live games
-	// won't. This is hacky, because the existence of this property is just a historical coincidence, and maybe it'll
-	// change in the future.
-	const t0 =
-		boxScore.won?.name !== undefined ? boxScore.won : boxScore.teams[0];
-	const t1 =
-		boxScore.lost?.name !== undefined ? boxScore.lost : boxScore.teams[1];
+	const { t0, t1 } = getHeadlineTeams(boxScore);
 
 	let forcedWinText = null;
 	if (boxScore.forceWin !== undefined) {

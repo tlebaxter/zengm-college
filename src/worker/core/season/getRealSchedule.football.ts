@@ -1,5 +1,11 @@
 import { choice, shuffle } from "../../../common/random.ts";
 import g from "../../util/g.ts";
+import realSchedules from "./realSchedules.football.json";
+import { assertDefined } from "../../../common/utils.ts";
+import {
+	ALL_STAR_GAME_TIDS,
+	TRADE_DEADLINE_TIDS,
+} from "../../../common/specialGames.ts";
 
 const NUM_CONFS = 2;
 const NUM_DIVS_PER_CONF = 4;
@@ -16,20 +22,7 @@ type RealSchedules = {
 	teamInfos: Record<number, [number, number, number]>;
 };
 
-let cachedJSON: RealSchedules;
-const loadData = async () => {
-	if (cachedJSON) {
-		return cachedJSON;
-	}
-	const response = await fetch("/gen/real-schedules.json");
-	if (!response.ok) {
-		throw new Error(`HTTP error ${response.status}`);
-	}
-	cachedJSON = await response.json();
-	return cachedJSON;
-};
-
-export const getRealSchedule = async (
+export const getRealSchedule = (
 	teamsInput: {
 		seasonAttrs: {
 			cid: number;
@@ -71,7 +64,7 @@ export const getRealSchedule = async (
 		return;
 	}
 
-	const { schedules, teamInfos } = await loadData();
+	const { schedules, teamInfos } = realSchedules as unknown as RealSchedules;
 
 	const schedule = choice(schedules);
 
@@ -120,19 +113,17 @@ export const getRealSchedule = async (
 
 	for (const { day, matchups } of schedule) {
 		if (day === tradeDeadlineDay) {
-			tids.push([-3, -3]);
+			tids.push([...TRADE_DEADLINE_TIDS]);
 		}
 		if (day === allStarGameDay) {
-			tids.push([-1, -2]);
+			tids.push([...ALL_STAR_GAME_TIDS]);
 			addedAllStarGame = true;
 		}
 
 		for (const matchup of matchups) {
 			const actualMatcup = matchup.map((teamInfosIndex) => {
 				const teamInfo = teamInfos[teamInfosIndex];
-				if (!teamInfo) {
-					throw new Error("Should never happen");
-				}
+				assertDefined(teamInfo);
 				const [indexConf, indexWithinConf, indexWithinDiv] = teamInfo;
 				const cid = cids[indexConf]!;
 				const did = didsByCid[cid]![indexWithinConf]!;
@@ -145,7 +136,7 @@ export const getRealSchedule = async (
 
 	// In case All-Star Game is after the last day. Trade deadline doesn't matter at this point so leave it out.
 	if (!addedAllStarGame && allStarGameDay !== undefined) {
-		tids.push([-1, -2]);
+		tids.push([...ALL_STAR_GAME_TIDS]);
 	}
 
 	return tids;

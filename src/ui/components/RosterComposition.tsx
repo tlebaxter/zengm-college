@@ -50,7 +50,7 @@ export const RosterComposition = ({
 			? COLLEGIATE_FOOTBALL_POSITION_COUNTS
 			: POSITION_COUNTS;
 
-	if (isSport("basketball")) {
+	if (__SPORT === "basketball") {
 		return null;
 	}
 

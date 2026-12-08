@@ -1,9 +1,10 @@
 import { PLAYER } from "../../common/constants.ts";
-import { team } from "../core/index.ts";
+import { player, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
 import { g } from "../util/index.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
-import { addMood, freeAgentStats } from "./freeAgents.ts";
+import { addMood, FREE_AGENT_STATS } from "./freeAgents.ts";
+import { defineView } from "../util/defineView.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 
 export const getNegotiationPids = async (tid: number) => {
@@ -17,27 +18,28 @@ export const getNegotiationPids = async (tid: number) => {
 	);
 };
 
-const updateNegotiationList = async () => {
-	const stats = ["yearsWithTeam", ...freeAgentStats];
+export default defineView({
+	id: "negotiationList",
+	load: async () => {
+		const stats = ["yearsWithTeam", ...FREE_AGENT_STATS] as const;
 
-	const userTid = g.get("userTid");
+		const userTid = g.get("userTid");
 
-	const negotiationPids = await getNegotiationPids(userTid);
+		const negotiationPids = await getNegotiationPids(userTid);
 
-	const userPlayersAll = await idb.cache.players.indexGetAll(
-		"playersByTid",
-		userTid,
-	);
-	const playersAll = await addMood(
-		(
+		const userPlayersAll = await idb.cache.players.indexGetAll(
+			"playersByTid",
+			userTid,
+		);
+		const playersAll = (
 			await idb.cache.players.indexGetAll("playersByTid", PLAYER.FREE_AGENT)
-		).filter((p) => negotiationPids.has(p.pid)),
-	);
+		).filter((p) => negotiationPids.has(p.pid));
 
-	const players = addFirstNameShort(
-		await idb.getCopies.playersPlus(playersAll, {
+		const playersFiltered = await player.formatAll(playersAll, {
 			attrs: [
 				"pid",
+				"name",
+				"tid",
 				"firstName",
 				"lastName",
 				"age",
@@ -52,7 +54,6 @@ const updateNegotiationList = async () => {
 				"draft",
 				"latestTransaction",
 				"latestTransactionSeason",
-				"mood",
 				"lastSalary",
 			],
 			ratings: ["ovr", "pot", "skills", "pos"],
@@ -61,48 +62,48 @@ const updateNegotiationList = async () => {
 			tid: userTid,
 			showNoStats: true,
 			fuzz: true,
-		}),
-	);
+		});
 
-	let sumContracts = 0;
-	for (const p of players) {
-		sumContracts += p.mood.user.contractAmount;
-	}
-	sumContracts /= 1000;
+		const players = addFirstNameShort(
+			await addMood(playersFiltered, playersAll),
+		);
 
-	const payroll = await team.getPayroll(userTid);
-	let capSpace = (g.get("salaryCap") - payroll) / 1000;
-	if (g.get("collegiateMode")) {
-		const t = await idb.cache.teams.get(userTid);
-		if (t) {
-			const ts = await idb.cache.teamSeasons.indexGet(
-				"teamSeasonsByTidSeason",
-				[t.tid, g.get("season")],
-			);
-			const nilPool = getTeamNilPoolLimit(t, ts);
-			capSpace = (nilPool - payroll) / 1000;
+		let sumContracts = 0;
+		for (const p of players) {
+			sumContracts += p.mood.user.contractAmount;
 		}
-	}
+		sumContracts /= 1000;
 
-	const userPlayers = await idb.getCopies.playersPlus(userPlayersAll, {
-		attrs: [],
-		ratings: ["pos"],
-		stats: [],
-		season: g.get("season"),
-		showNoStats: true,
-		showRookies: true,
-	});
+		const payroll = await team.getPayroll(userTid);
+		let capSpace = (g.get("salaryCap") - payroll) / 1000;
+		if (g.get("collegiateMode")) {
+			const t = await idb.cache.teams.get(userTid);
+			if (t) {
+				const ts = await idb.cache.teamSeasons.indexGet(
+					"teamSeasonsByTidSeason",
+					[t.tid, g.get("season")],
+				);
+				const nilPool = getTeamNilPoolLimit(t, ts);
+				capSpace = (nilPool - payroll) / 1000;
+			}
+		}
 
-	return {
-		capSpace,
-		draftPickAutoContract: g.get("draftPickAutoContract"),
-		numRosterSpots: g.get("maxRosterSize") - userPlayersAll.length,
-		payroll: payroll / 1000,
-		players,
-		stats,
-		sumContracts,
-		userPlayers,
-	};
-};
+		const userPlayers = await player.formatAll(userPlayersAll, {
+			attrs: [],
+			ratings: ["pos"],
+			stats: [],
+			season: g.get("season"),
+		});
 
-export default updateNegotiationList;
+		return {
+			capSpace,
+			draftPickAutoContract: g.get("draftPickAutoContract"),
+			numRosterSpots: g.get("maxRosterSize") - userPlayersAll.length,
+			payroll: payroll / 1000,
+			players,
+			stats,
+			sumContracts,
+			userPlayers,
+		};
+	},
+});

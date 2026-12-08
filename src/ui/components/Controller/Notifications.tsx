@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { m, AnimatePresence } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { emitter, type Message } from "../../util/notify.ts";
 import { SafeHtml } from "../SafeHtml.tsx";
 import { useLocal } from "../../util/local.ts";
@@ -20,6 +20,8 @@ const Notification = ({
 }: Message & { remove: () => void }) => {
 	const notificationElement = useRef<HTMLDivElement>(null);
 
+	const onRemove = useEffectEvent(remove);
+
 	useEffect(() => {
 		let timeoutID: number;
 		let timeoutStart: number;
@@ -28,8 +30,15 @@ const Notification = ({
 		const element = notificationElement.current;
 
 		const notificationTimeout = () => {
-			timeoutID = setTimeout(remove, timeoutRemaining);
+			timeoutID = setTimeout(() => {
+				onRemove();
+			}, timeoutRemaining);
 			timeoutStart = Date.now();
+		};
+
+		const pauseTimeout = () => {
+			clearTimeout(timeoutID);
+			timeoutRemaining -= Date.now() - timeoutStart;
 		};
 
 		if (!persistent && element) {
@@ -37,20 +46,18 @@ const Notification = ({
 			notificationTimeout();
 
 			// When hovering over, don't count towards timeout
-			element.addEventListener("mouseenter", () => {
-				clearTimeout(timeoutID);
-				timeoutRemaining -= Date.now() - timeoutStart;
-			});
+			element.addEventListener("mouseenter", pauseTimeout);
 			element.addEventListener("mouseleave", notificationTimeout);
 		}
 
 		return () => {
 			window.clearTimeout(timeoutID);
 			if (element) {
+				element.removeEventListener("mouseenter", pauseTimeout);
 				element.removeEventListener("mouseleave", notificationTimeout);
 			}
 		};
-	}, []); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [persistent]);
 
 	return (
 		<div className={clsx("notification", extraClass)} ref={notificationElement}>
@@ -59,7 +66,7 @@ const Notification = ({
 				onClick={remove}
 				title="Dismiss notification"
 			>
-				&times;
+				<CloseIcon />
 			</button>
 			{title ? (
 				<>
@@ -78,6 +85,23 @@ const initialNotifications: Message[] = [];
 const unbind = emitter.on("notification", (notification) => {
 	initialNotifications.push(notification);
 });
+
+const CloseIcon = () => {
+	// https://iconbuddy.com/rivet-icons/close
+	return (
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			width="1em"
+			height="1em"
+			viewBox="0 0 16 16"
+		>
+			<path
+				fill="currentColor"
+				d="m3.5 2.086l4.5 4.5l4.5-4.5L13.914 3.5L9.414 8l4.5 4.5l-1.414 1.414l-4.5-4.5l-4.5 4.5L2.086 12.5l4.5-4.5l-4.5-4.5z"
+			/>
+		</svg>
+	);
+};
 
 export const Notifications = () => {
 	const { stickyFooterAd, stickyFormButtons, userTids } = useLocal([
@@ -186,7 +210,7 @@ export const Notifications = () => {
 						bottom: buttonBottom,
 					}}
 				>
-					&times;
+					<CloseIcon />
 				</button>
 			) : null}
 			<ul

@@ -6,25 +6,30 @@ type PenaltyBoxEntry = {
 	p: PlayerGameSim;
 	penalty: (typeof penalties)[number];
 	minutesLeft: number;
-	ppo: number;
+
+	// Whether the current segment of this penalty has already been counted as a power play opportunity. A minor has one segment. A double minor has two, since it is served as two consecutive minors. A major starts a new segment after every power play goal, since it does not end when a goal is scored. A segment is only counted if the other team actually has an advantage at some point during it - https://fs.ncaa.org/Docs/stats/Stats_Manuals/IceHockey/2022.pdf section 8
+	ppoCounted: boolean;
 };
 
 const teamNums: [TeamNum, TeamNum] = [0, 1];
 
+const DOUBLE_MINOR_SEGMENT_MINUTES = penaltyTypes.minor.minutes;
+
 class PenaltyBox {
 	onPenaltyOver;
+	onPowerPlayOpportunity;
 
 	players: [PenaltyBoxEntry[], PenaltyBoxEntry[]];
 
-	constructor(
-		onPenaltyOver: (arg: {
-			t: TeamNum;
-			p: PlayerGameSim;
-			minutesAgo: number;
-			ppo: number;
-		}) => void,
-	) {
+	constructor({
+		onPenaltyOver,
+		onPowerPlayOpportunity,
+	}: {
+		onPenaltyOver: (arg: { t: TeamNum; p: PlayerGameSim }) => void;
+		onPowerPlayOpportunity: (powerPlayTeam: TeamNum) => void;
+	}) {
 		this.onPenaltyOver = onPenaltyOver;
+		this.onPowerPlayOpportunity = onPowerPlayOpportunity;
 		this.players = [[], []];
 	}
 
@@ -36,8 +41,8 @@ class PenaltyBox {
 			penalty,
 			minutesLeft: penaltyType.minutes,
 
-			// Always initialize at 0, because even if this seems like a power play, there could be an offsetting penalty set immediately after this
-			ppo: 0,
+			// Not counted until time passes with an advantage, because even if this seems like a power play, there could be an offsetting penalty set immediately after this
+			ppoCounted: false,
 		});
 	}
 
@@ -96,10 +101,7 @@ class PenaltyBox {
 		for (const entry of this.players[shortHandedTeam]) {
 			const penaltyType = penaltyTypes[entry.penalty.type];
 			if (penaltyType.minutesReducedAfterGoal > 0) {
-				entry.minutesLeft -= penaltyType.minutesReducedAfterGoal;
-				if (entry.minutesLeft < 0) {
-					entry.minutesLeft = 0;
-				}
+				this.reduceMinutesLeft(entry, penaltyType.minutesReducedAfterGoal);
 
 				// Only let one guy out of the penalty box
 				break;
@@ -109,24 +111,43 @@ class PenaltyBox {
 		this.checkIfPenaltiesOver();
 
 		for (const entry of this.players[shortHandedTeam]) {
-			// http://fs.ncaa.org/Docs/stats/Stats_Manuals/IceHockey/2012EZ.pdf - since a major does not expire, after N goals have been scored during that penalty, it counts as N+1 PPO
+			// Since a major does not end after a goal, after N goals have been scored during that penalty, it counts as N+1 PPO
 			if (entry.penalty.type === "major") {
-				entry.ppo += 1;
+				entry.ppoCounted = false;
 			}
 		}
 	}
 
+	reduceMinutesLeft(entry: PenaltyBoxEntry, minutes: number) {
+		const minutesLeftBefore = entry.minutesLeft;
+		entry.minutesLeft = Math.max(0, entry.minutesLeft - minutes);
+
+		// Moving on to the second minor of a double minor is a new PPO
+		if (
+			entry.penalty.type === "doubleMinor" &&
+			minutesLeftBefore > DOUBLE_MINOR_SEGMENT_MINUTES &&
+			entry.minutesLeft <= DOUBLE_MINOR_SEGMENT_MINUTES
+		) {
+			entry.ppoCounted = false;
+		}
+	}
+
 	advanceClock(minutes: number) {
+		if (this.players[0].length === 0 && this.players[1].length === 0) {
+			return;
+		}
+
 		const shortHandedTeam = this.getShortHandedTeam();
 
 		for (const t of teamNums) {
 			for (const entry of this.players[t]) {
-				entry.minutesLeft -= minutes;
-
-				// Some time has passed with an advantage. Track it as a PPO. This would double count two simultaneous penalties, but that would be a very contrived situation in the current game sim code.
-				if (t === shortHandedTeam && entry.ppo === 0) {
-					entry.ppo = 1;
+				// Some time has passed with an advantage, so this segment of the penalty is a PPO. Check this before reducing minutesLeft, because splitUpAdvanceClock ensures this time was all within the current segment.
+				if (t === shortHandedTeam && !entry.ppoCounted) {
+					entry.ppoCounted = true;
+					this.onPowerPlayOpportunity(t === 0 ? 1 : 0);
 				}
+
+				this.reduceMinutesLeft(entry, minutes);
 			}
 		}
 
@@ -135,6 +156,10 @@ class PenaltyBox {
 
 	checkIfPenaltiesOver() {
 		for (const t of [0, 1] as const) {
+			if (this.players[t].length === 0) {
+				continue;
+			}
+
 			this.players[t] = this.players[t].filter((entry) => {
 				if (entry.minutesLeft > 0) {
 					return true;
@@ -143,8 +168,6 @@ class PenaltyBox {
 				this.onPenaltyOver({
 					t,
 					p: entry.p,
-					minutesAgo: -entry.minutesLeft,
-					ppo: entry.ppo,
 				});
 
 				return false;
@@ -153,12 +176,25 @@ class PenaltyBox {
 	}
 
 	splitUpAdvanceClock(minutes: number) {
+		if (this.players[0].length === 0 && this.players[1].length === 0) {
+			return [minutes];
+		}
+
 		const needToStopAt = new Set<number>([minutes]);
+
+		const maybeStopAt = (x: number) => {
+			if (x > 0 && x < minutes) {
+				needToStopAt.add(x);
+			}
+		};
 
 		for (const t of [0, 1] as const) {
 			for (const entry of this.players[t]) {
-				if (entry.minutesLeft < minutes) {
-					needToStopAt.add(entry.minutesLeft);
+				maybeStopAt(entry.minutesLeft);
+
+				// Also stop when a double minor moves on to its second minor, so advanceClock can tell which segment the time was in
+				if (entry.penalty.type === "doubleMinor") {
+					maybeStopAt(entry.minutesLeft - DOUBLE_MINOR_SEGMENT_MINUTES);
 				}
 			}
 		}

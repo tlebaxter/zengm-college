@@ -1,227 +1,48 @@
-import {
-	AWARD_NAMES,
-	PHASE,
-	PLAYER,
-	REAL_PLAYERS_INFO,
-} from "../../../common/constants.ts";
-import { groupByUnique } from "../../../common/utils.ts";
+import { PHASE, PLAYER, REAL_PLAYERS_INFO } from "../../../common/constants.ts";
+import { groupByUnique, omit, assertDefined } from "../../../common/utils.ts";
 import type {
+	AwardInfoIndividual,
+	Awards,
 	GetLeagueOptionsReal,
 	TeamSeasonWithoutKey,
 } from "../../../common/types.ts";
-import type {
-	AwardPlayer,
-	AwardPlayerDefense,
-	Awards,
-} from "../../../common/types.basketball.ts";
 import type formatPlayerFactory from "./formatPlayerFactory.ts";
 import type formatScheduledEvents from "./formatScheduledEvents.ts";
+import type genPlayoffSeries from "./genPlayoffSeries.ts";
 import type { Basketball } from "./loadData.basketball.ts";
+import { getAwardsBySeason } from "./awards.ts";
 
 type Teams = ReturnType<typeof formatScheduledEvents>["initialTeams"];
 
+type SeasonPlayoffSeries = ReturnType<typeof genPlayoffSeries>;
+
 type Player = ReturnType<Awaited<ReturnType<typeof formatPlayerFactory>>>;
 
-type AwardsBySeason = Record<
-	number,
-	{
-		slug: string;
-		type: string;
-	}[]
->;
-
-let awardsBySeason: AwardsBySeason | undefined;
-
-const initAwardsBySeason = (awards: Basketball["awards"]) => {
-	const bySeason: AwardsBySeason = {};
-
-	for (const [slug, awardsPlayer] of Object.entries(awards)) {
-		if (awardsPlayer) {
-			for (const { season, type } of awardsPlayer) {
-				if (!bySeason[season]) {
-					bySeason[season] = [];
-				}
-
-				bySeason[season].push({
-					slug,
-					type,
-				});
-			}
-		}
-	}
-
-	return bySeason;
-};
-
-let playersBySlug: Record<string, Player> | undefined;
-
-const awardTeam = (teamSeason: TeamSeasonWithoutKey) => {
-	return {
-		tid: teamSeason.tid,
-		abbrev: teamSeason.abbrev,
-		region: teamSeason.region,
-		name: teamSeason.name,
-		won: teamSeason.won,
-		lost: teamSeason.lost,
-		tied: teamSeason.tied,
-		otl: teamSeason.otl,
-	};
-};
-
-type AwardPlayerOutput<Defensive> = Defensive extends true
-	? AwardPlayerDefense
-	: AwardPlayer;
-
-const fillInPlayers = (awards: Awards<string, string>): Awards => {
-	const awardPlayer = <Defensive extends true | false>(
-		slug: string | undefined,
-		defensive: Defensive,
-		playoffs: boolean = false,
-	): AwardPlayerOutput<Defensive> | undefined => {
-		if (!slug || !playersBySlug) {
-			return;
-		}
-
-		const p = playersBySlug[slug];
-		if (!p) {
-			return;
-		}
-
-		let tid: number = PLAYER.DOES_NOT_EXIST;
-		let stats;
-		if (p.stats) {
-			for (const row of p.stats) {
-				if (row.season === awards.season && row.playoffs === playoffs) {
-					stats = row;
-				} else if (row.season > awards.season) {
-					break;
-				}
-			}
-		}
-
-		if (stats) {
-			tid = stats.tid;
-		} else {
-			console.log("tid not found", awards.season, slug, defensive, playoffs, p);
-		}
-
-		const base = {
-			pid: p.pid,
-			name: p.name,
-			tid,
-		};
-
-		let trb = 0;
-		if (stats && stats.gp !== undefined && stats.gp > 0) {
-			trb = ((stats.trb ?? 0) + (stats.drb ?? 0) + (stats.orb ?? 0)) / stats.gp;
-		}
-
-		if (defensive) {
-			let blk = 0;
-			let stl = 0;
-			if (stats && stats.gp !== undefined && stats.gp > 0) {
-				if (stats.blk !== undefined) {
-					blk = stats.blk / stats.gp;
-				}
-				if (stats.stl !== undefined) {
-					stl = stats.stl / stats.gp;
-				}
-			}
-
-			return {
-				...base,
-				trb,
-				blk,
-				stl,
-			} as AwardPlayerOutput<Defensive>;
-		}
-
-		let pts = 0;
-		let ast = 0;
-		if (stats && stats.gp !== undefined && stats.gp > 0) {
-			if (stats.pts !== undefined) {
-				pts = stats.pts / stats.gp;
-			}
-			if (stats.ast !== undefined) {
-				ast = stats.ast / stats.gp;
-			}
-		}
-
+// Like processAwards, playoff series awards are grouped by the series the winner played in
+const getPlayoffSeriesGroup = (
+	seasonPlayoffSeries: SeasonPlayoffSeries | undefined,
+	roundIndex: number,
+	tid: number | undefined,
+): AwardInfoIndividual["group"] => {
+	const series = seasonPlayoffSeries?.series
+		.at(roundIndex)
+		?.find(
+			(series) =>
+				series.home.tid === tid || (series.away && series.away.tid === tid),
+		);
+	if (series?.away) {
 		return {
-			...base,
-			pts,
-			trb,
-			ast,
-		} as AwardPlayerOutput<Defensive>;
-	};
-
-	return {
-		season: awards.season,
-		bestRecord: awards.bestRecord,
-		bestRecordConfs: awards.bestRecordConfs,
-
-		roy: awardPlayer(awards.roy, false),
-		allRookie: awards.allRookie.map((slug) =>
-			awardPlayer(slug, false),
-		) as AwardPlayer[],
-		mip: awardPlayer(awards.mip, false),
-		mvp: awardPlayer(awards.mvp, false),
-		smoy: awardPlayer(awards.smoy, false),
-		allLeague: [
-			{
-				title: "First Team",
-				players: awards.allLeague[0].players.map((slug) =>
-					awardPlayer(slug, false),
-				) as AwardPlayer[],
-			},
-			{
-				title: "Second Team",
-				players: awards.allLeague[1].players.map((slug) =>
-					awardPlayer(slug, false),
-				) as AwardPlayer[],
-			},
-			{
-				title: "Third Team",
-				players: awards.allLeague[2].players.map((slug) =>
-					awardPlayer(slug, false),
-				) as AwardPlayer[],
-			},
-		],
-		dpoy: awardPlayer(awards.dpoy, true),
-		allDefensive: [
-			{
-				title: "First Team",
-				players: awards.allDefensive[0].players.map((slug) =>
-					awardPlayer(slug, true),
-				) as AwardPlayerDefense[],
-			},
-			{
-				title: "Second Team",
-				players: awards.allDefensive[1].players.map((slug) =>
-					awardPlayer(slug, true),
-				) as AwardPlayerDefense[],
-			},
-			{
-				title: "Third Team",
-				players: awards.allDefensive[2].players.map((slug) =>
-					awardPlayer(slug, true),
-				) as AwardPlayerDefense[],
-			},
-		],
-		finalsMvp: awardPlayer(awards.finalsMvp, false, true),
-		sfmvp:
-			awards.sfmvp && awards.sfmvp.length > 0
-				? (awards.sfmvp.map((slug) =>
-						awardPlayer(slug, false),
-					) as AwardPlayer[])
-				: undefined,
-	};
+			type: "playoffSeries",
+			tids: [series.home.tid, series.away.tid],
+		};
+	}
 };
 
 const getAwards = (
 	awards: Basketball["awards"],
 	players: Player[],
 	teams: Teams,
+	playoffSeries: SeasonPlayoffSeries[] | undefined,
 	options: GetLeagueOptionsReal,
 ) => {
 	if (
@@ -231,17 +52,8 @@ const getAwards = (
 		return;
 	}
 
-	const invertedAwardNames: Record<string, string> = {};
-	for (const [short, long] of Object.entries(AWARD_NAMES)) {
-		invertedAwardNames[long] = short;
-	}
-
-	if (!awardsBySeason) {
-		awardsBySeason = initAwardsBySeason(awards);
-	}
-	if (!playersBySlug) {
-		playersBySlug = groupByUnique(players, "srID");
-	}
+	const awardsBySeason = getAwardsBySeason(awards);
+	const playersBySlug = groupByUnique(players, "srID");
 
 	const seasonsRange: [number, number] = [
 		options.realStats === "all"
@@ -258,8 +70,9 @@ const getAwards = (
 	const bestRecordInfoBySeason: Record<
 		number,
 		{
-			best: TeamSeasonWithoutKey;
-			bestConfs: TeamSeasonWithoutKey[];
+			bestRecord: TeamSeasonWithoutKey;
+			bestRecordConfs: Map<number, TeamSeasonWithoutKey>;
+			bestRecordDivs: Map<number, TeamSeasonWithoutKey>;
 		}
 	> = {};
 
@@ -268,122 +81,117 @@ const getAwards = (
 			continue;
 		}
 		for (const teamSeason of t.seasons) {
-			const { cid, season } = teamSeason;
+			const { cid, did, season } = teamSeason;
 
 			if (options.realStats === "all" || options.season === season) {
 				if (!bestRecordInfoBySeason[season]) {
 					bestRecordInfoBySeason[season] = {
-						best: teamSeason,
-						bestConfs: [],
+						bestRecord: teamSeason,
+						bestRecordConfs: new Map(),
+						bestRecordDivs: new Map(),
 					};
 				} else {
-					if (teamSeason.won > bestRecordInfoBySeason[season].best.won) {
-						bestRecordInfoBySeason[season].best = teamSeason;
+					if (teamSeason.won > bestRecordInfoBySeason[season].bestRecord.won) {
+						bestRecordInfoBySeason[season].bestRecord = teamSeason;
 					}
 				}
 
-				if (!bestRecordInfoBySeason[season].bestConfs[cid]) {
-					bestRecordInfoBySeason[season].bestConfs[cid] = teamSeason;
-				} else {
-					if (
-						teamSeason.won > bestRecordInfoBySeason[season].bestConfs[cid].won
-					) {
-						bestRecordInfoBySeason[season].bestConfs[cid] = teamSeason;
-					}
+				const bestRecordConf =
+					bestRecordInfoBySeason[season].bestRecordConfs.get(cid);
+				if (!bestRecordConf || teamSeason.won > bestRecordConf.won) {
+					bestRecordInfoBySeason[season].bestRecordConfs.set(cid, teamSeason);
+				}
+
+				const bestRecordDiv =
+					bestRecordInfoBySeason[season].bestRecordDivs.get(did);
+				if (!bestRecordDiv || teamSeason.won > bestRecordDiv.won) {
+					bestRecordInfoBySeason[season].bestRecordDivs.set(did, teamSeason);
 				}
 			}
 		}
 	}
 
 	for (let season = seasonsRange[0]; season <= seasonsRange[1]; season++) {
-		const seasonAwards = awardsBySeason[season] ?? [];
-		const simple: Record<string, string | undefined> = {
-			roy: undefined,
-			mip: undefined,
-			mvp: undefined,
-			smoy: undefined,
-			dpoy: undefined,
-			finalsMvp: undefined,
-		};
-		const allLeague1: string[] = [];
-		const allLeague2: string[] = [];
-		const allLeague3: string[] = [];
-		const allDefensive1: string[] = [];
-		const allDefensive2: string[] = [];
-		const allDefensive3: string[] = [];
-		const allRookie: string[] = [];
-		const sfmvp: string[] = [];
+		const seasonAwards = awardsBySeason.get(season) ?? [];
+		const seasonPlayoffSeries = playoffSeries?.find(
+			(row) => row.season === season,
+		);
 
-		for (const { slug, type } of seasonAwards) {
-			const short = invertedAwardNames[type];
-			if (short && Object.hasOwn(simple, short)) {
-				simple[short] = slug;
-			} else if (type === "First Team All-League") {
-				allLeague1.push(slug);
-			} else if (type === "Second Team All-League") {
-				allLeague2.push(slug);
-			} else if (type === "Third Team All-League") {
-				allLeague3.push(slug);
-			} else if (type === "First Team All-Defensive") {
-				allDefensive1.push(slug);
-			} else if (type === "Second Team All-Defensive") {
-				allDefensive2.push(slug);
-			} else if (type === "Third Team All-Defensive") {
-				allDefensive3.push(slug);
-			} else if (type === AWARD_NAMES.sfmvp) {
-				sfmvp.push(slug);
-			} else if (type === AWARD_NAMES.allRookie) {
-				allRookie.push(slug);
+		const getPidAndTid = (slug: string) => {
+			const p = playersBySlug[slug];
+			assertDefined(p);
+			const stats = p.stats?.findLast((row) => row.season === season);
+			if (!stats) {
+				console.log("tid not found", season, slug, p);
 			}
-		}
+			return {
+				pid: p.pid,
+				tid: stats?.tid ?? PLAYER.DOES_NOT_EXIST,
+			};
+		};
 
-		const awards: Awards<string, string> = {
+		const builtInAwards: Awards["awards"] = seasonAwards.map((seasonAward) => {
+			const common = omit(seasonAward.setting, ["group"]);
+
+			if (seasonAward.type === "individual") {
+				const award: AwardInfoIndividual = {
+					...common,
+					numTeams: undefined,
+
+					// Array.from rather than map, so missing ranks become empty objects. Only one winner per rank, any co-winners are just in player.awards.
+					winner: Array.from(seasonAward.slugsByRank, (slugs) => {
+						const slug = slugs?.[0];
+						return slug === undefined ? {} : getPidAndTid(slug);
+					}),
+				};
+
+				if (typeof award.statRange === "number") {
+					const group = getPlayoffSeriesGroup(
+						seasonPlayoffSeries,
+						award.statRange,
+						award.winner[0]?.tid,
+					);
+					if (group) {
+						award.group = group;
+					}
+				}
+
+				return award;
+			}
+
+			return {
+				...common,
+				numTeams: seasonAward.setting.numTeams,
+				winner: Array.from(seasonAward.slugsByTeam, (slugs) =>
+					(slugs ?? []).map(getPidAndTid),
+				),
+			};
+		});
+
+		const getBestTids = (record: Map<number, TeamSeasonWithoutKey>) => {
+			const output: Record<number, number> = {};
+			for (const [key, t] of record) {
+				output[key] = t.tid;
+			}
+
+			return output;
+		};
+
+		const bestRecordInfo = bestRecordInfoBySeason[season]!;
+
+		const awards: Awards = {
 			season,
-			bestRecord: awardTeam(bestRecordInfoBySeason[season]!.best),
-			bestRecordConfs: bestRecordInfoBySeason[season]!.bestConfs.map(awardTeam),
+			bestRecord: bestRecordInfo.bestRecord.tid,
+			bestRecordConfs: getBestTids(bestRecordInfo.bestRecordConfs),
+			bestRecordDivs: getBestTids(bestRecordInfo.bestRecordDivs),
 
-			roy: simple.roy,
-			allRookie,
-			mip: simple.mip,
-			mvp: simple.mvp,
-			smoy: simple.smoy,
-			allLeague: [
-				{
-					title: "First Team",
-					players: allLeague1,
-				},
-				{
-					title: "Second Team",
-					players: allLeague2,
-				},
-				{
-					title: "Third Team",
-					players: allLeague3,
-				},
-			],
-			dpoy: simple.dpoy,
-			allDefensive: [
-				{
-					title: "First Team",
-					players: allDefensive1,
-				},
-				{
-					title: "Second Team",
-					players: allDefensive2,
-				},
-				{
-					title: "Third Team",
-					players: allDefensive3,
-				},
-			],
-			finalsMvp: simple.finalsMvp,
-			sfmvp,
+			awards: builtInAwards,
 		};
 
 		allAwards.push(awards);
 	}
 
-	return allAwards.map(fillInPlayers);
+	return allAwards;
 };
 
 export default getAwards;

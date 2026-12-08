@@ -13,13 +13,15 @@ import { isCollegiateSignableFreeAgent } from "../freeAgents/isCollegiateSignabl
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
 import { idb } from "../../db/index.ts";
-import { g, helpers, local } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import type { Player } from "../../../common/types.ts";
 import { KEY_POSITIONS_NEEDED } from "../freeAgents/getBest.ts";
+import { getContractDemand } from "../contract/index.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
+import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
-export const dropPlayers = async (players: Player[], numToDrop: number) => {
+const dropPlayers = async (players: Player[], numToDrop: number) => {
 	// Automatically drop lowest value players until we reach g.get("maxRosterSize")
 
 	// Only drop player from a position there is an excess of (no dropping your only kicker)
@@ -312,7 +314,7 @@ const checkRosterSizes = async (
 						}
 					}
 
-					await player.sign(p, tid, p.contract, g.get("phase"));
+					await player.sign(p, tid, getContractDemand(p), g.get("phase"));
 					await idb.cache.players.put(p);
 					numPlayersOnRoster += 1;
 				}
@@ -336,7 +338,7 @@ const checkRosterSizes = async (
 	for (const p of players) {
 		const isMinContractFa = g.get("collegiateMode")
 			? p.contract.amount <= minContract
-			: p.contract.amount === minContract;
+			: getContractDemand(p).amount === minContract;
 
 		if (
 			g.get("collegiateMode") &&
@@ -367,10 +369,7 @@ const checkRosterSizes = async (
 			continue;
 		}
 
-		const userTeamAndActive =
-			g.get("userTids").includes(t.tid) &&
-			!local.autoPlayUntil &&
-			!g.get("spectator");
+		const userTeamAndActive = userControlsTeam(t.tid);
 
 		if (
 			(userTeamAndActive && userOrOther === "user") ||

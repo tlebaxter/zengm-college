@@ -11,7 +11,8 @@ import g from "./g.ts";
 import helpers from "./helpers.ts";
 import local from "./local.ts";
 import lock from "./lock.ts";
-import toUI from "./toUI.ts";
+import * as sim from "./sim.ts";
+import { toUI } from "./toUI.ts";
 import type { Option } from "../../common/types.ts";
 import { idb } from "../db/index.ts";
 import { bySport } from "../../common/sportFunctions.ts";
@@ -22,9 +23,10 @@ import {
 	getProAfterDraftPlayMenuKeys,
 } from "../core/feeder/feederDraftPhase.ts";
 import { resolveAwaitingCollegeResign } from "./updateFeederLinkToUI.ts";
+import { isAllStarGame, isTradeDeadline } from "../../common/specialGames.ts";
 
 const updatePlayMenu = async () => {
-	if (process.env.NODE_ENV === "test") {
+	if (__NODE_ENV === "test") {
 		return;
 	}
 
@@ -68,10 +70,6 @@ const updatePlayMenu = async () => {
 			label: collegiateMode
 				? `${exhibitionGameName} teams`
 				: `All-Star ${ALL_STAR_GAME_ONLY ? "teams" : "events"}`,
-		},
-		viewSlam: {
-			url: helpers.leagueUrl(["slam"]),
-			label: "Slam dunk contest",
 		},
 		untilPlayoffs: {
 			label: "Until playoffs",
@@ -228,11 +226,11 @@ const updatePlayMenu = async () => {
 		const untilMore: typeof keys = [];
 
 		const schedule = await season.getSchedule();
-		const tradeDeadlineIndex = schedule.findIndex(
-			(game) => game.awayTid === -3 && game.homeTid === -3,
+		const tradeDeadlineIndex = schedule.findIndex((game) =>
+			isTradeDeadline(game.homeTid, game.awayTid),
 		);
-		const allStarIndex = schedule.findIndex(
-			(game) => game.awayTid === -2 && game.homeTid === -1,
+		const allStarIndex = schedule.findIndex((game) =>
+			isAllStarGame(game.homeTid, game.awayTid),
 		);
 
 		// > rather than >= because if it's the next game already, no need to "play until"
@@ -311,8 +309,8 @@ const updatePlayMenu = async () => {
 		}
 
 		const schedule = await season.getSchedule();
-		const allStarIndex = schedule.findIndex(
-			(game) => game.awayTid === -2 && game.homeTid === -1,
+		const allStarIndex = schedule.findIndex((game) =>
+			isAllStarGame(game.homeTid, game.awayTid),
 		);
 		if (allStarIndex === 0) {
 			keys.unshift("viewAllStar");
@@ -379,8 +377,12 @@ const updatePlayMenu = async () => {
 		keys = ["seasonSummary"];
 	}
 
-	if (lock.get("gameSim")) {
+	const simState = sim.getState();
+	if (simState === "running") {
 		keys = ["stop"];
+	} else if (simState === "stopping") {
+		// Nothing can be started until the sim loop finishes its current day
+		keys = [];
 	}
 
 	if (lock.get("newPhase")) {
@@ -397,16 +399,8 @@ const updatePlayMenu = async () => {
 	}
 
 	const someOptions: Option[] = keys.map((id) => {
-		let code;
-		// @ts-expect-error
-		if (allOptions[id].key) {
-			// @ts-expect-error
-			code = `Key${allOptions[id].key.toUpperCase()}`;
-		}
-
 		return {
 			...allOptions[id],
-			code,
 			id,
 		};
 	});

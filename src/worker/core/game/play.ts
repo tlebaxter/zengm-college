@@ -18,16 +18,17 @@ import writePlayerStats, {
 import writeTeamStats from "./writeTeamStats.ts";
 import { idb } from "../../db/index.ts";
 import {
-	advStats,
 	g,
 	helpers,
-	lock,
+	sim,
 	logEvent,
 	toUI,
+	toUIWithoutWaiting,
 	updatePlayMenu,
 	updateStatus,
 	local,
 } from "../../util/index.ts";
+import type { SimRun } from "../../util/sim.ts";
 import type {
 	Conditions,
 	GameResults,
@@ -42,36 +43,88 @@ import {
 	getOneUpcomingGame,
 	recomputeLocalUITeamOvrs,
 } from "../../util/recomputeLocalUITeamOvrs.ts";
-import { isSport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
+import { advStats } from "../../util/advStats.ts";
+import {
+	isAllStarGame,
+	isTradeDeadline,
+} from "../../../common/specialGames.ts";
 
-/**
- * Play one or more days of games.
- *
- * This also handles the case where there are no more games to be played by switching the phase to either the playoffs or before the draft, as appropriate.
- *
- * @memberOf core.game
- * @param {number} numDays An integer representing the number of days to be simulated. If numDays is larger than the number of days remaining, then all games will be simulated up until either the end of the regular season or the end of the playoffs, whichever happens first.
- * @param {boolean} start Is this a new request from the user to play games (true) or a recursive callback to simulate another day (false)? If true, then there is a check to make sure simulating games is allowed. Default true.
- * @param {number?} gidOneGame Game ID number if we just want to sim one game rather than the whole day. Must be defined if playByPlay is true.
- * @param {boolean?} playByPlay When true, an array of strings representing the play-by-play game simulation are included in the api.realtimeUpdate raw call.
- */
-const play = async (
+// Simulates one game, with the same settings as a real game in the league
+export const getGameResult = ({
+	gid,
+	day,
+	teams,
+	doPlayByPlay = false,
+	homeCourtFactor = 1,
+	neutralSite = false,
+}: {
+	gid: number;
+	day: number | undefined;
+	teams: [any, any];
+	doPlayByPlay?: boolean;
+	homeCourtFactor?: number;
+	neutralSite?: boolean;
+}) => {
+	let dh;
+	if (__SPORT === "baseball") {
+		const dhSetting = g.get("dh");
+		const cidHome = teams[0].cid;
+		dh =
+			dhSetting === "all" ||
+			(Array.isArray(dhSetting) && dhSetting.includes(cidHome));
+	}
+
+	// In FBGM, need to do depth chart generation here (after deepCopy in forceWin case) to maintain referential integrity of players (same object in depth and team).
+	for (const t of teams) {
+		if (t.depth !== undefined) {
+			t.depth = team.getDepthPlayers(t.depth, t.player, dh);
+		}
+	}
+
+	let baseInjuryRate;
+	const allStarGame = isAllStarGame(teams[0].id, teams[1].id);
+	if (allStarGame) {
+		// Fewer injuries in All-Star Game, and no injuries in playoffs All-Star Game
+		if (g.get("phase") === PHASE.PLAYOFFS) {
+			baseInjuryRate = 0;
+		} else {
+			baseInjuryRate = g.get("injuryRate") / 4;
+		}
+	} else {
+		baseInjuryRate = g.get("injuryRate");
+	}
+
+	return new GameSim({
+		gid,
+		day,
+		teams,
+		doPlayByPlay,
+		homeCourtFactor,
+		neutralSite: neutralSite || allStarGame,
+		allStarGame,
+		baseInjuryRate,
+
+		// @ts-expect-error
+		dh,
+	}).run();
+};
+
+// Plays one day, then calls itself for the next day, until run is finished
+const playDays = async (
+	run: SimRun,
 	numDays: number,
 	conditions: Conditions,
-	start: boolean = true,
 	gidOneGame?: number,
 	playByPlay?: boolean,
 ) => {
 	// This is called when there are no more games to play, either due to the user's request (e.g. 1 week) elapsing or at the end of the regular season
 	const cbNoGames = async (playoffsOver: boolean = false) => {
-		await updateStatus("Saving...");
-		await idb.cache.flush();
-		await updateStatus("Idle");
-		await lock.set("gameSim", false);
+		await run.finish();
 
 		// Check to see if the season is over
 		const schedule = await season.getSchedule();
+		let newPhaseCalled = false;
 		if (g.get("phase") < PHASE.PLAYOFFS) {
 			if (schedule.length === 0) {
 				await phase.newPhase(
@@ -79,6 +132,7 @@ const play = async (
 					conditions,
 					gidOneGame !== undefined,
 				);
+				newPhaseCalled = true;
 			}
 		} else if (playoffsOver) {
 			await phase.newPhase(
@@ -86,13 +140,20 @@ const play = async (
 				conditions,
 				gidOneGame !== undefined,
 			);
+			newPhaseCalled = true;
 		}
+
+		if (!local.autoPlayUntil && !newPhaseCalled && idb.cache.dirty) {
+			await updateStatus("Saving...");
+			await idb.cache.flush();
+		}
+		await updateStatus();
 
 		if (schedule.length > 0 && !playoffsOver) {
 			const allStarNext = await allStar.nextGameIsAllStar(schedule);
 
 			if (allStarNext && gidOneGame === undefined) {
-				toUI(
+				toUIWithoutWaiting(
 					"realtimeUpdate",
 					[
 						[],
@@ -126,24 +187,19 @@ const play = async (
 			await writePlayerStats(results, conditions);
 
 		let gameToUi: LocalStateUI["games"][number] | undefined;
-		const gidsFinished = await Promise.all(
-			results.map(async (result) => {
-				const att = await writeTeamStats(result);
 
-				const maybeGameToUi = await writeGameStats(result, att, conditions);
-				if (maybeGameToUi) {
-					gameToUi = maybeGameToUi;
-				}
+		for (const result of results) {
+			const att = await writeTeamStats(result);
 
-				return result.gid;
-			}),
-		);
+			const maybeGameToUi = await writeGameStats(result, att, conditions);
+			if (maybeGameToUi) {
+				gameToUi = maybeGameToUi;
+			}
+		}
 
 		// Delete finished games from schedule
-		for (const gid of gidsFinished) {
-			if (typeof gid === "number") {
-				await idb.cache.schedule.delete(gid);
-			}
+		for (const { gid } of results) {
+			await idb.cache.schedule.delete(gid);
 		}
 
 		// Invalidate leaders cache, if it exists
@@ -153,7 +209,7 @@ const play = async (
 			// Update playoff series W/L
 			await updatePlayoffSeries(results, conditions);
 		} else {
-			// Update clinchedPlayoffs, only if there are games left in the schedule. Otherwise, this would be inaccruate (not correctly accounting for tiebreakers) and redundant (going to be called again on phase change)
+			// Update clinchedPlayoffs, only if there are games left in the schedule. Otherwise, this would be inaccurate (not correctly accounting for tiebreakers) and redundant (going to be called again on phase change)
 			const schedule = await season.getSchedule();
 			if (schedule.length > 0) {
 				await team.updateClinchedPlayoffs(false, conditions);
@@ -186,6 +242,7 @@ const play = async (
 				Infinity,
 			]);
 
+			const playersToSave = [];
 			for (const p of players) {
 				let changed = false;
 
@@ -194,7 +251,11 @@ const play = async (
 					changed = true;
 				}
 
-				if (isSport("baseball") && p.pFatigue !== undefined && p.pFatigue > 0) {
+				if (
+					__SPORT === "baseball" &&
+					p.pFatigue !== undefined &&
+					p.pFatigue > 0
+				) {
 					p.pFatigue = helpers.bound(
 						p.pFatigue - P_FATIGUE_DAILY_REDUCTION,
 						0,
@@ -251,9 +312,10 @@ const play = async (
 				}
 
 				if (changed) {
-					await idb.cache.players.put(p);
+					playersToSave.push(p);
 				}
 			}
+			await idb.cache.players.putAll(playersToSave);
 
 			if (healedTexts.length > 0) {
 				logEvent(
@@ -277,7 +339,7 @@ const play = async (
 				await player.killOne(conditions);
 
 				if (g.get("stopOnInjury")) {
-					await lock.set("stopGameSim", true);
+					sim.requestStop();
 				}
 
 				updateEvents.push("playerMovement");
@@ -299,7 +361,7 @@ const play = async (
 		}
 
 		// More stuff for LeagueTopBar - update ovrs based on injuries, and (if user just played a game) update the score of the user's last game and add their next game
-		// This is safe to do down here because injuries have been processed (if necessay) and games have been deleted from the schedule
+		// This is safe to do down here because injuries have been processed (if necessary) and games have been deleted from the schedule
 		if (gameToUi) {
 			const gamesToUi = [gameToUi];
 
@@ -346,76 +408,17 @@ const play = async (
 		if (numDays - 1 <= 0 || playoffsOver) {
 			await cbNoGames(playoffsOver);
 		} else {
-			await play(numDays - 1, conditions, false);
+			await playDays(run, numDays - 1, conditions);
 		}
-	};
-
-	const getResult = ({
-		gid,
-		day,
-		teams,
-		doPlayByPlay = false,
-		homeCourtFactor = 1,
-		neutralSite = false,
-	}: {
-		gid: number;
-		day: number | undefined;
-		teams: [any, any];
-		doPlayByPlay?: boolean;
-		homeCourtFactor?: number;
-		neutralSite?: boolean;
-	}) => {
-		let dh;
-		if (isSport("baseball")) {
-			const dhSetting = g.get("dh");
-			const cidHome = teams[0].cid;
-			dh =
-				dhSetting === "all" ||
-				(Array.isArray(dhSetting) && dhSetting.includes(cidHome));
-		}
-
-		// In FBGM, need to do depth chart generation here (after deepCopy in forceWin case) to maintain referential integrity of players (same object in depth and team).
-		for (const t of teams) {
-			if (t.depth !== undefined) {
-				t.depth = team.getDepthPlayers(t.depth, t.player, dh);
-			}
-		}
-
-		let baseInjuryRate;
-		const allStarGame = teams[0].id === -1 && teams[1].id === -2;
-		if (allStarGame) {
-			// Fewer injuries in All-Star Game, and no injuries in playoffs All-Star Game
-			if (g.get("phase") === PHASE.PLAYOFFS) {
-				baseInjuryRate = 0;
-			} else {
-				baseInjuryRate = g.get("injuryRate") / 4;
-			}
-		} else {
-			baseInjuryRate = g.get("injuryRate");
-		}
-
-		return new GameSim({
-			gid,
-			day,
-			teams,
-			doPlayByPlay,
-			homeCourtFactor,
-			neutralSite: neutralSite || allStarGame,
-			allStarGame,
-			baseInjuryRate,
-
-			// @ts-expect-error
-			dh,
-		}).run();
 	};
 
 	// Simulates a day of games (whatever is in schedule) and passes the results to cbSaveResults
 	const cbSimGames = async (
 		schedule: ScheduleGame[],
-		teams: Record<number, any>,
+		teams: Record<number, unknown>,
 		dayOver: boolean,
 	) => {
-		const results: any[] = [];
+		const results = [];
 
 		for (const game of schedule) {
 			const doPlayByPlay = gidOneGame === game.gid && playByPlay;
@@ -474,7 +477,7 @@ const play = async (
 						}
 					}
 
-					const result = getResult({
+					const result = getGameResult({
 						gid: game.gid,
 						day: game.day,
 						teams: helpers.deepCopy(teamsInput), // So stats start at 0 each time
@@ -536,7 +539,7 @@ const play = async (
 						},
 						conditions,
 					);
-					await lock.set("stopGameSim", true);
+					sim.requestStop();
 				}
 			} else {
 				// Only do neutralSite when not forcing a win, since forcing a win uses homeCourtFactor and I don't want to worry about how that interacts with neutralSite
@@ -545,7 +548,7 @@ const play = async (
 					(g.get("neutralSite") === "playoffs" ||
 						(g.get("neutralSite") === "finals" && game.finals));
 
-				const result = getResult({
+				const result = getGameResult({
 					gid: game.gid,
 					day: game.day,
 					teams: teamsInput,
@@ -578,13 +581,13 @@ const play = async (
 			}
 		}
 
-		if (schedule[0]?.homeTid === -3 && schedule[0].awayTid === -3) {
-			await idb.cache.schedule.delete(schedule[0].gid);
+		const firstGame = schedule[0];
+		if (firstGame && isTradeDeadline(firstGame.homeTid, firstGame.awayTid)) {
+			await season.deleteScheduledTradeDeadline(firstGame.gid);
 			if (!g.get("collegiateMode")) {
 				await phase.newPhase(PHASE.AFTER_TRADE_DEADLINE, conditions);
 			}
-			await toUI("deleteGames", [[schedule[0].gid]]);
-			await play(numDays - 1, conditions, false);
+			await playDays(run, numDays - 1, conditions);
 		} else {
 			// This should also call cbNoGames after the playoffs end, because g.get("phase") will have been incremented by season.newSchedulePlayoffsDay after the previous day's games
 			if (schedule.length === 0 && g.get("phase") !== PHASE.PLAYOFFS) {
@@ -620,16 +623,8 @@ const play = async (
 			await updatePlayMenu();
 
 			if (numDays > 0) {
-				// If we didn't just stop games, let's play
-				// Or, if we are starting games (and already passed the lock), continue even if stopGameSim was just seen
-				const stopGameSim = lock.get("stopGameSim");
-
-				if (start || !stopGameSim) {
-					// If start is set, then reset stopGames
-					if (stopGameSim) {
-						await lock.set("stopGameSim", false);
-					}
-
+				// Keep playing, unless a stop was requested
+				if (run.shouldContinue()) {
 					if (g.get("phase") !== PHASE.PLAYOFFS) {
 						await team.checkRosterSizes("other");
 					}
@@ -647,9 +642,9 @@ const play = async (
 				await cbNoGames(playoffsOver);
 			}
 		} else {
-			await lock.set("gameSim", false); // Counteract auto-start in lock.canStartGames
+			await run.finish();
 			await updatePlayMenu();
-			await updateStatus("Idle");
+			await updateStatus();
 			logEvent(
 				{
 					type: "error",
@@ -661,17 +656,28 @@ const play = async (
 		}
 	};
 
-	// If this is a request to start a new simulation... are we allowed to do
-	// that? If so, set the lock and update the play menu
-	if (start) {
-		const canStartGames = lock.canStartGames();
+	await cbRunDay();
+};
 
-		if (canStartGames) {
-			await cbRunDay();
-		}
-	} else {
-		await cbRunDay();
-	}
+/**
+ * Play one or more days of games, if no other sim is running.
+ *
+ * This also handles the case where there are no more games to be played by switching the phase to either the playoffs or before the draft, as appropriate.
+ *
+ * @memberOf core.game
+ * @param {number} numDays An integer representing the number of days to be simulated. If numDays is larger than the number of days remaining, then all games will be simulated up until either the end of the regular season or the end of the playoffs, whichever happens first.
+ * @param {number?} gidOneGame Game ID number if we just want to sim one game rather than the whole day. Must be defined if playByPlay is true.
+ * @param {boolean?} playByPlay When true, an array of strings representing the play-by-play game simulation are included in the api.realtimeUpdate raw call.
+ */
+const play = async (
+	numDays: number,
+	conditions: Conditions,
+	gidOneGame?: number,
+	playByPlay?: boolean,
+) => {
+	await sim.run((run) =>
+		playDays(run, numDays, conditions, gidOneGame, playByPlay),
+	);
 };
 
 export default play;

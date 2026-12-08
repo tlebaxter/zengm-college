@@ -1,5 +1,24 @@
+import { toJSONSchema } from "zod";
 import { bySport } from "../lib/bySport.ts";
 import type { Sport } from "../lib/getSport.ts";
+import {
+	awardSettingsSchema,
+	awardsSchema,
+	playerAwardSchema,
+} from "../../common/types.ts";
+
+const zodJsonSchema = (schema: any) => {
+	const jsonSchema = toJSONSchema(schema, {
+		target: "draft-07",
+
+		// This is to handle z.undefined().optional() which ideally would just not appear in the schema at all as a property of an object, but I think that's not possible
+		unrepresentable: "any",
+	});
+
+	delete jsonSchema.$schema;
+
+	return jsonSchema;
+};
 
 const genRatings = (sport: Sport) => {
 	const properties: any = {
@@ -381,11 +400,71 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					rookie: {
 						const: true,
 					},
+					// Legacy, from before p.contracts
 					rookieResign: {
 						const: true,
 					},
 				},
 				required: ["amount", "exp"],
+			},
+			contract: {
+				type: "object",
+				properties: {
+					// Defaults to "unknown"
+					type: {
+						enum: ["rookie", "reSign", "freeAgent", "unknown"],
+					},
+					eid: {
+						type: "integer",
+					},
+					start: {
+						type: "integer",
+					},
+					amounts: {
+						type: "array",
+						items: {
+							// Not minimum 0, because some people use a negative amount for released players for various purposes
+							type: "number",
+						},
+						minItems: 1,
+					},
+					// Defaults to [], meaning nothing is known to have been paid
+					payments: {
+						type: "array",
+						items: {
+							type: "object",
+							properties: {
+								season: {
+									type: "integer",
+								},
+								tid: {
+									type: "integer",
+								},
+								amount: {
+									type: "number",
+								},
+							},
+							required: ["season", "tid", "amount"],
+						},
+					},
+					endedEarly: {
+						type: "object",
+						properties: {
+							season: {
+								type: "integer",
+							},
+							phase: {
+								type: "integer",
+							},
+							// Team that released the player, which still owes the rest of the contract
+							tid: {
+								type: "integer",
+							},
+						},
+						required: ["season", "phase"],
+					},
+				},
+				required: ["start", "amounts"],
 			},
 			playerInjury: {
 				type: "object",
@@ -480,6 +559,9 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 			div: {
 				type: "object",
 				properties: {
+					abbrev: {
+						type: "string",
+					},
 					did: {
 						type: "integer",
 					},
@@ -495,6 +577,9 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 			conf: {
 				type: "object",
 				properties: {
+					abbrev: {
+						type: "string",
+					},
 					cid: {
 						type: "integer",
 					},
@@ -520,8 +605,23 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 			awards: {
 				type: "array",
 				items: {
-					type: "object",
-					properties: {},
+					oneOf: [
+						zodJsonSchema(awardsSchema),
+
+						// We don't want old files to be an error, at least not for a while (2026-08 is when the new awards schema came out), so this will catch any old ones. allRookie as an array is maybe the only property that is defined in all sports
+						{
+							type: "object",
+							properties: {
+								allRookie: {
+									type: "array",
+								},
+								season: {
+									type: "integer",
+								},
+							},
+							required: ["allRookie", "season"],
+						},
+					],
 				},
 			},
 			draftPicks: {
@@ -865,6 +965,10 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					equalizeRegions: {
 						type: "boolean",
 					},
+					fantasyPoints: {
+						type: "string",
+						enum: ["standard", "ppr", "halfPpr"],
+					},
 					forceRetireAge: {
 						type: "integer",
 					},
@@ -1014,6 +1118,29 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					},
 					otherTeamsWantToHire: {
 						type: "boolean",
+					},
+					jerseyNumbers: {
+						type: "object",
+						properties: {
+							default: {
+								type: "object",
+								additionalProperties: {
+									type: "number",
+									minimum: 0,
+								},
+							},
+							positions: {
+								type: "object",
+								additionalProperties: {
+									type: "object",
+									additionalProperties: {
+										type: "number",
+										minimum: 0,
+									},
+								},
+							},
+						},
+						required: ["default"],
 					},
 					playerBioInfo: {
 						type: "object",
@@ -1175,7 +1302,22 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 						minimum: 1,
 					},
 					realDraftRatings: {
-						type: "string",
+						anyOf: [
+							{
+								enum: ["rookie", "draft", "peak", "career", "random"],
+							},
+							{
+								type: "object",
+								properties: {
+									rookie: { type: "number", minimum: 0 },
+									draft: { type: "number", minimum: 0 },
+									peak: { type: "number", minimum: 0 },
+									career: { type: "number", minimum: 0 },
+									random: { type: "number", minimum: 0 },
+								},
+								required: ["rookie", "draft", "peak", "career", "random"],
+							},
+						],
 					},
 					realPlayerDeterminism: {
 						type: "number",
@@ -1199,7 +1341,7 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 						// Type would be required, but upgrades
 						required: ["startingSeason"],
 					},
-					riggedLootery: {
+					riggedLottery: {
 						type: "array",
 						items: {
 							anyOf: [
@@ -1544,6 +1686,7 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 						minimum: 0,
 						maximum: 1,
 					},
+					awards: zodJsonSchema(awardSettingsSchema),
 				},
 			},
 			games: {
@@ -1736,18 +1879,7 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					properties: {
 						awards: {
 							type: "array",
-							items: {
-								type: "object",
-								properties: {
-									season: {
-										type: "integer",
-									},
-									type: {
-										type: "string",
-									},
-								},
-								required: ["season", "type"],
-							},
+							items: zodJsonSchema(playerAwardSchema),
 						},
 						born: {
 							type: "object",
@@ -1764,8 +1896,18 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 						college: {
 							type: "string",
 						},
+						// Legacy, from before p.contracts. Use contracts and contractDemand instead.
 						contract: {
 							$ref: "#/definitions/playerContract",
+						},
+						contractDemand: {
+							$ref: "#/definitions/playerContract",
+						},
+						contracts: {
+							type: "array",
+							items: {
+								$ref: "#/definitions/contract",
+							},
 						},
 						customMoodItems: {
 							type: "array",
@@ -1896,6 +2038,13 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 							type: "integer",
 							minimum: 0,
 						},
+						// Derived from contracts, so it's ignored when importing
+						owedByTids: {
+							type: "array",
+							items: {
+								type: "integer",
+							},
+						},
 						pid: {
 							type: "integer",
 						},
@@ -1940,6 +2089,7 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 						rosterOrder: {
 							type: "integer",
 						},
+						// Legacy, from before p.contracts. Use contracts instead.
 						salaries: {
 							type: "array",
 							items: {
@@ -2101,6 +2251,7 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					required: ["season", "currentRound", "series"],
 				},
 			},
+			// Legacy, from before p.contracts. Now released players' contracts are in the players' contracts, with endedEarly.
 			releasedPlayers: {
 				type: "array",
 				items: {

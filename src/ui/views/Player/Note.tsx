@@ -74,8 +74,8 @@ const Note = (
 					</button>
 					<button
 						type="reset"
-						className="btn btn-light-bordered btn-sm"
-						onClick={async () => {
+						className="btn btn-secondary btn-sm"
+						onClick={() => {
 							setEditing(false);
 						}}
 					>
@@ -106,7 +106,7 @@ const Note = (
 		return (
 			<button
 				type="button"
-				className={clsx("btn btn-light-bordered", xs ? "btn-xs" : "btn-sm")}
+				className={clsx("btn btn-secondary", xs ? "btn-xs" : "btn-sm")}
 				onClick={() => {
 					setEditing(true);
 				}}
@@ -126,7 +126,7 @@ const Note = (
 			</div>
 			<button
 				type="button"
-				className="btn btn-light-bordered btn-sm mt-2"
+				className="btn btn-secondary btn-sm mt-2"
 				onClick={() => {
 					setEditing(true);
 				}}
@@ -135,6 +135,17 @@ const Note = (
 			</button>
 		</>
 	);
+};
+
+// Only for the controlled version of Note, since otherwise the sort/search values could be stale
+export const wrappedNote = (
+	props: Extract<Parameters<typeof Note>[0], { note: string | undefined }>,
+) => {
+	return {
+		value: <Note {...props} />,
+		searchValue: props.note,
+		sortValue: props.note,
+	};
 };
 
 export default Note;
