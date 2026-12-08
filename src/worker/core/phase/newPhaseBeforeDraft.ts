@@ -658,7 +658,8 @@ const newPhaseBeforeDraft = async (
 						g.get("season"),
 					);
 					const mood = await player.moodInfo(p, p.tid);
-					const lowPlayingTime = currentStats && currentStats.gp < 3;
+					const lowPlayingTime =
+						currentStats !== undefined && (currentStats.gp ?? 0) < 3;
 					const isGradTransfer =
 						eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
 
@@ -687,7 +688,7 @@ const newPhaseBeforeDraft = async (
 							g.get("phase"),
 							amount,
 						);
-						p.contract = {
+						p.contractDemand = {
 							amount,
 							exp: clampedExp ?? g.get("season") + 1,
 						};

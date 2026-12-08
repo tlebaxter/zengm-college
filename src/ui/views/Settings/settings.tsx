@@ -27,7 +27,7 @@ import type {
 } from "../../../common/types.ts";
 import { parseCurrencyFormat } from "../../util/parseCurrencyFormat.ts";
 import { getDraftTypeDescription } from "../DraftLottery.tsx";
-import { bySport } from "../../../common/sportFunctions.ts";
+import { bySport, isSport } from "../../../common/sportFunctions.ts";
 
 const REAL_DRAFT_RATINGS_INFO: Record<
 	RealDraftRatings,

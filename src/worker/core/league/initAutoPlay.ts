@@ -31,6 +31,7 @@ export const getAutoPlayDialogInfo = (conditions: Conditions) => {
 		season: g.get("season"),
 		forceHistoricalRosters: g.get("forceHistoricalRosters"),
 		repeatSeason: g.get("repeatSeason")?.type,
+		collegiateMode: g.get("collegiateMode"),
 	};
 };
 

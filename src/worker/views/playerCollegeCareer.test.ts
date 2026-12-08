@@ -4,7 +4,7 @@ import { DEFAULT_LEVEL } from "../../common/budgetLevels.ts";
 import { resetCache, resetG } from "../../test/helpers.ts";
 import { g } from "../util/index.ts";
 import { player } from "../core/index.ts";
-import updatePlayerCollegeCareer from "./playerCollegeCareer.ts";
+import playerCollegeCareer from "./playerCollegeCareer.ts";
 
 const getRedirectUrl = (result: unknown) => {
 	if (result && typeof result === "object" && "redirectUrl" in result) {
@@ -29,7 +29,13 @@ test("redirects pro players without a linked college career back to overview", a
 		players: [p],
 	});
 
-	const result = await updatePlayerCollegeCareer({ pid: 7 }, ["firstRun"], {});
+	const result = await playerCollegeCareer.load({
+		inputs: { pid: 7 },
+		updateEvents: new Set(["firstRun"]),
+		prevInputs: undefined,
+		prevOutput: {},
+		conditions: {},
+	});
 
 	assert.match(getRedirectUrl(result), /\/player\/7$/);
 });
@@ -39,7 +45,13 @@ test("redirects college-league player pages away from the college career tab", a
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("lid", 2);
 
-	const result = await updatePlayerCollegeCareer({ pid: 9 }, ["firstRun"], {});
+	const result = await playerCollegeCareer.load({
+		inputs: { pid: 9 },
+		updateEvents: new Set(["firstRun"]),
+		prevInputs: undefined,
+		prevOutput: {},
+		conditions: {},
+	});
 
 	assert.match(getRedirectUrl(result), /\/player\/9$/);
 });

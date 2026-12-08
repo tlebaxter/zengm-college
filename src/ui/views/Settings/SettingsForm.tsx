@@ -663,16 +663,6 @@ const SettingsForm = ({
 						</a>
 					</div>
 				) : null}
-				{feederLink === undefined &&
-				initialSettings.feederEnabled &&
-				initialSettings.feederProLid !== undefined ? (
-					<div className="alert alert-info">
-						Linked pro league:{" "}
-						<a href={`/l/${initialSettings.feederProLid}`}>
-							{initialSettings.linkedProLeagueName ?? "Pro league"}
-						</a>
-					</div>
-				) : null}
 				{showGodModeSettingsButton ? (
 					<GodModeSettingsButton
 						className="mb-5 d-sm-none"

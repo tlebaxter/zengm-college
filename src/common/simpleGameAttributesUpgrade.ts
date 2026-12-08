@@ -68,9 +68,11 @@ const simpleGameAttributesUpgrade = (
 		if (gameAttributes.collegiateIncludeFcs === undefined) {
 			gameAttributes.collegiateIncludeFcs = true;
 		}
-		for (const conf of gameAttributes.confs) {
-			if ((conf as { collegiateTier?: string }).collegiateTier === "Ivy") {
-				conf.collegiateTier = "FCS";
+		for (const entry of gameAttributes.confs) {
+			for (const conf of entry.value) {
+				if ((conf as { collegiateTier?: string }).collegiateTier === "Ivy") {
+					conf.collegiateTier = "FCS";
+				}
 			}
 		}
 		if (isSport("football")) {

@@ -2,10 +2,9 @@ import { assert, beforeEach, test } from "vitest";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { player } from "../../core/index.ts";
-import { idb } from "../index.ts";
 import { g } from "../../util/index.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
-import type { Player } from "../../../common/types.ts";
+import type { Player, PlayerStats } from "../../../common/types.ts";
 
 beforeEach(() => {
 	resetG();
@@ -34,11 +33,10 @@ const makePlayer = (overrides: Partial<Player> = {}): Player => {
 
 const getLatestTransactionText = async (p: Player) => {
 	await resetCache({ players: [p] });
-	const pf = await idb.getCopy.playersPlus(p, {
+	const pf = await player.format(p, {
 		attrs: ["latestTransaction"],
 		tid: p.tid,
 		season: 2026,
-		disableAbbrevsCacheDatabaseAccess: true,
 	});
 	if (!pf) {
 		throw new Error("Missing player");
@@ -76,7 +74,9 @@ test("collegiate freeAgent backfills prior school from stats rows", async () => 
 	const text = await getLatestTransactionText(
 		makePlayer({
 			statsTids: [5],
-			stats: [{ season: 2025, tid: 2, gp: 10, playoffs: false }],
+			stats: [
+				{ season: 2025, tid: 2, gp: 10, playoffs: false },
+			] as PlayerStats[],
 			transactions: [
 				{
 					season: 2026,
@@ -123,7 +123,7 @@ test("collegiate freeAgent uses the last signed school even with zero games ther
 			stats: [
 				{ season: 2025, tid: 2, gp: 10, playoffs: false, min: 200 },
 				{ season: 2026, tid: 7, gp: 0, playoffs: false, min: 0 },
-			],
+			] as PlayerStats[],
 			transactions: [
 				{
 					season: 2025,

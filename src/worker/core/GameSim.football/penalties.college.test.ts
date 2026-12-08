@@ -1,7 +1,25 @@
 import { assert, test } from "vitest";
 import { TARGETING_PENALTY_NAME } from "../../../common/collegiateFootballRules.ts";
 import { g } from "../../util/index.ts";
-import { getPenalties } from "./penalties.ts";
+import { getPenaltiesByPlayType } from "./penalties.ts";
+
+const getPenalties = () => {
+	const byPlayType = getPenaltiesByPlayType();
+	const seen = new Set<string>();
+	const list: ReturnType<typeof getPenaltiesByPlayType>[keyof ReturnType<
+		typeof getPenaltiesByPlayType
+	>] = [];
+	for (const pens of Object.values(byPlayType)) {
+		for (const pen of pens) {
+			const key = `${pen.name}|${pen.side}`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				list.push(pen);
+			}
+		}
+	}
+	return list;
+};
 
 test("college penalties use NCAA DPI, holding, targeting, and no illegal contact", () => {
 	g.setWithoutSavingToDB("collegiateMode", true);
@@ -13,8 +31,12 @@ test("college penalties use NCAA DPI, holding, targeting, and no illegal contact
 	const holding = penalties.find(
 		(pen) => pen.name === "Holding" && pen.side === "defense",
 	);
-	const targeting = penalties.find((pen) => pen.name === TARGETING_PENALTY_NAME);
-	const illegalContact = penalties.find((pen) => pen.name === "Illegal contact");
+	const targeting = penalties.find(
+		(pen) => pen.name === TARGETING_PENALTY_NAME,
+	);
+	const illegalContact = penalties.find(
+		(pen) => pen.name === "Illegal contact",
+	);
 	const helmet = penalties.find(
 		(pen) => pen.name === "Lowering the head to initiate contact",
 	);
@@ -32,8 +54,9 @@ test("college penalties use NCAA DPI, holding, targeting, and no illegal contact
 
 	const nfl = getPenalties();
 	assert.strictEqual(
-		nfl.find((pen) => pen.name === "Pass interference" && pen.side === "defense")
-			?.spotFoul,
+		nfl.find(
+			(pen) => pen.name === "Pass interference" && pen.side === "defense",
+		)?.spotFoul,
 		true,
 	);
 	assert.strictEqual(

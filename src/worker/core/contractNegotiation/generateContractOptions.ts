@@ -66,7 +66,7 @@ export const generateContractOptions = async (
 		smallestAmount: boolean;
 		disabledReason?: string;
 	}[] = allowedLengths.map((contractLength, i) => {
-		const contractOption = {
+		return {
 			exp: startSeason + contractLength - 1,
 			years: contractLength,
 			amount: 0,

@@ -27,7 +27,10 @@ const Playoffs = ({
 	extraSeries,
 	teamsToEdit,
 	bowls,
-}: View<"playoffs"> & { bowls?: any[] }) => {
+}: View<"playoffs"> & {
+	bowls?: any[];
+	extraSeries?: View<"playoffs">["series"];
+}) => {
 	useTitleBar({
 		title: "Playoffs",
 		jumpTo: true,

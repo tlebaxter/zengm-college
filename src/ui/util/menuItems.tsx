@@ -692,6 +692,7 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 						info.season,
 						info.forceHistoricalRosters,
 						info.repeatSeason,
+						info.collegiateMode,
 					);
 					if (!choice) {
 						return false;

@@ -11,6 +11,9 @@ import { getNewLeagueLid } from "../util/getNewLeagueLid.ts";
 import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { getMetaAttribute } from "../db/metaAttributes.ts";
+import goatFormula from "../util/goatFormula.ts";
+import { defaultTragicDeaths } from "../util/defaultTragicDeaths.ts";
+import { defaultInjuries } from "../util/defaultInjuries.ts";
 
 const processInputs = (params: RouteParams<"newLeague">) => {
 	let type: "custom" | "random" | "real" | "legends" | "crossEra" = "custom";
@@ -41,7 +44,9 @@ const getDefaultRealStats = () => {
 	return env.mobile ? "none" : "allActiveHOF";
 };
 
-export const getDefaultSettings = (): NewLeagueSettings => {
+export const getDefaultSettings = (): NewLeagueSettings & {
+	feederLinkedPro?: boolean;
+} => {
 	return {
 		...getSettingsFromGameAttributes((key) =>
 			unwrapGameAttribute(defaultGameAttributes, key),

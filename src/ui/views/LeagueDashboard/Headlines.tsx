@@ -46,7 +46,7 @@ const Headlines = ({ events, season, teams, tid }: HeadlinesProps) => {
 			</h2>
 			<div className="row mb-1">
 				<AnimatePresence initial={false}>
-					{throttledEvents.map((event) => {
+					{throttledEvents.map((event: HeadlinesProps["events"][number]) => {
 						return (
 							<m.div
 								key={event.eid}
@@ -86,8 +86,12 @@ const ThrottledComponent = memo(
 			return false;
 		}
 
-		const prevEIDs = prevProps.events.map((event) => event.eid);
-		const nextEIDs = nextProps.events.map((event) => event.eid);
+		const prevEIDs = prevProps.events.map(
+			(event: HeadlinesProps["events"][number]) => event.eid,
+		);
+		const nextEIDs = nextProps.events.map(
+			(event: HeadlinesProps["events"][number]) => event.eid,
+		);
 		return JSON.stringify(prevEIDs) === JSON.stringify(nextEIDs);
 	},
 );

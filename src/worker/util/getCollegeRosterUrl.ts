@@ -6,7 +6,9 @@ import runOnLeague from "./runOnLeague.ts";
 
 export const matchCollegeTeamTid = (
 	collegeName: string,
-	teamInfoCache: Record<number, TeamBasic>,
+	teamInfoCache:
+		| Record<number, TeamBasic>
+		| readonly { region: string; name: string }[],
 ): number | undefined => {
 	const normalized = collegeName.trim().toLowerCase();
 	if (!normalized) {
@@ -38,7 +40,10 @@ export const matchCollegeTeamTid = (
 export const getCollegeTeamTidFromName = (
 	collegeName: string,
 ): number | undefined => {
-	return matchCollegeTeamTid(collegeName, g.get("teamInfoCache"));
+	return matchCollegeTeamTid(
+		collegeName,
+		g.get("teamInfoCache") as unknown as Record<number, TeamBasic>,
+	);
 };
 
 const getCollegePlayerTid = (collegePlayer: Player): number | undefined => {

@@ -12,7 +12,10 @@ import {
 } from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { actualPhase } from "../../util/actualPhase.ts";
-import { getContractDemand } from "../contract/index.ts";
+import {
+	getContractDemand,
+	getContractSummaryOrThrow,
+} from "../contract/index.ts";
 
 /**
  * Accept the player's offer.
@@ -60,7 +63,7 @@ const accept = async <
 				t.tid,
 			);
 			const scholarshipPlayers = rosterPlayers.filter(
-				(p) => p.contract.amount > 0,
+				(p) => getContractSummaryOrThrow(p).amount > 0,
 			);
 			const scholarshipLimit = isSport("football") ? 105 : 15;
 

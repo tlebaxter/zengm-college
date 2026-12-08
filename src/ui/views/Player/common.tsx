@@ -29,7 +29,7 @@ export const highlightLeaderText = (
 	</>
 );
 
-const MaybeBold = ({
+export const MaybeBold = ({
 	bold,
 	children,
 }: {

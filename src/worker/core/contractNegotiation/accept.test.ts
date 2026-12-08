@@ -8,6 +8,10 @@ import { contractNegotiation, freeAgents, player } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import { beforeTests, givePlayerMinContract } from "./testHelpers.ts";
+import {
+	getContractSummaryOrThrow,
+	setContractDemandFromCurrentContract,
+} from "../contract/index.ts";
 import { generateContractOptions } from "./generateContractOptions.ts";
 
 beforeAll(beforeTests);
@@ -36,6 +40,7 @@ test("limits collegiate portal contract options to remaining eligibility", async
 	const pid = 0;
 	await givePlayerMinContract(pid);
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -49,8 +54,8 @@ test("limits collegiate portal contract options to remaining eligibility", async
 	p.stats = [
 		{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 1 },
-	];
-	p.contract.exp = g.get("season") + 2;
+	] as typeof p.stats;
+	p.contractDemand!.exp = g.get("season") + 2;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
@@ -59,7 +64,7 @@ test("limits collegiate portal contract options to remaining eligibility", async
 	}
 	const options = await generateContractOptions(
 		negotiation,
-		p.contract,
+		getContractSummaryOrThrow(p),
 		p.ratings.at(-1)!.ovr,
 	);
 
@@ -77,6 +82,7 @@ test("limits collegiate portal contract options to remaining eligibility", async
 test("prices collegiate two-year options far above one-year deals", async () => {
 	const pid = 0;
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -91,9 +97,9 @@ test("prices collegiate two-year options far above one-year deals", async () => 
 	p.stats = [
 		{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 1 },
-	];
-	p.contract.amount = 0.2;
-	p.contract.exp = g.get("season") + 1;
+	] as typeof p.stats;
+	p.contractDemand!.amount = 0.2;
+	p.contractDemand!.exp = g.get("season") + 1;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
@@ -102,7 +108,7 @@ test("prices collegiate two-year options far above one-year deals", async () => 
 	}
 	const options = await generateContractOptions(
 		negotiation,
-		p.contract,
+		getContractSummaryOrThrow(p),
 		p.ratings.at(-1)!.ovr,
 	);
 
@@ -117,6 +123,7 @@ test("offers only one-year portal options when one season of eligibility remains
 	const pid = 0;
 	await givePlayerMinContract(pid);
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -131,8 +138,8 @@ test("offers only one-year portal options when one season of eligibility remains
 		{ gp: 1, playoffs: false, season: g.get("season") - 3, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 1 },
 		{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 1 },
-	];
-	p.contract.exp = g.get("season") + 4;
+	] as typeof p.stats;
+	p.contractDemand!.exp = g.get("season") + 4;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
@@ -141,7 +148,7 @@ test("offers only one-year portal options when one season of eligibility remains
 	}
 	const options = await generateContractOptions(
 		negotiation,
-		p.contract,
+		getContractSummaryOrThrow(p),
 		p.ratings.at(-1)!.ovr,
 	);
 
@@ -152,8 +159,9 @@ test("offers only one-year portal options when one season of eligibility remains
 
 	const error = await contractNegotiation.accept({
 		negotiation,
-		amount: p.contract.amount,
+		amount: p.contractDemand!.amount,
 		exp: g.get("season") + 2,
+		dryRun: false,
 	});
 	assert.strictEqual(
 		error,
@@ -164,6 +172,7 @@ test("offers only one-year portal options when one season of eligibility remains
 test("limits collegiate re-sign contract options to remaining eligibility", async () => {
 	const pid = 0;
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -193,9 +202,9 @@ test("limits collegiate re-sign contract options to remaining eligibility", asyn
 			season: g.get("season") - 1,
 			tid: g.get("userTid"),
 		},
-	];
-	p.contract.exp = g.get("season");
-	p.contract.amount = 0;
+	] as typeof p.stats;
+	p.contractDemand!.exp = g.get("season");
+	p.contractDemand!.amount = 0;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, true);
@@ -204,7 +213,7 @@ test("limits collegiate re-sign contract options to remaining eligibility", asyn
 	}
 	const options = await generateContractOptions(
 		negotiation,
-		p.contract,
+		getContractSummaryOrThrow(p),
 		p.ratings.at(-1)!.ovr,
 	);
 
@@ -215,6 +224,7 @@ test("limits collegiate re-sign contract options to remaining eligibility", asyn
 test("blocks collegiate re-sign contracts beyond remaining eligibility", async () => {
 	const pid = 0;
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -244,9 +254,9 @@ test("blocks collegiate re-sign contracts beyond remaining eligibility", async (
 			season: g.get("season") - 1,
 			tid: g.get("userTid"),
 		},
-	];
-	p.contract.exp = g.get("season");
-	p.contract.amount = 0;
+	] as typeof p.stats;
+	p.contractDemand!.exp = g.get("season");
+	p.contractDemand!.amount = 0;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, true);
@@ -257,6 +267,7 @@ test("blocks collegiate re-sign contracts beyond remaining eligibility", async (
 		negotiation,
 		amount: 0,
 		exp: g.get("season") + 5,
+		dryRun: false,
 	});
 
 	assert.strictEqual(
@@ -268,6 +279,7 @@ test("blocks collegiate re-sign contracts beyond remaining eligibility", async (
 test("clamps a too-long collegiate re-sign demand so player.sign succeeds", async () => {
 	const pid = 0;
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -297,17 +309,17 @@ test("clamps a too-long collegiate re-sign demand so player.sign succeeds", asyn
 			season: g.get("season") - 1,
 			tid: g.get("userTid"),
 		},
-	];
-	p.contract.amount = 0;
-	p.contract.exp = g.get("season") + 5;
+	] as typeof p.stats;
+	p.contractDemand!.amount = 0;
+	p.contractDemand!.exp = g.get("season") + 5;
 	await idb.cache.players.put(p);
 
 	const clampedExp = clampCollegiateContractExp(
 		p,
-		p.contract.exp,
+		p.contractDemand!.exp,
 		g.get("season"),
 		PHASE.RESIGN_PLAYERS,
-		p.contract.amount,
+		p.contractDemand!.amount,
 	);
 	assert.strictEqual(clampedExp, g.get("season") + 1);
 	if (clampedExp === undefined) {
@@ -324,7 +336,7 @@ test("clamps a too-long collegiate re-sign demand so player.sign succeeds", asyn
 		PHASE.RESIGN_PLAYERS,
 	);
 	assert.strictEqual(p.tid, g.get("userTid"));
-	assert.strictEqual(p.contract.exp, g.get("season") + 1);
+	assert.strictEqual(getContractSummaryOrThrow(p).exp, g.get("season") + 1);
 
 	p.tid = PLAYER.FREE_AGENT;
 	await idb.cache.players.put(p);
@@ -335,6 +347,7 @@ const setupCollegiatePortalPlayer = async (
 	contractAmount: number,
 ) => {
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -351,9 +364,9 @@ const setupCollegiatePortalPlayer = async (
 		{ gp: 12, playoffs: false, season: g.get("season") - 3, tid: 1 },
 		{ gp: 12, playoffs: false, season: g.get("season") - 2, tid: 1 },
 		{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 },
-	];
-	p.contract.amount = contractAmount;
-	p.contract.exp = g.get("season") + 1;
+	] as typeof p.stats;
+	p.contractDemand!.amount = contractAmount;
+	p.contractDemand!.exp = g.get("season") + 1;
 	await idb.cache.players.put(p);
 
 	return p;
@@ -370,8 +383,8 @@ test("does not offer $0 option for paid collegiate portal ask", async () => {
 	const options = await generateContractOptions(
 		negotiation,
 		{
-			amount: p.contract.amount / 1000,
-			exp: p.contract.exp,
+			amount: p.contractDemand!.amount / 1000,
+			exp: p.contractDemand!.exp,
 		},
 		p.ratings.at(-1)!.ovr,
 	);
@@ -391,7 +404,8 @@ test("rejects $0 accept for paid collegiate portal ask", async () => {
 	const error = await contractNegotiation.accept({
 		negotiation,
 		amount: 0,
-		exp: p.contract.exp,
+		exp: p.contractDemand!.exp,
+		dryRun: false,
 	});
 
 	assert.strictEqual(
@@ -411,8 +425,8 @@ test("offers $0 option when collegiate portal ask is zero", async () => {
 	const options = await generateContractOptions(
 		negotiation,
 		{
-			amount: p.contract.amount / 1000,
-			exp: p.contract.exp,
+			amount: p.contractDemand!.amount / 1000,
+			exp: p.contractDemand!.exp,
 		},
 		p.ratings.at(-1)!.ovr,
 	);
@@ -422,7 +436,7 @@ test("offers $0 option when collegiate portal ask is zero", async () => {
 	const error = await contractNegotiation.accept({
 		negotiation,
 		amount: 0,
-		exp: p.contract.exp,
+		exp: p.contractDemand!.exp,
 		dryRun: true,
 	});
 
@@ -432,6 +446,7 @@ test("offers $0 option when collegiate portal ask is zero", async () => {
 test("limits walk-on contract options to one year", async () => {
 	const pid = 0;
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -444,10 +459,12 @@ test("limits walk-on contract options to one year", async () => {
 	});
 	p.highSchoolClassYear = g.get("season") - 1;
 	p.collegiateSeasonsUsed = undefined;
-	p.stats = [{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 }];
+	p.stats = [
+		{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 },
+	] as typeof p.stats;
 	p.tid = PLAYER.FREE_AGENT;
-	p.contract.amount = 0;
-	p.contract.exp = g.get("season") + 1;
+	p.contractDemand!.amount = 0;
+	p.contractDemand!.exp = g.get("season") + 1;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
@@ -457,8 +474,8 @@ test("limits walk-on contract options to one year", async () => {
 	const options = await generateContractOptions(
 		negotiation,
 		{
-			amount: p.contract.amount / 1000,
-			exp: p.contract.exp,
+			amount: p.contractDemand!.amount / 1000,
+			exp: p.contractDemand!.exp,
 		},
 		p.ratings.at(-1)!.ovr,
 	);
@@ -471,6 +488,7 @@ test("limits walk-on contract options to one year", async () => {
 test("rejects multi-year walk-on accept", async () => {
 	const pid = 0;
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -483,10 +501,12 @@ test("rejects multi-year walk-on accept", async () => {
 	});
 	p.highSchoolClassYear = g.get("season") - 1;
 	p.collegiateSeasonsUsed = undefined;
-	p.stats = [{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 }];
+	p.stats = [
+		{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 },
+	] as typeof p.stats;
 	p.tid = PLAYER.FREE_AGENT;
-	p.contract.amount = 0;
-	p.contract.exp = g.get("season") + 1;
+	p.contractDemand!.amount = 0;
+	p.contractDemand!.exp = g.get("season") + 1;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
@@ -497,6 +517,7 @@ test("rejects multi-year walk-on accept", async () => {
 		negotiation,
 		amount: 0,
 		exp: g.get("season") + 2,
+		dryRun: false,
 	});
 
 	assert.strictEqual(
@@ -509,6 +530,7 @@ test("anchors collegiate portal options on one-year deal even when player asks f
 	const pid = 0;
 	await givePlayerMinContract(pid);
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -521,10 +543,10 @@ test("anchors collegiate portal options on one-year deal even when player asks f
 	});
 	p.highSchoolClassYear = g.get("season");
 	p.collegiateSeasonsUsed = 0;
-	p.stats = [];
+	p.stats = [] as typeof p.stats;
 	p.tid = PLAYER.FREE_AGENT;
-	p.contract.amount = 73;
-	p.contract.exp = g.get("season") + 4;
+	p.contractDemand!.amount = 73;
+	p.contractDemand!.exp = g.get("season") + 4;
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
@@ -534,8 +556,8 @@ test("anchors collegiate portal options on one-year deal even when player asks f
 	const options = await generateContractOptions(
 		negotiation,
 		{
-			amount: p.contract.amount / 1000,
-			exp: p.contract.exp,
+			amount: p.contractDemand!.amount / 1000,
+			exp: p.contractDemand!.exp,
 		},
 		p.ratings.at(-1)!.ovr,
 	);
@@ -557,6 +579,7 @@ test("sets collegiate free agent contract demands to one year", async () => {
 	const pid = 0;
 	await givePlayerMinContract(pid);
 	const p = await idb.cache.players.get(pid);
+	setContractDemandFromCurrentContract(p!);
 	if (!p) {
 		throw new Error("Invalid pid");
 	}
@@ -567,9 +590,11 @@ test("sets collegiate free agent contract demands to one year", async () => {
 	});
 	p.highSchoolClassYear = g.get("season") - 1;
 	p.collegiateSeasonsUsed = undefined;
-	p.stats = [{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 }];
+	p.stats = [
+		{ gp: 12, playoffs: false, season: g.get("season") - 1, tid: 1 },
+	] as typeof p.stats;
 	p.tid = PLAYER.FREE_AGENT;
-	p.contract.exp = g.get("season") + 3;
+	p.contractDemand!.exp = g.get("season") + 3;
 	await idb.cache.players.put(p);
 
 	await freeAgents.normalizeContractDemands({ type: "freeAgentsOnly" });
@@ -579,7 +604,7 @@ test("sets collegiate free agent contract demands to one year", async () => {
 		throw new Error("Invalid pid");
 	}
 	assert.strictEqual(
-		updated.contract.exp,
+		getContractSummaryOrThrow(updated).exp,
 		getCollegiatePreferredContractExp(g.get("season"), g.get("phase")),
 	);
 });
@@ -617,8 +642,8 @@ test("rejects a portal sign when the user team is Navy", async () => {
 
 	const error = await contractNegotiation.accept({
 		negotiation,
-		amount: p.contract.amount,
-		exp: p.contract.exp,
+		amount: p.contractDemand!.amount,
+		exp: p.contractDemand!.exp,
 		dryRun: false,
 	});
 	assert.strictEqual(

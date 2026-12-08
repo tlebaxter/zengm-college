@@ -176,17 +176,6 @@ const newPhaseResignPlayers = async (
 		["asc", "desc", "desc"],
 	).map((p) => p.pid);
 
-	const expiredRookieContractPids = new Set(
-		players
-			.filter(
-				(p) =>
-					getContractSummaryOrThrow(p).exp <= g.get("season") &&
-					getContractDemand(p).rookie &&
-					p.draft.year < g.get("season"),
-			)
-			.map((p) => p.pid),
-	);
-
 	await freeAgents.normalizeContractDemands({
 		type: "includeExpiringContracts",
 	});
@@ -217,7 +206,11 @@ const newPhaseResignPlayers = async (
 			isCollegiateHsRecruit(p, season) &&
 			p.tid >= 0
 		) {
-			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
 			await idb.cache.players.put(p);
 			continue;
 		}
@@ -234,10 +227,10 @@ const newPhaseResignPlayers = async (
 					.outOfEligibility;
 			if (academyLocked) {
 				const contract = {
-					...p.contract,
+					...getContractSummaryOrThrow(p),
 				};
 				const mood = await player.moodInfo(p, p.tid, {
-					contractAmount: p.contract.amount,
+					contractAmount: getContractSummaryOrThrow(p).amount,
 				});
 				contract.amount = mood.contractAmount;
 				contract.exp = getCollegiatePreferredContractExp(
@@ -274,9 +267,6 @@ const newPhaseResignPlayers = async (
 					});
 				}
 
-				if (expiredRookieContractPids.has(pid) || p.contract.rookieResign) {
-					delete p.contract.rookieResign;
-				}
 				await idb.cache.players.put(p);
 				continue;
 			}
@@ -341,7 +331,7 @@ const newPhaseResignPlayers = async (
 			};
 			let mood = g.get("collegiateMode")
 				? await player.moodInfo(p, p.tid, {
-						contractAmount: p.contract.amount,
+						contractAmount: contractDemand.amount,
 					})
 				: undefined;
 			if (mood) {
@@ -475,80 +465,75 @@ const newPhaseResignPlayers = async (
 					);
 				}
 
-				// Delete rookieResign for AI players, since we are done re-signing them. Leave it for user players.
-				if (expiredRookieContractPids.has(pid) || p.contract.rookieResign) {
-					delete p.contract.rookieResign;
-				}
-
 				await idb.cache.players.put(p);
 			}
 		}
-
-		const draftProspects = g.get("collegiateMode")
-			? []
-			: await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED);
-
-		if (!g.get("collegiateMode") && repeatSeasonType === "players") {
-			// Bump up age of draft prospects, so they stay the same
-			for (const p of draftProspects) {
-				p.draft.year += 1;
-				p.born.year += 1;
-				last(p.ratings).season += 1;
-				await player.updateValues(p);
-			}
-			await idb.cache.players.putAll(draftProspects);
-		} else if (!g.get("collegiateMode")) {
-			// Bump up future draft classes (not simultaneous so tid updates don't cause race conditions)
-			for (const p of draftProspects) {
-				if (p.draft.year !== g.get("season") + 1) {
-					continue;
-				}
-
-				p.ratings[0].fuzz /= Math.sqrt(2);
-				await player.develop(p, 0); // Update skills/pot based on fuzz
-
-				await player.updateValues(p);
-				await idb.cache.players.put(p);
-			}
-
-			for (const p of draftProspects) {
-				if (p.draft.year !== g.get("season") + 2) {
-					continue;
-				}
-
-				p.ratings[0].fuzz /= Math.sqrt(2);
-				await player.develop(p, 0); // Update skills/pot based on fuzz
-
-				await player.updateValues(p);
-				await idb.cache.players.put(p);
-			}
-
-			// Generate a new draft class, while leaving existing players in that draft class in place
-			await draft.genPlayers(g.get("season") + 3);
-		}
-
-		// Delete any old undrafted players that still somehow exist
-		const toRemove = [];
-		for (const p of draftProspects) {
-			if (p.draft.year <= g.get("season")) {
-				toRemove.push(p.pid);
-			}
-		}
-		await player.remove(toRemove);
-
-		// Set daysLeft here because this is "basically" free agency, so some functions based on daysLeft need to treat it that way (such as the trade AI being more reluctant)
-		await league.setGameAttributes({
-			daysLeft: FREE_AGENCY_DAYS,
-		});
-
-		return {
-			redirect: {
-				url: helpers.leagueUrl(["negotiation"]),
-				text: "Re-sign players",
-			},
-			updateEvents: ["playerMovement"],
-		};
 	}
+
+	const draftProspects = g.get("collegiateMode")
+		? []
+		: await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED);
+
+	if (!g.get("collegiateMode") && repeatSeasonType === "players") {
+		// Bump up age of draft prospects, so they stay the same
+		for (const p of draftProspects) {
+			p.draft.year += 1;
+			p.born.year += 1;
+			last(p.ratings).season += 1;
+			await player.updateValues(p);
+		}
+		await idb.cache.players.putAll(draftProspects);
+	} else if (!g.get("collegiateMode")) {
+		// Bump up future draft classes (not simultaneous so tid updates don't cause race conditions)
+		for (const p of draftProspects) {
+			if (p.draft.year !== g.get("season") + 1) {
+				continue;
+			}
+
+			p.ratings[0].fuzz /= Math.sqrt(2);
+			await player.develop(p, 0); // Update skills/pot based on fuzz
+
+			await player.updateValues(p);
+			await idb.cache.players.put(p);
+		}
+
+		for (const p of draftProspects) {
+			if (p.draft.year !== g.get("season") + 2) {
+				continue;
+			}
+
+			p.ratings[0].fuzz /= Math.sqrt(2);
+			await player.develop(p, 0); // Update skills/pot based on fuzz
+
+			await player.updateValues(p);
+			await idb.cache.players.put(p);
+		}
+
+		// Generate a new draft class, while leaving existing players in that draft class in place
+		await draft.genPlayers(g.get("season") + 3);
+	}
+
+	// Delete any old undrafted players that still somehow exist
+	const toRemove = [];
+	for (const p of draftProspects) {
+		if (p.draft.year <= g.get("season")) {
+			toRemove.push(p.pid);
+		}
+	}
+	await player.remove(toRemove);
+
+	// Set daysLeft here because this is "basically" free agency, so some functions based on daysLeft need to treat it that way (such as the trade AI being more reluctant)
+	await league.setGameAttributes({
+		daysLeft: FREE_AGENCY_DAYS,
+	});
+
+	return {
+		redirect: {
+			url: helpers.leagueUrl(["negotiation"]),
+			text: "Re-sign players",
+		},
+		updateEvents: ["playerMovement"],
+	};
 };
 
 export default newPhaseResignPlayers;

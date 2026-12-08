@@ -4,11 +4,21 @@ import { matchCollegeTeamTid } from "./getCollegeRosterUrl.ts";
 
 const teamInfoCache: Record<number, TeamBasic> = {
 	112: {
+		tid: 112,
+		cid: 0,
+		did: 0,
+		pop: 0,
+		colors: ["", "", ""],
 		region: "Western Michigan",
 		name: "Broncos",
 		abbrev: "WMU",
 	},
 	113: {
+		tid: 113,
+		cid: 0,
+		did: 0,
+		pop: 0,
+		colors: ["", "", ""],
 		region: "Central Michigan",
 		name: "Chippewas",
 		abbrev: "CMU",

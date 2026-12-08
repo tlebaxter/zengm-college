@@ -1710,7 +1710,7 @@ export const formatAll = async <Options extends PlayerFormatOptions>(
 					}
 				}
 
-				if (hasRatings && g.get("collegiateMode")) {
+				if (options.ratings.includes("abbrev") && g.get("collegiateMode")) {
 					for (const pr of p.ratings) {
 						if (
 							(season === undefined || season === pr.season) &&

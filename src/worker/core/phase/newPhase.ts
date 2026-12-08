@@ -101,7 +101,7 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 						(Date.now() - local.autoPlayUntil.start) / 1000
 					} seconds`,
 				);
-				local.autoPlayUntil = undefined;
+				cleanupAutoPlay();
 			};
 
 			if (phase !== PHASE.AFTER_TRADE_DEADLINE) {

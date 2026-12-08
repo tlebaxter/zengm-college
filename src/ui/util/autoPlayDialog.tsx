@@ -94,6 +94,21 @@ const Confirm = confirmable<
 									inputMode="numeric"
 								/>
 							</div>
+							<div className="col">
+								<select
+									className="form-select"
+									onChange={(event) => {
+										setPhase(event.target.value);
+									}}
+									value={phase}
+								>
+									{phases.map(({ phase, text }) => (
+										<option key={phase} value={phase}>
+											{text}
+										</option>
+									))}
+								</select>
+							</div>
 						</div>
 					</form>
 				</Modal.Body>

@@ -435,13 +435,13 @@ export const normalizeContractDemands = async ({
 		if (g.get("collegiateMode")) {
 			const clampedExp = clampCollegiateContractExp(
 				p,
-				p.contract.exp,
+				p.contractDemand.exp,
 				g.get("season"),
 				g.get("phase"),
 				amount,
 			);
 			if (clampedExp !== undefined) {
-				p.contract.exp = clampedExp;
+				p.contractDemand.exp = clampedExp;
 			}
 		}
 

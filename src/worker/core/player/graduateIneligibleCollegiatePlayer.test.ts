@@ -4,7 +4,11 @@ import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
 import { idb } from "../../db/index.ts";
-import type { Player, PlayerWithoutKey } from "../../../common/types.ts";
+import type {
+	Player,
+	PlayerStats,
+	PlayerWithoutKey,
+} from "../../../common/types.ts";
 import { player } from "../index.ts";
 import {
 	getCollegiateCollegeTid,
@@ -26,7 +30,7 @@ const applyCollegeSeasons = (
 		playoffs: false,
 		season: season - (seasonsUsed - 1 - i),
 		tid,
-	}));
+	})) as unknown as PlayerStats[];
 };
 
 const makeIneligiblePortalPlayer = async () => {
@@ -61,7 +65,9 @@ test("resolves a portal player's last college team", () => {
 	const collegeTid = getCollegiateCollegeTid({
 		tid: PLAYER.FREE_AGENT,
 		collegiatePortalFromTid: 7,
-		stats: [{ season: 2015, tid: 4, gp: 8, playoffs: false }],
+		stats: [
+			{ season: 2015, tid: 4, gp: 8, playoffs: false },
+		] as unknown as PlayerStats[],
 	});
 	assert.strictEqual(collegeTid, 7);
 });

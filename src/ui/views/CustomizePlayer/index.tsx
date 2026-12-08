@@ -638,7 +638,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 		p.pid,
 		p.tid,
 		jerseyNumber,
-		lastRatings.pos,
+		lastRatings?.pos ?? "",
 	);
 
 	const draftTeamUndrafted =

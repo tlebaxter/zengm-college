@@ -44,7 +44,9 @@ const addToFreeAgents = async (
 			return;
 		}
 
-		if (p.tid >= 0) {
+		// A team-initiated release (releasedByTid is a number) is a cut, not a
+		// voluntary portal entry, so it bypasses the service academy block.
+		if (p.tid >= 0 && typeof releasedByTid !== "number") {
 			const blockReason = getServiceAcademyOutgoingPortalBlockReason(
 				p,
 				g.get("teamInfoCache")[p.tid]?.region,
@@ -96,13 +98,13 @@ const addToFreeAgents = async (
 	if (g.get("collegiateMode")) {
 		const clampedExp = clampCollegiateContractExp(
 			p,
-			p.contract.exp,
+			p.contractDemand!.exp,
 			g.get("season"),
 			g.get("phase"),
-			p.contract.amount,
+			p.contractDemand!.amount,
 		);
 		if (clampedExp !== undefined) {
-			p.contract.exp = clampedExp;
+			p.contractDemand!.exp = clampedExp;
 		}
 	}
 };

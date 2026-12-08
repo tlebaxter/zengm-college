@@ -51,7 +51,7 @@ type NilRosterRatings = {
 	pos?: string;
 };
 
-type NilRosterPlayer = Pick<PlayerWithoutKey, "contract" | "value"> & {
+type NilRosterPlayer = Pick<PlayerWithoutKey, "contractDemand" | "value"> & {
 	ratings?: readonly NilRosterRatings[];
 	recruitStars?: 2 | 3 | 4 | 5;
 };
@@ -185,9 +185,10 @@ export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
 	const random = options.random ?? Math.random;
 
 	for (const p of roster) {
-		p.contract.amount = 0;
+		p.contractDemand ??= { amount: 0, exp: options.contractExp ?? 0 };
+		p.contractDemand.amount = 0;
 		if (options.contractExp !== undefined) {
-			p.contract.exp = options.contractExp;
+			p.contractDemand.exp = options.contractExp;
 		}
 	}
 
@@ -211,7 +212,7 @@ export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
 		nilPoolLimit * getMaxNilShare(nilPoolLimit),
 	);
 	for (const p of paidPlayers) {
-		p.contract.amount = Math.min(
+		p.contractDemand!.amount = Math.min(
 			maxPlayerAmount,
 			COLLEGIATE_NIL_MAX_CONTRACT,
 			getCollegiateMarketAsk({
@@ -222,22 +223,27 @@ export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
 		);
 	}
 
-	const rawPayroll = paidPlayers.reduce((sum, p) => sum + p.contract.amount, 0);
+	const rawPayroll = paidPlayers.reduce(
+		(sum, p) => sum + p.contractDemand!.amount,
+		0,
+	);
 	if (rawPayroll > spendLimit && rawPayroll > 0) {
 		const scale = spendLimit / rawPayroll;
 		for (const p of paidPlayers) {
-			p.contract.amount = Math.min(
+			p.contractDemand!.amount = Math.min(
 				maxPlayerAmount,
-				helpers.roundContract(p.contract.amount * scale),
+				helpers.roundContract(p.contractDemand!.amount * scale),
 			);
 		}
 	} else {
 		for (const p of paidPlayers) {
-			p.contract.amount = helpers.roundContract(p.contract.amount);
+			p.contractDemand!.amount = helpers.roundContract(
+				p.contractDemand!.amount,
+			);
 		}
 	}
 
-	const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	const payroll = roster.reduce((sum, p) => sum + p.contractDemand!.amount, 0);
 	if (payroll > nilPoolLimit) {
 		keepRosterWithinNilPool(roster, nilPoolLimit);
 	}
@@ -247,42 +253,50 @@ export const keepRosterWithinNilPool = <T extends NilRosterPlayer>(
 	roster: T[],
 	nilPoolLimit: number,
 ) => {
-	let payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	let payroll = roster.reduce(
+		(sum, p) => sum + (p.contractDemand?.amount ?? 0),
+		0,
+	);
 	if (payroll <= 0 || payroll <= nilPoolLimit) {
 		return;
 	}
 
 	if (nilPoolLimit <= 0) {
 		for (const p of roster) {
-			p.contract.amount = 0;
+			if (p.contractDemand) {
+				p.contractDemand.amount = 0;
+			}
 		}
 		return;
 	}
 
 	const scale = (nilPoolLimit * 0.95) / payroll;
 	for (const p of roster) {
-		if (p.contract.amount <= 0) {
+		if (!p.contractDemand || p.contractDemand.amount <= 0) {
 			continue;
 		}
 
-		p.contract.amount = Math.max(
+		p.contractDemand.amount = Math.max(
 			0,
-			helpers.roundContract(p.contract.amount * scale),
+			helpers.roundContract(p.contractDemand.amount * scale),
 		);
 	}
 
-	payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	payroll = roster.reduce((sum, p) => sum + (p.contractDemand?.amount ?? 0), 0);
 	if (payroll <= nilPoolLimit) {
 		return;
 	}
 
 	for (const p of orderBy(
-		roster.filter((p) => p.contract.amount > 0),
-		[(player) => getNilPlayerOvr(player), (player) => player.contract.amount],
+		roster.filter((p) => (p.contractDemand?.amount ?? 0) > 0),
+		[
+			(player) => getNilPlayerOvr(player),
+			(player) => player.contractDemand!.amount,
+		],
 		["asc", "asc"],
 	)) {
-		payroll -= p.contract.amount;
-		p.contract.amount = 0;
+		payroll -= p.contractDemand!.amount;
+		p.contractDemand!.amount = 0;
 
 		if (payroll <= nilPoolLimit) {
 			break;
@@ -683,7 +697,7 @@ export const createRandomPlayers = async ({
 				},
 			);
 			for (const p of roster) {
-				delete p.contract.temp;
+				delete p.contractDemand!.temp;
 			}
 		}
 	}

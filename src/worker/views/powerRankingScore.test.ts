@@ -112,7 +112,10 @@ test("head-to-head opponent tiers use each game and keep Pac-12 as G6", () => {
 		headToHead,
 		tierByTid,
 	);
-	assert.deepEqual(fresnoTiers.toSorted(), ["FCS", "P4"].toSorted());
+	assert.deepEqual(
+		fresnoTiers.toSorted(),
+		(["FCS", "P4"] as const).toSorted() as unknown as typeof fresnoTiers,
+	);
 	assert.strictEqual(getCollegiateSos(fresnoTiers), 0);
 });
 

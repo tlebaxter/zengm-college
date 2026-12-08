@@ -120,46 +120,6 @@ export type PlayerStats = Record<
 	number | undefined
 >;
 
-export type Awards = {
-	season: number;
-	bestRecord: AwardTeam;
-
-	// undefined gets turned into null by JSON.stringify
-	bestRecordConfs: (AwardTeam | undefined | null)[];
-	oroy: AwardPlayer | undefined;
-	droy: AwardPlayer | undefined;
-	allRookie: (AwardPlayer | undefined)[];
-	mvp: AwardPlayer | undefined;
-	opoy: AwardPlayer | undefined;
-	poy: AwardPlayer | undefined;
-	dpoy: AwardPlayer | undefined;
-	allLeague: [
-		{
-			title: "First Team";
-			players: (AwardPlayer | undefined)[];
-		},
-		{
-			title: "Second Team";
-			players: (AwardPlayer | undefined)[];
-		},
-	];
-	allConference: Array<{
-		cid: number;
-		name: string;
-		teams: [
-			{
-				title: "First Team";
-				players: (AwardPlayer | undefined)[];
-			},
-			{
-				title: "Second Team";
-				players: (AwardPlayer | undefined)[];
-			},
-		];
-	}>;
-	finalsMvp: AwardPlayer | undefined;
-};
-
 // Numeric stats can be undefined in historical data from before a stat was tracked (even gp and min)
 export type PlayerStatsPlus = Record<
 	Exclude<

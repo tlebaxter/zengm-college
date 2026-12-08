@@ -231,24 +231,6 @@ export default defineView({
 				}
 			}
 
-			// Hack placeholder for old seasons
-			if (!awards.allRookie) {
-				awards.allRookie = [];
-			}
-			if (!awards.allConference) {
-				awards.allConference = [];
-			}
-
-			if (awards.allConference) {
-				for (const conf of awards.allConference) {
-					for (const team of conf.teams) {
-						for (const p of team.players) {
-							addAbbrev(p);
-						}
-					}
-				}
-			}
-
 			const awardsAugmented = {
 				season: awards.season,
 				bestRecordConfs: augmentTeams(awards.bestRecordConfs),

@@ -7,6 +7,7 @@ type Props = {
 	tid: number | undefined;
 	abbrev: string | undefined;
 	className?: string;
+	lid?: number;
 
 	// For a team in a game, so All-Star teams can be identified (they share tids with free agents and undrafted players)
 	oppTid?: number;
@@ -108,7 +109,10 @@ export const TeamAbbrevLink = (props: Props) => {
 	}
 
 	return (
-		<a className={props.className} href={helpers.leagueUrl(info.href)}>
+		<a
+			className={props.className}
+			href={helpers.leagueUrl(info.href, props.lid)}
+		>
 			{info.text}
 		</a>
 	);

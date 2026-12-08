@@ -7,7 +7,11 @@ import { SeasonIcons } from "../../components/SeasonIcons.tsx";
 import TopStuff from "./TopStuff.tsx";
 import HideableSection from "../../components/HideableSection.tsx";
 import { StatsTable } from "./StatsTable.tsx";
-import { highlightLeaderText, MaybeBold, SeasonLink } from "./common.tsx";
+import {
+	highlightLeaderText,
+	SeasonLink,
+	wrappedMaybeBold,
+} from "./common.tsx";
 import { wrappedTeamAbbrevLink } from "../../components/TeamAbbrevLink.tsx";
 import { wrappedCurrency } from "../../components/wrappedCurrency.ts";
 import { groupAwards } from "../../util/groupAwards.ts";
@@ -105,7 +109,7 @@ export const PlayerProfile = ({
 					])}
 					defaultSort={[0, "asc"]}
 					defaultStickyCols={2}
-					hideAllControls
+					controls="none"
 					name="Player:Ratings"
 					rows={player.ratings.map((r, i) => {
 						return {
@@ -136,32 +140,38 @@ export const PlayerProfile = ({
 								},
 								wrappedTeamAbbrevLink({
 									abbrev: r.abbrev,
-									lid: careerLid,
 									season: r.season,
 									tid: r.tid,
 								}),
-								<MaybeBold bold={leaders[r.season]?.attrs.has("age")}>
-									{r.age}
-								</MaybeBold>,
+								wrappedMaybeBold(leaders[r.season]?.attrs.has("age"), r.age),
 								r.pos,
-								showRatings ? (
-									<MaybeBold bold={leaders[r.season]?.ratings.has("ovr")}>
-										{r.ovr}
-									</MaybeBold>
-								) : null,
-								showRatings ? (
-									<MaybeBold bold={leaders[r.season]?.ratings.has("pot")}>
-										{r.pot}
-									</MaybeBold>
-								) : null,
+								showRatings
+									? wrappedMaybeBold(
+											leaders[r.season]?.ratings.has("ovr"),
+											r.ovr,
+										)
+									: null,
+								showRatings
+									? wrappedMaybeBold(
+											leaders[r.season]?.ratings.has("pot"),
+											r.pot,
+										)
+									: null,
 								...ratings.map((rating) =>
-									showRatings ? (
-										<MaybeBold bold={leaders[r.season]?.ratings.has(rating)}>
-											{(r as any)[rating]}
-										</MaybeBold>
-									) : null,
+									showRatings
+										? wrappedMaybeBold(
+												leaders[r.season]?.ratings.has(rating),
+												(r as any)[rating],
+											)
+										: null,
 								),
-								<SkillsBlock className="skills-alone" skills={r.skills} />,
+								{
+									value: (
+										<SkillsBlock className="skills-alone" skills={r.skills} />
+									),
+									sortValue: undefined,
+									searchValue: undefined,
+								},
 							],
 						};
 					})}
@@ -179,7 +189,8 @@ export const PlayerProfile = ({
 											<tr key={i}>
 												<td>
 													{a.count > 1 ? `${a.count}x ` : null}
-													{a.type} ({a.seasons.join(", ")})
+													{a.type} ({Object.values(a.seasons).flat().join(", ")}
+													)
 												</td>
 											</tr>
 										);
@@ -202,7 +213,7 @@ export const PlayerProfile = ({
 									helpers.formatCurrency(player.salariesTotal, "M"),
 								],
 							}}
-							hideAllControls
+							controls="none"
 							name="Player:Salaries"
 							rows={player.salaries.map((s, i) => {
 								return {

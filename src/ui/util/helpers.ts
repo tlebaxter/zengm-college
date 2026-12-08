@@ -620,7 +620,7 @@ const getCollegiateClass = (
 		draft: { year: number };
 		highSchoolClassYear?: number;
 		stats?:
-			| { season: number; gp?: number; playoffs?: boolean }[]
+			| { season: number; gp?: number; playoffs?: boolean | "combined" }[]
 			| Record<string, unknown>;
 	},
 	season: number,
@@ -636,7 +636,7 @@ const getCollegiateEligibilityRemainingDisplay = (
 		draft: { year: number };
 		highSchoolClassYear?: number;
 		stats?:
-			| { season: number; gp?: number; playoffs?: boolean }[]
+			| { season: number; gp?: number; playoffs?: boolean | "combined" }[]
 			| Record<string, unknown>;
 	},
 	season: number,

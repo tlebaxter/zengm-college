@@ -101,7 +101,7 @@ export const MoreLinks = (
 			},
 			...(collegiateMode
 				? []
-				: [{ url: ["draft_picks", team], name: "Draft Picks" }]),
+				: [{ url: ["draft_picks", team] as const, name: "Draft Picks" }]),
 			{
 				url: ["team_history", team],
 				name: "History",
@@ -122,7 +122,7 @@ export const MoreLinks = (
 				name: "Transactions",
 			},
 			{
-				url: ["news", team, season],
+				url: ["news", team, season] as const,
 				name: "News Feed",
 			},
 		];

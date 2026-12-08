@@ -667,7 +667,7 @@ const updateNewsFeed = async ({ updateEvents }: ViewArgs) => {
 
 const updateFeeder = async () => {
 	if (!g.get("feederEnabled") || g.get("feederProLid") === undefined) {
-		return {};
+		return;
 	}
 
 	const season = g.get("season");
@@ -712,12 +712,12 @@ export default defineView({
 			await updateInbox(args),
 			await updateTeam(args),
 			await updatePayroll(args),
-			await updateFeeder(),
 		);
 		const part2 = Object.assign(
 			{},
 			await updateTeams(args),
 			await updateNewsFeed(args),
+			await updateFeeder(),
 		);
 		const part3 = Object.assign(
 			{},

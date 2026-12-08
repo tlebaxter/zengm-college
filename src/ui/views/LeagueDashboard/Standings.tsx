@@ -26,7 +26,9 @@ const Standings = ({
 	| "tid"
 	| "usePts"
 >) => {
-	const maxRank = Math.max(...confOrAllTeams.map((t) => t.rank));
+	const maxRank = Math.max(
+		...confOrAllTeams.map((t: (typeof confOrAllTeams)[number]) => t.rank),
+	);
 	const ptsOrGBCol = getPtsOrGBCol({ pointsFormula, usePts });
 
 	return (
@@ -39,25 +41,27 @@ const Standings = ({
 					</tr>
 				</thead>
 				<tbody>
-					{confOrAllTeams.map((t, i) => {
-						return (
-							<tr
-								key={t.tid}
-								className={clsx({
-									separator:
-										(i === maxPlayoffSeed - 1 ||
-											i === maxPlayoffSeedNoPlayIn - 1) &&
-										i < confOrAllTeams.length - 1,
-									"table-info": t.tid === tid,
-								})}
-							>
-								<TeamColumn rank={t.rank} maxRank={maxRank} t={t} />
-								<td className={getColAlignClass(ptsOrGBCol)}>
-									{usePts ? Math.round(t.seasonAttrs.pts) : t.gb}
-								</td>
-							</tr>
-						);
-					})}
+					{confOrAllTeams.map(
+						(t: (typeof confOrAllTeams)[number], i: number) => {
+							return (
+								<tr
+									key={t.tid}
+									className={clsx({
+										separator:
+											(i === maxPlayoffSeed - 1 ||
+												i === maxPlayoffSeedNoPlayIn - 1) &&
+											i < confOrAllTeams.length - 1,
+										"table-info": t.tid === tid,
+									})}
+								>
+									<TeamColumn rank={t.rank} maxRank={maxRank} t={t} />
+									<td className={getColAlignClass(ptsOrGBCol)}>
+										{usePts ? Math.round(t.seasonAttrs.pts) : t.gb}
+									</td>
+								</tr>
+							);
+						},
+					)}
 				</tbody>
 			</table>
 			<a href={helpers.leagueUrl(["standings"])}>» League Standings</a>

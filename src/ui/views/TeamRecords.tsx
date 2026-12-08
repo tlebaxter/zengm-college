@@ -107,10 +107,10 @@ const TeamRecords = ({
 
 	if (collegiateMode) {
 		for (const col of cols) {
-			if (col.key === "count:allLeague") {
+			if (col.title === "AS") {
 				col.desc = "All-American Team";
 				col.title = "AAT";
-			} else if (col.key === "count:allRookie") {
+			} else if (col.title === "ASMVP") {
 				col.desc = "All-Freshman Team";
 				col.title = "AFT";
 			}

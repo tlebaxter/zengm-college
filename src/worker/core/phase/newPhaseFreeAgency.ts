@@ -34,7 +34,7 @@ const generateCollegiateSigningClass = async () => {
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of prospects) {
-		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized, undefined);
 		const amount = g.get("minContract");
 		const clampedExp = clampCollegiateContractExp(
 			p,
@@ -43,7 +43,7 @@ const generateCollegiateSigningClass = async () => {
 			g.get("phase"),
 			amount,
 		);
-		p.contract = {
+		p.contractDemand = {
 			amount,
 			exp: clampedExp ?? season + 1,
 		};

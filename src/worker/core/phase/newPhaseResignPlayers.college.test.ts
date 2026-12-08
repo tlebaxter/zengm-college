@@ -7,7 +7,9 @@ import { player, team } from "../index.ts";
 import genSeasonRow from "../team/genSeasonRow.ts";
 import newPhaseResignPlayers from "./newPhaseResignPlayers.ts";
 import { idb } from "../../db/index.ts";
-import type { PlayerWithoutKey } from "../../../common/types.ts";
+import { getCurrentContract } from "../../../common/contracts.ts";
+import { contractToSummary } from "../contract/index.ts";
+import type { PlayerStats, PlayerWithoutKey } from "../../../common/types.ts";
 
 const applyCollegeSeasons = (
 	p: PlayerWithoutKey,
@@ -23,7 +25,7 @@ const applyCollegeSeasons = (
 		playoffs: false,
 		season: season - (seasonsUsed - 1 - i),
 		tid,
-	}));
+	})) as unknown as PlayerStats[];
 };
 
 const setupResign = async (seasonsUsed: number) => {
@@ -44,8 +46,7 @@ const setupResign = async (seasonsUsed: number) => {
 		DEFAULT_LEVEL,
 	);
 	juniorOrSo.tid = 1;
-	juniorOrSo.contract.amount = 15;
-	juniorOrSo.contract.exp = g.get("season");
+	juniorOrSo.contractDemand = { amount: 15, exp: g.get("season") };
 	juniorOrSo.value = 50;
 	applyCollegeSeasons(juniorOrSo, seasonsUsed, 1);
 
@@ -56,8 +57,7 @@ const setupResign = async (seasonsUsed: number) => {
 		true,
 		DEFAULT_LEVEL,
 	);
-	userKeep.contract.amount = 15;
-	userKeep.contract.exp = g.get("season") + 1;
+	userKeep.contractDemand = { amount: 15, exp: g.get("season") + 1 };
 
 	const teamsDefault = helpers.getTeamsDefault();
 	const teams = teamsDefault.slice(0, 2).map(team.generate);
@@ -93,7 +93,10 @@ test("keeps a Navy junior instead of sending them to the portal", async () => {
 
 	const navyRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
 	assert.strictEqual(navyRoster.length, 1);
-	assert.ok(navyRoster[0]!.contract.exp > g.get("season"));
+	assert.ok(
+		contractToSummary(getCurrentContract(navyRoster[0]!)!).exp >
+			g.get("season"),
+	);
 });
 
 test("graduates an expiring ineligible player instead of sending them to the portal", async () => {

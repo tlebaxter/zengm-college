@@ -28,8 +28,8 @@ const score = (p: PlayerForDepth, pos: Position) => {
 };
 
 export const comparePlayersForFootballDepth = (
-	a: PlayerFiltered,
-	b: PlayerFiltered,
+	a: PlayerForDepth,
+	b: PlayerForDepth,
 	pos: Position,
 ) => {
 	const aScore = score(a, pos);

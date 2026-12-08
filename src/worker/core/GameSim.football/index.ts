@@ -20,11 +20,7 @@ import type {
 	TeamGameSim,
 	Formation,
 } from "./types.ts";
-import Play, {
-	SCRIMMAGE_EXTRA_POINT,
-	SCRIMMAGE_KICKOFF,
-	SCRIMMAGE_TWO_POINT_CONVERSION,
-} from "./Play.ts";
+import Play, { SCRIMMAGE_EXTRA_POINT, SCRIMMAGE_KICKOFF } from "./Play.ts";
 import {
 	getScrimmageExtraPoint,
 	getScrimmageTwoPointConversion,
@@ -548,7 +544,6 @@ class GameSim extends GameSimBase {
 	}
 
 	simNcaaOvertime() {
-		this.overtime = true;
 		this.overtimes += 1;
 		this.clock = 15;
 		this.timeouts = [1, 1];
@@ -589,8 +584,8 @@ class GameSim extends GameSimBase {
 		});
 
 		while (
-			this.overtimeState !== "over" &&
-			this.overtimeState !== "ncaaPeriodDone"
+			(this.overtimeState as string) !== "over" &&
+			(this.overtimeState as string) !== "ncaaPeriodDone"
 		) {
 			this.simPlay();
 		}
@@ -884,7 +879,6 @@ class GameSim extends GameSimBase {
 		const ptsDown = this.team[this.d].stat.pts - this.team[this.o].stat.pts;
 		const quarter = this.team[0].stat.ptsQtrs.length;
 		const ncaaOt = isNcaaOtState(this.overtimeState);
-		const twoMinuteWarningTimeout = this.collegeFootball() ? 0 : 1;
 
 		if (this.awaitingAfterTouchdown) {
 			if (!g.get("twoPointConversions")) {

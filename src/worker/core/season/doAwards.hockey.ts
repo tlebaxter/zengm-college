@@ -1,4 +1,5 @@
 import {
+	type AwardCandidate,
 	getPlayers,
 	getTopPlayers,
 	leagueLeaders,
@@ -9,33 +10,36 @@ import {
 	buildTidToCidMap,
 	makeAllConferenceTeams,
 	makeRoyFilter,
+	makeIndividualAward,
+	makeTeamAward,
+	makeTeamAwardFromList,
+	makeConfTeamAwards,
 } from "./awards.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
-import type { Conditions, PlayerFiltered } from "../../../common/types.ts";
-import type { AwardPlayer, Awards } from "../../../common/types.hockey.ts";
+import type { Award, Awards, Conditions } from "../../../common/types.ts";
+import { team } from "../index.ts";
+import {
+	ORDER_TEAMS_SEASON_ATTRS,
+	ORDER_TEAMS_STATS,
+} from "../../util/orderTeams.ts";
+import {
+	defaultAwards,
+	defaultAwardsHockey,
+} from "../../db/migrations/73/defaultAwards.ts";
+import player from "../player/index.ts";
 
-const getPlayerInfo = (p: PlayerFiltered): AwardPlayer => {
+type WinnerPlayer = { pid: number; tid: number; pos?: string };
+const getPlayerInfo = (p: AwardCandidate): WinnerPlayer => {
 	return {
 		pid: p.pid,
-		name: p.name,
 		tid: p.tid,
 		pos: p.pos,
-		g: p.currentStats.g,
-		a: p.currentStats.a,
-		pts: p.currentStats.pts,
-		ops: p.currentStats.ops,
-		tk: p.currentStats.tk,
-		hit: p.currentStats.hit,
-		dps: p.currentStats.dps,
-		gaa: p.currentStats.gaa,
-		svPct: p.currentStats.svPct,
-		gps: p.currentStats.gps,
 	};
 };
 
 const getTopByPos = (
-	players: AwardPlayer[],
+	players: WinnerPlayer[],
 	positions?: string[],
 	usedPids?: Set<number>,
 ) => {
@@ -46,7 +50,10 @@ const getTopByPos = (
 			}
 		}
 
-		if (positions === undefined || positions.includes(p.pos)) {
+		if (
+			positions === undefined ||
+			(p.pos !== undefined && positions.includes(p.pos))
+		) {
 			if (usedPids) {
 				usedPids.add(p.pid);
 			}
@@ -56,7 +63,7 @@ const getTopByPos = (
 	}
 };
 
-const makeTeams = (players: AwardPlayer[], rookie: boolean = false): any => {
+const makeTeams = (players: WinnerPlayer[], rookie: boolean = false): any => {
 	const usedPids = new Set<number>();
 	const teamPositions = [["C"], ["W"], ["W"], ["D"], ["D"], ["G"]];
 
@@ -86,7 +93,7 @@ const makeTeams = (players: AwardPlayer[], rookie: boolean = false): any => {
 
 const GOALIE_ADJUSTMENT = 0.225;
 
-export const mvpScore = (p: PlayerFiltered) => {
+export const mvpScore = (p: AwardCandidate) => {
 	let teamFactor = 0;
 	if (p.currentStats.gp >= 20) {
 		teamFactor =
@@ -101,17 +108,17 @@ export const mvpScore = (p: PlayerFiltered) => {
 	);
 };
 
-export const royScore = (p: PlayerFiltered) =>
+export const royScore = (p: AwardCandidate) =>
 	p.currentStats.pts / 25 +
 	p.currentStats.ps -
 	GOALIE_ADJUSTMENT * p.currentStats.gps;
 
-export const dpoyScore = (p: PlayerFiltered) =>
+export const dpoyScore = (p: AwardCandidate) =>
 	p.currentStats.tk / 25 + p.currentStats.hit / 25 + p.currentStats.dps;
 
-export const dfoyFilter = (p: PlayerFiltered) => p.pos === "C" || p.pos === "W";
+export const dfoyFilter = (p: AwardCandidate) => p.pos === "C" || p.pos === "W";
 
-export const goyScore = (p: PlayerFiltered) => {
+export const goyScore = (p: AwardCandidate) => {
 	// This will be inconsistent when viewing past seasons if this setting changed
 	const numGames = g.get("numGames");
 
@@ -125,45 +132,23 @@ export const goyScore = (p: PlayerFiltered) => {
 };
 
 // This doesn't factor in players who didn't start playing right after being drafted, because currently that doesn't really happen in the game.
-export const royFilter = (p: PlayerFiltered) =>
+export const royFilter = (p: AwardCandidate) =>
 	makeRoyFilter(p.currentStats.season)(p);
 
 const doAwards = async (conditions: Conditions) => {
 	// Careful - this array is mutated in various functions called below
 	const awardsByPlayer: AwardsByPlayer = [];
-	const teams = await idb.getCopies.teamsPlus(
-		{
-			attrs: ["tid"],
-			seasonAttrs: [
-				"won",
-				"lost",
-				"tied",
-				"otl",
-				"wonDiv",
-				"lostDiv",
-				"tiedDiv",
-				"otlDiv",
-				"wonConf",
-				"lostConf",
-				"tiedConf",
-				"otlConf",
-				"winp",
-				"pts",
-				"playoffRoundsWon",
-				"abbrev",
-				"region",
-				"name",
-				"cid",
-				"did",
-			],
-			stats: ["pts", "oppPts", "gp"],
-			season: g.get("season"),
-			showNoStats: true,
-		},
-		"noCopyCache",
-	);
+	const teams = await team.getFormattedAll({
+		attrs: ["tid"],
+		seasonAttrs: [...ORDER_TEAMS_SEASON_ATTRS, "playoffRoundsWon"],
+		stats: ORDER_TEAMS_STATS,
+		season: g.get("season"),
+		showNoStats: true,
+	});
 	const players = await getPlayers(g.get("season"));
-	const { bestRecord, bestRecordConfs } = await teamAwards(teams);
+	const { bestRecord, bestRecordConfs, bestRecordDivs } = await teamAwards(
+		teams as any,
+	);
 	const categories = [
 		{
 			name: "League Points Leader",
@@ -178,7 +163,7 @@ const doAwards = async (conditions: Conditions) => {
 			stat: "a",
 		},
 	];
-	await leagueLeaders(players, categories, awardsByPlayer);
+	await leagueLeaders(players, categories as any, awardsByPlayer);
 
 	const dpoyPlayers = getTopPlayers(
 		{
@@ -283,9 +268,9 @@ const doAwards = async (conditions: Conditions) => {
 
 		const noPlayoffs = g.get("numGamesPlayoffSeries", "current").length === 0;
 
-		const champPlayers = await idb.getCopies.playersPlus(champPlayersAll, {
-			// Only the champions, only playoff stats
+		const champPlayers = (await player.formatAll(champPlayersAll, {
 			attrs: ["pid", "name", "tid", "abbrev"],
+			ratings: ["pos"],
 			stats: [
 				"keyStats",
 				"g",
@@ -304,17 +289,17 @@ const doAwards = async (conditions: Conditions) => {
 				"tid",
 				"jerseyNumber",
 			],
-			ratings: ["pos"],
 			season: g.get("season"),
-			playoffs: !noPlayoffs,
-			regularSeason: noPlayoffs,
-			tid: champTid,
-		});
+			seasonType: noPlayoffs ? ["regularSeason"] : ["playoffs"],
+		})) as unknown as AwardCandidate[];
 
 		// For symmetry with players array
 		for (const p of champPlayers) {
-			p.currentStats = p.stats;
-			p.pos = p.ratings.pos;
+			p.currentStats = (p.stats.at(-1) ?? {
+				season: g.get("season"),
+				tid: champTid,
+			}) as any;
+			p.pos = p.ratings.at(-1)?.pos ?? "";
 		}
 
 		// In hockey, it's the MVP of the playoffs, not just the finals
@@ -330,21 +315,25 @@ const doAwards = async (conditions: Conditions) => {
 		}
 	}
 
+	const awardsList: Award[] = [
+		makeIndividualAward(defaultAwards.mvp, mvp),
+		makeIndividualAward(defaultAwardsHockey.dpoy, dpoy),
+		makeIndividualAward(defaultAwardsHockey.dfoy, dfoy),
+		makeIndividualAward(defaultAwardsHockey.goy, goy),
+		makeIndividualAward(defaultAwardsHockey.roy, roy),
+		makeIndividualAward(defaultAwards.fmvp, finalsMvp),
+		makeTeamAward(defaultAwards.all, allLeague),
+		makeTeamAwardFromList(defaultAwards.alr, allRookie),
+		...makeConfTeamAwards(defaultAwards.all, allConference),
+	];
 	const awards: Awards = {
 		bestRecord,
 		bestRecordConfs,
-		mvp,
-		dpoy,
-		dfoy,
-		goy,
-		roy,
-		finalsMvp,
-		allLeague,
-		allRookie,
-		allConference,
+		bestRecordDivs,
+		awards: awardsList,
 		season: g.get("season"),
 	};
-	addSimpleAndTeamAwardsToAwardsByPlayer(awards, awardsByPlayer);
+	addSimpleAndTeamAwardsToAwardsByPlayer(awardsList, players, awardsByPlayer);
 	await idb.cache.awards.put(awards);
 	await saveAwardsByPlayer(awardsByPlayer, conditions, awards.season);
 };

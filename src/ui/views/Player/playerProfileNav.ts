@@ -1,5 +1,6 @@
 import type { DropdownOption } from "../../hooks/useDropdownOptions.tsx";
 import { helpers } from "../../util/helpers.ts";
+import type { LeagueUrlParts } from "../../router/types.ts";
 
 export const hasLinkedCollegeCareer = (
 	feederCareer: { lid?: number; pid?: number } | undefined,
@@ -23,14 +24,14 @@ export const getPlayerProfileOptions = ({
 	}
 
 	const options: DropdownOption[] = [
-		{ key: "overview", value: "Overview" },
-		{ key: "gameLog", value: "Game Log" },
+		{ key: "overview", label: "Overview" },
+		{ key: "gameLog", label: "Game Log" },
 	];
 	if (showCollegeCareer) {
-		options.push({ key: "collegeCareer", value: "College Career" });
+		options.push({ key: "collegeCareer", label: "College Career" });
 	}
 	if (showProCareer) {
-		options.push({ key: "proCareer", value: "Pro Career" });
+		options.push({ key: "proCareer", label: "Pro Career" });
 	}
 	return options;
 };
@@ -44,10 +45,10 @@ export const getPlayerProfilePath = ({
 }: {
 	playerProfile: string;
 	pid: number;
-	gameLogSeason: number | string;
+	gameLogSeason: number;
 	feederCareer?: { lid: number; pid?: number };
 	collegiateMode: boolean;
-}): (number | string)[] | string => {
+}): LeagueUrlParts | string => {
 	if (playerProfile === "gameLog") {
 		return ["player_game_log", pid, gameLogSeason];
 	}

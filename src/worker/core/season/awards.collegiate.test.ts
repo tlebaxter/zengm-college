@@ -4,9 +4,10 @@ import {
 	filterPlayersByConference,
 	makeAllConferenceTeams,
 	makeRoyFilter,
+	type AwardCandidate,
 } from "./awards.ts";
 import { g } from "../../util/index.ts";
-import type { Conf, PlayerFiltered } from "../../../common/types.ts";
+import type { Conf } from "../../../common/types.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 
 const confs: Conf[] = [
@@ -20,14 +21,20 @@ const makePlayer = (
 	season: number,
 	classYear: number,
 	stats?: { season: number; gp: number; playoffs?: boolean }[],
-): PlayerFiltered => {
+): AwardCandidate => {
 	return {
 		pid,
 		tid,
+		name: `Player ${pid}`,
+		pos: "QB",
 		draft: { year: classYear },
-		currentStats: { season },
+		born: { year: classYear - 18 },
+		age: 20,
+		ratings: [{ pos: "QB" }],
+		currentStats: { season, tid },
+		teamInfo: { gp: 0, winp: 0 },
 		stats: stats ?? [{ season, gp: 10, playoffs: false }],
-	} as PlayerFiltered;
+	};
 };
 
 describe("collegiate awards helpers", () => {
@@ -51,11 +58,11 @@ describe("collegiate awards helpers", () => {
 		]);
 
 		assert.equal(
-			getCollegiateEligibilityInfo(freshman, season).collegiateClass,
+			getCollegiateEligibilityInfo(freshman as any, season).collegiateClass,
 			"Fr",
 		);
 		assert.equal(
-			getCollegiateEligibilityInfo(sophomore, season).collegiateClass,
+			getCollegiateEligibilityInfo(sophomore as any, season).collegiateClass,
 			"So",
 		);
 		assert.equal(filter(freshman), true);

@@ -68,6 +68,10 @@ import type {
 	NewLeagueSettings,
 	Settings,
 } from "../../../worker/views/settings.ts";
+
+// UI-only flag: auto-create a linked pro league for collegiate leagues.
+// Not part of upstream NewLeagueSettings; worker reads it via cast.
+type NewLeagueStateSettings = NewLeagueSettings & { feederLinkedPro?: boolean };
 import { analyticsEvent } from "../../util/analyticsEvent.ts";
 import { ProgressBarText } from "../../components/ProgressBarText.tsx";
 import { PopText } from "../../components/PopText.tsx";
@@ -277,7 +281,7 @@ type State = {
 	pendingInitialLeagueInfo: boolean;
 	allKeys: string[];
 	keptKeys: string[];
-	settings: NewLeagueSettings;
+	settings: NewLeagueStateSettings;
 
 	// Settings the user changed in the Customize Settings screen. These are kept separate from settings, which come from the league source (defaults, league file, etc.) and get replaced whenever that changes. The overrides are applied on top of whatever the source provides.
 	settingsOverrides: Partial<NewLeagueSettings>;
@@ -432,7 +436,8 @@ const getSettingsFromGameAttributes = (
 				key === "noStartingInjuries" ||
 				key === "randomization" ||
 				key === "realStats" ||
-				key === "giveMeWorstRoster"
+				key === "giveMeWorstRoster" ||
+				key === "feederLinkedPro"
 			) {
 				continue;
 			}
@@ -523,7 +528,11 @@ const reducer = (state: State, action: Action): State => {
 			const settingsOverrides = { ...state.settingsOverrides };
 			for (const key of helpers.keys(state.settings)) {
 				// Difficulty is stored separately in state, and the form leaves out settings that are hidden for this type of league
-				if (key === "difficulty" || !Object.hasOwn(newSettings, key)) {
+				if (
+					key === "difficulty" ||
+					key === "feederLinkedPro" ||
+					!Object.hasOwn(newSettings, key)
+				) {
 					continue;
 				}
 
@@ -905,8 +914,6 @@ const NewLeague = (props: View<"newLeague">) => {
 			}
 
 			const basicInfo = undefined;
-
-			const teams = teamsDefault;
 
 			let prevTeamRegionName = safeLocalStorage.getItem("prevTeamRegionName");
 			if (prevTeamRegionName === null) {

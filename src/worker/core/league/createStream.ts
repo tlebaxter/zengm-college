@@ -53,7 +53,8 @@ import { getAutoTicketPriceByTid } from "../game/attendance.ts";
 import addRelatives from "../realRosters/addRelatives.ts";
 import loadDataBasketball from "../realRosters/loadData.basketball.ts";
 import addDraftProspects from "./create/addDraftProspects.ts";
-import createRandomPlayers, {
+import {
+	createRandomPlayers,
 	keepRosterWithinNilPool,
 } from "./create/createRandomPlayers.ts";
 import getRealTeamPlayerData from "./create/getRealTeamPlayerData.ts";
@@ -108,7 +109,7 @@ export type TeamInfo = TeamBasic & {
 };
 
 // Doesn't seem to make a difference no matter what this is, but keeping at 1 makes the progress bar nicer
-const highWaterMark = 1;
+export const highWaterMark = 1;
 
 const addLeagueMeta = async ({
 	lid,
@@ -1262,7 +1263,7 @@ const finalizeActivePlayers = async ({
 
 			const roster = players.filter((p) => p.tid === t.tid);
 			const previousContractAmounts = new Map(
-				roster.map((p) => [p.pid, p.contract.amount]),
+				roster.map((p) => [p.pid, p.contractDemand?.amount ?? 0]),
 			);
 			const teamSeason = await idb.cache.teamSeasons.indexGet(
 				"teamSeasonsByTidSeason",
@@ -1271,7 +1272,9 @@ const finalizeActivePlayers = async ({
 			keepRosterWithinNilPool(roster, getTeamNilPoolLimit(t, teamSeason));
 
 			for (const p of roster) {
-				if (p.contract.amount !== previousContractAmounts.get(p.pid)) {
+				if (
+					(p.contractDemand?.amount ?? 0) !== previousContractAmounts.get(p.pid)
+				) {
 					await idb.cache.players.put(p);
 				}
 			}
@@ -1365,13 +1368,13 @@ const beforeDBStream = async ({
 		noStartingInjuries,
 		randomization,
 		repeatSeason,
-		feederLinkedPro,
+		feederLinkedPro: _feederLinkedPro,
 
 		// realStats is already in getLeagueOptions
 		realStats,
 
 		...otherSettings
-	} = settings;
+	} = settings as NewLeagueSettings & { feederLinkedPro?: boolean };
 
 	const gameAttributeOverrides: GameAttributeOverrides = {
 		...otherSettings,
@@ -1680,7 +1683,6 @@ const afterDBStream = async ({
 				delete p.pid;
 				delete p.relatives;
 				delete p.transactions;
-				delete p.contract;
 				delete p.salaries;
 				delete p.contracts;
 				delete p.owedByTids;

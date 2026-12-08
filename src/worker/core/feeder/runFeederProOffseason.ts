@@ -238,6 +238,7 @@ export const finishFeederProOffseason = async ({
 					await enterProDraft(conditions ?? {});
 
 					local.autoPlayUntil = {
+						...Promise.withResolvers<void>(),
 						phase: PHASE.PRESEASON,
 						season,
 						start: Date.now(),
@@ -301,7 +302,7 @@ export const returnToCollegeResign = async (conditions: Conditions) => {
 	});
 
 	if (g.get("lid") !== ids.collegeLid) {
-		await league.close(true);
+		await league.close();
 		await beforeLeague(ids.collegeLid, conditions);
 	}
 

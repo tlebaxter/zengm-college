@@ -31,7 +31,7 @@ const makeRecruit = ({
 		lon,
 	};
 	p.highSchoolClassYear = g.get("season");
-	p.contract.amount = 2000;
+	p.contractDemand!.amount = 2000;
 	p.value = value;
 	p.ratings[0]!.pot = 55;
 	p.ratings[0]!.ovr = 50;
@@ -73,7 +73,7 @@ test("signs a min-contract player up to the college roster cap when the NIL pool
 
 	const roster = Array.from({ length: 4 }, () => {
 		const p = player.generate(0, 20, g.get("season") - 2, true, DEFAULT_LEVEL);
-		p.contract.amount = 2000;
+		p.contractDemand!.amount = 2000;
 		return p;
 	});
 	const walkOn = player.generate(
@@ -83,7 +83,7 @@ test("signs a min-contract player up to the college roster cap when the NIL pool
 		true,
 		DEFAULT_LEVEL,
 	);
-	walkOn.contract.amount = 15;
+	walkOn.contractDemand!.amount = 15;
 	walkOn.value = 40;
 
 	const picked = getBest(roster, [walkOn], 10000, 10000, "Texas A&M");

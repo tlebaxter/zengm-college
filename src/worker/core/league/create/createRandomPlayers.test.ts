@@ -25,7 +25,7 @@ const makeMixedRoster = () => {
 		value: number;
 		ratings: { ovr: number; pot?: number; pos: string }[];
 		recruitStars?: 2 | 3 | 4 | 5;
-		contract: { amount: number; exp: number };
+		contractDemand: { amount: number; exp: number };
 	}[] = [];
 
 	for (const [pos, count] of Object.entries(POSITION_COUNTS)) {
@@ -33,7 +33,7 @@ const makeMixedRoster = () => {
 			roster.push({
 				value: 70 - i,
 				ratings: [{ ovr: 70 - i * 3, pos }],
-				contract: { amount: 100, exp: 2026 },
+				contractDemand: { amount: 100, exp: 2026 },
 			});
 		}
 	}
@@ -45,15 +45,15 @@ test("allows zero NIL contracts for zero-pool collegiate rosters", () => {
 	resetG();
 
 	const roster = [
-		{ value: 80, contract: { amount: 100, exp: 2026 } },
-		{ value: 60, contract: { amount: 50, exp: 2026 } },
-		{ value: 40, contract: { amount: 15, exp: 2026 } },
+		{ value: 80, contractDemand: { amount: 100, exp: 2026 } },
+		{ value: 60, contractDemand: { amount: 50, exp: 2026 } },
+		{ value: 40, contractDemand: { amount: 15, exp: 2026 } },
 	];
 
 	keepRosterWithinNilPool(roster, 0);
 
 	assert.deepStrictEqual(
-		roster.map((p) => p.contract.amount),
+		roster.map((p) => p.contractDemand!.amount),
 		[0, 0, 0],
 	);
 });
@@ -62,37 +62,41 @@ test("scales NIL contracts under a positive pool while preserving contracts", ()
 	resetG();
 
 	const roster = [
-		{ value: 80, contract: { amount: 100, exp: 2026 } },
-		{ value: 60, contract: { amount: 50, exp: 2026 } },
-		{ value: 40, contract: { amount: 25, exp: 2026 } },
+		{ value: 80, contractDemand: { amount: 100, exp: 2026 } },
+		{ value: 60, contractDemand: { amount: 50, exp: 2026 } },
+		{ value: 40, contractDemand: { amount: 25, exp: 2026 } },
 	];
 
 	keepRosterWithinNilPool(roster, 100);
 
-	const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	const payroll = roster.reduce((sum, p) => sum + p.contractDemand!.amount, 0);
 
 	assert(payroll <= 100);
-	assert(roster.every((p) => p.contract.amount > 0));
-	assert(roster[0]!.contract.amount >= roster[1]!.contract.amount);
-	assert(roster[1]!.contract.amount >= roster[2]!.contract.amount);
+	assert(roster.every((p) => p.contractDemand!.amount > 0));
+	assert(
+		roster[0]!.contractDemand!.amount >= roster[1]!.contractDemand!.amount,
+	);
+	assert(
+		roster[1]!.contractDemand!.amount >= roster[2]!.contractDemand!.amount,
+	);
 });
 
 test("zeroes lowest-value NIL contracts when rounding would exceed the pool", () => {
 	resetG();
 
 	const roster = [
-		{ value: 80, contract: { amount: 100, exp: 2026 } },
-		{ value: 60, contract: { amount: 100, exp: 2026 } },
-		{ value: 40, contract: { amount: 100, exp: 2026 } },
+		{ value: 80, contractDemand: { amount: 100, exp: 2026 } },
+		{ value: 60, contractDemand: { amount: 100, exp: 2026 } },
+		{ value: 40, contractDemand: { amount: 100, exp: 2026 } },
 	];
 
 	keepRosterWithinNilPool(roster, 25);
 
-	const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	const payroll = roster.reduce((sum, p) => sum + p.contractDemand!.amount, 0);
 
 	assert(payroll <= 25);
-	assert.strictEqual(roster[2]!.contract.amount, 0);
-	assert(roster.some((p) => p.contract.amount > 0));
+	assert.strictEqual(roster[2]!.contractDemand!.amount, 0);
+	assert(roster.some((p) => p.contractDemand!.amount > 0));
 });
 
 test("assigns generated NIL contracts under the pool with unpaid depth", () => {
@@ -104,13 +108,13 @@ test("assigns generated NIL contracts under the pool with unpaid depth", () => {
 		random: () => 0.5,
 	});
 
-	const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
-	const paidCount = roster.filter((p) => p.contract.amount > 0).length;
+	const payroll = roster.reduce((sum, p) => sum + p.contractDemand!.amount, 0);
+	const paidCount = roster.filter((p) => p.contractDemand!.amount > 0).length;
 
 	assert(payroll <= 1000);
 	assert(paidCount > 0);
 	assert(paidCount < roster.length / 2);
-	assert(roster.some((p) => p.contract.amount === 0));
+	assert(roster.some((p) => p.contractDemand!.amount === 0));
 });
 
 test("rich NIL programs pay past a P4 two-deep while low-budget teams pay fewer", () => {
@@ -127,23 +131,23 @@ test("rich NIL programs pay past a P4 two-deep while low-budget teams pay fewer"
 	});
 
 	const lowPaidCount = lowBudgetRoster.filter(
-		(p) => p.contract.amount > 0,
+		(p) => p.contractDemand!.amount > 0,
 	).length;
 	const highPaidCount = highBudgetRoster.filter(
-		(p) => p.contract.amount > 0,
+		(p) => p.contractDemand!.amount > 0,
 	).length;
 	const highPayroll = highBudgetRoster.reduce(
-		(sum, p) => sum + p.contract.amount,
+		(sum, p) => sum + p.contractDemand!.amount,
 		0,
 	);
 	const highTopAmount = Math.max(
-		...highBudgetRoster.map((p) => p.contract.amount),
+		...highBudgetRoster.map((p) => p.contractDemand!.amount),
 	);
 
 	assert(highPaidCount > lowPaidCount);
 	assert(highPaidCount >= 65);
 	assert(highPaidCount <= 85);
-	assert(highBudgetRoster.some((p) => p.contract.amount === 0));
+	assert(highBudgetRoster.some((p) => p.contractDemand!.amount === 0));
 	assert(highPayroll <= 40000);
 	assert(highTopAmount <= COLLEGIATE_NIL_MAX_CONTRACT);
 	assert(highTopAmount <= 40000 * 0.35);
@@ -156,28 +160,28 @@ test("rich pools pay leftover high-pot prospects that mid pools skip", () => {
 		{
 			value: 70,
 			ratings: [{ ovr: 70, pot: 70, pos: "QB" }],
-			contract: { amount: 100, exp: 2026 },
+			contractDemand: { amount: 100, exp: 2026 },
 		},
 		{
 			value: 68,
 			ratings: [{ ovr: 68, pot: 68, pos: "QB" }],
-			contract: { amount: 100, exp: 2026 },
+			contractDemand: { amount: 100, exp: 2026 },
 		},
 		{
 			value: 66,
 			ratings: [{ ovr: 66, pot: 66, pos: "QB" }],
-			contract: { amount: 100, exp: 2026 },
+			contractDemand: { amount: 100, exp: 2026 },
 		},
 		{
 			value: 64,
 			ratings: [{ ovr: 64, pot: 64, pos: "QB" }],
-			contract: { amount: 100, exp: 2026 },
+			contractDemand: { amount: 100, exp: 2026 },
 		},
 		{
 			value: 30,
 			ratings: [{ ovr: 30, pot: 80, pos: "QB" }],
 			recruitStars: 4 as const,
-			contract: { amount: 100, exp: 2026 },
+			contractDemand: { amount: 100, exp: 2026 },
 		},
 	];
 
@@ -191,6 +195,6 @@ test("rich pools pay leftover high-pot prospects that mid pools skip", () => {
 		random: () => 0.5,
 	});
 
-	assert(richRoster[4]!.contract.amount > 0);
-	assert.strictEqual(midRoster[4]!.contract.amount, 0);
+	assert(richRoster[4]!.contractDemand!.amount > 0);
+	assert.strictEqual(midRoster[4]!.contractDemand!.amount, 0);
 });

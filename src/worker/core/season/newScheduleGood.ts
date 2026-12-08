@@ -11,6 +11,7 @@ import groupScheduleSeries from "./groupScheduleSeries.ts";
 import groupScheduleCompact from "./groupScheduleCompact.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import { IVY_LEAGUE_CID } from "../../../common/collegeDefaultData.ts";
 
 type MyTeam = {

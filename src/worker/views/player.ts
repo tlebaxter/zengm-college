@@ -528,19 +528,9 @@ export const getPlayerPage = async (pid: number | undefined) => {
 
 	const eventsAll = orderBy(
 		[
-			...(await idb.getCopies.events(
-				{
-					pid: topStuff.pid,
-				},
-				"noCopyCache",
-			)),
+			...(await idb.merged.events.getAll({ pid: topStuff.pid })),
 			...(p.draft.dpid !== undefined
-				? await idb.getCopies.events(
-						{
-							dpid: p.draft.dpid,
-						},
-						"noCopyCache",
-					)
+				? await idb.merged.events.getAll({ dpid: p.draft.dpid })
 				: []),
 		],
 		"eid",
@@ -586,29 +576,6 @@ export const getPlayerPage = async (pid: number | undefined) => {
 		leaders,
 		ratings: RATINGS,
 	};
-};
-
-const updatePlayer = async (
-	inputs: ViewInput<"player">,
-	updateEvents: UpdateEvents,
-	state: any,
-) => {
-	if (
-		updateEvents.includes("firstRun") ||
-		updateEvents.includes("playerMovement") ||
-		!state.retired ||
-		state.pid !== inputs.pid
-	) {
-		const page = await getPlayerPage(inputs.pid);
-
-		if (page.type === "error") {
-			return {
-				errorMessage: page.errorMessage,
-			};
-		}
-
-		return page;
-	}
 };
 
 // Retired players don't change, so no need to update them except on playerMovement

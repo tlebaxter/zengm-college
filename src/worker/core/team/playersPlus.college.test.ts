@@ -2,10 +2,9 @@ import { assert, beforeEach, test } from "vitest";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { player } from "../../core/index.ts";
-import { idb } from "../index.ts";
 import { g } from "../../util/index.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
-import type { Player } from "../../../common/types.ts";
+import type { Player, PlayerStats } from "../../../common/types.ts";
 
 beforeEach(() => {
 	resetG();
@@ -47,24 +46,22 @@ test("hides invented pre-league stats rows that have games but no minutes", asyn
 				pss: 50,
 				pssYds: 189,
 			},
-		],
+		] as PlayerStats[],
 	});
 	await resetCache({ players: [p] });
 
-	const pf = await idb.getCopy.playersPlus(p, {
+	const pf = await player.format(p, {
 		attrs: ["pid"],
 		stats: ["season", "gp", "min", "tid"],
-		playoffs: false,
-		regularSeason: true,
-		disableAbbrevsCacheDatabaseAccess: true,
+		seasonType: ["regularSeason"],
 	});
 	if (!pf) {
 		throw new Error("Missing player");
 	}
 
 	assert.strictEqual(pf.stats.length, 1);
-	assert.strictEqual(pf.stats[0].season, 2026);
-	assert.strictEqual(pf.stats[0].gp, 2);
+	assert.strictEqual(pf.stats[0]!.season, 2026);
+	assert.strictEqual(pf.stats[0]!.gp, 2);
 	assert.strictEqual(pf.careerStats.gp, 2);
 });
 
@@ -89,11 +86,10 @@ test("fills ratings team from a same-season signing when there is no stats row",
 	});
 	await resetCache({ players: [p] });
 
-	const pf = await idb.getCopy.playersPlus(p, {
+	const pf = await player.format(p, {
 		attrs: ["pid"],
 		ratings: ["season", "abbrev", "tid"],
 		stats: ["season", "tid", "playoffs"],
-		disableAbbrevsCacheDatabaseAccess: true,
 	});
 	if (!pf) {
 		throw new Error("Missing player");

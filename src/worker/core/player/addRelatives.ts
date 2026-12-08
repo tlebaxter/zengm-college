@@ -7,9 +7,7 @@ import setJerseyNumber from "./setJerseyNumber.ts";
 import {
 	getFootballJerseyNumberSide,
 	getTeammateJerseyNumbers,
-	JERSEY_NUMBERS_BY_POSITION,
 	usesSplitJerseyPools,
-	getUnavailableJerseyNumbers,
 	isJerseyNumberAllowedForPos,
 } from "./genJerseyNumber.ts";
 

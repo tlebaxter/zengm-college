@@ -6,6 +6,7 @@ import { g, helpers, local } from "../../util/index.ts";
 import { idb } from "../../db/index.ts";
 import { player, team } from "../index.ts";
 import fillCollegiateRostersToCap from "./fillCollegiateRostersToCap.ts";
+import { getContractSummaryOrThrow } from "../contract/index.ts";
 import type { PlayerWithoutKey } from "../../../common/types.ts";
 
 const setupCollege = () => {
@@ -21,8 +22,8 @@ const setupCollege = () => {
 
 const makePlayer = (tid: number, amount: number) => {
 	const p = player.generate(tid, 18, g.get("season"), true, DEFAULT_LEVEL);
-	p.contract.amount = amount;
-	p.contract.exp = g.get("season") + 1;
+	p.contractDemand!.amount = amount;
+	p.contractDemand!.exp = g.get("season") + 1;
 	p.value = 50;
 	return p;
 };
@@ -93,6 +94,7 @@ test("fills an AI roster to maxRosterSize from the portal", async () => {
 test("fills the user roster during autoplay", async () => {
 	setupCollege();
 	local.autoPlayUntil = {
+		...Promise.withResolvers<void>(),
 		season: g.get("season") + 1,
 		phase: PHASE.PRESEASON,
 		start: Date.now(),
@@ -134,7 +136,7 @@ test("fills Navy leftover spots with generated walk-ons, not portal players", as
 		p.stats = [
 			{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 2 },
 			{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 2 },
-		];
+		] as typeof p.stats;
 		players.push(p);
 	}
 
@@ -190,5 +192,8 @@ test("walk-on signs leftover portal players when the NIL pool is exhausted", asy
 
 	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
 	assert.equal(aiRoster.length, 5);
-	assert.ok(aiRoster.filter((p) => p.contract.amount === 0).length >= 3);
+	assert.ok(
+		aiRoster.filter((p) => getContractSummaryOrThrow(p).amount === 0).length >=
+			3,
+	);
 });

@@ -15,7 +15,7 @@ const runOnLeague = async <T>(
 	}
 
 	if (previousLid !== undefined) {
-		await league.close(true);
+		await league.close();
 	}
 
 	// Temporary DB switch only — do not rewrite the URL or UI lid (that loops /l/1 ↔ /l/2).
@@ -25,7 +25,7 @@ const runOnLeague = async <T>(
 		return await fn();
 	} finally {
 		if (previousLid !== undefined && previousLid !== lid) {
-			await league.close(true);
+			await league.close();
 			await beforeLeague(previousLid, conditions, {
 				skipHeartbeat: true,
 				skipUI: true,

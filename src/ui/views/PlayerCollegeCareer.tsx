@@ -1,10 +1,11 @@
+import { dropdownOptions } from "../hooks/useDropdownOptions.tsx";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import type { View } from "../../common/types.ts";
 import { useLocal } from "../util/local.ts";
 import { PlayerProfile } from "./Player/PlayerProfile.tsx";
 import {
 	getPlayerProfileOptions,
-	getPlayerProfileUrl,
+	getPlayerProfilePath,
 } from "./Player/playerProfileNav.ts";
 
 const PlayerCollegeCareer = (props: View<"playerCollegeCareer">) => {
@@ -15,25 +16,38 @@ const PlayerCollegeCareer = (props: View<"playerCollegeCareer">) => {
 	]);
 	const showRatings = !challengeNoRatings || retired;
 
+	const playerProfileOptions = getPlayerProfileOptions({
+		showCollegeCareer: true,
+		showProCareer: false,
+	});
+
 	useTitleBar({
 		title: player.name,
-		dropdownView: "player_college_career",
-		dropdownFields: {
-			playerProfile: "collegeCareer",
-		},
-		dropdownCustomOptions: {
-			playerProfile: getPlayerProfileOptions({
-				showCollegeCareer: true,
-				showProCareer: false,
-			})!,
-		},
-		dropdownCustomURL: (fields) => {
-			return getPlayerProfileUrl({
-				playerProfile: String(fields.playerProfile),
-				pid: proPid,
-				gameLogSeason,
-				collegiateMode: false,
-			});
+		dropdown: {
+			fields: [
+				{
+					key: "profile",
+					label: "Player page",
+					options:
+						playerProfileOptions?.map((o) => ({
+							key: o.key,
+							label:
+								(o as unknown as { value?: string; label?: string }).value ??
+								(o as unknown as { label?: string }).label ??
+								String(o.key),
+						})) ?? dropdownOptions.playerProfile,
+					value: "collegeCareer",
+				},
+			],
+			urlOverride: ({ profile }) => {
+				const path = getPlayerProfilePath({
+					playerProfile: String(profile),
+					pid: proPid,
+					gameLogSeason,
+					collegiateMode: false,
+				});
+				return typeof path === "string" ? ["player", proPid] : path;
+			},
 		},
 	});
 

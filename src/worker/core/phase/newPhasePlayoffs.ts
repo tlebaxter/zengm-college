@@ -37,33 +37,30 @@ const newPhasePlayoffs = async (
 	local.playingUntilEndOfRound = false;
 
 	if (g.get("collegiateMode")) {
-		const teams = await idb.getCopies.teamsPlus(
-			{
-				attrs: ["tid", "abbrev", "name"],
-				seasonAttrs: [
-					"cid",
-					"did",
-					"won",
-					"lost",
-					"tied",
-					"otl",
-					"winp",
-					"pts",
-					"wonDiv",
-					"lostDiv",
-					"tiedDiv",
-					"otlDiv",
-					"wonConf",
-					"lostConf",
-					"tiedConf",
-					"otlConf",
-				],
-				stats: ["pts", "oppPts", "gp"],
-				season: g.get("season"),
-				showNoStats: true,
-			},
-			"noCopyCache",
-		);
+		const teams = await team.getFormattedAll({
+			attrs: ["tid", "abbrev", "name"],
+			seasonAttrs: [
+				"cid",
+				"did",
+				"won",
+				"lost",
+				"tied",
+				"otl",
+				"winp",
+				"pts",
+				"wonDiv",
+				"lostDiv",
+				"tiedDiv",
+				"otlDiv",
+				"wonConf",
+				"lostConf",
+				"tiedConf",
+				"otlConf",
+			],
+			stats: ["pts", "oppPts", "gp"],
+			season: g.get("season"),
+			showNoStats: true,
+		});
 
 		const fcsCids = getFcsCids(g.get("confs"));
 

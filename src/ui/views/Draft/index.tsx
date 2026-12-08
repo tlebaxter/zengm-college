@@ -38,6 +38,10 @@ type DraftedPlayer = Exclude<DraftedRow, RemainingPick>;
 const isDraftedPlayer = (p: DraftedRow): p is DraftedPlayer => p.pid >= 0;
 const isRemainingPick = (p: DraftedRow): p is RemainingPick => p.pid < 0;
 
+// The draft view does not request the college attr, so it may be missing from the row type
+const getCollege = (p: object): string | undefined =>
+	(p as { college?: string }).college;
+
 const Draft = ({
 	challengeNoDraftPicks,
 	drafted,
@@ -240,7 +244,8 @@ const Draft = ({
 		}
 
 		if (showCollege) {
-			data.splice(3, 0, p.college && p.college !== "" ? p.college : "None");
+			const college = getCollege(p);
+			data.splice(3, 0, college && college !== "" ? college : "None");
 		}
 
 		return {
@@ -253,7 +258,7 @@ const Draft = ({
 			},
 			data,
 			classNames: {
-				"table-info": isPlayerFromLinkedCollege(p.college, userCollege),
+				"table-info": isPlayerFromLinkedCollege(getCollege(p), userCollege),
 			},
 		};
 	});
@@ -425,11 +430,8 @@ const Draft = ({
 
 		if (showCollege) {
 			const posIndex = expansionDraft ? 4 : 3;
-			data.splice(
-				posIndex + 1,
-				0,
-				p.pid >= 0 && p.college && p.college !== "" ? p.college : null,
-			);
+			const college = getCollege(p);
+			data.splice(posIndex + 1, 0, college && college !== "" ? college : null);
 		}
 
 		return {
@@ -449,7 +451,7 @@ const Draft = ({
 					userTids.includes(p.draft.tid) ||
 					(prevTid !== undefined && userTids.includes(prevTid)) ||
 					(isDraftedPlayer(p) &&
-						isPlayerFromLinkedCollege(p.college, userCollege)),
+						isPlayerFromLinkedCollege(getCollege(p), userCollege)),
 			},
 		};
 	});

@@ -1,8 +1,15 @@
-import type { UpdateEvents, ViewInput } from "../../common/types.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
+import { defineView } from "../util/defineView.ts";
 import runOnLeague from "../util/runOnLeague.ts";
 import { getPlayerPage } from "./player.ts";
+import type { RouteParams } from "../../ui/router/types.ts";
+
+const processInputs = (params: RouteParams<"playerCollegeCareer">) => {
+	return {
+		pid: params.pid !== undefined ? Number.parseInt(params.pid) : undefined,
+	};
+};
 
 const getGameLogSeason = (p: {
 	stats: { season: number }[];
@@ -17,75 +24,68 @@ const getGameLogSeason = (p: {
 	return g.get("season");
 };
 
-const updatePlayerCollegeCareer = async (
-	inputs: ViewInput<"playerCollegeCareer">,
-	updateEvents: UpdateEvents,
-	state: { pid?: number },
-) => {
-	if (
-		updateEvents.includes("firstRun") ||
-		updateEvents.includes("playerMovement") ||
-		state.pid !== inputs.pid
-	) {
-		if (inputs.pid === undefined) {
+export default defineView({
+	id: "playerCollegeCareer",
+	processInputs,
+	load: async ({ inputs, updateEvents, prevInputs }) => {
+		if (
+			updateEvents.has("firstRun") ||
+			updateEvents.has("playerMovement") ||
+			prevInputs?.pid !== inputs.pid
+		) {
+			if (inputs.pid === undefined) {
+				return {
+					errorMessage: "Player not found.",
+				};
+			}
+
+			if (g.get("collegiateMode")) {
+				return {
+					redirectUrl: helpers.leagueUrl(["player", inputs.pid]),
+				};
+			}
+
+			const proRaw = await idb.cache.players.get(inputs.pid);
+			if (!proRaw) {
+				return {
+					errorMessage: "Player not found.",
+				};
+			}
+
+			const collegePid = proRaw.feederCareer?.pid;
+			const collegeLid = proRaw.feederCareer?.lid;
+			if (collegePid === undefined || collegeLid === undefined) {
+				return {
+					redirectUrl: helpers.leagueUrl(["player", inputs.pid]),
+				};
+			}
+
+			const gameLogSeason = getGameLogSeason(proRaw);
+
+			let page;
+			try {
+				page = await runOnLeague(collegeLid, async () => {
+					return getPlayerPage(collegePid);
+				});
+			} catch {
+				return {
+					errorMessage: "College career not found.",
+				};
+			}
+
+			if (page.type === "error") {
+				return {
+					errorMessage: page.errorMessage,
+				};
+			}
+
 			return {
-				errorMessage: "Player not found.",
+				...page,
+				customMenu: undefined,
+				collegeLid,
+				gameLogSeason,
+				proPid: inputs.pid,
 			};
 		}
-
-		if (g.get("collegiateMode")) {
-			return {
-				redirectUrl: helpers.leagueUrl(["player", inputs.pid]),
-			};
-		}
-
-		const proRaw = await idb.getCopy.players(
-			{
-				pid: inputs.pid,
-			},
-			"noCopyCache",
-		);
-		if (!proRaw) {
-			return {
-				errorMessage: "Player not found.",
-			};
-		}
-
-		const collegePid = proRaw.feederCareer?.pid;
-		const collegeLid = proRaw.feederCareer?.lid;
-		if (collegePid === undefined || collegeLid === undefined) {
-			return {
-				redirectUrl: helpers.leagueUrl(["player", inputs.pid]),
-			};
-		}
-
-		const gameLogSeason = getGameLogSeason(proRaw);
-
-		let page;
-		try {
-			page = await runOnLeague(collegeLid, async () => {
-				return getPlayerPage(collegePid);
-			});
-		} catch {
-			return {
-				errorMessage: "College career not found.",
-			};
-		}
-
-		if (page.type === "error") {
-			return {
-				errorMessage: page.errorMessage,
-			};
-		}
-
-		return {
-			...page,
-			customMenu: undefined,
-			collegeLid,
-			gameLogSeason,
-			proPid: inputs.pid,
-		};
-	}
-};
-
-export default updatePlayerCollegeCareer;
+	},
+});

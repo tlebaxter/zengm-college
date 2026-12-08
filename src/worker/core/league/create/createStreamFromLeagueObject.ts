@@ -1,4 +1,4 @@
-import { CUMULATIVE_OBJECTS } from "../../../api/leagueFileUpload.ts";
+import { CUMULATIVE_OBJECTS } from "../leagueFileObjects.ts";
 import { highWaterMark } from "../createStream.ts";
 
 // Silly to stream this, since leagueObject is already in memory, but this allows us to unify the input to league creation

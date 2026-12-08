@@ -1,5 +1,4 @@
 import { g } from "../util/index.ts";
-import { idb } from "../db/index.ts";
 import type {
 	GameAttributesLeague,
 	GetLeagueOptionsReal,
@@ -212,6 +211,7 @@ export type NewLeagueSettings = Pick<GameAttributesLeague, GameAttributeKey> & {
 		| "debutsForeverKeepCurrent";
 	realStats: GetLeagueOptionsReal["realStats"];
 	giveMeWorstRoster: boolean;
+	feederLinkedPro?: boolean;
 };
 
 export type Settings = NewLeagueSettings & {

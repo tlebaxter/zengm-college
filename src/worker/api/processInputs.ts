@@ -1022,7 +1022,7 @@ const comparePlayers = (params: Params) => {
 	const info = params.info;
 	if (info !== undefined) {
 		players.push(
-			...info.split(",").map((pidSeasonPlayoffs) => {
+			...info.split(",").map((pidSeasonPlayoffs: string) => {
 				const parts = pidSeasonPlayoffs.split("-");
 				return {
 					pid: Number.parseInt(parts[0]!),

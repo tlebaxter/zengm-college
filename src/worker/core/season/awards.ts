@@ -1,36 +1,60 @@
-import {
-	PLAYER,
-	PHASE,
-	SIMPLE_AWARDS,
-	AWARD_NAMES,
-} from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
 import type {
+	Award,
+	AwardInfoIndividual,
+	AwardInfoTeam,
+	AwardSettingIndividual,
+	AwardSettingTeam,
 	Conditions,
+	Conf,
 	Player,
-	PlayerFiltered,
+	PlayerStatAttr,
 	PlayerStatType,
 	TeamFiltered,
 } from "../../../common/types.ts";
 import { POS_NUMBERS_INVERSE } from "../../../common/constants.baseball.ts";
-import season from "./index.ts";
 import addAward from "../player/addAward.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
-import { orderTeams } from "../../util/orderTeams.ts";
+import {
+	ORDER_TEAMS_SEASON_ATTRS,
+	ORDER_TEAMS_STATS,
+	orderTeams,
+} from "../../util/orderTeams.ts";
 import getLeaderRequirements, {
 	getLeaderRequirementsStats,
 } from "./getLeaderRequirements.ts";
 import {
 	GamesPlayedCache,
+	getCategoryRequirementFactors,
 	playerMeetsCategoryRequirements,
 } from "../../views/leaders.ts";
 import {
 	formatAllConferenceAwardType,
 	getCollegiateAwardName,
 } from "../../../common/awardDisplayNames.ts";
+import { formatPlayerAwardName } from "../../../common/awards.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
-import type { Conf } from "../../../common/types.ts";
+import player from "../player/index.ts";
+import { getActiveSeasonSelector } from "../../db/merged/players.ts";
+
+// Minimal structural type for award candidates. Upstream PlayerFiltered is
+// generic over format options; the fork's per-sport doAwards files only need
+// these fields, so use a concrete shape instead of the generic.
+export type AwardCandidate = {
+	pid: number;
+	tid: number;
+	name: string;
+	pos: string;
+	draft: { year: number; round?: number };
+	born: { year: number };
+	age: number;
+	ratings: { pos: string }[];
+	stats: Record<string, any>[];
+	currentStats: Record<string, any> & { season: number; tid: number };
+	teamInfo: { gp: number; winp: number };
+};
 
 export type AwardsByPlayer = {
 	pid: number;
@@ -42,8 +66,8 @@ export type AwardsByPlayer = {
 export type GetTopPlayersOptions = {
 	allowNone?: boolean;
 	amount?: number;
-	filter?: (a: PlayerFiltered) => boolean;
-	score: (a: PlayerFiltered) => number;
+	filter?: (a: AwardCandidate) => boolean;
+	score: (a: AwardCandidate) => number;
 };
 
 export const awardStats = bySport({
@@ -62,16 +86,10 @@ export const awardStats = bySport({
 		"abbrev",
 		"tid",
 		"jerseyNumber",
-
-		// For all-offense/defense teams
 		"rbat",
 		"rbr",
 		"rfld",
-
-		// For position determination
 		"gpF",
-
-		// For season leaders (and requirements)
 		"hr",
 		"rbi",
 		"r",
@@ -117,8 +135,6 @@ export const awardStats = bySport({
 		"recYds",
 		"recTD",
 		"fmbLost",
-		"prTD",
-		"krTD",
 		"ydsFromScrimmage",
 		"season",
 		"abbrev",
@@ -168,15 +184,15 @@ const getProcessedPlayers = async (
 	playersAll: Player[],
 	season: number,
 	playoffs?: boolean,
-) => {
+): Promise<AwardCandidate[]> => {
 	const stats = Array.from(
 		new Set([
 			...awardStats,
 			...getLeaderRequirementsStats(getLeaderRequirements(), awardStats),
 		]),
-	);
+	) as PlayerStatAttr[];
 
-	let players = await idb.getCopies.playersPlus(playersAll, {
+	const players = (await player.formatAll(playersAll, {
 		attrs: [
 			"pid",
 			"name",
@@ -190,51 +206,42 @@ const getProcessedPlayers = async (
 			"watch",
 		],
 		ratings: ["pos", "season", "ovr", "dovr", "pot", "skills"],
-		stats,
-		playoffs,
-		regularSeason: !playoffs,
+		stats: ["season", "tid", "abbrev", "jerseyNumber", ...stats],
+		seasonType: playoffs ? ["playoffs"] : ["regularSeason"],
 		fuzz: true,
 		mergeStats: "totOnly",
-	});
+	})) as unknown as AwardCandidate[];
 
 	// Only keep players who actually have a stats entry for the latest season
-	players = players.filter((p) =>
+	const filtered = players.filter((p) =>
 		p.stats.some((ps: any) => ps.season === season),
 	);
 
 	// This can happen if there are 0 games in the regular season - in that case, might as well look for playoff stats too
-	if (players.length === 0 && !playoffs) {
+	if (filtered.length === 0 && !playoffs) {
 		return getProcessedPlayers(playersAll, season, true);
 	}
 
-	return players;
+	return filtered;
 };
 
-const getPlayers = async (season: number): Promise<PlayerFiltered[]> => {
-	let playersAll;
+const getPlayers = async (season: number): Promise<AwardCandidate[]> => {
+	let playersAll: Player[];
 	if (g.get("season") === season && g.get("phase") <= PHASE.PLAYOFFS) {
 		playersAll = await idb.cache.players.indexGetAll("playersByTid", [
 			PLAYER.FREE_AGENT,
 			Infinity,
 		]);
 	} else {
-		playersAll = await idb.getCopies.players(
-			{
-				activeSeason: season,
-			},
-			"noCopyCache",
+		playersAll = await idb.merged.players.getAll(
+			getActiveSeasonSelector(season),
 		);
 	}
 
 	const players = await getProcessedPlayers(playersAll, season);
 
 	// Add winp, for later
-	const teamSeasons = await idb.getCopies.teamSeasons(
-		{
-			season,
-		},
-		"noCopyCache",
-	);
+	const teamSeasons = await idb.merged.teamSeasons.getAll({ season });
 	const teamInfos: Record<
 		number,
 		{
@@ -251,20 +258,20 @@ const getPlayers = async (season: number): Promise<PlayerFiltered[]> => {
 
 	// For convenience later
 	for (const p of players) {
-		p.currentStats = p.stats.at(-1);
+		p.currentStats = (p.stats.at(-1) ?? { season, tid: p.tid }) as any;
 		for (let i = p.stats.length - 1; i >= 0; i--) {
-			if (p.stats[i].season === season) {
-				p.currentStats = p.stats[i];
+			if (p.stats[i]!.season === season) {
+				p.currentStats = p.stats[i] as any;
 				break;
 			}
 		}
 
-		p.pos = p.ratings.at(-1).pos;
+		p.pos = p.ratings.at(-1)?.pos ?? "";
 		if (isSport("baseball")) {
 			// Overwrite position with actual position played
-			const gpF = (p.currentStats.gpF as (number | undefined)[]).map((gp) =>
-				gp === undefined ? 0 : gp,
-			);
+			const gpF = (
+				(p.currentStats.gpF as (number | undefined)[] | undefined) ?? []
+			).map((gp) => (gp === undefined ? 0 : gp));
 			let maxGP = 0; // Start at 0 rather than -Infinity because we're not interested in positions with 0 games played
 			let maxIndex;
 			for (const [i, gp] of gpF.entries()) {
@@ -315,12 +322,12 @@ const getPlayers = async (season: number): Promise<PlayerFiltered[]> => {
 
 export const makeRoyFilter = (season: number) => {
 	if (g.get("collegiateMode")) {
-		return (p: PlayerFiltered) =>
-			getCollegiateEligibilityInfo(p, season).collegiateClass === "Fr";
+		return (p: AwardCandidate) =>
+			getCollegiateEligibilityInfo(p as any, season).collegiateClass === "Fr";
 	}
 
 	const repeatSeason = g.get("repeatSeason");
-	return (p: PlayerFiltered) =>
+	return (p: AwardCandidate) =>
 		p.draft.year === p.currentStats.season - 1 ||
 		(repeatSeason !== undefined &&
 			p.draft.year === repeatSeason.startingSeason - 1);
@@ -337,16 +344,16 @@ export const buildTidToCidMap = (
 };
 
 export const filterPlayersByConference = (
-	players: PlayerFiltered[],
+	players: AwardCandidate[],
 	tidToCid: Map<number, number>,
 	cid: number,
 ) => players.filter((p) => tidToCid.get(p.tid) === cid);
 
 export const makeAllConferenceTeams = <T>(
 	confs: Conf[],
-	players: PlayerFiltered[],
+	players: AwardCandidate[],
 	tidToCid: Map<number, number>,
-	buildTeamsForConference: (confPlayers: PlayerFiltered[]) => T,
+	buildTeamsForConference: (confPlayers: AwardCandidate[]) => T,
 ): Array<{ cid: number; name: string; teams: T }> => {
 	if (!g.get("collegiateMode")) {
 		return [];
@@ -365,85 +372,54 @@ export const makeAllConferenceTeams = <T>(
 const teamAwards = async (
 	teamsUnsorted: TeamFiltered<
 		["tid"],
-		[
-			"winp",
-			"pts",
-			"won",
-			"lost",
-			"tied",
-			"otl",
-			"wonDiv",
-			"lostDiv",
-			"tiedDiv",
-			"otlDiv",
-			"wonConf",
-			"lostConf",
-			"tiedConf",
-			"otlConf",
-			"cid",
-			"did",
-			"abbrev",
-			"region",
-			"name",
-		],
-		["pts", "oppPts", "gp"],
+		typeof ORDER_TEAMS_SEASON_ATTRS,
+		typeof ORDER_TEAMS_STATS,
 		number
 	>[],
 ) => {
 	const teams = await orderTeams(teamsUnsorted, teamsUnsorted);
-
 	if (!teams[0]) {
 		throw new Error("No teams found");
 	}
 
-	const ties = season.hasTies("current");
+	const bestRecord = teams[0].tid;
 
-	const bestRecord = {
-		tid: teams[0].tid,
-		abbrev: teams[0].seasonAttrs.abbrev,
-		region: teams[0].seasonAttrs.region,
-		name: teams[0].seasonAttrs.name,
-		won: teams[0].seasonAttrs.won,
-		lost: teams[0].seasonAttrs.lost,
-		tied: ties ? teams[0].seasonAttrs.tied : undefined,
-		otl: g.get("otl", "current") ? teams[0].seasonAttrs.otl : undefined,
-	};
-	const bestRecordConfs = await Promise.all(
-		g.get("confs", "current").map(async (c) => {
-			const teamsConf = await orderTeams(
-				teams.filter((t2) => t2.seasonAttrs.cid === c.cid),
-				teams,
-			);
-			const t = teamsConf[0];
+	const bestRecordConfs: Record<number, number> = {};
+	for (const conf of g.get("confs", "current")) {
+		const teamsConf = await orderTeams(
+			teams.filter((t2) => t2.seasonAttrs.cid === conf.cid),
+			teams,
+		);
+		const t = teamsConf[0];
+		if (t) {
+			bestRecordConfs[conf.cid] = t.tid;
+		}
+	}
 
-			if (!t) {
-				return;
-			}
-
-			return {
-				tid: t.tid,
-				abbrev: t.seasonAttrs.abbrev,
-				region: t.seasonAttrs.region,
-				name: t.seasonAttrs.name,
-				won: t.seasonAttrs.won,
-				lost: t.seasonAttrs.lost,
-				tied: ties ? t.seasonAttrs.tied : undefined,
-				otl: g.get("otl", "current") ? t.seasonAttrs.otl : undefined,
-			};
-		}),
-	);
+	const bestRecordDivs: Record<number, number> = {};
+	for (const div of g.get("divs", "current")) {
+		const teamsDiv = await orderTeams(
+			teams.filter((t2) => t2.seasonAttrs.did === div.did),
+			teams,
+		);
+		const t = teamsDiv[0];
+		if (t) {
+			bestRecordDivs[div.did] = t.tid;
+		}
+	}
 
 	return {
 		bestRecord,
 		bestRecordConfs,
+		bestRecordDivs,
 	};
 };
 
 const leagueLeaders = async (
-	players: PlayerFiltered[],
+	players: AwardCandidate[],
 	categories: {
 		name: string;
-		stat: string;
+		stat: PlayerStatAttr;
 	}[],
 	awardsByPlayer: AwardsByPlayer,
 ) => {
@@ -469,17 +445,18 @@ const leagueLeaders = async (
 			...requirements[stat],
 		};
 
-		let leaders = [];
+		let leaders: AwardCandidate[] = [];
 		let leaderValue = statInfo.sortAscending ? Infinity : -Infinity;
 		for (const p of players) {
 			const playerValue = p.currentStats[stat];
 
 			const pass = playerMeetsCategoryRequirements({
 				career: false,
-				cat: statInfo,
+				cat: statInfo as any,
 				gamesPlayedCache,
-				p,
-				playerStats: p.currentStats,
+				requirementFactors: getCategoryRequirementFactors(),
+				p: p as any,
+				playerStats: p.currentStats as any,
 				seasonType: "regularSeason",
 				season,
 				statType,
@@ -512,8 +489,8 @@ const leagueLeaders = async (
 
 const getTopPlayers = (
 	{ amount, filter, score }: GetTopPlayersOptions,
-	playersUnsorted: PlayerFiltered[],
-): PlayerFiltered[] => {
+	playersUnsorted: AwardCandidate[],
+): AwardCandidate[] => {
 	if (playersUnsorted.length === 0) {
 		return [];
 	}
@@ -622,12 +599,7 @@ const saveAwardsByPlayer = async (
 	for (const pid of pids) {
 		let p = await idb.cache.players.get(pid);
 		if (!p) {
-			p = await idb.getCopy.players(
-				{
-					pid,
-				},
-				"noCopyCache",
-			);
+			p = await idb.merged.players.get(pid);
 		}
 
 		if (p && pid != undefined) {
@@ -656,99 +628,173 @@ const deleteAwardsByPlayer = async (
 	}
 
 	const pids = Array.from(new Set(awardsByPlayer.map((award) => award.pid)));
-	const players = await idb.getCopies.players(
-		{
-			pids,
-		},
-		"noCopyCache",
-	);
+	const players = await idb.merged.players.getAll({ pids });
 	for (const p of players) {
 		const typesToDelete = awardsByPlayer
 			.filter((award) => award.pid === p.pid)
 			.map((award) => award.type);
 		p.awards = p.awards.filter(
-			(award) => award.season != season || !typesToDelete.includes(award.type),
+			(award) =>
+				award.season != season || !typesToDelete.includes(award.type as string),
 		);
 		await idb.cache.players.put(p);
 	}
 };
 
+// --- Upstream Awards (Zod) construction helpers ---
+// Stored award names stay in pro form (e.g. "Most Valuable Player");
+// display layers map them to college names via getCollegiateAwardName
+// (Heisman / Naismith / Golden Spikes / Hobey Baker, etc.).
+
+export const toAwardPlayer = (p: {
+	pid: number;
+	tid: number;
+}): { pid: number; tid: number } => ({ pid: p.pid, tid: p.tid });
+
+export const toTeamAwardPlayer = (p: {
+	pid: number;
+	tid: number;
+	pos?: string;
+}): { pid: number; tid: number; pos?: string } =>
+	p.pos !== undefined
+		? { pid: p.pid, tid: p.tid, pos: p.pos }
+		: { pid: p.pid, tid: p.tid };
+
+export const makeIndividualAward = (
+	setting: AwardSettingIndividual,
+	winner: AwardCandidate | { pid: number; tid: number } | undefined,
+): AwardInfoIndividual => {
+	const { group: _group, ...rest } = setting as any;
+	return {
+		...rest,
+		winner: winner ? [toAwardPlayer(winner)] : [],
+	};
+};
+
+export const makeIndividualAwardFromPlayers = (
+	setting: AwardSettingIndividual,
+	winners: ({ pid: number; tid: number } | undefined)[],
+): AwardInfoIndividual => {
+	const { group: _group, ...rest } = setting as any;
+	return {
+		...rest,
+		winner: winners
+			.filter((p): p is { pid: number; tid: number } => p !== undefined)
+			.map(toAwardPlayer),
+	};
+};
+
+export const makeTeamAward = (
+	setting: AwardSettingTeam,
+	teams: {
+		players: ({ pid: number; tid: number; pos?: string } | undefined)[];
+	}[],
+): AwardInfoTeam => {
+	const { group: _group, ...rest } = setting as any;
+	return {
+		...rest,
+		winner: teams.map((team) =>
+			team.players
+				.filter(
+					(p): p is { pid: number; tid: number; pos?: string } =>
+						p !== undefined,
+				)
+				.map(toTeamAwardPlayer),
+		),
+	};
+};
+
+export const makeTeamAwardFromList = (
+	setting: AwardSettingTeam,
+	playersList: ({ pid: number; tid: number; pos?: string } | undefined)[],
+): AwardInfoTeam => {
+	const { group: _group, ...rest } = setting as any;
+	return {
+		...rest,
+		winner: [
+			playersList
+				.filter(
+					(p): p is { pid: number; tid: number; pos?: string } =>
+						p !== undefined,
+				)
+				.map(toTeamAwardPlayer),
+		],
+	};
+};
+
+export const makeConfTeamAwards = (
+	setting: AwardSettingTeam,
+	allConference: {
+		cid: number;
+		teams: {
+			players: ({ pid: number; tid: number; pos?: string } | undefined)[];
+		}[];
+	}[],
+): AwardInfoTeam[] => {
+	const { group: _group, ...rest } = setting as any;
+	return allConference.map((conf) => ({
+		...rest,
+		group: { type: "conf" as const, cid: conf.cid },
+		winner: conf.teams.map((team) =>
+			team.players
+				.filter(
+					(p): p is { pid: number; tid: number; pos?: string } =>
+						p !== undefined,
+				)
+				.map(toTeamAwardPlayer),
+		),
+	}));
+};
+
 const addSimpleAndTeamAwardsToAwardsByPlayer = (
-	awards: any,
+	awards: Award[],
+	players: AwardCandidate[],
 	awardsByPlayer: AwardsByPlayer,
 ) => {
-	for (const key of SIMPLE_AWARDS) {
-		const type = AWARD_NAMES[key]!;
-		const award = awards[key];
+	const playersByPid = new Map(players.map((p) => [p.pid, p]));
 
-		if (!award) {
-			// e.g. MIP in first season
-			continue;
-		}
+	for (const award of awards) {
+		const type = formatPlayerAwardName(award as any);
 
-		const { pid, tid, name } = award;
-		awardsByPlayer.push({
-			pid,
-			tid,
-			name,
-			type,
-		});
-	}
-	const awardsTeams = bySport({
-		baseball: ["allRookie", "allOffense", "allDefense"] as const,
-		basketball: ["allRookie", "allLeague", "allDefensive", "sfmvp"] as const,
-		football: ["allRookie", "allLeague"] as const,
-		hockey: ["allRookie", "allLeague"] as const,
-	});
-	for (const key of awardsTeams) {
-		if (!awards[key]) {
-			continue;
-		}
-
-		const type = AWARD_NAMES[key]!;
-
-		if (key === "allRookie" || key === "sfmvp" || isSport("baseball")) {
-			for (const p of awards[key]) {
-				if (p) {
-					const { pid, tid, name } = p;
-					awardsByPlayer.push({
-						pid,
-						tid,
-						name,
-						type,
-					});
+		if (award.numTeams === undefined) {
+			for (const winner of award.winner) {
+				if (winner?.pid === undefined) {
+					continue;
 				}
+				const p = playersByPid.get(winner.pid);
+				awardsByPlayer.push({
+					pid: winner.pid,
+					tid: winner.tid ?? p?.tid ?? 0,
+					name: p?.name ?? "",
+					type,
+				});
 			}
 		} else {
-			for (const level of awards[key]) {
-				for (const p of level.players) {
-					if (p) {
-						const { pid, tid, name } = p;
-						awardsByPlayer.push({
-							pid,
-							tid,
-							name,
-							type: `${level.title} ${type}`,
-						});
+			for (const [teamIndex, team] of award.winner.entries()) {
+				for (const winner of team) {
+					if (winner?.pid === undefined) {
+						continue;
 					}
-				}
-			}
-		}
-	}
-
-	if (awards.allConference) {
-		for (const conf of awards.allConference) {
-			for (const level of conf.teams) {
-				for (const p of level.players) {
-					if (p) {
-						const { pid, tid, name } = p;
-						awardsByPlayer.push({
-							pid,
-							tid,
-							name,
-							type: formatAllConferenceAwardType(level.title, conf.name),
-						});
-					}
+					const p = playersByPid.get(winner.pid);
+					const group = award.group;
+					const teamType =
+						group?.type === "conf"
+							? formatAllConferenceAwardType(
+									teamIndex === 0
+										? "First Team"
+										: teamIndex === 1
+											? "Second Team"
+											: "Third Team",
+									g.get("confs").find((c: any) => c.cid === group.cid)?.name ??
+										"",
+								)
+							: type;
+					awardsByPlayer.push({
+						pid: winner.pid,
+						tid: winner.tid ?? p?.tid ?? 0,
+						name: p?.name ?? "",
+						type: teamType,
+					});
 				}
 			}
 		}

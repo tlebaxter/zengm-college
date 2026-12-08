@@ -1,4 +1,11 @@
-import { afterAll, assert, beforeAll, beforeEach, describe, test } from "vitest";
+import {
+	afterAll,
+	assert,
+	beforeAll,
+	beforeEach,
+	describe,
+	test,
+} from "vitest";
 import { mockIDBLeague, resetCache, resetG } from "../../../test/helpers.ts";
 import type { AllStars, PlayoffSeries } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
@@ -55,7 +62,7 @@ beforeEach(async () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("season", season);
-	await resetCache();
+	await resetCache({});
 });
 
 describe("scheduleCollegiateSeniorBowlIfNeeded", () => {
@@ -132,7 +139,6 @@ describe("scheduleCollegiateSeniorBowlIfNeeded", () => {
 			homeTid: -1,
 			awayTid: -2,
 			day: 0,
-			season,
 		});
 
 		assert.strictEqual(await scheduleCollegiateSeniorBowlIfNeeded(), true);

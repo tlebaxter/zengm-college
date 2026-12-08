@@ -9,7 +9,6 @@ import {
 	PHASE,
 	PHASES_WHERE_TEAMS_CAN_BE_DISABLED,
 	PHASE_TEXT,
-	getPhaseText,
 	PLAYER,
 	PLAYER_STATS_TABLES,
 	RATINGS,
@@ -820,6 +819,21 @@ const createLeague = async (
 
 		const lid = importLid ?? (await getNewLeagueLid());
 
+		const wantsFeeder =
+			settings.collegiateMode &&
+			(settings as NewLeagueSettings & { feederLinkedPro?: boolean })
+				.feederLinkedPro &&
+			!importLid;
+		const proLid = wantsFeeder ? getFeederLidPair(lid).proLid : undefined;
+
+		const collegeSettings = wantsFeeder
+			? {
+					...settings,
+					feederEnabled: true,
+					feederProLid: proLid,
+				}
+			: settings;
+
 		await league.createStream(leagueData, {
 			conditions,
 			confs,
@@ -830,7 +844,7 @@ const createLeague = async (
 			keptKeys: keys,
 			name,
 			setLeagueCreationStatus,
-			settings,
+			settings: collegeSettings,
 			shuffleRosters,
 			startingSeasonFromInput,
 			teamsFromInput,
@@ -839,6 +853,32 @@ const createLeague = async (
 
 		if (settings.giveMeWorstRoster) {
 			await league.swapWorstRoster(false);
+		}
+
+		if (wantsFeeder && proLid !== undefined) {
+			const startingSeason =
+				g.get("startingSeason") ??
+				(fromFile.startingSeason !== undefined
+					? Number(fromFile.startingSeason)
+					: undefined) ??
+				new Date().getFullYear();
+			await createLinkedProLeague({
+				collegeLid: lid,
+				collegeName: name,
+				conditions,
+				proLid,
+				startingSeason,
+			});
+			await updateMeta(
+				{
+					feederRole: "college",
+					linkedProLid: proLid,
+				},
+				lid,
+				true,
+			);
+
+			await beforeLeague(lid, conditions, { skipHeartbeat: true });
 		}
 
 		return lid;
@@ -855,84 +895,6 @@ const createLeague = async (
 			conditions,
 		);
 	}
-
-	if (!stream) {
-		throw new Error("No stream");
-	}
-
-	const wantsFeeder =
-		settings.collegiateMode && settings.feederLinkedPro && !importLid;
-	const lid = importLid ?? (await getNewLeagueLid());
-	const proLid = wantsFeeder ? getFeederLidPair(lid).proLid : undefined;
-
-	const collegeSettings = wantsFeeder
-		? {
-				...settings,
-				feederEnabled: true,
-				feederProLid: proLid,
-			}
-		: settings;
-
-	await league.createStream(stream, {
-		conditions,
-		confs,
-		divs,
-		fromFile,
-		getLeagueOptions,
-		lid,
-		keptKeys: keys,
-		name,
-		setLeagueCreationStatus,
-		settings: collegeSettings,
-		shuffleRosters,
-		startingSeasonFromInput,
-		teamsFromInput,
-		tid: actualTid,
-	});
-
-	delete (self as any).stream0;
-
-	if (settings.giveMeWorstRoster) {
-		await league.swapWorstRoster(false);
-	}
-
-	if (wantsFeeder && proLid !== undefined) {
-		const startingSeason =
-			g.get("startingSeason") ??
-			(fromFile.startingSeason !== undefined
-				? Number(fromFile.startingSeason)
-				: undefined) ??
-			new Date().getFullYear();
-		await createLinkedProLeague({
-			collegeLid: lid,
-			collegeName: name,
-			conditions,
-			proLid,
-			startingSeason,
-		});
-		await updateMeta(
-			{
-				feederRole: "college",
-				linkedProLid: proLid,
-			},
-			lid,
-			true,
-		);
-
-		await beforeLeague(lid, conditions, { skipHeartbeat: true });
-	}
-
-	toUI(
-		"updateLocal",
-		[
-			{
-				leagueCreation: undefined,
-			},
-		],
-		conditions,
-	);
-
-	return lid;
 };
 
 const deleteOldData = async (options: {
@@ -2157,7 +2119,6 @@ const getNegotiationProps = async (pid: number) => {
 		}
 	}
 
-	p.mood = await player.moodInfos(p2);
 	const p = {
 		...pFiltered,
 		mood: await player.moodInfos(p2),
@@ -2715,6 +2676,11 @@ const handleUploadedDraftClass = async ({
 
 		players = filtered;
 	}
+
+	// Get scouting rank, which is used in a couple places below
+	const scoutingLevel = await finances.getLevelLastThree("scouting", {
+		tid: g.get("userTid"),
+	});
 
 	await importDraftClassPlayers({
 		collegeLid: undefined,
@@ -4107,25 +4073,6 @@ const setGOATFormula = async ({
 			goatSeasonFormula: formula,
 		});
 		await toUI("realtimeUpdate", [["g.goatSeasonFormula"]]);
-	}
-};
-
-const setLocal = async <T extends keyof Local>([key, value]: [T, Local[T]]) => {
-	if (key === "autoSave" && value === false) {
-		await idb.cache.flush();
-	}
-
-	// @ts-expect-error
-	local[key] = value;
-
-	if (key === "autoSave" && value === true) {
-		await idb.cache.flush();
-		await idb.cache.fill();
-
-		await league.updateMeta({
-			phaseText: `${g.get("season")} ${getPhaseText(g.get("phase"), g.get("collegiateMode"))}`,
-			difficulty: g.get("difficulty"),
-		});
 	}
 };
 

@@ -5,7 +5,7 @@ import { last, range } from "../../../common/utils.ts";
 import loadDataBasketball from "../realRosters/loadData.basketball.ts";
 import realRosters from "../realRosters/index.ts";
 import { idb } from "../../db/index.ts";
-import { bySport } from "../../../common/sportFunctions.ts";
+import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { gauss } from "../../../common/random.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 import {
@@ -31,7 +31,7 @@ const checkForceRetireSeasons = (p: Player) => {
 	// If a season has games played, it can't be a zero-game season
 	for (const row of p.stats) {
 		if ((row.gp ?? 0) > 0) {
-			redshirtSeasons.delete(row.season);
+			zeroGameSeasons.delete(row.season);
 		}
 	}
 
