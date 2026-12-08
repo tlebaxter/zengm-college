@@ -1,6 +1,6 @@
 import { COLLEGIATE_ROSTER_THRESHOLDS } from "./collegiateProgramProfile.ts";
 
-export const COLLEGIATE_NIL_MAX_CONTRACT = 4000;
+export const COLLEGIATE_NIL_MAX_CONTRACT = 7500;
 export const COLLEGIATE_NIL_RETENTION_MULTIPLIER = 0.7;
 export const COLLEGIATE_NIL_CONTRACT_LENGTH_GROWTH = 1.8;
 
@@ -98,9 +98,9 @@ export const getCollegiateNilOneYearMultiplier = (
 	return 0.25;
 };
 
-// A typical returner (stay score around 5) keeps the 30% discount. Happier, more
-// loyal players ask less. Unhappy players, and money-first players, stay closer
-// to the portal price. Roster generation passes no score and uses the baseline.
+// Negotiation: a typical returner (stay score around 5) asks 0.9 times his market
+// demand. Loyal players can ask 0.75. A money-first player who does not want to
+// stay can ask 1.15. Roster generation passes no score and keeps the flat 30% cut.
 export const getCollegiateNilRetentionMultiplier = (options?: {
 	stayScore: number;
 	moneyFirst?: boolean;
@@ -109,9 +109,9 @@ export const getCollegiateNilRetentionMultiplier = (options?: {
 		return COLLEGIATE_NIL_RETENTION_MULTIPLIER;
 	}
 
-	const fromStay = 0.95 - 0.05 * options.stayScore;
+	const fromStay = 0.9 - 0.03 * (options.stayScore - 5);
 	const withMoney = options.moneyFirst ? fromStay + 0.15 : fromStay;
-	return Math.min(1, Math.max(0.4, withMoney));
+	return Math.min(1.15, Math.max(0.75, withMoney));
 };
 
 export const getCollegiateNilContractLengthMultiplier = (years: number) => {

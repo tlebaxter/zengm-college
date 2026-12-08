@@ -71,16 +71,22 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   season-frozen limits and year-over-year alumni drift.
 - **League Dashboard** and **Team Finances** show NIL pool, prestige, alumni, and
   boosters. Negotiation uses NIL cap space instead of salary cap.
-- Initial generated rosters scale payroll to each school’s pool.
-- Re-signing starts from the open-market ask. The stay discount follows loyalty,
-  playing time, winning, development, relatives, and how the program has treated
-  him. A money-first player stays closer to the portal price. A typical returner
-  is still about 30% off.
-- Every college ask, including the portal and re-signing, is cheaper when campus
-  is close to home. A player who is neutral about home asks about 10% less on
-  campus. One who wants to stay nearby asks about 30% less, or 35% with the
-  Hometown trait. Outside his recruiting range, or if he wants to leave the
-  area, proximity does not change the price.
+- The college contract range is **$0 to $7.5 million**. The chart below that
+  ceiling is unchanged, so a 55-overall linebacker still asks $200,000 and a
+  90-overall player asks $7.5 million. Initial generated rosters still take a
+  flat 30% off to stay, and their payroll scales to each school’s pool.
+- Re-signing prices expiring players at about half of the NIL schools have not
+  spent. The portal and the new recruiting class then ask about 85% of whatever
+  is still left. A thin market asks less than a rich one. An empty pool asks $0.
+- At negotiation, staying follows loyalty, playing time, winning, development,
+  relatives, and how the program has treated him. A typical returner asks about
+  10% under his market demand. A loyal one can ask 25% under. A money-first
+  player who does not want to stay can ask 15% over that demand.
+- Proximity swings the same market demand. On campus, wanting to stay is about
+  15% off, or 25% off with the Hometown trait. Wanting to leave is about 15%
+  more. A player who is neutral about home, or who lives outside his recruiting
+  range, pays the market price. Mood still decides whether he will sign. It does
+  not change the college ask again.
 - **Air Force, Army, and Navy** stay at a **$0 NIL pool** even if a saved season
   row or booster math would raise it. Most recruits still ask full price. About
   one in fifty will take 60% of a normal ask to attend an academy, and about one

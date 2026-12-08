@@ -49,9 +49,13 @@ describe("getCollegiateMarketAsk", () => {
 		const skillMvp = getCollegiateMarketAsk({ ovr: 75, pos: "LB" });
 		const qbMvp = getCollegiateMarketAsk({ ovr: 75, pos: "QB" });
 		const qbGreat = getCollegiateMarketAsk({ ovr: 85, pos: "QB" });
+		const qbCeiling = getCollegiateMarketAsk({ ovr: 90, pos: "QB" });
 
 		assert.strictEqual(qbMvp, skillMvp * 1.8);
-		assert.strictEqual(qbGreat, COLLEGIATE_NIL_MAX_CONTRACT);
+		assert.strictEqual(qbGreat, 3500 * 1.8);
+		assert(qbGreat < COLLEGIATE_NIL_MAX_CONTRACT);
+		assert.strictEqual(qbCeiling, COLLEGIATE_NIL_MAX_CONTRACT);
+		assert.strictEqual(COLLEGIATE_NIL_MAX_CONTRACT, 7500);
 	});
 
 	test("keeps money for skilled one-year rentals", () => {
@@ -90,13 +94,20 @@ describe("getCollegiateMarketAsk", () => {
 			moneyFirst: true,
 		});
 
+		const leavingForMoney = getCollegiateNilRetentionMultiplier({
+			stayScore: 0,
+			moneyFirst: true,
+		});
+		const veryLoyal = getCollegiateNilRetentionMultiplier({ stayScore: 20 });
+
 		assert.strictEqual(getCollegiateNilRetentionMultiplier(), 0.7);
-		assert.strictEqual(typical, 0.7);
+		assert.strictEqual(typical, 0.9);
+		assert.strictEqual(loyal, 0.81);
 		assert.ok(loyal < typical);
 		assert.ok(typical < unhappy);
 		assert.ok(money > typical);
-		assert.ok(loyal >= 0.4);
-		assert.ok(unhappy <= 1);
+		assert.strictEqual(veryLoyal, 0.75);
+		assert.strictEqual(leavingForMoney, 1.15);
 	});
 
 	test("prices retention cheaper than the open market", () => {

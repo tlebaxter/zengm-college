@@ -149,7 +149,11 @@ const moodInfo = async (
 	// Up to 50% penalty for bad mood, except if this is a rookie contract
 	const autoRookieContract =
 		components.rookieContract > 0 && g.get("draftPickAutoContract");
-	if (!autoRookieContract && contractAmount > g.get("minContract")) {
+	if (
+		!g.get("collegiateMode") &&
+		!autoRookieContract &&
+		contractAmount > g.get("minContract")
+	) {
 		const minMultiplier = g.get("collegiateMode") ? 0.5 : 1;
 		contractAmount *= helpers.bound(
 			1 + (0.5 * -sumComponents) / 10,

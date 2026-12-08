@@ -12,12 +12,12 @@ const houston = {
 	lon: -95.388806,
 };
 
-test("a nearby campus discounts the ask, and wanting to leave does not", () => {
+test("proximity swings the ask around the market price", () => {
 	const neutral = getCollegiateProximityAskMultiplier({
 		miles: 0,
 		isHsRecruit: true,
 		pot: 50,
-		proximityWeight: 0,
+		proximityWeight: 0.5,
 	});
 	const attached = getCollegiateProximityAskMultiplier({
 		miles: 0,
@@ -51,13 +51,12 @@ test("a nearby campus discounts the ask, and wanting to leave does not", () => {
 		hometownTrait: true,
 	});
 
-	assert.ok(Math.abs(neutral - 0.9) < 1e-9);
-	assert.ok(Math.abs(attached - 0.7) < 1e-9);
-	assert.strictEqual(leaving, 1);
+	assert.strictEqual(neutral, 1);
+	assert.ok(Math.abs(attached - 0.85) < 1e-9);
+	assert.ok(Math.abs(leaving - 1.15) < 1e-9);
 	assert.strictEqual(far, 1);
 	assert.strictEqual(unknown, 1);
-	assert.ok(hometownTrait < attached);
-	assert.ok(hometownTrait >= 0.65);
+	assert.ok(Math.abs(hometownTrait - 0.75) < 1e-9);
 });
 
 test("Houston is much closer to Texas A&M than Washington", () => {

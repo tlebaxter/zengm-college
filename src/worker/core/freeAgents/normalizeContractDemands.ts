@@ -297,11 +297,14 @@ export const normalizeContractDemands = async ({
 			info.contractAmount *= uniform(0.4, 1.1);
 		}
 	}
+	const collegeDemandPass =
+		g.get("collegiateMode") &&
+		(type === "freeAgentsOnly" || type === "includeExpiringContracts");
 	if (
 		__SPORT === "football" &&
 		numRounds === 0 &&
-		type === "freeAgentsOnly" &&
-		maxContract !== minContract
+		maxContract !== minContract &&
+		(type === "freeAgentsOnly" || collegeDemandPass)
 	) {
 		let totalCapSpace = 0;
 		if (g.get("collegiateMode")) {
@@ -319,7 +322,38 @@ export const normalizeContractDemands = async ({
 			}
 		}
 
-		if (totalCapSpace === 0) {
+		if (g.get("collegiateMode")) {
+			// Portal prices the unsigned class at 85% of the NIL still left. Re-signing
+			// prices only expiring players at 50%, so the recruiting class keeps the rest.
+			const spendShare = type === "freeAgentsOnly" ? 0.85 : 0.5;
+			const playersToScale =
+				type === "includeExpiringContracts"
+					? playerInfosToUpdate.filter(
+							(info) => info.p.tid !== PLAYER.FREE_AGENT,
+						)
+					: playerInfosToUpdate;
+			if (totalCapSpace === 0) {
+				for (const info of playersToScale) {
+					info.contractAmount = minDemand;
+				}
+			} else {
+				let chartSum = 0;
+				for (const info of playersToScale) {
+					chartSum += info.contractAmount;
+				}
+				const fraction =
+					chartSum <= 0 ? 1 : (totalCapSpace * spendShare) / chartSum;
+				for (const info of playersToScale) {
+					info.contractAmount = Math.min(
+						maxContract,
+						minDemand +
+							(info.contractAmount - minDemand) *
+								fraction *
+								uniform(0.95, 1.05),
+					);
+				}
+			}
+		} else if (totalCapSpace === 0) {
 			// No cap space, min contracts for everyone
 			for (const info of playerInfosToUpdate) {
 				info.contractAmount = minDemand;
@@ -330,7 +364,6 @@ export const normalizeContractDemands = async ({
 				"value",
 				"desc",
 			);
-			const collegiatePortal = g.get("collegiateMode");
 
 			let numOpenRosterSpots = 0;
 			const numPlayersByTid = countBy(playersAll, (p) => p.tid);
@@ -339,16 +372,13 @@ export const normalizeContractDemands = async ({
 				numOpenRosterSpots += Math.max(0, g.get("maxRosterSize") - numPlayers);
 			}
 
-			let playersToScale = playerInfosToUpdateSorted;
-			if (!collegiatePortal) {
-				// Pro FA: only the top free agents up to open roster spots keep a real ask
-				playersToScale = [];
-				for (const [i, info] of playerInfosToUpdateSorted.entries()) {
-					if (i + 1 < numOpenRosterSpots) {
-						playersToScale.push(info);
-					} else {
-						info.contractAmount = minDemand;
-					}
+			// Pro FA: only the top free agents up to open roster spots keep a real ask
+			const playersToScale = [];
+			for (const [i, info] of playerInfosToUpdateSorted.entries()) {
+				if (i + 1 < numOpenRosterSpots) {
+					playersToScale.push(info);
+				} else {
+					info.contractAmount = minDemand;
 				}
 			}
 

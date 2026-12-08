@@ -129,11 +129,12 @@ export const proximityScore = ({
 	proximityWeight: number;
 }) => proximityDecay({ miles, isHsRecruit, pot }) * proximityWeight;
 
-// On campus, a player who is neutral about home asks 10% less. One who strongly
-// wants to be nearby asks 30% less, or 35% with the Hometown trait. Wanting to
-// leave the area, or living outside the recruiting range, is full price.
-const PROXIMITY_ASK_DISCOUNT = 0.3;
-const PROXIMITY_ASK_DISCOUNT_CAP = 0.35;
+// Preference runs from 0 (wants to leave home) to 1 (wants to stay). The midpoint
+// is the market price. On campus that is about 0.85 to stay and 1.15 to leave.
+// The Hometown trait can take a full stay down to 0.75. Outside the recruiting
+// range, or with no campus coordinates, the ask is unchanged.
+const PROXIMITY_ASK_SWING = 0.3;
+const PROXIMITY_HOMETOWN_EXTRA = 0.1;
 
 export const getCollegiateProximityAskMultiplier = ({
 	miles,
@@ -158,12 +159,11 @@ export const getCollegiateProximityAskMultiplier = ({
 	}
 
 	const preference = helpers.bound((proximityWeight + 1) / 3, 0, 1);
-	const trait = hometownTrait ? 1.5 : 1;
-	const discount = Math.min(
-		PROXIMITY_ASK_DISCOUNT_CAP,
-		closeness * PROXIMITY_ASK_DISCOUNT * preference * trait,
-	);
-	return 1 - discount;
+	let factor = 1 + (0.5 - preference) * PROXIMITY_ASK_SWING * closeness;
+	if (hometownTrait && preference > 0.5) {
+		factor -= (preference - 0.5) * 2 * PROXIMITY_HOMETOWN_EXTRA * closeness;
+	}
+	return helpers.bound(factor, 0.75, 1.15);
 };
 
 export const getCollegiateGeoFactor = (

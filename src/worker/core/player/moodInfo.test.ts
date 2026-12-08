@@ -102,7 +102,7 @@ test("nearby college hometown lowers NIL ask versus a distant school", async () 
 	assert.ok(nearby.contractAmount < distant.contractAmount);
 });
 
-test("a player who is neutral about home still asks less at a nearby campus", async () => {
+test("a player who is neutral about home asks the same at a nearby and a distant campus", async () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("playerMoodTraits", false);
@@ -121,7 +121,7 @@ test("a player who is neutral about home still asks less at a nearby campus", as
 		lon: -95.388806,
 	};
 	p.highSchoolClassYear = g.get("season");
-	p.proximityWeight = 0;
+	p.proximityWeight = 0.5;
 	p.developmentWeight = 0;
 	p.moodTraits = [];
 	p.ratings.at(-1)!.pot = 50;
@@ -160,9 +160,8 @@ test("a player who is neutral about home still asks less at a nearby campus", as
 	const nearby = await askFor("Texas A&M");
 	const distant = await askFor("Washington");
 
-	assert.equal(nearby.components.hometown, 0);
-	assert.equal(distant.components.hometown, 0);
-	assert.ok(nearby.contractAmount < distant.contractAmount);
+	assert.ok(nearby.components.hometown > distant.components.hometown);
+	assert.strictEqual(nearby.contractAmount, distant.contractAmount);
 });
 
 test("retention ask is cheaper than the same player's portal ask", async () => {
