@@ -10,6 +10,10 @@ import { uniformSeed } from "../../../common/random.ts";
 import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 import { getCollegiateNilRetentionMultiplier } from "../../../common/collegiateNilAsk.ts";
 import {
+	getCollegiateProximityAskMultiplier,
+	getHometownCampusMiles,
+} from "../../../common/collegiateProximity.ts";
+import {
 	getServiceAcademyAskKind,
 	getServiceAcademyContractAmount,
 	getServiceAcademyInterestSeed,
@@ -111,6 +115,17 @@ const moodInfo = async (
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
 	if (g.get("collegiateMode") && contractAmount > 0) {
+		const school = await idb.cache.teams.get(tid);
+		if (school) {
+			contractAmount *= getCollegiateProximityAskMultiplier({
+				miles: getHometownCampusMiles(p.born, school.region),
+				isHsRecruit: isCollegiateHsRecruit(p, season),
+				pot: last(p.ratings).pot,
+				proximityWeight: p.proximityWeight ?? 0,
+				hometownTrait: g.get("playerMoodTraits") && p.moodTraits.includes("H"),
+			});
+		}
+
 		const retainingSchool =
 			p.tid === tid ||
 			(resigning &&
@@ -121,7 +136,6 @@ const moodInfo = async (
 				components.loyalty +
 				components.playingTime +
 				components.teamPerformance +
-				components.hometown +
 				components.development +
 				components.relatives +
 				components.trades;
