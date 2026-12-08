@@ -2,7 +2,7 @@ import { assert, test } from "vitest";
 import { PHASE } from "../../../../common/constants.ts";
 import { resetG } from "../../../../test/helpers.ts";
 import { g } from "../../../util/index.ts";
-import createRandomPlayers from "./createRandomPlayers.ts";
+import { createRandomPlayers } from "./createRandomPlayers.ts";
 import { DEFAULT_LEVEL } from "../../../../common/budgetLevels.ts";
 import { isCollegiateStubStatsRow } from "../../../../common/collegiateEligibility.ts";
 
@@ -20,13 +20,17 @@ test("does not invent pre-league box-score seasons and stores pre-league eligibi
 		onlyFreeAgents: false,
 		scoutingLevel: DEFAULT_LEVEL,
 		teams: [
-			{ tid: 0, region: "Navy", collegiateTier: "G5" },
-			{ tid: 1, region: "Army", collegiateTier: "G5" },
+			{ tid: 0, region: "Navy", collegiateTier: "G6" },
+			{ tid: 1, region: "Army", collegiateTier: "G6" },
 		],
 	});
 
 	assert.ok(players.length > 0);
-	assert.ok(players.every((p) => p.stats.every((row) => !isCollegiateStubStatsRow(row))));
+	assert.ok(
+		players.every((p) =>
+			p.stats.every((row) => !isCollegiateStubStatsRow(row)),
+		),
+	);
 	assert.ok(players.every((p) => p.stats.length === 0));
 
 	const veterans = players.filter(
@@ -37,8 +41,7 @@ test("does not invent pre-league box-score seasons and stores pre-league eligibi
 		veterans.every(
 			(p) =>
 				p.highSchoolClassYear !== undefined &&
-				p.collegiatePreLeagueSeasonsUsed ===
-					2027 - p.highSchoolClassYear,
+				p.collegiatePreLeagueSeasonsUsed === 2027 - p.highSchoolClassYear,
 		),
 	);
 

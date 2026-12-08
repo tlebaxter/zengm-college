@@ -70,17 +70,7 @@ export const deploy = async (sport: Sport, versionNumber: string) => {
 		),
 	);
 
-	await build(sport, versionNumber);
-
 	const subdomain = getSubdomain();
-	const domain = bySport(sport, {
-		baseball: `${subdomain === "play" ? "" : "beta."}baseball.zengm.com`,
-		basketball: `${subdomain}.basketball-gm.com`,
-		football: `${subdomain}.football-gm.com`,
-		hockey: `${subdomain === "play" ? "" : "beta."}hockey.zengm.com`,
-	});
-
-	console.log("");
 
 	if (subdomain === "play") {
 		// Confirm we're on the master branch if we're deploying to prod
@@ -93,10 +83,20 @@ export const deploy = async (sport: Sport, versionNumber: string) => {
 		}
 	}
 
+	await build(sport, versionNumber);
+
+	const domain = bySport(sport, {
+		baseball: `${subdomain === "play" ? "" : "beta."}baseball.zengm.com`,
+		basketball: `${subdomain}.basketball-gm.com`,
+		football: `${subdomain}.football-gm.com`,
+		hockey: `${subdomain === "play" ? "" : "beta."}hockey.zengm.com`,
+	});
+
+	console.log("");
+
 	console.log(`Deploying to ${domain}...`);
 
 	// Copy gen first, so index.html never links to partial file
-	// files is here because real-player-data was briefly there in May 2020, so we don't want to delete it
 	// .well-known is here because we never want to delete anything in it
 	const copyAndKeep = ["gen", ".well-known"]; // MAKE SURE TO EXCLUDE FROM DELETION BELOW
 	for (const folder of copyAndKeep) {
@@ -107,12 +107,9 @@ export const deploy = async (sport: Sport, versionNumber: string) => {
 		]);
 	}
 
-	// files and leagues are here because real-player-data was briefly there in May 2020, so we don't want to delete them
 	const excludes = [
 		"--exclude",
 		"/gen",
-		"--exclude",
-		"/leagues",
 		"--exclude",
 		"/.well-known",
 
@@ -156,7 +153,7 @@ export const deploy = async (sport: Sport, versionNumber: string) => {
 			console.log(response);
 		}
 	} else {
-		console.log("No Cloudfare cache invalidation needed in beta");
+		console.log("No Cloudflare cache invalidation needed in beta");
 	}
 
 	console.log("\nDone!");

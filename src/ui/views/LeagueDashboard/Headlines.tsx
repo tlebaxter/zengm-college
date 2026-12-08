@@ -31,10 +31,12 @@ const useThrottle = <T extends unknown>(value: T, interval: number): T => {
 
 type HeadlinesProps = Pick<View<"leagueDashboard">, "events" | "teams"> & {
 	season: number;
-	userTid: number;
+
+	// Team whose news is highlighted
+	tid: number;
 };
 
-const Headlines = ({ events, season, teams, userTid }: HeadlinesProps) => {
+const Headlines = ({ events, season, teams, tid }: HeadlinesProps) => {
 	const throttledEvents = useThrottle(events, 2000);
 
 	return (
@@ -44,7 +46,7 @@ const Headlines = ({ events, season, teams, userTid }: HeadlinesProps) => {
 			</h2>
 			<div className="row mb-1">
 				<AnimatePresence initial={false}>
-					{throttledEvents.map((event) => {
+					{throttledEvents.map((event: HeadlinesProps["events"][number]) => {
 						return (
 							<m.div
 								key={event.eid}
@@ -59,7 +61,7 @@ const Headlines = ({ events, season, teams, userTid }: HeadlinesProps) => {
 									event={event}
 									season={season}
 									teams={teams}
-									userTid={userTid}
+									userTid={tid}
 								/>
 							</m.div>
 						);
@@ -79,13 +81,17 @@ const ThrottledComponent = memo(
 		// Complicated memo function is because we don't want the throttle timer to start when doing a render where nothing changed, and we can't maintain referential equality of props.events because it is passed between the UI and worker.
 		if (
 			prevProps.season !== nextProps.season ||
-			prevProps.userTid !== nextProps.userTid
+			prevProps.tid !== nextProps.tid
 		) {
 			return false;
 		}
 
-		const prevEIDs = prevProps.events.map((event) => event.eid);
-		const nextEIDs = nextProps.events.map((event) => event.eid);
+		const prevEIDs = prevProps.events.map(
+			(event: HeadlinesProps["events"][number]) => event.eid,
+		);
+		const nextEIDs = nextProps.events.map(
+			(event: HeadlinesProps["events"][number]) => event.eid,
+		);
 		return JSON.stringify(prevEIDs) === JSON.stringify(nextEIDs);
 	},
 );

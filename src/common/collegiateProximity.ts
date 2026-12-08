@@ -33,7 +33,11 @@ type ProximityPlayer = {
 	};
 	highSchoolClassYear?: number;
 	collegiateSeasonsUsed?: number;
-	stats?: readonly { gp?: number; playoffs?: boolean; season: number }[];
+	stats?: readonly {
+		gp?: number;
+		playoffs?: boolean | "combined";
+		season: number;
+	}[];
 	ratings: { pot: number }[];
 	proximityWeight?: number;
 };

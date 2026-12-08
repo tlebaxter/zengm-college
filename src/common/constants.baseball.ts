@@ -1,4 +1,11 @@
-import type { CompositeWeights, Conf, Div, NonEmptyArray } from "./types.ts";
+import type {
+	CompositeWeights,
+	Conf,
+	Div,
+	NonEmptyArray,
+	PlayerStatsTables,
+	PlayerSummary,
+} from "./types.ts";
 import type { Position, RatingKey } from "./types.baseball.ts";
 
 export const COMPOSITE_WEIGHTS: CompositeWeights<RatingKey> = {
@@ -183,11 +190,12 @@ export const PLAYER_SUMMARY = {
 			"whip",
 		],
 	},
-};
+} satisfies PlayerSummary;
 
 export const PLAYER_STATS_TABLES = {
 	batting: {
 		name: "Batting",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		stats: [
 			"war",
 			"gp",
@@ -219,6 +227,12 @@ export const PLAYER_STATS_TABLES = {
 	},
 	pitching: {
 		name: "Pitching",
+		scaledCareer: {
+			gamesStats: ["gpPit", "gsPit"],
+
+			// Like baseball-reference, a full season for a pitcher is 68 games pitched plus games started in a 162 game season
+			fullSeasonFraction: 68 / 162,
+		},
 		stats: [
 			"war",
 			"w",
@@ -350,7 +364,7 @@ export const PLAYER_STATS_TABLES = {
 			"gmscMax",
 		],
 	},
-};
+} satisfies PlayerStatsTables;
 
 export const TEAM_STATS_TABLES = {
 	batting: {
@@ -589,25 +603,6 @@ export const RATINGS: RatingKey[] = [
 	"mov",
 	"endu",
 ];
-
-export const SIMPLE_AWARDS = [
-	"mvp",
-	"roy",
-	"poy",
-	"rpoy",
-	"finalsMvp",
-] as const;
-
-export const AWARD_NAMES = {
-	mvp: "Most Valuable Player",
-	roy: "Rookie of the Year",
-	poy: "Pitcher of the Year",
-	rpoy: "Relief Pitcher of the Year",
-	finalsMvp: "Finals MVP",
-	allOffense: "All-Offensive Team",
-	allDefense: "All-Defensive Team",
-	allRookie: "All-Rookie Team",
-} as const;
 
 export const DEFAULT_CONFS: NonEmptyArray<Conf> = [
 	{

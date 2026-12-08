@@ -4,7 +4,7 @@ import { resetCache, resetG } from "../../test/helpers.ts";
 import { player } from "../core/index.ts";
 import { g } from "../util/index.ts";
 import { DEFAULT_LEVEL } from "../../common/budgetLevels.ts";
-import type { Player } from "../../common/types.ts";
+import type { Player, PlayerStats } from "../../common/types.ts";
 import { getPlayer } from "./player.ts";
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ test("keeps real college seasons and hides invented pre-league stub rows", async
 				pss: 362,
 				pssYds: 2379,
 			},
-		],
+		] as PlayerStats[],
 	});
 	await resetCache({ players: [p] });
 

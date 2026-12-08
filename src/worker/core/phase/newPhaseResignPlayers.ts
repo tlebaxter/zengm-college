@@ -10,6 +10,10 @@ import {
 import { idb } from "../../db/index.ts";
 import { g, helpers, local, logEvent } from "../../util/index.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
+import {
+	getContractDemand,
+	getContractSummaryOrThrow,
+} from "../contract/index.ts";
 import { last, orderBy } from "../../../common/utils.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
@@ -27,6 +31,7 @@ import {
 	graduateAndExportIneligibleCollegiatePlayer,
 	isCollegiateOutOfEligibility,
 } from "../player/graduateIneligibleCollegiatePlayer.ts";
+import { autoPlayStopsAt } from "../league/autoPlay.ts";
 
 export const FREE_AGENCY_DAYS = 30;
 
@@ -77,10 +82,15 @@ const newPhaseResignPlayers = async (
 
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
-	for (const p of [...existingFreeAgents, ...undraftedPlayers]) {
-		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
-		await idb.cache.players.put(p);
+	const playersToMakeFreeAgents = [...existingFreeAgents, ...undraftedPlayers];
+	for (const p of playersToMakeFreeAgents) {
+		await player.addToFreeAgents(
+			p,
+			numPlayersTradedAwayNormalized,
+			"noContractToEnd",
+		);
 	}
+	await idb.cache.players.putAll(playersToMakeFreeAgents);
 
 	// Re-sign players on user's team, and some AI players
 	const players = await idb.cache.players.indexGetAll("playersByTid", [
@@ -112,7 +122,7 @@ const newPhaseResignPlayers = async (
 
 		for (const p of players) {
 			// Only expiring contracts and hard cap rookies!
-			if (p.contract.exp <= g.get("season")) {
+			if (getContractSummaryOrThrow(p).exp <= g.get("season")) {
 				continue;
 			}
 
@@ -133,11 +143,8 @@ const newPhaseResignPlayers = async (
 
 	if (g.get("salaryCapType") === "hard" || g.get("collegiateMode")) {
 		for (let tid = 0; tid < g.get("numTeams"); tid++) {
-			const payroll = await team.getPayroll(tid);
-			const expiringPayroll = players
-				.filter((p) => p.tid === tid && p.contract.exp <= g.get("season"))
-				.reduce((total, p) => total + p.contract.amount, 0);
-			payrollsByTid.set(tid, payroll - expiringPayroll);
+			// Payroll for next season, so it does not include expiring contracts or unsigned draft picks. Explicit season because the phase is not updated to RESIGN_PLAYERS until after this function, so the default payroll season would still be this season.
+			payrollsByTid.set(tid, await team.getPayroll(tid, g.get("season") + 1));
 
 			if (g.get("collegiateMode")) {
 				const t = await idb.cache.teams.get(tid);
@@ -158,7 +165,7 @@ const newPhaseResignPlayers = async (
 		!(g.get("collegiateMode") && isCollegiateHsRecruit(p, season));
 
 	const expiringPids = orderBy(
-		players.filter((p) => p.contract.exp <= season),
+		players.filter((p) => getContractSummaryOrThrow(p).exp <= g.get("season")),
 		[
 			"tid",
 			(p) => {
@@ -168,17 +175,6 @@ const newPhaseResignPlayers = async (
 		],
 		["asc", "desc", "desc"],
 	).map((p) => p.pid);
-
-	const expiredRookieContractPids = new Set(
-		players
-			.filter(
-				(p) =>
-					p.contract.exp <= g.get("season") &&
-					p.contract.rookie &&
-					p.draft.year < g.get("season"),
-			)
-			.map((p) => p.pid),
-	);
 
 	await freeAgents.normalizeContractDemands({
 		type: "includeExpiringContracts",
@@ -194,9 +190,7 @@ const newPhaseResignPlayers = async (
 			continue;
 		}
 
-		if (expiredRookieContractPids.has(p.pid)) {
-			p.contract.rookieResign = true;
-		}
+		const contractDemand = getContractDemand(p);
 
 		if (
 			g.get("collegiateMode") &&
@@ -212,7 +206,11 @@ const newPhaseResignPlayers = async (
 			isCollegiateHsRecruit(p, season) &&
 			p.tid >= 0
 		) {
-			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
 			await idb.cache.players.put(p);
 			continue;
 		}
@@ -229,10 +227,10 @@ const newPhaseResignPlayers = async (
 					.outOfEligibility;
 			if (academyLocked) {
 				const contract = {
-					...p.contract,
+					...getContractSummaryOrThrow(p),
 				};
 				const mood = await player.moodInfo(p, p.tid, {
-					contractAmount: p.contract.amount,
+					contractAmount: getContractSummaryOrThrow(p).amount,
 				});
 				contract.amount = mood.contractAmount;
 				contract.exp = getCollegiatePreferredContractExp(
@@ -269,9 +267,6 @@ const newPhaseResignPlayers = async (
 					});
 				}
 
-				if (expiredRookieContractPids.has(pid) || p.contract.rookieResign) {
-					delete p.contract.rookieResign;
-				}
 				await idb.cache.players.put(p);
 				continue;
 			}
@@ -280,25 +275,34 @@ const newPhaseResignPlayers = async (
 		const draftPick = isDraftPickResign(p);
 
 		if (draftPick && !g.get("draftPickAutoContract")) {
-			p.contract.amount /= 2;
+			contractDemand.amount /= 2;
 
-			if (p.contract.amount < g.get("minContract")) {
-				p.contract.amount = g.get("minContract");
+			if (contractDemand.amount < g.get("minContract")) {
+				contractDemand.amount = g.get("minContract");
 			} else {
-				p.contract.amount = helpers.roundContract(p.contract.amount);
+				contractDemand.amount = helpers.roundContract(contractDemand.amount);
 			}
 
-			p.contract.rookie = true;
+			contractDemand.rookie = true;
 		}
 
 		if (
 			g.get("userTids").includes(p.tid) &&
-			!local.autoPlayUntil &&
+			(!local.autoPlayUntil ||
+				autoPlayStopsAt(
+					local.autoPlayUntil,
+					g.get("season"),
+					PHASE.RESIGN_PLAYERS,
+				)) &&
 			!g.get("spectator")
 		) {
 			const tid = p.tid;
 
-			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
 
 			await idb.cache.players.put(p);
 			if (p.tid === PLAYER.RETIRED) {
@@ -323,11 +327,11 @@ const newPhaseResignPlayers = async (
 			let reSignPlayer = true;
 
 			const contract = {
-				...p.contract,
+				...contractDemand,
 			};
 			let mood = g.get("collegiateMode")
 				? await player.moodInfo(p, p.tid, {
-						contractAmount: p.contract.amount,
+						contractAmount: contractDemand.amount,
 					})
 				: undefined;
 			if (mood) {
@@ -382,7 +386,7 @@ const newPhaseResignPlayers = async (
 
 			if (reSignPlayer) {
 				mood ??= await player.moodInfo(p, p.tid, {
-					contractAmount: p.contract.amount,
+					contractAmount: contractDemand.amount,
 				});
 
 				// Player must be willing to sign (includes draft picks and first year after expansion, from moodInfo)
@@ -447,23 +451,22 @@ const newPhaseResignPlayers = async (
 							await valueChangeCalculator.invalidateCache({
 								teams: [p.tid],
 							});
+						} else {
+							reSignPlayer = false;
 						}
-					} else {
-						reSignPlayer = false;
 					}
 				}
-			}
 
-			if (!reSignPlayer) {
-				await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
-			}
+				if (!reSignPlayer) {
+					await player.addToFreeAgents(
+						p,
+						numPlayersTradedAwayNormalized,
+						"noContractToEnd",
+					);
+				}
 
-			// Delete rookieResign for AI players, since we're done re-signing them. Leave it for user players.
-			if (expiredRookieContractPids.has(pid) || p.contract.rookieResign) {
-				delete p.contract.rookieResign;
+				await idb.cache.players.put(p);
 			}
-
-			await idb.cache.players.put(p);
 		}
 	}
 
@@ -478,8 +481,8 @@ const newPhaseResignPlayers = async (
 			p.born.year += 1;
 			last(p.ratings).season += 1;
 			await player.updateValues(p);
-			await idb.cache.players.put(p);
 		}
+		await idb.cache.players.putAll(draftProspects);
 	} else if (!g.get("collegiateMode")) {
 		// Bump up future draft classes (not simultaneous so tid updates don't cause race conditions)
 		for (const p of draftProspects) {

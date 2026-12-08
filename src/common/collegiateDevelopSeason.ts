@@ -55,7 +55,11 @@ export const getCollegeRole = (gp: number | undefined): CollegeRole => {
 
 export const getLastSeasonGamesPlayed = (
 	stats:
-		| readonly { season: number; gp?: number; playoffs?: boolean }[]
+		| readonly {
+				season: number;
+				gp?: number;
+				playoffs?: boolean | "combined";
+		  }[]
 		| undefined,
 	season: number,
 ): number | undefined => {

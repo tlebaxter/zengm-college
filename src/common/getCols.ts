@@ -1,11 +1,11 @@
-import type { Col } from "../ui/components/DataTable/index.tsx";
-import { bySport, isSport } from "./sportFunctions.ts";
+import type { Col } from "./types.ts";
+import { bySport } from "./sportFunctions.ts";
 
 type ColTemp = Omit<Col, "title"> & {
 	title?: string;
 };
 
-const gp = isSport("hockey") ? "GP" : "G";
+const gp = __SPORT === "hockey" ? "GP" : "G";
 
 const sportSpecificCols = bySport<{
 	[key: string]: ColTemp;
@@ -2387,6 +2387,12 @@ const sportSpecificCols = bySport<{
 			sortType: "number",
 			title: "APY",
 		},
+		"stat:totTD": {
+			desc: "Total Non-Passing TD",
+			sortSequence: ["desc", "asc"],
+			sortType: "number",
+			title: "TD",
+		},
 		"stat:av": {
 			desc: "Approximate Value",
 			sortSequence: ["desc", "asc"],
@@ -2951,13 +2957,34 @@ const sportSpecificCols = bySport<{
 		},
 	},
 });
+
+// For team scoring stats, like PS and PA
+const scoreUnit = bySport({
+	baseball: "Run",
+	hockey: "Goal",
+	default: "Point",
+});
+const scoredTitle = bySport({
+	baseball: "RS",
+	hockey: "GF",
+	default: undefined,
+});
+const againstWord = bySport({ baseball: "Allowed", default: "Against" });
+const againstTitle = bySport({
+	baseball: "RA",
+	hockey: "GA",
+	default: undefined,
+});
+
 const cols: {
 	[key: string]: ColTemp;
 } = {
 	"": {
 		sortSequence: ["desc", "asc"],
 	},
-	"#": {},
+	"#": {
+		sortType: "number",
+	},
 	"@": {
 		desc: "Home or Away",
 	},
@@ -3061,6 +3088,11 @@ const cols: {
 		sortType: "number",
 		title: "Age",
 	},
+	Awards: {
+		align: "left",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
 	Away: {
 		desc: "Away Team",
 	},
@@ -3069,6 +3101,7 @@ const cols: {
 		sortType: "number",
 	},
 	Cap: {
+		align: "left",
 		desc: "Salary Cap Issue",
 		sortType: "number",
 		width: "1px",
@@ -3103,6 +3136,12 @@ const cols: {
 		sortSequence: [],
 	},
 	Conference: {},
+	"Conf Record": {
+		desc: "Conference Record",
+		sortSequence: ["desc", "asc"],
+		sortType: "record",
+		title: "Conf",
+	},
 	Contract: {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
@@ -3144,6 +3183,7 @@ const cols: {
 		sortType: "number",
 	},
 	Diff: {
+		desc: `${scoreUnit} Differential`,
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
@@ -3151,6 +3191,12 @@ const cols: {
 		sortSequence: ["desc", "asc"],
 	},
 	Division: {},
+	"Div Record": {
+		desc: "Division Record",
+		sortSequence: ["desc", "asc"],
+		sortType: "record",
+		title: "Div",
+	},
 	Draft: {
 		noSearch: true,
 		sortSequence: [],
@@ -3237,6 +3283,12 @@ const cols: {
 	Home: {
 		desc: "Home Team",
 	},
+	"Home Record": {
+		desc: "Home Record",
+		sortSequence: ["desc", "asc"],
+		sortType: "record",
+		title: "Home",
+	},
 	Injury: {},
 	L: {
 		desc: "Losses",
@@ -3277,6 +3329,8 @@ const cols: {
 		sortType: "number",
 	},
 	Mood: {
+		// Sorts by a number, but displays a button that fills the cell
+		align: "left",
 		desc: "Player Mood",
 		width: "1px",
 		sortSequence: ["desc", "asc"],
@@ -3303,7 +3357,9 @@ const cols: {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
-	Note: {},
+	Note: {
+		minWidth: "200px",
+	},
 	"NIL Pool Limit": {
 		desc: "Booster-funded NIL pool limit",
 		sortSequence: ["desc", "asc"],
@@ -3332,28 +3388,28 @@ const cols: {
 		sortType: "number",
 	},
 	PA: {
-		desc: `${isSport("hockey") ? "Goals" : "Points"} Against`,
+		desc: `${scoreUnit}s ${againstWord}`,
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: isSport("hockey") ? "GA" : undefined,
+		title: againstTitle,
 	},
 	PS: {
-		desc: `${isSport("hockey") ? "Goals" : "Points"} Scored`,
+		desc: `${scoreUnit}s Scored`,
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: isSport("hockey") ? "GF" : undefined,
+		title: scoredTitle,
 	},
 	"PA/g": {
-		desc: `${isSport("hockey") ? "Goals" : "Points"} Against Per Game`,
+		desc: `${scoreUnit}s ${againstWord} Per Game`,
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: isSport("hockey") ? "GA" : undefined,
+		title: againstTitle ? `${againstTitle}/g` : undefined,
 	},
 	"PS/g": {
-		desc: `${isSport("hockey") ? "Goals" : "Points"} Scored Per Game`,
+		desc: `${scoreUnit}s Scored Per Game`,
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: isSport("hockey") ? "GF" : undefined,
+		title: scoredTitle ? `${scoredTitle}/g` : undefined,
 	},
 	Payroll: {
 		sortSequence: ["desc", "asc"],
@@ -3392,6 +3448,11 @@ const cols: {
 		sortType: "number",
 		title: "Playoffs",
 	},
+	"Playoff Odds": {
+		desc: "Chance of Making the Playoffs",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
 	Playoffs: {},
 	Pos: {
 		desc: "Position",
@@ -3411,6 +3472,9 @@ const cols: {
 		desc: "Pre-lottery rank",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
+	},
+	"Prev Team": {
+		desc: "Previous Team",
 	},
 	Prog: {
 		desc: "Progression From Previous Season",
@@ -3458,6 +3522,12 @@ const cols: {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
+	"Road Record": {
+		desc: "Road Record",
+		sortSequence: ["desc", "asc"],
+		sortType: "record",
+		title: "Road",
+	},
 	"Rookie Ovr": {
 		desc: "Rookie Overall Rating",
 		sortSequence: ["desc", "asc"],
@@ -3466,6 +3536,7 @@ const cols: {
 	"Roster Spots": {
 		desc: "Number of Open Roster Spots",
 		sortSequence: ["desc", "asc"],
+		sortType: "number",
 	},
 	"Rounds Lost": {
 		desc: "Playoff Rounds Lost",
@@ -3512,6 +3583,11 @@ const cols: {
 		sortType: "number",
 	},
 	Strategy: {},
+	// Text like "Won 3", right aligned so the numbers line up
+	Streak: {
+		align: "right",
+		desc: "Current Streak",
+	},
 	T: {
 		desc: "Ties",
 		sortSequence: ["desc", "asc"],
@@ -3541,6 +3617,11 @@ const cols: {
 	},
 	"Three-Point Winner": {
 		desc: "Three-Point Contest Winner",
+	},
+	"Title Odds": {
+		desc: "Chance of Winning the Title",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
 	},
 	Titles: {
 		desc: "Championships Won",
@@ -3630,10 +3711,10 @@ const cols: {
 		title: "#",
 	},
 	"stat:min": {
-		desc: isSport("hockey") ? "Time On Ice" : "Minutes",
+		desc: __SPORT === "hockey" ? "Time On Ice" : "Minutes",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: isSport("hockey") ? "TOI" : "MP",
+		title: __SPORT === "hockey" ? "TOI" : "MP",
 	},
 	"stat:mov": {
 		desc: "Average Margin of Victory",
@@ -3642,7 +3723,7 @@ const cols: {
 		title: "MOV",
 	},
 	"stat:diff": {
-		desc: "Point Differential",
+		desc: `${scoreUnit} Differential`,
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 		title: "Diff",
@@ -3653,192 +3734,59 @@ const cols: {
 		sortType: "number",
 		title: "YWT",
 	},
-	"count:allDefense": {
-		desc: "All-Defensive Team",
+	"stat:score": {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: "ADT",
+		title: "Score",
 	},
-	"count:allLeague": {
-		desc: "All-League Team",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "ALT",
-	},
-	"count:allRookie": {
-		desc: "All-Rookie Team",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "ART",
-	},
-	"count:allStar": {
+	AS: {
 		desc: "All-Star",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: "AS",
 	},
-	"count:allOffense": {
-		desc: "All-Offensive Team",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "AOT",
-	},
-	"count:allStarMVP": {
+	ASMVP: {
 		desc: "All-Star MVP",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: "ASMVP",
 	},
-	"count:bestRecord": {
+	BR: {
 		desc: "Best Record",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: "BR",
 	},
-	"count:bestRecordConf": {
+	BRC: {
 		desc: "Best Conference Record",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: "BRC",
 	},
-	"count:opoy": {
-		desc: "Offensive Player of the Year",
+	BRD: {
+		desc: "Best Division Record",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
-		title: "OPOY",
 	},
-	"count:dpoy": {
-		desc: "Defensive Player of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "DPOY",
-	},
-	"count:dfoy": {
-		desc: "Defensive Forward of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "DFOY",
-	},
-	"count:goy": {
-		desc: "Goalie of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "GOY",
-	},
-	"count:mip": {
-		desc: "Most Improved Player",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "MIP",
-	},
-	"count:mvp": {
+	MVP: {
 		desc: "Most Valuable Player",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 		title: "MVP",
-	},
-	"count:roy": {
-		desc: "Rookie of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "ROY",
-	},
-	"count:smoy": {
-		desc: "Sixth Man of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "SMOY",
-	},
-	"count:oroy": {
-		desc: "Offensive Rookie of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "OROY",
-	},
-	"count:droy": {
-		desc: "Defensive Rookie of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "DROY",
-	},
-	"count:poy": {
-		desc: `${isSport("baseball") ? "Pitcher" : "Protector"} of the Year`,
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "POY",
-	},
-	"count:rpoy": {
-		desc: "Relief Pitcher of the Year",
-		sortSequence: ["desc", "asc"],
-		sortType: "number",
-		title: "RPOY",
-	},
-	"award:opoy": {
-		desc: "Offensive Player of the Year",
-		title: "OPOY",
-	},
-	"award:dpoy": {
-		desc: "Defensive Player of the Year",
-		title: "DPOY",
-	},
-	"award:dfoy": {
-		desc: "Defensive Forward of the Year",
-		title: "DFOY",
-	},
-	"award:goy": {
-		desc: "Goalie of the Year",
-		title: "GOY",
-	},
-	"award:finalsMvp": {
-		desc: `${isSport("hockey") ? "Playoffs" : "Finals"} Most Valuable Player`,
-		title: `${isSport("hockey") ? "Playoffs" : "Finals"} MVP`,
-	},
-	"award:mip": {
-		desc: "Most Improved Player",
-		title: "MIP",
-	},
-	"award:mvp": {
-		desc: "Most Valuable Player",
-		title: "MVP",
-	},
-	"award:roy": {
-		desc: "Rookie of the Year",
-		title: "ROY",
-	},
-	"award:smoy": {
-		desc: "Sixth Man of the Year",
-		title: "SMOY",
-	},
-	"award:poy": {
-		desc: `${isSport("baseball") ? "Pitcher" : "Protector"} of the Year`,
-		title: "POY",
-	},
-	"award:rpoy": {
-		desc: "Relief Pitcher of the Year",
-		title: "RPOY",
-	},
-	"award:oroy": {
-		desc: "Offensive Rookie of the Year",
-		sortSequence: ["desc", "asc"],
-		title: "OROY",
-	},
-	"award:droy": {
-		desc: "Defensive Rookie of the Year",
-		sortSequence: ["desc", "asc"],
-		title: "DROY",
 	},
 	Chances: {
 		desc: "Lottery Chances",
 		sortSequence: ["desc", "asc"],
+		sortType: "number",
 	},
 	...sportSpecificCols,
 };
 
 export const getCols = (
-	titles: string[],
+	titles: (string | Col)[],
 	overrides: Record<string, Partial<Col>> = {},
 ): Col[] => {
 	return titles.map((title) => {
+		if (typeof title !== "string") {
+			return title;
+		}
+
 		if (!Object.hasOwn(cols, title)) {
 			throw new Error(`Unknown column: "${title}"`);
 		}

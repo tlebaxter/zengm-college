@@ -23,7 +23,7 @@ const resetCacheWithPlayers = async (info: Map<number, number>) => {
 			const p = player.generate(tid, 30, 2017, true, DEFAULT_LEVEL);
 
 			if (tid === PLAYER.FREE_AGENT) {
-				p.contract.amount = g.get("minContract");
+				p.contractDemand!.amount = g.get("minContract");
 			}
 
 			players.push(p);
@@ -176,8 +176,8 @@ test("skips a collegiate free agent whose contract exceeds remaining eligibility
 	}
 
 	const season = g.get("season");
-	illegalFa.contract.amount = 0;
-	illegalFa.contract.exp = season + 5;
+	illegalFa.contractDemand!.amount = 0;
+	illegalFa.contractDemand!.exp = season + 5;
 	illegalFa.highSchoolClassYear = season - 4;
 	illegalFa.collegiateSeasonsUsed = undefined;
 	illegalFa.stats = [
@@ -185,7 +185,7 @@ test("skips a collegiate free agent whose contract exceeds remaining eligibility
 		{ gp: 1, playoffs: false, season: season - 3, tid: 2 },
 		{ gp: 1, playoffs: false, season: season - 2, tid: 2 },
 		{ gp: 1, playoffs: false, season: season - 1, tid: 2 },
-	];
+	] as typeof illegalFa.stats;
 	await idb.cache.players.put(illegalFa);
 
 	const userTeamSizeError = await team.checkRosterSizes("user");
@@ -223,8 +223,8 @@ test("college mode fills from min-contract portal players, not only $0 walk-ons"
 		players.push(player.generate(1, 20, 2014, true, DEFAULT_LEVEL));
 	}
 	const fa = player.generate(PLAYER.FREE_AGENT, 18, 2016, true, DEFAULT_LEVEL);
-	fa.contract.amount = 15;
-	fa.contract.exp = g.get("season");
+	fa.contractDemand!.amount = 15;
+	fa.contractDemand!.exp = g.get("season");
 	fa.highSchoolClassYear = 2014;
 	players.push(fa);
 
@@ -270,7 +270,7 @@ test("does not release a Navy junior to get under the roster cap", async () => {
 			{ gp: 1, playoffs: false, season: season - 2, tid: 1 },
 			{ gp: 1, playoffs: false, season: season - 1, tid: 1 },
 			{ gp: 1, playoffs: false, season, tid: 1 },
-		];
+		] as typeof p.stats;
 		p.value = 40 + i;
 		p.ratings[p.ratings.length - 1]!.pos = "WR";
 		players.push(p);
@@ -282,7 +282,7 @@ test("does not release a Navy junior to get under the roster cap", async () => {
 	sophomore.stats = [
 		{ gp: 1, playoffs: false, season: season - 1, tid: 1 },
 		{ gp: 1, playoffs: false, season, tid: 1 },
-	];
+	] as typeof sophomore.stats;
 	sophomore.value = 10;
 	sophomore.ratings[sophomore.ratings.length - 1]!.pos = "WR";
 	players.push(sophomore);

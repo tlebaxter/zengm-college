@@ -47,9 +47,9 @@ test("a high-hype recruit who never leaped stays in school", async () => {
 	p.collegiateSeasonsUsed = 2;
 	p.proCeiling = 52;
 	p.stats = [
-		{ season: g.get("season") - 2, tid: t.tid, gp: 2 },
-		{ season: g.get("season") - 1, tid: t.tid, gp: 3 },
-	];
+		{ season: g.get("season") - 2, tid: t.tid, gp: 2, playoffs: false },
+		{ season: g.get("season") - 1, tid: t.tid, gp: 3, playoffs: false },
+	] as typeof p.stats;
 	const ratings = p.ratings[0]!;
 	ratings.ovr = 48;
 	ratings.pot = 86;
@@ -74,7 +74,7 @@ test("finishing fifth-year players leave before the pro draft", async () => {
 		{ season: 2022, tid: 0, gp: 8, playoffs: false },
 		{ season: 2023, tid: 0, gp: 8, playoffs: false },
 		{ season: 2024, tid: 0, gp: 8, playoffs: false },
-	];
+	] as typeof p.stats;
 
 	assert.equal(await shouldRetire(p as Player), true);
 });
@@ -94,7 +94,7 @@ test("clock-expired players with an unused season leave before the pro draft", a
 		{ season: 2021, tid: 0, gp: 8, playoffs: false },
 		{ season: 2022, tid: 0, gp: 8, playoffs: false },
 		{ season: 2023, tid: 0, gp: 8, playoffs: false },
-	];
+	] as typeof p.stats;
 
 	assert.equal(await shouldRetire(p as Player), true);
 });
@@ -116,7 +116,7 @@ test("a player with one year left does not declare", async () => {
 		{ season: 2024, tid: t.tid, gp: 8, playoffs: false },
 		{ season: 2025, tid: t.tid, gp: 8, playoffs: false },
 		{ season: 2026, tid: t.tid, gp: 8, playoffs: false },
-	];
+	] as typeof p.stats;
 	const ratings = p.ratings[0]!;
 	ratings.ovr = 48;
 	ratings.pot = 55;

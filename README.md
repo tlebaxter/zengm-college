@@ -90,6 +90,8 @@ Sideline](https://thesideline.co)) is documented in
 
 ## Development
 
+First install [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/) 12.
+
 ### Tests and lint
 
     node --run lint
@@ -97,6 +99,19 @@ Sideline](https://thesideline.co)) is documented in
 
 Prefix with `SPORT=football` (or another sport) when testing non-basketball
 builds.
+
+### Git workflow
+
+If you want to contribute changes back to the project, first create a fork on
+GitHub. Then make your changes in a new branch. Confirm that the tests
+(hopefully including new ones you wrote!) and lint scripts all pass. Finally,
+send me a pull request.
+
+It's also probably a good idea to [create an issue on
+GitHub](https://github.com/zengm-games/zengm/issues) or [send me a
+message](https://zengm.com/contact/) before you start working on something. I
+don't want you to spend lots of time on something that I don't want to put in
+the game!
 
 ### Code overview
 
@@ -110,8 +125,18 @@ Collegiate and feeder-specific modules are listed in
 ### Shared Worker debugging
 
 Game logic runs in a Shared Worker. In Chrome, worker logs appear under
-chrome://inspect/#workers → Inspect on `http://localhost/gen/worker.js`. Close
-extra tabs before reloading so the worker restarts with your changes.
+chrome://inspect/#workers → Inspect on `http://localhost/gen/worker.js`.
+Close extra tabs before reloading so the worker restarts with your changes.
+
+As mentioned above, the core of a game runs in a Shared Worker. This makes
+debugging a little tricky. For instance, in Chrome, if you `console.log`
+something inside the Shared Worker, you won't see it in the normal JS console.
+Instead, you need to go to chrome://inspect/#workers and click "Inspect" under
+<http://localhost:3000/gen/worker.js>.
+
+In any browser, if you have two tabs open and you reload one of them, the worker
+process will not reload. So make sure you close all tabs except one before
+reloading if you want to see changes in the worker.
 
 ### Thank you BrowserStack
 

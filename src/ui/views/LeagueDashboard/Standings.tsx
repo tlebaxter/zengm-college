@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { helpers } from "../../util/helpers.ts";
-import { ColPtsOrGB, TeamColumn } from "../Standings.tsx";
+import { ColHeader, getPtsOrGBCol, TeamColumn } from "../Standings.tsx";
 import type { View } from "../../../common/types.ts";
+import { getColAlignClass } from "../../util/getColAlignClass.ts";
 
 const width100 = {
 	width: "100%",
@@ -13,8 +14,8 @@ const Standings = ({
 	maxPlayoffSeedNoPlayIn,
 	playoffsByConf,
 	pointsFormula,
+	tid,
 	usePts,
-	userTid,
 }: Pick<
 	View<"leagueDashboard">,
 	| "confOrAllTeams"
@@ -22,11 +23,13 @@ const Standings = ({
 	| "maxPlayoffSeedNoPlayIn"
 	| "playoffsByConf"
 	| "pointsFormula"
+	| "tid"
 	| "usePts"
-> & {
-	userTid: number;
-}) => {
-	const maxRank = Math.max(...confOrAllTeams.map((t) => t.rank));
+>) => {
+	const maxRank = Math.max(
+		...confOrAllTeams.map((t: (typeof confOrAllTeams)[number]) => t.rank),
+	);
+	const ptsOrGBCol = getPtsOrGBCol({ pointsFormula, usePts });
 
 	return (
 		<>
@@ -34,33 +37,31 @@ const Standings = ({
 				<thead>
 					<tr>
 						<th style={width100}>{playoffsByConf ? "Conference" : "League"}</th>
-						<ColPtsOrGB
-							alignRight
-							pointsFormula={pointsFormula}
-							usePts={usePts}
-						/>
+						<ColHeader col={ptsOrGBCol} />
 					</tr>
 				</thead>
 				<tbody>
-					{confOrAllTeams.map((t, i) => {
-						return (
-							<tr
-								key={t.tid}
-								className={clsx({
-									separator:
-										(i === maxPlayoffSeed - 1 ||
-											i === maxPlayoffSeedNoPlayIn - 1) &&
-										i < confOrAllTeams.length - 1,
-									"table-info": t.tid === userTid,
-								})}
-							>
-								<TeamColumn rank={t.rank} maxRank={maxRank} t={t} />
-								<td className="text-end">
-									{usePts ? Math.round(t.seasonAttrs.pts) : t.gb}
-								</td>
-							</tr>
-						);
-					})}
+					{confOrAllTeams.map(
+						(t: (typeof confOrAllTeams)[number], i: number) => {
+							return (
+								<tr
+									key={t.tid}
+									className={clsx({
+										separator:
+											(i === maxPlayoffSeed - 1 ||
+												i === maxPlayoffSeedNoPlayIn - 1) &&
+											i < confOrAllTeams.length - 1,
+										"table-info": t.tid === tid,
+									})}
+								>
+									<TeamColumn rank={t.rank} maxRank={maxRank} t={t} />
+									<td className={getColAlignClass(ptsOrGBCol)}>
+										{usePts ? Math.round(t.seasonAttrs.pts) : t.gb}
+									</td>
+								</tr>
+							);
+						},
+					)}
 				</tbody>
 			</table>
 			<a href={helpers.leagueUrl(["standings"])}>» League Standings</a>

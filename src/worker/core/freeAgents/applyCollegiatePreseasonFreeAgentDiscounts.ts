@@ -3,10 +3,11 @@ import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibil
 import { COLLEGIATE_ROSTER_THRESHOLDS } from "../../../common/collegiateProgramProfile.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
+import { getContractDemand } from "../contract/index.ts";
 
 type CollegiateFreeAgentPricingPlayer = {
 	collegiateSeasonsUsed?: number;
-	contract: {
+	contractDemand?: {
 		amount: number;
 	};
 	draft: {
@@ -21,7 +22,7 @@ type CollegiateFreeAgentPricingPlayer = {
 	stats?:
 		| {
 				gp?: number;
-				playoffs?: boolean;
+				playoffs?: boolean | "combined";
 				season: number;
 				tid?: number;
 		  }[]
@@ -64,7 +65,7 @@ export const getCollegiatePreseasonFreeAgentDemand = (
 	collegiateMode: boolean,
 ) => {
 	if (!collegiateMode || p.tid !== PLAYER.FREE_AGENT) {
-		return p.contract.amount;
+		return p.contractDemand!.amount;
 	}
 
 	const eligibilityInfo = getCollegiateEligibilityInfo(
@@ -80,7 +81,7 @@ export const getCollegiatePreseasonFreeAgentDemand = (
 
 	// Starter+ talent keeps the portal ask, including skilled one-year rentals.
 	if (ovr >= P4_BANDS.starter) {
-		return p.contract.amount;
+		return p.contractDemand!.amount;
 	}
 
 	if (eligibilityInfo.eligibilityRemaining === 1 || ovr < P4_BANDS.rolePlayer) {
@@ -88,9 +89,9 @@ export const getCollegiatePreseasonFreeAgentDemand = (
 	}
 
 	const leverageDiscount =
-		p.contract.amount *
+		p.contractDemand!.amount *
 		getEligibilityMultiplier(eligibilityInfo.eligibilityRemaining);
-	const discountedAmount = Math.min(p.contract.amount, leverageDiscount);
+	const discountedAmount = Math.min(p.contractDemand!.amount, leverageDiscount);
 
 	return helpers.roundContract(discountedAmount);
 };
@@ -111,8 +112,8 @@ const applyCollegiatePreseasonFreeAgentDiscounts = async () => {
 			g.get("season"),
 			true,
 		);
-		if (amount !== p.contract.amount) {
-			p.contract.amount = amount;
+		if (amount !== getContractDemand(p).amount) {
+			getContractDemand(p).amount = amount;
 			await idb.cache.players.put(p);
 		}
 	}

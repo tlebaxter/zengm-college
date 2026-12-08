@@ -1,9 +1,21 @@
 import { toWorker } from "../../util/toWorker.ts";
-import { resetFileInput } from "../../util/resetFileInput.ts";
-import { IMPORT_FILE_STYLE } from "../Settings/RowsEditor.tsx";
+import { ImportFileButton } from "../../components/ImportFileButton.tsx";
+import { unwrapGameAttribute } from "../../../common/unwrapGameAttribute.ts";
+import { helpers } from "../../util/helpers.ts";
+import type { GameAttributesLeagueWithHistory } from "../../../common/types.ts";
 
-// https://stackoverflow.com/a/35200633/786644
-const ImportButton = ({
+// Default settings have no history, so use the latest value of any game attribute that has one
+const unwrapGameAttributes = (
+	gameAttributes: Partial<GameAttributesLeagueWithHistory>,
+) => {
+	const unwrapped: any = {};
+	for (const key of helpers.keys(gameAttributes)) {
+		unwrapped[key] = unwrapGameAttribute(gameAttributes, key);
+	}
+	return unwrapped;
+};
+
+export const ImportButton = ({
 	onBeforeImport,
 	onError,
 	onImport,
@@ -12,49 +24,29 @@ const ImportButton = ({
 	onError: (errorMessage: string) => void;
 	onImport: (settings: any) => void;
 }) => (
-	<button
-		className="btn btn-light-bordered"
-		style={{ position: "relative", overflow: "hidden" }}
-		onClick={() => {}}
-	>
-		Import
-		<input
-			className="cursor-pointer"
-			type="file"
-			accept=".json,.gz,application/json,application/gzip"
-			style={IMPORT_FILE_STYLE}
-			onClick={resetFileInput}
-			onChange={async (event) => {
-				if (!event.target.files) {
-					return;
-				}
-				const file = event.target.files[0];
-				if (!file) {
-					return;
-				}
+	<ImportFileButton
+		accept=".json,.gz,application/json,application/gzip"
+		variant="light-bordered"
+		withFile={async (file) => {
+			onBeforeImport();
 
-				onBeforeImport();
+			try {
+				const { basicInfo } = await toWorker(
+					"leagueFileUpload",
+					"initialCheck",
+					{
+						file,
+					},
+				);
 
-				try {
-					const { basicInfo } = await toWorker(
-						"leagueFileUpload",
-						"initialCheck",
-						{
-							file,
-						},
-					);
-
-					if (basicInfo.gameAttributes) {
-						onImport(basicInfo.gameAttributes);
-					} else {
-						onError("League file does not contain any settings.");
-					}
-				} catch (error) {
-					onError(error.message);
+				if (basicInfo.gameAttributes) {
+					onImport(unwrapGameAttributes(basicInfo.gameAttributes));
+				} else {
+					onError("League file does not contain any settings.");
 				}
-			}}
-		/>
-	</button>
+			} catch (error) {
+				onError(error.message);
+			}
+		}}
+	/>
 );
-
-export default ImportButton;

@@ -1,3 +1,4 @@
+import { clearPaidReleasedContracts } from "../contract/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
 import { draft, player, season, team, league } from "../index.ts";
 import { idb } from "../../db/index.ts";
@@ -6,7 +7,7 @@ import {
 	g,
 	helpers,
 	local,
-	toUI,
+	toUIWithoutWaiting,
 	logEvent,
 } from "../../util/index.ts";
 import type {
@@ -26,7 +27,11 @@ import { randInt, shuffle, truncGauss } from "../../../common/random.ts";
 import { genMessage } from "./genMessage.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { env } from "../../util/env.ts";
-import { orderTeams } from "../../util/orderTeams.ts";
+import {
+	ORDER_TEAMS_SEASON_ATTRS,
+	ORDER_TEAMS_STATS,
+	orderTeams,
+} from "../../util/orderTeams.ts";
 import { updateAlumniWealth } from "../collegiate/updateAlumniWealth.ts";
 import { computeStarBoosts } from "../collegiate/computeStarBoosts.ts";
 import {
@@ -42,6 +47,7 @@ import {
 	logCollegiateGraduationList,
 } from "../player/graduateIneligibleCollegiatePlayer.ts";
 import { getCollegiateChampionshipRounds } from "../../../common/collegiatePostseason.ts";
+import { doAwards } from "../awards/doAwards.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -52,10 +58,7 @@ const INFLATION_GAME_ATTRIBUTES = [
 ] as const;
 
 const upcomingScheduledEventBlocksInflation = async () => {
-	const scheduledEvents = await idb.getCopies.scheduledEvents(
-		undefined,
-		"noCopyCache",
-	);
+	const scheduledEvents = await idb.merged.scheduledEvents.getAll();
 	return scheduledEvents.some((event) => {
 		if (event.type === "gameAttributes") {
 			for (const key of INFLATION_GAME_ATTRIBUTES) {
@@ -143,33 +146,13 @@ const doInflation = async (conditions: Conditions) => {
 };
 
 const setChampNoPlayoffs = async (conditions: Conditions) => {
-	const teams = await idb.getCopies.teamsPlus(
-		{
-			attrs: ["tid"],
-			seasonAttrs: [
-				"cid",
-				"did",
-				"won",
-				"lost",
-				"tied",
-				"otl",
-				"winp",
-				"pts",
-				"wonDiv",
-				"lostDiv",
-				"tiedDiv",
-				"otlDiv",
-				"wonConf",
-				"lostConf",
-				"tiedConf",
-				"otlConf",
-			],
-			stats: ["pts", "oppPts", "gp"],
-			season: g.get("season"),
-			showNoStats: true,
-		},
-		"noCopyCache",
-	);
+	const teams = await team.getFormattedAll({
+		attrs: ["tid"],
+		seasonAttrs: ORDER_TEAMS_SEASON_ATTRS,
+		stats: ORDER_TEAMS_STATS,
+		season: g.get("season"),
+		showNoStats: true,
+	});
 
 	const ordered = await orderTeams(teams, teams);
 
@@ -257,10 +240,10 @@ const doThanosMode = async (conditions: Conditions) => {
 			await player.retire(p, conditions, {
 				logRetiredEvent: false,
 			});
-			await idb.cache.players.put(p);
 		}
+		await idb.cache.players.putAll(snappedPlayers);
 
-		let text = "A Thanos event has occured! ";
+		let text = "A Thanos event has occurred! ";
 		const numPlayers = userSnappedPlayers.length;
 		if (numPlayers === 0) {
 			text += "Somehow your team did not lose any players.";
@@ -507,16 +490,13 @@ const newPhaseBeforeDraft = async (
 		await setChampNoPlayoffs(conditions);
 	}
 
-	await season.doAwards(conditions);
-	const teams = await idb.getCopies.teamsPlus(
-		{
-			attrs: ["tid"],
-			seasonAttrs: ["playoffRoundsWon"],
-			season: g.get("season"),
-			active: true,
-		},
-		"noCopyCache",
-	);
+	await doAwards(conditions);
+	const teams = await team.getFormattedAll({
+		attrs: ["tid"],
+		seasonAttrs: ["playoffRoundsWon"],
+		season: g.get("season"),
+		active: true,
+	});
 
 	// Give award to all players on the championship team
 	const numPlayoffRounds = g.get("collegiateMode")
@@ -537,8 +517,8 @@ const newPhaseBeforeDraft = async (
 				season: g.get("season"),
 				type: "Won Championship",
 			});
-			await idb.cache.players.put(p);
 		}
+		await idb.cache.players.putAll(players);
 	}
 
 	// Check here after adding awards, for run_it_back
@@ -616,6 +596,7 @@ const newPhaseBeforeDraft = async (
 		const feederDraftPlayers: Player[] = [];
 		const feederEnabled = hasLinkedProAttributes();
 
+		const playersToSave = [];
 		for (const p of players) {
 			let update = false;
 
@@ -677,7 +658,8 @@ const newPhaseBeforeDraft = async (
 						g.get("season"),
 					);
 					const mood = await player.moodInfo(p, p.tid);
-					const lowPlayingTime = currentStats && currentStats.gp < 3;
+					const lowPlayingTime =
+						currentStats !== undefined && (currentStats.gp ?? 0) < 3;
 					const isGradTransfer =
 						eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
 
@@ -706,7 +688,7 @@ const newPhaseBeforeDraft = async (
 							g.get("phase"),
 							amount,
 						);
-						p.contract = {
+						p.contractDemand = {
 							amount,
 							exp: clampedExp ?? g.get("season") + 1,
 						};
@@ -742,9 +724,10 @@ const newPhaseBeforeDraft = async (
 			}
 
 			if (update) {
-				await idb.cache.players.put(p);
+				playersToSave.push(p);
 			}
 		}
+		await idb.cache.players.putAll(playersToSave);
 
 		logCollegiateGraduationList(
 			retiredPlayersByTeam,
@@ -756,13 +739,7 @@ const newPhaseBeforeDraft = async (
 			await exportGraduatedFeederPlayers(feederDraftPlayers, conditions);
 		}
 
-		const releasedPlayers = await idb.cache.releasedPlayers.getAll();
-
-		for (const rp of releasedPlayers) {
-			if (rp.contract.exp <= g.get("season") && typeof rp.rid === "number") {
-				await idb.cache.releasedPlayers.delete(rp.rid);
-			}
-		}
+		await clearPaidReleasedContracts();
 
 		await team.updateStrategies();
 		await achievement.check("afterAwards", conditions);
@@ -826,7 +803,7 @@ const newPhaseBeforeDraft = async (
 	});
 
 	if (env.enableLogging) {
-		toUI(
+		toUIWithoutWaiting(
 			"analyticsEvent",
 			[
 				"completed_season",

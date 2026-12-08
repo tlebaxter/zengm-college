@@ -1,6 +1,5 @@
 import clsx from "clsx";
 import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
-import { helpers } from "../../util/helpers.ts";
 import { localActions, useLocal } from "../../util/local.ts";
 import type {
 	MenuItemLink,
@@ -15,20 +14,9 @@ import {
 	VIDEO_AD_PADDING,
 } from "../../../common/constants.ts";
 import { menuItems } from "../../util/menuItems.tsx";
+import { getText, makeAnchorProps } from "../../util/menuItemLinks.ts";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
 import FeederSidebarLinks from "../FeederSidebarLinks.tsx";
-
-export const getText = (
-	text: MenuItemLink["text"],
-): Exclude<ReactNode, null | undefined | number | boolean> => {
-	if (Object.hasOwn(text as any, "side")) {
-		// @ts-expect-error
-		return text.side;
-	}
-
-	// @ts-expect-error
-	return text;
-};
 
 const MenuGroup = ({
 	children,
@@ -74,52 +62,6 @@ const MenuGroup = ({
 			</AnimatePresence>
 		</>
 	);
-};
-
-export const makeAnchorProps = (
-	menuItem: MenuItemLink,
-	onMenuItemClick: () => void,
-	closeBeforeOnClickResolves?: boolean,
-): {
-	onClick: () => void;
-	href?: string;
-	target?: string;
-} => {
-	let href;
-	let target;
-
-	if (typeof menuItem.path === "string") {
-		href = menuItem.path;
-
-		if (menuItem.path.startsWith("http")) {
-			target = "_blank";
-		}
-	} else if (Array.isArray(menuItem.path)) {
-		href = helpers.leagueUrl(menuItem.path);
-	}
-
-	const onClick = async () => {
-		if (menuItem.onClick) {
-			if (closeBeforeOnClickResolves) {
-				onMenuItemClick();
-			}
-
-			// Don't close menu if response is false
-			const response = await menuItem.onClick();
-
-			if (response !== false && !closeBeforeOnClickResolves) {
-				onMenuItemClick();
-			}
-		} else {
-			onMenuItemClick();
-		}
-	};
-
-	return {
-		onClick,
-		href,
-		target,
-	};
 };
 
 const MenuItem = ({

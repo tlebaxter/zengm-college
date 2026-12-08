@@ -9,7 +9,8 @@ const makeCollegePlayer = (): Player => {
 		awards: [{ season: 2025, type: "All-Conference" }],
 		born: { year: 2003, loc: "USA" },
 		college: "",
-		contract: { amount: 500, exp: 2026 },
+		contractDemand: { amount: 500, exp: 2026 },
+		contracts: [],
 		crossLeagueKey: "test-key-abc",
 		draft: {
 			round: 0,
@@ -59,7 +60,7 @@ const makeCollegePlayer = (): Player => {
 		valueFuzz: 50,
 		valueNoPot: 50,
 		valueNoPotFuzz: 50,
-	} as Player;
+	} as unknown as Player;
 };
 
 test("playerToFeederDraftExport strips collegiate fields and sets draft year", () => {

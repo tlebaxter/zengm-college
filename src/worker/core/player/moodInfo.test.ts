@@ -5,6 +5,7 @@ import { resetCache, resetG } from "../../../test/helpers.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
+import type { Player } from "../../../common/types.ts";
 import { player, team } from "../index.ts";
 
 test("allows zero dollar collegiate free agent asks after mood adjustment", async () => {
@@ -19,7 +20,7 @@ test("allows zero dollar collegiate free agent asks after mood adjustment", asyn
 		true,
 		DEFAULT_LEVEL,
 	);
-	p.contract.amount = 0;
+	p.contractDemand!.amount = 0;
 
 	await resetCache({
 		players: [p],
@@ -62,7 +63,7 @@ test("nearby college hometown lowers NIL ask versus a distant school", async () 
 	p.proximityWeight = 2;
 	p.developmentWeight = 0;
 	p.moodTraits = [];
-	p.contract.amount = 5000;
+	p.contractDemand!.amount = 5000;
 
 	const askFor = async (region: string) => {
 		const raw = COLLEGIATE_TEAMS.find((t) => t.region === region);
@@ -91,7 +92,7 @@ test("nearby college hometown lowers NIL ask versus a distant school", async () 
 			players: [p],
 			teams,
 		});
-		return player.moodInfo(p, 0);
+		return player.moodInfo(p as Player, 0);
 	};
 
 	const nearby = await askFor("Texas A&M");
@@ -116,7 +117,7 @@ test("retention ask is cheaper than the same player's portal ask", async () => {
 		DEFAULT_LEVEL,
 	);
 	p.moodTraits = [];
-	p.contract.amount = 1000;
+	p.contractDemand!.amount = 1000;
 	p.highSchoolClassYear = g.get("season") - 1;
 
 	await resetCache({
@@ -124,10 +125,10 @@ test("retention ask is cheaper than the same player's portal ask", async () => {
 		teams: [school],
 	});
 
-	const retained = await player.moodInfo(p, school.tid);
+	const retained = await player.moodInfo(p as Player, school.tid);
 	p.tid = PLAYER.FREE_AGENT;
 	await idb.cache.players.put(p);
-	const portal = await player.moodInfo(p, school.tid);
+	const portal = await player.moodInfo(p as Player, school.tid);
 
 	assert(retained.contractAmount < portal.contractAmount);
 	assert(retained.contractAmount > 0);

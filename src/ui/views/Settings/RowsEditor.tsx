@@ -1,5 +1,5 @@
 import { csvFormat, csvParse } from "d3-dsv";
-import { type ChangeEvent, type CSSProperties, useRef, useState } from "react";
+import { type ChangeEvent, useId, useRef, useState } from "react";
 import { Dropdown } from "react-bootstrap";
 import type { InjuriesSetting, TragicDeaths } from "../../../common/types.ts";
 import { helpers } from "../../util/helpers.ts";
@@ -10,8 +10,17 @@ import clsx from "clsx";
 import { REAL_PLAYERS_INFO } from "../../../common/constants.ts";
 import { Modal } from "../../components/Modal.tsx";
 import { downloadFile } from "../../util/downloadFile.ts";
-import { resetFileInput } from "../../util/resetFileInput.ts";
 import { confirm } from "../../util/confirm.tsx";
+import { ImportFileButton } from "../../components/ImportFileButton.tsx";
+import {
+	getPercentages,
+	isInvalidWeight,
+	PERCENTAGE_HEADER,
+	PercentageText,
+	validateWeights,
+} from "./WeightedRowsEditor.tsx";
+
+const isInvalidGames = (games: number) => Number.isNaN(games) || games <= 0;
 
 type Rows<Type> = Type extends "injuries" ? InjuriesSetting : TragicDeaths;
 type RowsState<Type> = Type extends "injuries"
@@ -46,25 +55,13 @@ const formatRows = <Type extends "injuries" | "tragicDeaths">(
 	});
 };
 
-export const IMPORT_FILE_STYLE: CSSProperties = {
-	position: "absolute",
-	top: 0,
-	right: 0,
-	minWidth: "100%",
-	minHeight: "100%",
-	fontSize: 100,
-	display: "block",
-	filter: "alpha(opacity=0)",
-	opacity: 0,
-	outline: "none",
-};
+// CSV columns, which call frequency "weight" like the UI does. Files exported before that used "frequency", which is still accepted on import
+const getCsvColumns = (type: "injuries" | "tragicDeaths") =>
+	type === "injuries" ? ["name", "weight", "games"] : ["reason", "weight"];
 
-const getColumns = (type: "injuries" | "tragicDeaths") =>
-	type === "injuries"
-		? ["name", "frequency", "games"]
-		: ["reason", "frequency"];
+const csvColumnToStateKey = (column: string) =>
+	column === "weight" ? "frequency" : column;
 
-// https://stackoverflow.com/a/35200633/786644
 const ImportButton = <Type extends "injuries" | "tragicDeaths">({
 	setErrorMessage,
 	setRows,
@@ -74,63 +71,58 @@ const ImportButton = <Type extends "injuries" | "tragicDeaths">({
 	setRows: (injuries: RowsState<Type>) => void;
 	type: Type;
 }) => (
-	<button
-		className="btn btn-light-bordered"
-		style={{ position: "relative", overflow: "hidden" }}
-		onClick={() => {}}
-	>
-		Import
-		<input
-			className="cursor-pointer"
-			type="file"
-			accept=".csv,text/csv"
-			style={IMPORT_FILE_STYLE}
-			onClick={resetFileInput}
-			onChange={(event) => {
-				if (!event.target.files) {
-					return;
-				}
-				const file = event.target.files[0];
-				if (!file) {
-					return;
-				}
+	<ImportFileButton
+		accept=".csv,text/csv"
+		variant="light-bordered"
+		withFile={(file) => {
+			setErrorMessage();
 
-				setErrorMessage();
+			const reader = new window.FileReader();
+			reader.readAsText(file);
 
-				const reader = new window.FileReader();
-				reader.readAsText(file);
+			reader.onload = (event2) => {
+				try {
+					// @ts-expect-error
+					const rows = csvParse(event2.currentTarget.result);
 
-				reader.onload = (event2) => {
-					try {
-						// @ts-expect-error
-						const rows = csvParse(event2.currentTarget.result);
+					const columns = getCsvColumns(type);
 
-						const columns = getColumns(type);
+					const weightColumn = rows.columns.includes("weight")
+						? "weight"
+						: "frequency";
+					const getFileColumn = (column: string) =>
+						column === "weight" ? weightColumn : column;
 
-						for (const column of columns) {
-							if (!rows.columns.includes(column)) {
-								setErrorMessage(
-									`File should be a CSV file with columns: ${columns.join(
-										", ",
-									)}`,
-								);
-								return;
-							}
+					for (const column of columns) {
+						if (!rows.columns.includes(getFileColumn(column))) {
+							setErrorMessage(
+								`File should be a CSV file with columns: ${columns.join(", ")}`,
+							);
+							return;
 						}
-
-						setRows(formatRows(rows as any));
-					} catch (error) {
-						setErrorMessage(error.message);
-						return;
 					}
-				};
 
-				reader.onerror = () => {
-					setErrorMessage("Failed to read file");
-				};
-			}}
-		/>
-	</button>
+					// Keep only the expected columns, named like the state
+					const renamedRows = rows.map((row) =>
+						Object.fromEntries(
+							columns.map((column) => [
+								csvColumnToStateKey(column),
+								row[getFileColumn(column)],
+							]),
+						),
+					);
+					setRows(formatRows(renamedRows as unknown as Rows<Type>));
+				} catch (error) {
+					setErrorMessage(error.message);
+					return;
+				}
+			};
+
+			reader.onerror = () => {
+				setErrorMessage("Failed to read file");
+			};
+		}}
+	/>
 );
 
 const ExportButton = <Type extends "injuries" | "tragicDeaths">({
@@ -143,7 +135,17 @@ const ExportButton = <Type extends "injuries" | "tragicDeaths">({
 	<button
 		className="btn btn-light-bordered"
 		onClick={() => {
-			const output = csvFormat(rows as any, getColumns(type));
+			const columns = getCsvColumns(type);
+			const output = csvFormat(
+				rows.map((row: Record<string, unknown>) => {
+					const csvRow: Record<string, unknown> = {};
+					for (const column of columns) {
+						csvRow[column] = row[csvColumnToStateKey(column)];
+					}
+					return csvRow;
+				}),
+				columns,
+			);
 
 			downloadFile(`${type}.csv`, output, "text/csv");
 		}}
@@ -165,6 +167,8 @@ const Controls = <Type extends "injuries" | "tragicDeaths">({
 	) => void;
 	type: Type;
 }) => {
+	const id = useId();
+
 	const [importErrorMessage, setImportErrorMessage] = useState<
 		string | undefined
 	>();
@@ -203,7 +207,7 @@ const Controls = <Type extends "injuries" | "tragicDeaths">({
 						<Dropdown.Toggle
 							className="btn-light-bordered btn-light-bordered-group-right"
 							variant="foo"
-							id="dropdown-injuries-reset"
+							id={`${id}-reset`}
 						>
 							Reset
 						</Dropdown.Toggle>
@@ -241,7 +245,7 @@ const Controls = <Type extends "injuries" | "tragicDeaths">({
 									);
 								}}
 							>
-								Set all frequencies to 1
+								Set all weights to 1
 							</Dropdown.Item>
 						</Dropdown.Menu>
 					</Dropdown>
@@ -263,8 +267,6 @@ const Controls = <Type extends "injuries" | "tragicDeaths">({
 	);
 };
 
-const isInvalidNumber = (number: number) => Number.isNaN(number) || number <= 0;
-
 const parseAndValidate = <Type extends "injuries" | "tragicDeaths">(
 	type: Type,
 	rowsState: RowsState<Type>,
@@ -282,19 +284,22 @@ const parseAndValidate = <Type extends "injuries" | "tragicDeaths">(
 			reason: row.reason,
 			frequency: helpers.localeParseFloat(row.frequency),
 		};
-	}) as any as Rows<Type>;
+	}) as Rows<Type>;
+
+	const getName = (row: any): string =>
+		type === "injuries" ? row.name : row.reason;
+
+	validateWeights(
+		rowsState,
+		getName,
+		type === "injuries" ? "injury" : "tragic death",
+	);
 
 	for (const row of rows) {
-		const name = type === "injuries" ? (row as any).name : (row as any).reason;
-
-		if (isInvalidNumber(row.frequency)) {
-			throw new Error(
-				`Injury "${name}" has an invalid frequency - must be a positive number.`,
-			);
-		}
+		const name = getName(row);
 
 		if (type === "injuries") {
-			if (isInvalidNumber((row as any).games)) {
+			if (isInvalidGames((row as any).games)) {
 				throw new Error(
 					`Injury "${name}" has an invalid number of games - must be a positive number.`,
 				);
@@ -409,6 +414,8 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 
 	const title = disabled ? godModeRequiredMessage(godModeRequired) : undefined;
 
+	const percentages = getPercentages(rows.map((row) => row.frequency));
+
 	const singular = type === "injuries" ? "injury" : "tragic death";
 	const singularCapitalized = type === "injuries" ? "Injury" : "Tragic Death";
 	const aOrAn = type === "injuries" ? "an" : "a";
@@ -442,7 +449,7 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 						Rate" setting, which is viewable on the main League Settings page.
 						When {aOrAn} {singular} occurs, the type of {singular} is randomly
 						selected from this list. The probability of a type being selected is
-						its "frequency" value divided by the sum of all frequencies.
+						its "weight" value divided by the sum of all weights.
 					</p>
 					{type === "injuries" ? (
 						<p>
@@ -475,14 +482,24 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 							<div className="row g-2" style={{ marginRight: 22 }}>
 								{type === "injuries" ? (
 									<>
-										<div className="col-6">Name</div>
-										<div className="col-3">Frequency</div>
-										<div className="col-3">Games</div>
+										<div className="col-5 col-sm-6">Name</div>
+										<div className="col-3 col-sm-2">Weight</div>
+										<div className="d-none d-sm-block col-sm-2 text-end text-nowrap">
+											{PERCENTAGE_HEADER}
+										</div>
+										<div className="col-4 col-sm-2">Games</div>
 									</>
 								) : (
 									<>
-										<div className="col-9 col-md-10 col-xl-11">Reason</div>
-										<div className="col-3 col-md-2 col-xl-1">Frequency</div>
+										<div className="col-9 col-sm-7 col-md-8 col-xl-10">
+											Reason
+										</div>
+										<div className="col-3 col-sm-2 col-md-2 col-xl-1">
+											Weight
+										</div>
+										<div className="d-none d-sm-block col-sm-3 col-md-2 col-xl-1 text-end text-nowrap">
+											{PERCENTAGE_HEADER}
+										</div>
 									</>
 								)}
 							</div>
@@ -504,7 +521,7 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 										<div className="row g-2 flex-grow-1" key={i}>
 											{type === "injuries" ? (
 												<>
-													<div className="col-6">
+													<div className="col-5 col-sm-6">
 														<input
 															type="text"
 															className="form-control"
@@ -512,11 +529,11 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 															onChange={handleChange("name", i)}
 														/>
 													</div>
-													<div className="col-3">
+													<div className="col-3 col-sm-2">
 														<input
 															type="text"
 															className={clsx("form-control", {
-																"is-invalid": isInvalidNumber(
+																"is-invalid": isInvalidWeight(
 																	helpers.localeParseFloat(row.frequency),
 																),
 															})}
@@ -524,11 +541,14 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 															onChange={handleChange("frequency", i)}
 														/>
 													</div>
-													<div className="col-3">
+													<div className="d-none d-sm-block col-sm-2">
+														<PercentageText value={percentages[i]!} />
+													</div>
+													<div className="col-4 col-sm-2">
 														<input
 															type="text"
 															className={clsx("form-control", {
-																"is-invalid": isInvalidNumber(
+																"is-invalid": isInvalidGames(
 																	helpers.localeParseFloat((row as any).games),
 																),
 															})}
@@ -539,7 +559,7 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 												</>
 											) : (
 												<>
-													<div className="col-9 col-md-10 col-xl-11">
+													<div className="col-9 col-sm-7 col-md-8 col-xl-10">
 														<input
 															type="text"
 															className="form-control"
@@ -547,17 +567,20 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 															onChange={handleChange("reason", i)}
 														/>
 													</div>
-													<div className="col-3 col-md-2 col-xl-1">
+													<div className="col-3 col-sm-2 col-md-2 col-xl-1">
 														<input
 															type="text"
 															className={clsx("form-control", {
-																"is-invalid": isInvalidNumber(
+																"is-invalid": isInvalidWeight(
 																	helpers.localeParseFloat(row.frequency),
 																),
 															})}
 															value={row.frequency}
 															onChange={handleChange("frequency", i)}
 														/>
+													</div>
+													<div className="d-none d-sm-block col-sm-3 col-md-2 col-xl-1">
+														<PercentageText value={percentages[i]!} />
 													</div>
 												</>
 											)}
@@ -571,6 +594,7 @@ const RowsEditor = <Type extends "injuries" | "tragicDeaths">({
 											}}
 											style={{ fontSize: 20 }}
 											title="Delete"
+											aria-label="Delete"
 											type="button"
 										>
 											<span className="glyphicon glyphicon-remove" />

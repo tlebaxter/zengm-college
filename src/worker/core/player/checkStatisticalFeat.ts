@@ -13,6 +13,7 @@ import type {
 import getWinner from "../../../common/getWinner.ts";
 import formatScoreWithShootout from "../../../common/formatScoreWithShootout.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
+import { isAllStarGame } from "../../../common/specialGames.ts";
 
 const checkPlayer = bySport({
 	baseball: checkStatisticalFeatBaseball,
@@ -21,7 +22,7 @@ const checkPlayer = bySport({
 	hockey: checkStatisticalFeatHockey,
 });
 
-const checkStatisticalFeat = (
+const checkStatisticalFeat = async (
 	pid: number,
 	tid: number,
 	p: GamePlayer,
@@ -34,10 +35,12 @@ const checkStatisticalFeat = (
 		return;
 	}
 
+	const allStarGame = isAllStarGame(results.team[0].id, results.team[1].id);
+
 	const logFeat = async (text: string, score: number) => {
 		let allStars;
 
-		if (tid < 0 && results.team[0].id === -1 && results.team[1].id === -2) {
+		if (allStarGame) {
 			allStars = await idb.cache.allStars.get(g.get("season"));
 		}
 
@@ -66,13 +69,13 @@ const checkStatisticalFeat = (
 		);
 	};
 
-	const { score, feats } = checkPlayer(p);
-	const allStarGame = results.team[0].id === -1 && results.team[1].id === -2;
+	const [i, j] =
+		results.team[0].id === tid ? ([0, 1] as const) : ([1, 0] as const);
+
+	const { score, feats } = checkPlayer(p, results.team[i].stat);
 
 	const winner = getWinner([results.team[0].stat, results.team[1].stat]);
 	if (feats) {
-		const [i, j] =
-			results.team[0].id === tid ? ([0, 1] as const) : ([1, 0] as const);
 		const won = winner === i;
 		const tied = winner === -1;
 		const featTextArr = Object.keys(feats).map((stat) => {
@@ -89,7 +92,7 @@ const checkStatisticalFeat = (
 			p.name
 		}</a> had <a href="${helpers.leagueUrl([
 			"game_log",
-			tid < 0 ? "special" : g.get("teamInfoCache")[tid]?.abbrev,
+			g.get("teamInfoCache")[tid]?.abbrev ?? "special",
 			g.get("season"),
 			results.gid,
 		])}">`;
@@ -120,11 +123,11 @@ const checkStatisticalFeat = (
 			results.team[i].stat.pts.toString().charAt(0) === "8" ? "an" : "a"
 		} ${scoreText} ${endPart}.`;
 
-		logFeat(featText, score);
+		await logFeat(featText, score);
 
 		const result = tied ? "T" : won ? "W" : "L";
 
-		idb.cache.playerFeats.add({
+		await idb.cache.playerFeats.add({
 			pid,
 			name: p.name,
 			pos: p.pos,

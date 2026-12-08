@@ -312,13 +312,20 @@ const ScheduledEvents = ({ scheduledEvents }: View<"scheduledEvents">) => {
 				{
 					value: formatSeason(scheduledEvent, collegiateMode),
 					sortValue: `${scheduledEvent.season} ${scheduledEvent.phase} ${scheduledEvent.id}`,
+					searchValue: `${scheduledEvent.season} ${scheduledEvent.phase} ${scheduledEvent.id}`,
 				},
 				formatType(scheduledEvent.type),
-				<ViewEvent
-					all={scheduledEvents}
-					current={scheduledEvent}
-					teamInfoCache={teamInfoCache}
-				/>,
+				{
+					value: (
+						<ViewEvent
+							all={scheduledEvents}
+							current={scheduledEvent}
+							teamInfoCache={teamInfoCache}
+						/>
+					),
+					sortValue: scheduledEvent.type,
+					searchValue: scheduledEvent.type,
+				},
 			],
 		};
 	});

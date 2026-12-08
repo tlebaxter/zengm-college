@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { isSport } from "../../common/sportFunctions.ts";
 import { helpers } from "../util/helpers.ts";
+import { TeamAbbrevLink } from "./TeamAbbrevLink.tsx";
 import { toWorker } from "../util/toWorker.ts";
 import { ActionButton } from "./ActionButton.tsx";
 import { downloadFile } from "../util/downloadFile.ts";
 import { getCol } from "../../common/getCol.ts";
+import { TEAM_AWARD_INFO } from "../../common/constants.ts";
 
 export const RetiredPlayers = ({
 	retiredPlayers,
@@ -22,7 +23,7 @@ export const RetiredPlayers = ({
 			abbrev: string;
 			tid: number;
 		};
-		stat: number;
+		stat: number | undefined;
 	}[];
 	retiredStat: string;
 	season: number;
@@ -46,19 +47,15 @@ export const RetiredPlayers = ({
 						key={p.pid}
 						className={p.t?.tid === userTid ? "table-info" : undefined}
 					>
-						{isSport("football") ? `${p.pos} ` : null}
+						{TEAM_AWARD_INFO.byPos ? `${p.pos} ` : null}
 						<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a> (
 						{p.t && p.t.tid >= 0 ? (
 							<>
-								<a
-									href={helpers.leagueUrl([
-										"roster",
-										`${p.t.abbrev}_${p.t.tid}`,
-										season,
-									])}
-								>
-									{p.t.abbrev}
-								</a>
+								<TeamAbbrevLink
+									tid={p.t.tid}
+									abbrev={p.t.abbrev}
+									season={season}
+								/>
 								,{" "}
 							</>
 						) : null}

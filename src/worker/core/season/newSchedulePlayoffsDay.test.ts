@@ -72,7 +72,7 @@ beforeEach(async () => {
 	g.setWithoutSavingToDB("season", season);
 	g.setWithoutSavingToDB("phase", PHASE.PLAYOFFS);
 	g.setWithoutSavingToDB("numGamesPlayoffSeries", [1, 1, 1, 1, 1]);
-	await resetCache();
+	await resetCache({});
 	await idb.cache.teamSeasons.add({
 		tid: 0,
 		season,

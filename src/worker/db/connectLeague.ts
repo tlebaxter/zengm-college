@@ -15,12 +15,12 @@ import connectIndexedDB from "./connectIndexedDB.ts";
 import type {
 	DBSchema,
 	IDBPDatabase,
+	IDBPObjectStore,
 	IDBPTransaction,
 	StoreNames,
 } from "@dumbmatter/idb";
 import type {
 	DraftLotteryResult,
-	ReleasedPlayer,
 	AllStars,
 	EventBBGM,
 	GameAttribute,
@@ -43,6 +43,7 @@ import type {
 	GameAttributesLeagueWithHistory,
 	SavedTrade,
 	SavedTradingBlock,
+	Awards,
 } from "../../common/types.ts";
 import getInitialNumGamesConfDivSettings from "../core/season/getInitialNumGamesConfDivSettings.ts";
 import { amountToLevel } from "../../common/budgetLevels.ts";
@@ -51,8 +52,10 @@ import { actualPhase } from "../util/actualPhase.ts";
 import { getNumPlayersTradedAwayNormalized } from "../core/player/getNumPlayersTradedAwayNormalized.ts";
 import { gameAttributesArrayToObject } from "../../common/gameAttributesArrayToObject.ts";
 import { unwrapGameAttribute } from "../../common/unwrapGameAttribute.ts";
-import { isSport } from "../../common/sportFunctions.ts";
 import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
+import { migrate73 } from "./migrations/73/migrate.ts";
+import { migrate74 } from "./migrations/74/migrate.ts";
+import { migrate75 } from "./migrations/75/migrate.ts";
 
 export interface LeagueDB extends DBSchema {
 	allStars: {
@@ -61,7 +64,7 @@ export interface LeagueDB extends DBSchema {
 	};
 	awards: {
 		key: number;
-		value: any;
+		value: Awards;
 	};
 	draftLotteryResults: {
 		key: number;
@@ -120,6 +123,7 @@ export interface LeagueDB extends DBSchema {
 			"draft.year, retiredYear": [number, number];
 			hof: 1;
 			noteBool: 1;
+			owedByTids: number;
 			srID: string;
 			statsTids: number;
 			tid: number;
@@ -129,11 +133,6 @@ export interface LeagueDB extends DBSchema {
 	playoffSeries: {
 		key: number;
 		value: PlayoffSeries;
-	};
-	releasedPlayers: {
-		key: number;
-		value: ReleasedPlayer;
-		autoIncrementKeyPath: "rid";
 	};
 	savedTrades: {
 		key: string;
@@ -191,7 +190,7 @@ export interface LeagueDB extends DBSchema {
 
 export type LeagueDBStoreNames = StoreNames<LeagueDB>;
 
-type VersionChangeTransaction = IDBPTransaction<
+export type VersionChangeTransaction = IDBPTransaction<
 	LeagueDB,
 	LeagueDBStoreNames[],
 	"versionchange"
@@ -468,7 +467,7 @@ export const upgradeGamesVersion65 = async ({
 	const LIMIT_PLAYOFF_SERIES = 1000;
 	const LIMIT_PLAYER_FEATS = 10000;
 
-	const tooMany = async () => {
+	const tooMany = () => {
 		logEvent({
 			type: "error",
 			text: `<div class="mt-2">League upgrade is taking too long, so skipping some stuff doesn't matter unless you want to save box scores from finals games or games with statistical feats.</div><div class="mt-2">If you want to finish the upgrade and use those features, <a href="/l/${lid}/upgrade65">click here</a>.</div>`,
@@ -582,10 +581,6 @@ const create = (db: IDBPDatabase<LeagueDB>) => {
 	db.createObjectStore("playoffSeries", {
 		keyPath: "season",
 	});
-	db.createObjectStore("releasedPlayers", {
-		keyPath: "rid",
-		autoIncrement: true,
-	});
 	db.createObjectStore("schedule", {
 		keyPath: "gid",
 		autoIncrement: true,
@@ -634,6 +629,7 @@ const create = (db: IDBPDatabase<LeagueDB>) => {
 	playerStore.createIndex("noteBool", "noteBool");
 	playerStore.createIndex("srID", "srID");
 	playerStore.createIndex("watch", "watch");
+	createOwedByTidsIndex(playerStore);
 	teamSeasonsStore.createIndex("season, tid", ["season", "tid"], {
 		unique: true,
 	});
@@ -656,6 +652,15 @@ const create = (db: IDBPDatabase<LeagueDB>) => {
 
 	db.createObjectStore("savedTradingBlock", {
 		keyPath: "rid",
+	});
+};
+
+// Only players who are still owed money by a team that released them have owedByTids, so this index is only those, which is what payroll needs
+const createOwedByTidsIndex = (
+	playerStore: IDBPObjectStore<LeagueDB, any, "players", "versionchange">,
+) => {
+	playerStore.createIndex("owedByTids", "owedByTids", {
+		multiEntry: true,
 	});
 };
 
@@ -689,7 +694,7 @@ const migrate = async ({
 		});
 	};
 
-	if (isSport("basketball") || isSport("football")) {
+	if (__SPORT === "basketball" || __SPORT === "football") {
 		if (oldVersion < 16) {
 			throw new Error(`League is too old to upgrade (version ${oldVersion})`);
 		}
@@ -757,7 +762,7 @@ const migrate = async ({
 		if (oldVersion < 20) {
 			// New best records format in awards
 			for await (const cursor of transaction.objectStore("awards")) {
-				const a = cursor.value;
+				const a = cursor.value as any;
 				if (a.bre && a.brw) {
 					a.bestRecordConfs = [a.bre, a.brw];
 					a.bestRecord = a.bre.won >= a.brw.won ? a.bre : a.brw;
@@ -776,8 +781,13 @@ const migrate = async ({
 			transaction.objectStore("playerFeats").deleteIndex("tid");
 			transaction.objectStore("players").deleteIndex("draft.year");
 			transaction.objectStore("players").deleteIndex("retiredYear");
-			transaction.objectStore("releasedPlayers").deleteIndex("tid");
-			transaction.objectStore("releasedPlayers").deleteIndex("contract.exp");
+			// releasedPlayers no longer exists, but it did when this upgrade ran
+			transaction
+				.objectStore("releasedPlayers" as "players")
+				.deleteIndex("tid" as any);
+			transaction
+				.objectStore("releasedPlayers" as "players")
+				.deleteIndex("contract.exp" as any);
 		}
 
 		if (oldVersion < 22) {
@@ -1308,7 +1318,7 @@ const migrate = async ({
 
 	if (oldVersion < 52) {
 		// Non-basketball sports may have had a basketball pace stored in gameAttributes if they were created before gameAttributesKeysSportSpecific
-		if (!isSport("basketball")) {
+		if (__SPORT !== "basketball") {
 			const store = transaction.objectStore("gameAttributes");
 			const pace = await store.get("pace");
 
@@ -1397,7 +1407,7 @@ const migrate = async ({
 				}
 			}
 
-			// Compute historical expense levels, assuming budget was the same as it is now. In theory could come up wtih a better estimate from expenses, but historical salary cap data is not stored so it wouldn't be perfect, and also who cares
+			// Compute historical expense levels, assuming budget was the same as it is now. In theory could come up with a better estimate from expenses, but historical salary cap data is not stored so it wouldn't be perfect, and also who cares
 			const expenseLevelsKeys = [
 				"coaching",
 				"facilities",
@@ -1515,13 +1525,14 @@ const migrate = async ({
 	}
 
 	if (oldVersion < 61) {
-		if (isSport("hockey")) {
+		if (__SPORT === "hockey") {
 			for await (const cursor of transaction.objectStore("players")) {
 				const p = cursor.value;
 				for (const row of p.stats) {
-					if (row.gp > 0) {
+					const gp = row.gp ?? 0;
+					if (gp > 0) {
 						// Glitchy because a goalie generally plays the whole game but a skater doesn't. Maybe `60 * row.gpGoalie` would have been better. https://discord.com/channels/290013534023057409/290015591216054273/1252453706679582741
-						row.gMin = (row.min * row.gpGoalie) / row.gp;
+						row.gMin = ((row.min ?? 0) * (row.gpGoalie ?? 0)) / gp;
 					} else {
 						row.gMin = 0;
 					}
@@ -1733,6 +1744,22 @@ const migrate = async ({
 				await cursor.update(t);
 			}
 		}
+	}
+
+	if (oldVersion < 73) {
+		slowUpgrade();
+		await migrate73(transaction);
+	}
+
+	if (oldVersion < 74) {
+		await migrate74(transaction);
+	}
+
+	if (oldVersion < 75) {
+		slowUpgrade();
+		createOwedByTidsIndex(transaction.objectStore("players"));
+		await migrate75(transaction);
+		db.deleteObjectStore("releasedPlayers" as any);
 	}
 
 	// Next update - do similar to `oldVersion < 71` above for numPlayoffRounds and draftType, from loadGameAttributes

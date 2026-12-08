@@ -11,7 +11,7 @@ const makePlayer = ({
 	stats?: { gp: number; season: number }[];
 	value: number;
 }) => ({
-	contract: {
+	contractDemand: {
 		amount,
 		exp: 2025,
 	},
@@ -78,14 +78,14 @@ test("keeps four-year role players nonzero but modest", () => {
 	);
 
 	assert(amount > 0);
-	assert(amount < fourYearPlayer.contract.amount);
+	assert(amount < fourYearPlayer.contractDemand.amount);
 });
 
 test("keeps high-value collegiate players at their portal ask", () => {
 	const p = makePlayer({ amount: 2000, value: 75 });
 	const amount = getCollegiatePreseasonFreeAgentDemand(p, 2023, true);
 
-	assert.strictEqual(amount, p.contract.amount);
+	assert.strictEqual(amount, p.contractDemand.amount);
 });
 
 test("does not change non-collegiate free agent demands", () => {
@@ -93,6 +93,6 @@ test("does not change non-collegiate free agent demands", () => {
 
 	assert.strictEqual(
 		getCollegiatePreseasonFreeAgentDemand(p, 2023, false),
-		p.contract.amount,
+		p.contractDemand.amount,
 	);
 });

@@ -1,17 +1,17 @@
 import { helpers } from "../util/helpers.ts";
+import { dropdownOptions } from "../hooks/useDropdownOptions.tsx";
 import { getCols } from "../../common/getCols.ts";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { DataTable } from "../components/DataTable/index.tsx";
 import { MoreLinks } from "../components/MoreLinks.tsx";
 import { wrappedTeamLogoAndName } from "../components/TeamLogoAndName.tsx";
 import type { View } from "../../common/types.ts";
-import { isSport } from "../../common/sportFunctions.ts";
 import { formatMaybeInteger } from "./LeagueStats.tsx";
 import { expandFieldingStats } from "../util/expandFieldingStats.baseball.ts";
 import type { DataTableRow } from "../components/DataTable/index.tsx";
 import { gradientStyleFactory } from "../util/gradientStyleFactory.ts";
 import { prefixStatOpp } from "../util/prefixStatOpp.ts";
-import { PlusMinus } from "../components/PlusMinus.tsx";
+import { wrappedPlusMinus } from "../components/PlusMinus.tsx";
 import { useLocal } from "../util/local.ts";
 
 const TeamStats = ({
@@ -31,18 +31,41 @@ const TeamStats = ({
 		title: "Team Stats",
 		jumpTo: true,
 		jumpToSeason: season,
-		dropdownView: "team_stats",
-		dropdownFields: {
-			seasons: season,
-			teamOpponentAdvanced: teamOpponent,
-			playoffs,
+		dropdown: {
+			fields: [
+				{
+					key: "season",
+					options: { type: "seasons", all: true },
+					value: season,
+				},
+				{
+					key: "teamOpponent",
+					label: "Stat type",
+					options: dropdownOptions.teamOpponentAdvanced,
+					value: teamOpponent,
+				},
+				{
+					key: "playoffs",
+					label: "Regular season or playoffs",
+					options: dropdownOptions.playoffs,
+					value: playoffs,
+				},
+			],
+			view: "teamStats",
 		},
 	});
 	const { userTid } = useLocal(["userTid"]);
 
 	const superCols = helpers.deepCopy(superColsRaw);
 
-	const basicColNames = ["#", "Team", "stat:gp", "W", "L"];
+	const basicColNames = [
+		"#",
+		"Team",
+		...(season === "all" ? ["Season"] : []),
+		"stat:gp",
+		"W",
+		"L",
+	];
 	if (otl) {
 		basicColNames.push("OTL");
 		if (superCols?.[0]) {
@@ -68,6 +91,10 @@ const TeamStats = ({
 	}
 	basicColNames.push("AvgAge");
 	if (superCols?.[0]) {
+		superCols[0].colspan += 1;
+	}
+
+	if (season === "all" && superCols?.[0]) {
 		superCols[0].colspan += 1;
 	}
 
@@ -155,12 +182,12 @@ const TeamStats = ({
 			data[stat] = helpers.roundStat(value, stat);
 		}
 
-		if (isSport("basketball") || isSport("hockey")) {
+		if (__SPORT === "basketball" || __SPORT === "hockey") {
 			const plusMinusCols = [prefixStatOpp(teamOpponent, "mov"), "nrtg"];
 			for (const plusMinusCol of plusMinusCols) {
 				if (Object.hasOwn(data, plusMinusCol)) {
-					data[plusMinusCol] = (
-						<PlusMinus>{(teamStats as any)[plusMinusCol]}</PlusMinus>
+					data[plusMinusCol] = wrappedPlusMinus(
+						(teamStats as any)[plusMinusCol],
 					);
 				}
 			}
@@ -169,19 +196,18 @@ const TeamStats = ({
 		return data;
 	};
 
-	if (
-		isSport("baseball") &&
+	const expandedTeams =
+		__SPORT === "baseball" &&
 		(teamOpponent === "fielding" || teamOpponent === "oppFielding")
-	) {
-		teams = expandFieldingStats({
-			rows: teams,
-			stats,
-			allPositions: true,
-			statsProperty: "stats",
-		});
-	}
+			? expandFieldingStats({
+					rows: teams,
+					stats,
+					allPositions: true,
+					statsProperty: "stats",
+				})
+			: teams;
 
-	const rows = teams.map((t) => {
+	const rows = expandedTeams.map((t) => {
 		const data = makeRowObject(t.stats, t.seasonAttrs);
 
 		// This is our team.
@@ -197,24 +223,29 @@ const TeamStats = ({
 
 				// Determine our team's percentile for this stat type. Closer to the start is better.
 				const statTypeValue = Object.hasOwn(t.stats, statType)
-					? (t.stats as any)[statType]
-					: (t.seasonAttrs as any)[statType];
-				const rank = teams.length - allStats[statType].indexOf(statTypeValue);
+					? t.stats[statType]
+					: t.seasonAttrs[statType];
+				const rank =
+					expandedTeams.length - allStats[statType].indexOf(statTypeValue);
 
-				data[statType] = {
-					style: gradientStyle(rank),
-					// @ts-expect-error
-					value,
-				};
+				const style = gradientStyle(rank);
+				data[statType] =
+					value !== null && typeof value === "object"
+						? { ...value, style }
+						: { value, style };
 			}
 		}
 
+		const keyParts: (number | string)[] = [t.tid, t.season];
+		if (
+			__SPORT === "baseball" &&
+			(teamOpponent === "fielding" || teamOpponent === "oppFielding")
+		) {
+			keyParts.push(t.stats.pos);
+		}
+
 		return {
-			key:
-				isSport("baseball") &&
-				(teamOpponent === "fielding" || teamOpponent === "oppFielding")
-					? `${t.tid}-${(t.stats as any).pos}`
-					: t.tid,
+			key: keyParts.join("-"),
 			data: [
 				null,
 				wrappedTeamLogoAndName(
@@ -222,9 +253,10 @@ const TeamStats = ({
 					helpers.leagueUrl([
 						"roster",
 						`${t.seasonAttrs.abbrev}_${t.tid}`,
-						season,
+						t.season,
 					]),
 				),
+				...(season === "all" ? [t.season] : []),
 				...Object.values(data),
 			],
 		};
@@ -233,13 +265,14 @@ const TeamStats = ({
 	const footer =
 		averages &&
 		!(
-			isSport("baseball") &&
+			__SPORT === "baseball" &&
 			(teamOpponent === "fielding" || teamOpponent === "oppFielding")
 		)
 			? {
 					data: [
 						null,
 						"Avg",
+						...(season === "all" ? [null] : []),
 						...Object.values(makeRowObject(averages as any, averages as any)),
 					],
 				}
@@ -247,11 +280,15 @@ const TeamStats = ({
 
 	return (
 		<>
-			<MoreLinks type="teamStats" page="team_stats" season={season} />
+			<MoreLinks
+				type="teamStats"
+				page="team_stats"
+				season={typeof season === "number" ? season : undefined}
+			/>
 
 			<DataTable
 				cols={cols}
-				defaultSort={[3, "desc"]}
+				defaultSort={[season === "all" ? 4 : 3, "desc"]}
 				defaultStickyCols={2}
 				name={`TeamStats${teamOpponent}`}
 				rankCol={0}

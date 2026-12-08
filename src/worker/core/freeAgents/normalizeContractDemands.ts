@@ -2,16 +2,20 @@ import { idb } from "../../db/index.ts";
 import { PLAYER, PHASE } from "../../../common/constants.ts";
 import { team, player, draft } from "../index.ts";
 import { g, helpers } from "../../util/index.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
 import type { Player } from "../../../common/types.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSettings.ts";
-import { last, orderBy } from "../../../common/utils.ts";
-import { bySport, isSport } from "../../../common/sportFunctions.ts";
-import { choice, randInt, shuffle, uniform } from "../../../common/random.ts";
+import { countBy, last, orderBy } from "../../../common/utils.ts";
+import { bySport } from "../../../common/sportFunctions.ts";
+import { randInt, shuffle, uniform } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	clampCollegiateContractExp,
 	getCollegiatePreferredContractExp,
 } from "../../../common/collegiateEligibility.ts";
+import { getCumulativeWeights } from "./getCumulativeWeights.ts";
+import { getInSeasonContractExp } from "./decreaseDemands.ts";
+import { getContractSummaryOrThrow } from "../contract/index.ts";
 
 const TEMP = 0.35;
 const LEARNING_RATE = 0.5;
@@ -20,7 +24,7 @@ const DEFAULT_ROUNDS = 60;
 const getExpiration = (
 	p: Player,
 	randomizeExp: boolean,
-	nextSeason?: boolean,
+	contractStartSeason: number,
 ) => {
 	const { ovr, pot } = last(p.ratings);
 
@@ -46,46 +50,17 @@ const getExpiration = (
 		);
 	}
 
-	let offset = g.get("phase") <= PHASE.PLAYOFFS ? -1 : 0;
-	if (nextSeason) {
-		// Otherwise the season+phase combo appears off when setting contract expiration in newPhasePreseason
-		offset -= 1;
-	}
-
-	let exp = g.get("season") + years + offset;
 	if (g.get("collegiateMode")) {
 		return getCollegiatePreferredContractExp(g.get("season"), g.get("phase"));
 	}
 
-	return exp;
-};
-
-const stableSoftmax = (values: number[], param: number) => {
-	let maxValue = -Infinity;
-	for (const value of values) {
-		if (value > maxValue) {
-			maxValue = value;
-		}
-	}
-
-	const numerators = Array(values.length);
-	let denominator = 0;
-	for (const [i, value] of values.entries()) {
-		// Divide rather than subtract, because sometimes maxX was so large that this was getting rounded to 0
-		numerators[i] = Math.exp((param * value) / maxValue);
-		denominator += numerators[i];
-	}
-
-	if (maxValue === 0 || denominator === 0) {
-		return numerators.map(() => 1);
-	}
-	return numerators.map((numerator) => numerator / denominator);
+	return contractStartSeason + years - 1;
 };
 
 // "includeExpiringContracts" - use this at the start of re-signing phase
 // "freeAgentsOnly" - use this at the start of free agency phase
 // "dummyExpiringContracts" - use this at beginning of regular season, or during season (like when releasing a player)
-const normalizeContractDemands = async ({
+export const normalizeContractDemands = async ({
 	type,
 	pids,
 	nextSeason,
@@ -101,6 +76,8 @@ const normalizeContractDemands = async ({
 	if (pids && pids.length === 0) {
 		return;
 	}
+
+	const pidsSet = pids ? new Set(pids) : undefined;
 
 	// Higher means more unequal salaries
 	const PARAM = bySport({
@@ -148,15 +125,17 @@ const normalizeContractDemands = async ({
 		players = playersAll.filter((p) => p.tid === PLAYER.FREE_AGENT);
 	} else {
 		players = playersAll.filter(
-			(p) => p.tid === PLAYER.FREE_AGENT || p.contract.exp === season,
+			(p) =>
+				p.tid === PLAYER.FREE_AGENT ||
+				getContractSummaryOrThrow(p).exp <= season,
 		);
 	}
 
 	// Store contracts here, so they can be edited without editing player object (for including dummy players in pool)
 	const playerInfos = players.map((p) => {
 		let dummy = false;
-		if (pids) {
-			dummy = !pids.includes(p.pid);
+		if (pidsSet) {
+			dummy = !pidsSet.has(p.pid);
 		} else if (
 			type === "dummyExpiringContracts" &&
 			p.tid !== PLAYER.FREE_AGENT
@@ -164,11 +143,19 @@ const normalizeContractDemands = async ({
 			dummy = true;
 		}
 
+		const value = (p.value < 0 ? -1 : 1) * p.value ** 2;
+
 		return {
 			pid: p.pid,
 			dummy,
-			value: (p.value < 0 ? -1 : 1) * p.value ** 2,
-			contractAmount: helpers.bound(p.contract.amount, minDemand, maxContract),
+			value,
+			softmaxValue: value * TEMP,
+			numBids: 0,
+			contractAmount: helpers.bound(
+				getContractSummaryOrThrow(p).amount,
+				minDemand,
+				maxContract,
+			),
 			p,
 		};
 	});
@@ -191,7 +178,7 @@ const normalizeContractDemands = async ({
 		}));
 	for (const t of teams) {
 		const contracts = (await team.getContracts(t.tid)).filter((contract) => {
-			if (pids && pids.includes(contract.pid)) {
+			if (pidsSet?.has(contract.pid)) {
 				return false;
 			}
 
@@ -212,7 +199,9 @@ const normalizeContractDemands = async ({
 		const SCALE_UP = 1.0 + OFFSET;
 		const SCALE_DOWN = 1.0 - OFFSET;
 
-		const bids = new Map<number, number>();
+		for (const p of playerInfosCurrent) {
+			p.numBids = 0;
+		}
 		shuffle(randTeams);
 		for (const t of randTeams) {
 			let capSpace = salaryCap - t.payroll;
@@ -226,38 +215,35 @@ const normalizeContractDemands = async ({
 				}
 			}
 
-			const availablePlayers = new Set(
-				playerInfosCurrent.filter(
-					(p) =>
-						p.contractAmount <= capSpace &&
-						(bids.get(p.pid) ?? 0) < NUM_BIDS_BEFORE_REMOVED,
-				),
+			const availablePlayers = playerInfosCurrent.filter(
+				(p) =>
+					p.contractAmount <= capSpace && p.numBids < NUM_BIDS_BEFORE_REMOVED,
 			);
-			while (capSpace > minDemand && availablePlayers.size > 0) {
-				const availablePlayersArray = Array.from(availablePlayers);
-				const probs = stableSoftmax(
-					availablePlayersArray.map((p) => p.value * TEMP),
-					PARAM,
-				);
-				const p = choice(availablePlayersArray, probs);
-				availablePlayers.delete(p);
+			while (capSpace > minDemand && availablePlayers.length > 0) {
+				const weights = getCumulativeWeights(availablePlayers, PARAM);
+				const draw = Math.random() * weights.at(-1)!;
+				const p =
+					availablePlayers[weights.findIndex((weight) => weight >= draw)]!;
 
-				bids.set(p.pid, (bids.get(p.pid) ?? 0) + 1);
+				p.numBids += 1;
 				capSpace -= p.contractAmount;
 				if (capSpace > minDemand) {
-					for (const p of availablePlayers) {
-						if (p.contractAmount > capSpace) {
-							availablePlayers.delete(p);
+					// Preserve the order used by weighted choice while removing unavailable players.
+					let count = 0;
+					for (const candidate of availablePlayers) {
+						if (candidate !== p && !(candidate.contractAmount > capSpace)) {
+							availablePlayers[count++] = candidate;
 						}
 					}
+					availablePlayers.length = count;
 				}
 			}
 		}
 
 		// Players adjust expectations
 		for (const p of playerInfosCurrent) {
-			const playerBids = bids.get(p.pid);
-			if (playerBids === undefined) {
+			const playerBids = p.numBids;
+			if (playerBids === 0) {
 				// Got 0 bids - decrease demands
 				if (p.contractAmount >= minDemand) {
 					p.contractAmount = helpers.bound(
@@ -288,10 +274,12 @@ const normalizeContractDemands = async ({
 		rookieSalaries = draft.getRookieSalaries();
 	}
 
+	// For includeExpiringContracts, every player needs a new contract demand, even if his amount didn't change, because his exp is from his expiring contract
 	const playerInfosToUpdate = playerInfos.filter((info) => {
 		return (
 			(type === "freeAgentsOnly" ||
 				type === "newLeague" ||
+				type === "includeExpiringContracts" ||
 				numRounds === 0 ||
 				updatedPIDs.has(info.pid)) &&
 			!info.dummy
@@ -302,9 +290,7 @@ const normalizeContractDemands = async ({
 	for (const info of playerInfosToUpdate) {
 		const p = info.p;
 		if (rookieSalaries && p.draft.year === season) {
-			const pickIndex =
-				(p.draft.round - 1) * g.get("numActiveTeams") + p.draft.pick - 1;
-			info.contractAmount = rookieSalaries[pickIndex] ?? rookieSalaries.at(-1)!;
+			info.contractAmount = draft.getRookieSalary(p.draft, rookieSalaries);
 		} else if (numRounds === 0) {
 			info.contractAmount = player.genContract(p, type === "newLeague").amount;
 		} else if (type === "newLeague") {
@@ -312,7 +298,7 @@ const normalizeContractDemands = async ({
 		}
 	}
 	if (
-		isSport("football") &&
+		__SPORT === "football" &&
 		numRounds === 0 &&
 		type === "freeAgentsOnly" &&
 		maxContract !== minContract
@@ -346,20 +332,15 @@ const normalizeContractDemands = async ({
 			);
 			const collegiatePortal = g.get("collegiateMode");
 
+			let numOpenRosterSpots = 0;
+			const numPlayersByTid = countBy(playersAll, (p) => p.tid);
+			for (const t of teams) {
+				const numPlayers = numPlayersByTid[t.tid] ?? 0;
+				numOpenRosterSpots += Math.max(0, g.get("maxRosterSize") - numPlayers);
+			}
+
 			let playersToScale = playerInfosToUpdateSorted;
 			if (!collegiatePortal) {
-				let numPlayersOnTeams = 0;
-				for (const p of playersAll) {
-					if (p.tid >= 0) {
-						numPlayersOnTeams += 1;
-					}
-				}
-				const numTotalRosterSpots = teams.length * g.get("maxRosterSize");
-				const numOpenRosterSpots = Math.max(
-					0,
-					numTotalRosterSpots - numPlayersOnTeams,
-				);
-
 				// Pro FA: only the top free agents up to open roster spots keep a real ask
 				playersToScale = [];
 				for (const [i, info] of playerInfosToUpdateSorted.entries()) {
@@ -389,21 +370,28 @@ const normalizeContractDemands = async ({
 		}
 	}
 
-	let offset = g.get("phase") <= PHASE.PLAYOFFS ? -1 : 0;
-	if (nextSeason) {
-		// Otherwise the season+phase combo appears off when setting contract expiration in newPhasePreseason
-		offset -= 1;
-	}
+	// nextSeason is for newPhasePreseason, where season has already been incremented but phase has not been updated yet
+	const contractStartSeason = getContractStartSeason(
+		nextSeason ? PHASE.PRESEASON : undefined,
+	);
 	const minNewContractExp =
-		g.get("season") + g.get("minContractLength") + offset;
+		contractStartSeason + g.get("minContractLength") - 1;
 
 	for (const info of playerInfosToUpdate) {
 		const p = info.p;
 
-		const exp =
+		let exp =
 			rookieSalaries && p.draft.year === season
 				? g.get("season") + draft.getRookieContractLength(p.draft.round)
-				: getExpiration(p, type === "newLeague", nextSeason);
+				: getExpiration(p, type === "newLeague", contractStartSeason);
+
+		// During regular season, should only look for short contracts that teams will actually sign
+		const inSeasonShortContract =
+			type === "dummyExpiringContracts" &&
+			info.contractAmount >= maxContract / 4;
+		if (inSeasonShortContract) {
+			info.contractAmount = (info.contractAmount + maxContract / 4) / 2;
+		}
 
 		let amount = info.contractAmount;
 
@@ -422,48 +410,45 @@ const normalizeContractDemands = async ({
 			}
 		}
 
-		// During regular season, should only look for short contracts that teams will actually sign
-		if (type === "dummyExpiringContracts") {
-			if (info.contractAmount >= maxContract / 4) {
-				p.contract.exp = season;
-				info.contractAmount = (info.contractAmount + maxContract / 4) / 2;
-			}
-		}
-
 		amount = helpers.bound(
 			helpers.roundContract(amount),
 			minDemand,
 			maxContract,
 		);
 
+		if (inSeasonShortContract) {
+			exp = getInSeasonContractExp(amount, contractStartSeason);
+		}
+
 		// Make sure to remove "temp" flag!
-		p.contract = {
+		p.contractDemand = {
 			amount,
 			exp,
 		};
-		if (p.tid === PLAYER.FREE_AGENT && p.contract.exp < minNewContractExp) {
-			p.contract.exp = minNewContractExp;
+		if (
+			p.tid === PLAYER.FREE_AGENT &&
+			p.contractDemand.exp < minNewContractExp
+		) {
+			p.contractDemand.exp = minNewContractExp;
 		}
 
 		if (g.get("collegiateMode")) {
 			const clampedExp = clampCollegiateContractExp(
 				p,
-				p.contract.exp,
+				p.contractDemand.exp,
 				g.get("season"),
 				g.get("phase"),
 				amount,
 			);
 			if (clampedExp !== undefined) {
-				p.contract.exp = clampedExp;
+				p.contractDemand.exp = clampedExp;
 			}
 		}
 
 		if (labelAsRookieContract) {
-			p.contract.rookie = true;
+			p.contractDemand.rookie = true;
 		}
-
-		await idb.cache.players.put(p);
 	}
-};
 
-export default normalizeContractDemands;
+	await idb.cache.players.putAll(playerInfosToUpdate.map((info) => info.p));
+};

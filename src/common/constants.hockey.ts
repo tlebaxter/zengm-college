@@ -1,4 +1,11 @@
-import type { CompositeWeights, Conf, Div, NonEmptyArray } from "./types.ts";
+import type {
+	CompositeWeights,
+	Conf,
+	Div,
+	NonEmptyArray,
+	PlayerStatsTables,
+	PlayerSummary,
+} from "./types.ts";
 import type { Position, RatingKey } from "./types.hockey.ts";
 
 export const COMPOSITE_WEIGHTS: CompositeWeights<RatingKey> = {
@@ -109,11 +116,12 @@ export const PLAYER_SUMMARY = {
 		onlyShowIf: ["G"],
 		stats: ["gpGoalie", "gRec", "so", "gaa", "svPct", "gps"],
 	},
-};
+} satisfies PlayerSummary;
 
 export const PLAYER_STATS_TABLES = {
 	goalie: {
 		name: "Goalie",
+		scaledCareer: { gamesStats: ["gpGoalie"], fullSeasonFraction: 1 },
 		stats: [
 			"gpGoalie",
 			"gRec",
@@ -132,6 +140,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	skater: {
 		name: "Skater",
+		scaledCareer: { gamesStats: ["gpSkater"], fullSeasonFraction: 1 },
 		stats: [
 			"gpSkater",
 			"g",
@@ -167,6 +176,7 @@ export const PLAYER_STATS_TABLES = {
 	},
 	advanced: {
 		name: "Advanced",
+		scaledCareer: { gamesStats: ["gp"], fullSeasonFraction: 1 },
 		stats: [
 			"gp",
 			"gc",
@@ -220,7 +230,7 @@ export const PLAYER_STATS_TABLES = {
 			"svMax",
 		],
 	},
-};
+} satisfies PlayerStatsTables;
 
 export const TEAM_STATS_TABLES = {
 	team: {
@@ -312,26 +322,6 @@ export const RATINGS: RatingKey[] = [
 	"diq",
 	"glk",
 ];
-
-export const SIMPLE_AWARDS = [
-	"mvp",
-	"dpoy",
-	"dfoy",
-	"goy",
-	"roy",
-	"finalsMvp",
-] as const;
-
-export const AWARD_NAMES = {
-	mvp: "Most Valuable Player",
-	roy: "Rookie of the Year",
-	dpoy: "Defensive Player of the Year",
-	dfoy: "Defensive Forward of the Year",
-	goy: "Goalie of the Year",
-	finalsMvp: "Playoffs MVP",
-	allLeague: "All-League",
-	allRookie: "All-Rookie Team",
-} as const;
 
 export const DEFAULT_CONFS: NonEmptyArray<Conf> = [
 	{

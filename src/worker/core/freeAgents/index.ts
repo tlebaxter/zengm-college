@@ -4,7 +4,8 @@ import decreaseDemands from "./decreaseDemands.ts";
 import ensureEnoughPlayers from "./ensureEnoughPlayers.ts";
 import fillCollegiateRostersToCap from "./fillCollegiateRostersToCap.ts";
 import getBest from "./getBest.ts";
-import normalizeContractDemands from "./normalizeContractDemands.ts";
+import { lowerContractDemandsForHardCap } from "./lowerContractDemandsForHardCap.ts";
+import { normalizeContractDemands } from "./normalizeContractDemands.ts";
 import play from "./play.ts";
 
 export default {
@@ -14,6 +15,7 @@ export default {
 	ensureEnoughPlayers,
 	fillCollegiateRostersToCap,
 	getBest,
+	lowerContractDemandsForHardCap,
 	normalizeContractDemands,
 	play,
 };

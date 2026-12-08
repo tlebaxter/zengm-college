@@ -21,8 +21,8 @@ const setupCollege = () => {
 
 const makePlayer = (tid: number) => {
 	const p = player.generate(tid, 18, g.get("season"), true, DEFAULT_LEVEL);
-	p.contract.amount = 15;
-	p.contract.exp = g.get("season") + 1;
+	p.contractDemand!.amount = 15;
+	p.contractDemand!.exp = g.get("season") + 1;
 	p.value = 50;
 	return p;
 };
@@ -83,7 +83,7 @@ test("does not sign a portal free agent to Navy", async () => {
 		p.stats = [
 			{ gp: 1, playoffs: false, season: g.get("season") - 2, tid: 2 },
 			{ gp: 1, playoffs: false, season: g.get("season") - 1, tid: 2 },
-		];
+		] as typeof p.stats;
 		players.push(p);
 	}
 
@@ -123,6 +123,7 @@ test("does not sign a portal free agent to Navy", async () => {
 test("signs the user team when autoplay is running", async () => {
 	setupCollege();
 	local.autoPlayUntil = {
+		...Promise.withResolvers<void>(),
 		season: g.get("season") + 1,
 		phase: PHASE.PRESEASON,
 		start: Date.now(),

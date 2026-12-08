@@ -3,40 +3,57 @@ import type { Conditions } from "../../../common/types.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
 import { getRealSchedule } from "./getRealSchedule.football.ts";
 import newScheduleGood from "./newScheduleGood.ts";
-import { isSport } from "../../../common/sportFunctions.ts";
+import {
+	ALL_STAR_GAME_TIDS,
+	TRADE_DEADLINE_TIDS,
+} from "../../../common/specialGames.ts";
 
-const newSchedule = async (
-	teams: {
-		seasonAttrs: {
-			cid: number;
-			did: number;
-		};
-		tid: number;
-	}[],
-	conditions?: Conditions,
-) => {
-	if (isSport("football")) {
-		const tids = await getRealSchedule(teams);
-		if (tids) {
-			return tids;
-		}
-	}
+type ScheduleTeam = {
+	seasonAttrs: {
+		cid: number;
+		did: number;
+	};
+	tid: number;
+};
 
-	const { tids, warning } = newScheduleGood(teams);
-
+// Adds the trade deadline and All-Star Game to the regular season matchups, in place
+const addSpecialGames = (tids: [number, number][]) => {
 	// Add trade deadline
 	const tradeDeadline = g.get("tradeDeadline");
 	if (!g.get("collegiateMode") && tradeDeadline < 1) {
 		const ind = Math.round(tradeDeadline * tids.length);
-		tids.splice(ind, 0, [-3, -3]);
+		tids.splice(ind, 0, [...TRADE_DEADLINE_TIDS]);
 	}
 
 	// Add an All-Star Game (collegiate Senior Bowl is scheduled after postseason)
 	const allStarGame = g.get("allStarGame");
 	if (!g.get("collegiateMode") && allStarGame !== null && allStarGame >= 0) {
 		const ind = Math.round(allStarGame * tids.length);
-		tids.splice(ind, 0, [-1, -2]);
+		tids.splice(ind, 0, [...ALL_STAR_GAME_TIDS]);
 	}
+};
+
+/**
+ * The full regular season schedule as [homeTid, awayTid], including special games like the trade deadline and All-Star Game. warning is set if the schedule settings couldn't be met.
+ */
+export const genSchedule = (
+	teams: ScheduleTeam[],
+): { tids: [number, number][]; warning?: string } => {
+	if (__SPORT === "football") {
+		// Already includes special games, placed between days
+		const tids = getRealSchedule(teams);
+		if (tids) {
+			return { tids };
+		}
+	}
+
+	const { tids, warning } = newScheduleGood(teams);
+	addSpecialGames(tids);
+	return { tids, warning };
+};
+
+const newSchedule = (teams: ScheduleTeam[], conditions?: Conditions) => {
+	const { tids, warning } = genSchedule(teams);
 
 	if (warning !== undefined) {
 		// console.log(g.get("season"), warning);

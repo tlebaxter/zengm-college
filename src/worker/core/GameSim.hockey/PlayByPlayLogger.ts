@@ -137,10 +137,6 @@ export type PlayByPlayEventScore = PlayByPlayEventInputScore & {
 class HockeyPlayByPlayLogger extends PlayByPlayLoggerBase<PlayByPlayEventOutput> {
 	scoringSummary: PlayByPlayEventScore[] = [];
 	private quarter = 1;
-	constructor(active: boolean) {
-		super(active);
-	}
-
 	logEvent(event: PlayByPlayEventInput) {
 		if (event.type === "quarter") {
 			this.quarter = event.quarter;
@@ -148,12 +144,22 @@ class HockeyPlayByPlayLogger extends PlayByPlayLoggerBase<PlayByPlayEventOutput>
 			this.quarter += 1;
 		}
 
+		if (
+			!this.active &&
+			event.type !== "goal" &&
+			event.type !== "shootoutShot"
+		) {
+			return;
+		}
+
 		const event2: PlayByPlayEventOutput = {
 			quarter: this.quarter,
 			...event,
 		};
 
-		this.playByPlay.push(event2);
+		if (this.active) {
+			this.playByPlay.push(event2);
+		}
 
 		const scoringSummaryEvent = formatScoringSummaryEvent(event2);
 		if (scoringSummaryEvent) {

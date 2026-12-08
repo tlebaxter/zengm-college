@@ -8,7 +8,7 @@ import { getServiceAcademyIncomingSignBlockReason } from "../../../common/colleg
 import type { Phase } from "../../../common/types.ts";
 
 type CollegiateSignablePlayer = {
-	contract: {
+	contractDemand?: {
 		amount: number;
 		exp: number;
 	};
@@ -20,7 +20,7 @@ type CollegiateSignablePlayer = {
 	stats?:
 		| {
 				gp?: number;
-				playoffs?: boolean;
+				playoffs?: boolean | "combined";
 				season: number;
 				tid?: number;
 		  }[]
@@ -34,6 +34,9 @@ export const isCollegiateSignableFreeAgent = (
 	phase: Phase,
 	teamRegion?: string,
 ) => {
+	if (!p.contractDemand) {
+		return false;
+	}
 	if (isCollegiateInSeasonPhase(phase) && isCollegiateHsRecruit(p, season)) {
 		return false;
 	}
@@ -42,10 +45,10 @@ export const isCollegiateSignableFreeAgent = (
 		!getCollegiateGhostTransferBlockReason(p, tid, season, phase) &&
 		!getCollegiatePortalContractBlockReason(
 			p,
-			p.contract.exp,
+			p.contractDemand.exp,
 			season,
 			phase,
-			p.contract.amount,
+			p.contractDemand.amount,
 		) &&
 		!getServiceAcademyIncomingSignBlockReason(p, teamRegion, season)
 	);

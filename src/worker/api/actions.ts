@@ -1,7 +1,13 @@
 import { PHASE } from "../../common/constants.ts";
 import { draft, game, season, trade } from "../core/index.ts";
 import { idb } from "../db/index.ts";
-import { g, helpers, toUI, updateStatus } from "../util/index.ts";
+import {
+	g,
+	helpers,
+	toUI,
+	toUIWithoutWaiting,
+	updateStatus,
+} from "../util/index.ts";
 import type { Conditions, TradeTeams } from "../../common/types.ts";
 
 type TradeForOptions = {
@@ -116,7 +122,11 @@ const tradeFor = async (arg: TradeForOptions, conditions: Conditions) => {
 	// Start a new trade based on a list of pids and dpids, like from the trading block
 	if (teams) {
 		await trade.create(teams);
-		toUI("realtimeUpdate", [[], helpers.leagueUrl(["trade"])], conditions);
+		toUIWithoutWaiting(
+			"realtimeUpdate",
+			[[], helpers.leagueUrl(["trade"])],
+			conditions,
+		);
 	}
 };
 
@@ -135,11 +145,6 @@ export const runDraft = async (
 	) {
 		await updateStatus("Draft in progress...");
 		await draft.runPicks(action, conditions);
-		const draftPicks = await draft.getOrder();
-
-		if (draftPicks.length === 0) {
-			await updateStatus("Idle");
-		}
 	}
 };
 
@@ -147,7 +152,7 @@ const untilPick = async (dpid: number, conditions: Conditions) => {
 	await runDraft({ type: "untilPick", dpid }, conditions);
 };
 
-const addToTradingBlock = async (
+const addToTradingBlock = (
 	// Require at least one of pids or dpids
 	param:
 		| {
@@ -164,7 +169,7 @@ const addToTradingBlock = async (
 		return;
 	}
 
-	toUI(
+	toUIWithoutWaiting(
 		"realtimeUpdate",
 		[[], helpers.leagueUrl(["trading_block"]), param],
 		conditions,
@@ -183,11 +188,11 @@ const liveGame = async (gid: number, conditions: Conditions) => {
 		],
 		conditions,
 	);
-	game.play(1, conditions, true, gid, true);
+	game.play(1, conditions, gid, true);
 };
 
 const simGame = async (gid: number, conditions: Conditions) => {
-	await game.play(1, conditions, true, gid);
+	await game.play(1, conditions, gid);
 };
 
 const simToGame = async (gid: number, conditions: Conditions) => {

@@ -1,6 +1,6 @@
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
-import type { View } from "../../../common/types.ts";
+import type { View } from "../../common/types.ts";
 
 const FeederAlumni = ({
 	alumni,

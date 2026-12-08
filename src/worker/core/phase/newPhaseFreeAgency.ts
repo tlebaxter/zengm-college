@@ -34,7 +34,7 @@ const generateCollegiateSigningClass = async () => {
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of prospects) {
-		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized, undefined);
 		const amount = g.get("minContract");
 		const clampedExp = clampCollegiateContractExp(
 			p,
@@ -43,7 +43,7 @@ const generateCollegiateSigningClass = async () => {
 			g.get("phase"),
 			amount,
 		);
-		p.contract = {
+		p.contractDemand = {
 			amount,
 			exp: clampedExp ?? season + 1,
 		};
@@ -72,16 +72,19 @@ const newPhaseFreeAgency = async (
 	// For any players who were free agents last year too, reset numPlayersTradedAwayNormalized
 	const numPlayersTradedAwayNormalized =
 		await getNumPlayersTradedAwayNormalizedAll();
-	const players = await idb.cache.players.indexGetAll(
-		"playersByTid",
-		PLAYER.FREE_AGENT,
-	);
+	const players = (
+		await idb.cache.players.indexGetAll("playersByTid", PLAYER.FREE_AGENT)
+	).filter((p) => p.yearsFreeAgent > 0);
 	for (const p of players) {
 		if (p.yearsFreeAgent > 0) {
-			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
-			await idb.cache.players.put(p);
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
 		}
 	}
+	await idb.cache.players.putAll(players);
 
 	return {
 		redirect: {

@@ -5,7 +5,7 @@ import {
 } from "../../../common/constants.baseball.ts";
 import { choice } from "../../../common/random.ts";
 import type { Position } from "../../../common/types.baseball.ts";
-import { orderBy } from "../../../common/utils.ts";
+import { groupByUnique, orderBy } from "../../../common/utils.ts";
 import { fatigueFactor } from "./fatigueFactor.ts";
 import { CLOSER_INDEX, getStartingPitcher } from "./getStartingPitcher.ts";
 import type { PlayerGameSim, TeamGameSim } from "./types.ts";
@@ -25,6 +25,13 @@ const NUM_BATTERS_PER_SIDE = 9;
 
 type Depth = Record<"pitchers" | "batters", PlayerGameSim[]>;
 
+type PitcherCandidate = {
+	starter: boolean;
+	p: PlayerGameSim;
+	index: number;
+	value: number;
+};
+
 class Team<DH extends boolean> {
 	t: TeamGameSim;
 	dh: DH;
@@ -33,6 +40,7 @@ class Team<DH extends boolean> {
 	playersByPid: Record<number, PlayerGameSim>;
 	playersInGame: Record<number, PlayerInGame<DH>>;
 	playersInGameByPos: Record<GamePositions<DH>, PlayerInGame<DH>>;
+	fielders: PlayerInGame<DH>[] = [];
 	playersInGameByBattingOrder: [
 		PlayerInGame<DH>,
 		PlayerInGame<DH>,
@@ -65,10 +73,7 @@ class Team<DH extends boolean> {
 		this.atBat = -1;
 		this.subIndex = -1;
 
-		this.playersByPid = {};
-		for (const p of this.t.player) {
-			this.playersByPid[p.id] = p;
-		}
+		this.playersByPid = groupByUnique(this.t.player, "id");
 
 		this.playersInGameByPos = {} as any;
 		this.playersInGameByBattingOrder = [] as any;
@@ -146,7 +151,6 @@ class Team<DH extends boolean> {
 		const numPositionPlayers = this.dh
 			? NUM_BATTERS_PER_SIDE
 			: NUM_BATTERS_PER_SIDE - 1;
-		const bench = defense.slice(numPositionPlayers);
 		for (let j = 0; j < numPositionPlayers; j++) {
 			const i =
 				pitcherBattingOrder >= 0 && j >= pitcherBattingOrder ? j + 1 : j;
@@ -166,27 +170,34 @@ class Team<DH extends boolean> {
 				throw new Error("Should never happen");
 			}
 
-			if (p.injured || playersInGame[p.id]) {
-				// Player is injured or already in game at another position (maybe pitcher), pick someone off the bench
-				const sortedBench = orderBy(
-					bench,
+			const alreadyInGame = playersInGame[p.id] !== undefined;
+			if (p.injured || alreadyInGame) {
+				// Player is injured or already in game at another position (maybe pitcher), so find a sub. Anyone not in the game can sub, including starters who were already subbed out for injury, except for starters later in the lineup who haven't been placed yet.
+				const upcomingStarterIds = new Set(
+					lineup.slice(i + 1).map((p) => p.id),
+				);
+				const candidates = orderBy(
+					defense.filter(
+						(p2) =>
+							p2 !== p &&
+							!playersInGame[p2.id] &&
+							!upcomingStarterIds.has(p2.id),
+					),
 					[(p) => (p.injured ? 1 : 0), (p) => p.ovrs[pos]],
 					["asc", "desc"],
 				);
-				const p2 = sortedBench.find((p) => !playersInGame[p.id]);
-				let found = false;
-				if (!p2) {
-					// If we're looking for a sub because the player is injured (not because they are already in the game somehow), then just keep the injured player in the game
-					if (playersInGame[p.id]) {
-						throw new Error("Not enough players");
-					}
-				} else {
-					p = p2;
-					found = true;
-				}
 
-				if (found && minBattingOrderWithSubstitution === undefined) {
-					minBattingOrderWithSubstitution = i;
+				// If the player is already in the game, anyone else will do. If the player is just injured, only replace them with a healthy player, otherwise just keep the injured player in the game.
+				const p2 = alreadyInGame
+					? candidates[0]
+					: candidates.find((p) => !p.injured);
+				if (p2) {
+					p = p2;
+					if (minBattingOrderWithSubstitution === undefined) {
+						minBattingOrderWithSubstitution = i;
+					}
+				} else if (alreadyInGame) {
+					throw new Error("Not enough players");
 				}
 			}
 
@@ -247,9 +258,15 @@ class Team<DH extends boolean> {
 				playerInGame.p.subIndex = this.subIndex;
 			}
 
-			// If players can switch positions mid game, this doens't make sense. Would need to store an array to track all positions
+			// If players can switch positions mid game, this doesn't make sense. Would need to store an array to track all positions
 			playerInGame.p.pos = playerInGame.pos;
 		}
+
+		// Keep the position insertion order used by injury checks. Replacing this
+		// array lets a check finish with its original players after a substitution.
+		this.fielders = Object.values(this.playersInGameByPos).filter(
+			(playerInGame) => playerInGame.pos !== "DH",
+		);
 	}
 
 	getBatter() {
@@ -288,8 +305,14 @@ class Team<DH extends boolean> {
 			}
 		}
 
-		const availablePitchers = this.depth.pitchers
-			.map((p, i) => ({
+		const availablePitchers: PitcherCandidate[] = [];
+		const healthyPitchers = [];
+		for (const [i, p] of this.depth.pitchers.entries()) {
+			if (p.subIndex !== undefined) {
+				continue;
+			}
+
+			const candidate = {
 				starter: i < numStartingPitchers,
 				p,
 				index: i,
@@ -298,13 +321,15 @@ class Team<DH extends boolean> {
 						p.pFatigue + p.stat.pc,
 						p.compositeRating.workhorsePitcher,
 					) * p.compositeRating.pitcher,
-			}))
-			.filter((p) => p.p.subIndex === undefined);
+			};
+			availablePitchers.push(candidate);
+			if (!p.injured) {
+				healthyPitchers.push(candidate);
+			}
+		}
 
 		const choiceWeight = (p: (typeof availablePitchers)[number]) =>
 			0.01 + p.value ** 2;
-
-		const healthyPitchers = availablePitchers.filter((p) => !p.p.injured);
 
 		if (this.allStarGame) {
 			return healthyPitchers[0];
@@ -340,8 +365,13 @@ class Team<DH extends boolean> {
 		}
 
 		// No pitchers available, go to position players
-		const availablePitchers2 = this.depth.batters
-			.map((p, i) => ({
+		const availablePitchers2 = [];
+		for (const [i, p] of this.depth.batters.entries()) {
+			if (p.subIndex !== undefined) {
+				continue;
+			}
+
+			availablePitchers2.push({
 				starter: false,
 				p,
 				index: i,
@@ -350,8 +380,8 @@ class Team<DH extends boolean> {
 						p.pFatigue + p.stat.pc,
 						p.compositeRating.workhorsePitcher,
 					) * p.compositeRating.pitcher,
-			}))
-			.filter((p) => p.p.subIndex === undefined);
+			});
+		}
 
 		return choice(availablePitchers2, choiceWeight);
 	}
@@ -359,13 +389,12 @@ class Team<DH extends boolean> {
 	getInjuryReplacement(
 		pos: Exclude<Position, "SP" | "RP">,
 	): PlayerGameSim | undefined {
-		const availablePlayers = this.depth.batters.filter(
-			(p) => p.subIndex === undefined,
-		);
-
 		let replacement;
 		let maxOvr = -Infinity;
-		for (const p of availablePlayers) {
+		for (const p of this.depth.batters) {
+			if (p.subIndex !== undefined) {
+				continue;
+			}
 			const ovr = p.ovrs[pos];
 			if (ovr > maxOvr) {
 				maxOvr = ovr;

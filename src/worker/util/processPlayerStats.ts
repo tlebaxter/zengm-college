@@ -1,33 +1,34 @@
 import { bySport } from "../../common/sportFunctions.ts";
-import processPlayerStatsBaseball from "../../common/processPlayerStats.baseball.ts";
-import processPlayerStatsBasketball from "../../common/processPlayerStats.basketball.ts";
-import processPlayerStatsFootball from "../../common/processPlayerStats.football.ts";
-import processPlayerStatsHockey from "../../common/processPlayerStats.hockey.ts";
+import { statFunctions as statFunctionsBaseball } from "../../common/processPlayerStats.baseball.ts";
+import { statFunctions as statFunctionsBasketball } from "../../common/processPlayerStats.basketball.ts";
+import { statFunctions as statFunctionsFootball } from "../../common/processPlayerStats.football.ts";
+import { statFunctions as statFunctionsHockey } from "../../common/processPlayerStats.hockey.ts";
 import type { StatSumsExtra } from "../../common/processPlayerStats.basketball.ts";
-import type { PlayerStats, PlayerStatType } from "../../common/types.ts";
+import { processPlayerStats as processPlayerStatsCommon } from "../../common/processPlayerStats.ts";
+import type {
+	PlayerStatsToProcess,
+	PlayerStatType,
+} from "../../common/types.ts";
 import g from "./g.ts";
 
 export const processPlayerStats = (
-	ps: PlayerStats,
-	stats: string[],
+	ps: PlayerStatsToProcess,
+	stats: Iterable<string>,
 	statType?: PlayerStatType,
 	bornYear?: number,
 	keepWithNoStats?: boolean,
 	statSumsExtra?: StatSumsExtra,
 ) => {
-	return bySport({
-		baseball: processPlayerStatsBaseball(ps, stats, statType, bornYear),
-		basketball: processPlayerStatsBasketball(
-			ps,
-			stats,
-			statType,
-			bornYear,
-			keepWithNoStats,
-			statSumsExtra,
-		),
-		football: processPlayerStatsFootball(ps, stats, bornYear, () =>
-			g.get("fantasyPoints"),
-		),
-		hockey: processPlayerStatsHockey(ps, stats, statType, bornYear),
+	return processPlayerStatsCommon(ps, stats, statType, bornYear, {
+		getFantasyPoints: () => g.get("fantasyPoints"),
+		keepWithNoStats,
+		statSumsExtra,
 	});
 };
+
+export const derivedPlayerStatKeys = bySport({
+	baseball: Object.keys(statFunctionsBaseball),
+	basketball: Object.keys(statFunctionsBasketball),
+	football: Object.keys(statFunctionsFootball),
+	hockey: Object.keys(statFunctionsHockey),
+});

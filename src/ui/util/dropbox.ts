@@ -1,5 +1,6 @@
 import { Dropbox, DropboxAuth } from "dropbox";
 import { bySport } from "../../common/sportFunctions.ts";
+import { createDropboxAuthState } from "./dropboxAuthState.ts";
 
 // Client ID aka app key
 const CLIENT_ID = bySport({
@@ -14,7 +15,7 @@ export const getAuthenticationUrl = async (lid: number) => {
 
 	// https://dropbox.github.io/dropbox-sdk-js/global.html#getAuthenticationUrl
 	const redirectUri = `${window.location.origin}/dropbox`;
-	const state = `${lid}`;
+	const state = createDropboxAuthState(lid);
 
 	const authUrl = await dropboxAuth.getAuthenticationUrl(redirectUri, state);
 
@@ -195,7 +196,7 @@ const handleStreamError = async (
 };
 
 // Based on https://github.com/dropbox/dropbox-sdk-js/blob/b75b1e3bfedcf4b00f613489c5291d3235f052db/examples/javascript/upload/index.html
-export const dropboxStream = async ({
+export const dropboxStream = ({
 	accessToken,
 	filename,
 	lid,

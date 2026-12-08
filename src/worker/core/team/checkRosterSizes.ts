@@ -13,13 +13,15 @@ import { isCollegiateSignableFreeAgent } from "../freeAgents/isCollegiateSignabl
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
 import { idb } from "../../db/index.ts";
-import { g, helpers, local } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import type { Player } from "../../../common/types.ts";
 import { KEY_POSITIONS_NEEDED } from "../freeAgents/getBest.ts";
+import { getContractDemand } from "../contract/index.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { last } from "../../../common/utils.ts";
+import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
-export const dropPlayers = async (players: Player[], numToDrop: number) => {
+const dropPlayers = async (players: Player[], numToDrop: number) => {
 	// Automatically drop lowest value players until we reach g.get("maxRosterSize")
 
 	// Only drop player from a position there is an excess of (no dropping your only kicker)
@@ -201,14 +203,18 @@ const checkRosterSizes = async (
 					// See also core.phase
 					let p: Player | undefined;
 					if (g.get("collegiateMode")) {
-						const minIndex = minFreeAgents.findIndex((candidate) =>
-							isCollegiateSignableFreeAgent(
-								candidate,
-								tid,
-								g.get("season"),
-								g.get("phase"),
-								teamRegion,
-							),
+						const minIndex = minFreeAgents.findIndex(
+							(candidate) =>
+								candidate.contractDemand !== undefined &&
+								isCollegiateSignableFreeAgent(
+									candidate as Parameters<
+										typeof isCollegiateSignableFreeAgent
+									>[0],
+									tid,
+									g.get("season"),
+									g.get("phase"),
+									teamRegion,
+								),
 						);
 						if (minIndex >= 0) {
 							p = minFreeAgents.splice(minIndex, 1)[0];
@@ -223,8 +229,11 @@ const checkRosterSizes = async (
 							const candidate = portalWalkOns.shift();
 							if (
 								!candidate ||
+								candidate.contractDemand === undefined ||
 								!isCollegiateSignableFreeAgent(
-									candidate,
+									candidate as Parameters<
+										typeof isCollegiateSignableFreeAgent
+									>[0],
 									tid,
 									g.get("season"),
 									g.get("phase"),
@@ -260,7 +269,7 @@ const checkRosterSizes = async (
 							if (clampedExp === undefined) {
 								continue;
 							}
-							candidate.contract = {
+							candidate.contractDemand = {
 								amount,
 								exp: clampedExp,
 							};
@@ -281,10 +290,10 @@ const checkRosterSizes = async (
 					if (g.get("collegiateMode")) {
 						const clampedExp = clampCollegiateContractExp(
 							p,
-							p.contract.exp,
+							p.contractDemand!.exp,
 							g.get("season"),
 							g.get("phase"),
-							p.contract.amount,
+							p.contractDemand!.amount,
 						);
 						if (clampedExp === undefined) {
 							if (generated) {
@@ -292,7 +301,7 @@ const checkRosterSizes = async (
 									g.get("season"),
 									g.get("phase"),
 								);
-								p.contract.amount = 0;
+								p.contractDemand!.amount = 0;
 								const forcedExp = clampCollegiateContractExp(
 									p,
 									walkOnExp,
@@ -303,16 +312,16 @@ const checkRosterSizes = async (
 								if (forcedExp === undefined) {
 									continue;
 								}
-								p.contract.exp = forcedExp;
+								p.contractDemand!.exp = forcedExp;
 							} else {
 								continue;
 							}
 						} else {
-							p.contract.exp = clampedExp;
+							p.contractDemand!.exp = clampedExp;
 						}
 					}
 
-					await player.sign(p, tid, p.contract, g.get("phase"));
+					await player.sign(p, tid, getContractDemand(p), g.get("phase"));
 					await idb.cache.players.put(p);
 					numPlayersOnRoster += 1;
 				}
@@ -335,17 +344,17 @@ const checkRosterSizes = async (
 	const minContract = g.get("minContract");
 	for (const p of players) {
 		const isMinContractFa = g.get("collegiateMode")
-			? p.contract.amount <= minContract
-			: p.contract.amount === minContract;
+			? p.contractDemand!.amount <= minContract
+			: getContractDemand(p).amount === minContract;
 
 		if (
 			g.get("collegiateMode") &&
 			getCollegiatePortalContractBlockReason(
 				p,
-				p.contract.exp,
+				p.contractDemand!.exp,
 				g.get("season"),
 				g.get("phase"),
-				p.contract.amount,
+				p.contractDemand!.amount,
 			)
 		) {
 			continue;
@@ -367,10 +376,7 @@ const checkRosterSizes = async (
 			continue;
 		}
 
-		const userTeamAndActive =
-			g.get("userTids").includes(t.tid) &&
-			!local.autoPlayUntil &&
-			!g.get("spectator");
+		const userTeamAndActive = userControlsTeam(t.tid);
 
 		if (
 			(userTeamAndActive && userOrOther === "user") ||

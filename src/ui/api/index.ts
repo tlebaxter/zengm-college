@@ -12,11 +12,15 @@ import type {
 import { crossTabEmitter } from "../util/crossTabEmitter.ts";
 import { ads } from "../util/ads.ts";
 import { analyticsEvent } from "../util/analyticsEvent.ts";
-import { autoPlayDialog } from "../util/autoPlayDialog.tsx";
-import { confirmDeleteAllLeagues } from "../util/confirmDeleteAllLeagues.tsx";
 import { requestPersistentStorage } from "../util/requestPersistentStorage.tsx";
-import { confirm } from "../util/confirm.tsx";
+import {
+	rememberedGraphParamsKeys,
+	type RememberedGraphParams,
+	type RememberedGraphParamsPage,
+} from "../../common/rememberedGraphParams.ts";
 import { safeLocalStorage } from "../util/safeLocalStorage.ts";
+import Bugsnag from "@bugsnag/browser";
+import { registerGlobal } from "../../common/registerGlobal.ts";
 
 const initAds = (type: "accountChecked" | "uiRendered") => {
 	ads.setLoadingDone(type);
@@ -102,55 +106,45 @@ const updateLocal = (obj: Partial<LocalStateUI>) => {
 	localActions.update(obj);
 };
 
-const updateTeamOvrs = (ovrs: number[]) => {
-	const games = local.getState().games;
-
-	// Find upcoming game, it's the only one that needs updating because it's the only one displayed in a ScoreBox in LeagueTopBar
-	const gameIndex = games.findIndex((game) => game.teams[0].pts === undefined);
-	if (gameIndex >= 0) {
-		const { teams } = games[gameIndex]!;
-		if (
-			teams[0].ovr !== ovrs[teams[0].tid] ||
-			teams[1].ovr !== ovrs[teams[1].tid]
-		) {
-			games[gameIndex] = {
-				...games[gameIndex]!,
-			};
-			teams[0].ovr = ovrs[teams[0].tid];
-			teams[1].ovr = ovrs[teams[1].tid];
-
-			localActions.update({
-				games: games.slice(),
-			});
-		}
-	}
-};
-
 const crossTabEmit = (
 	parameters: Parameters<(typeof crossTabEmitter)["emit"]>,
 ) => {
 	crossTabEmitter.emit(...parameters);
 };
 
-/*const bugsnagNotify = (
+const bugsnagNotify = (
 	error: Error,
-	metadata: Record<string, Record<string, string>>,
+	metadata?: Record<string, Record<string, string>>,
 ) => {
 	Bugsnag.notify(error, (event) => {
-		for (const [name, object] of Object.entries(metadata)) {
-			event.addMetadata(name, object);
+		if (metadata) {
+			for (const [name, object] of Object.entries(metadata)) {
+				event.addMetadata(name, object);
+			}
 		}
 	});
-};*/
+};
 
-export default {
+const getRememberedGraphParams = (
+	page: RememberedGraphParamsPage,
+): RememberedGraphParams | undefined => {
+	const json = safeLocalStorage.getItem(rememberedGraphParamsKeys[page]);
+	if (json === null) {
+		return undefined;
+	}
+	try {
+		return JSON.parse(json);
+	} catch {
+		return undefined;
+	}
+};
+
+const api = {
 	analyticsEvent,
-	autoPlayDialog,
-	//bugsnagNotify,
-	confirm,
-	confirmDeleteAllLeagues,
+	bugsnagNotify,
 	crossTabEmit,
 	deleteGames,
+	getRememberedGraphParams,
 	initAds,
 	initGold,
 	mergeGames,
@@ -162,5 +156,8 @@ export default {
 	showNotification: showNotification2,
 	showModal,
 	updateLocal,
-	updateTeamOvrs,
 };
+
+export default api;
+
+registerGlobal({ api });

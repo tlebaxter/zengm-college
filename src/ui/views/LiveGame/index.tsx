@@ -7,20 +7,21 @@ import {
 	useMemo,
 	useRef,
 	useState,
-	type ReactNode,
 	memo,
-	type MutableRefObject,
+	Fragment,
+	type RefObject,
 } from "react";
 import { TeamLogoInline } from "../../components/TeamLogoInline.tsx";
 import useTitleBar from "../../hooks/useTitleBar.tsx";
 import { helpers } from "../../util/helpers.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import type { View } from "../../../common/types.ts";
-import { bySport, isSport } from "../../../common/sportFunctions.ts";
+import { bySport } from "../../../common/sportFunctions.ts";
+import { getSeconds } from "../../../common/formatClock.ts";
+import { LiveWinProbability } from "../../components/WinProbability.tsx";
 import useLocalStorageState from "use-local-storage-state";
-import { DEFAULT_SPORT_STATE as DEFAULT_SPORT_STATE_BASEBALL } from "../../util/processLiveGameEvents.baseball.tsx";
-import { DEFAULT_SPORT_STATE as DEFAULT_SPORT_STATE_FOOTBALL } from "../../util/processLiveGameEvents.football.tsx";
-import { processLiveGameEvents } from "../../util/processLiveGameEvents.ts";
+import { LiveGamePlayback } from "../../util/LiveGamePlayback.ts";
+import type { LiveGameEntry } from "../../util/LiveGamePlaybackBase.ts";
 import {
 	BoxScoreWrapper,
 	HeadlineScoreLive,
@@ -34,14 +35,21 @@ import {
 import { Confetti } from "./Confetti.tsx";
 import { BoxScoreRow } from "../../components/BoxScoreRow.tsx";
 import { getPeriodName } from "../../../common/getPeriodName.ts";
+import {
+	TEAM_NUMS_DISPLAY_ORDER,
+	teamsInDisplayOrder,
+} from "../../util/boxScoreDisplayOrder.ts";
+import { updateRecordForGameResult } from "../../../common/updateRecordForGameResult.ts";
 
 type PlayerRowProps = {
+	colAlignClasses: (string | undefined)[];
 	exhibition?: boolean;
 	forceUpdate?: boolean;
 	i: number;
 	liveGameInProgress?: boolean;
 	p: any;
 	season: number;
+	stats: string[];
 };
 
 class PlayerRow extends Component<PlayerRowProps> {
@@ -93,75 +101,41 @@ const onLiveSimOver = () => {
 	toWorker("main", "onLiveSimOver", undefined);
 };
 
-const getSeconds = (time: string | undefined) => {
-	if (!time) {
-		return 0;
-	}
-
-	const parts = time.split(":").map((x) => Number.parseInt(x));
-	if (parts.length === 0) {
-		return 0;
-	}
-	if (parts.length === 1) {
-		// Seconds only being displayed
-		return Number.parseFloat(time);
-	}
-	const [min, sec] = parts as [number, number];
-	return min * 60 + sec;
-};
-
-const DEFAULT_SPORT_STATE = bySport<any>({
-	baseball: DEFAULT_SPORT_STATE_BASEBALL,
-	basketball: undefined,
-	football: DEFAULT_SPORT_STATE_FOOTBALL,
-	hockey: undefined,
-});
-
-type PlayByPlayEntryInfo = {
+type PlayByPlayEntryInfo = LiveGameEntry & {
 	key: number;
-	score: ReactNode | undefined;
-	scoreDiff: number;
-	scoreType: string | undefined;
-	outs: number | undefined;
-	t: 0 | 1 | undefined;
-	text: ReactNode;
-	textOnly: boolean;
-	time: string;
 };
 
 const PlayByPlayEntry = memo(
 	({ boxScore, entry }: { boxScore: any; entry: PlayByPlayEntryInfo }) => {
 		let scoreBlock = null;
-		if (entry.score) {
-			if (isSport("basketball")) {
-				scoreBlock = entry.score;
+		if (entry.score && entry.score.t !== undefined) {
+			const { diff, label, pts, t: scoreT } = entry.score;
+
+			const score = TEAM_NUMS_DISPLAY_ORDER.map((t, i) => (
+				<Fragment key={t}>
+					{i > 0 ? "-" : null}
+					{t === scoreT ? (
+						<b>{pts[t]}</b>
+					) : (
+						<span className="text-body-secondary">{pts[t]}</span>
+					)}
+				</Fragment>
+			));
+
+			if (label === undefined) {
+				scoreBlock = score;
 			} else {
+				// Red if it's bad for the team this entry is about, like a safety or a penalty that takes points away
+				const good = diff > 0 && scoreT === entry.t;
+
 				scoreBlock = (
 					<>
 						<span
-							className={`fw-bold ${
-								entry.scoreDiff >= 0 &&
-								(!isSport("football") || entry.scoreType !== "Safety")
-									? "text-success"
-									: "text-danger"
-							}`}
+							className={`fw-bold ${good ? "text-success" : "text-danger"}`}
 						>
-							{bySport({
-								baseball: boxScore.shootout
-									? "Home run!"
-									: `${entry.scoreDiff} ${helpers.plural(
-											"run scores",
-											entry.scoreDiff,
-											"runs score",
-										)}!`,
-								basketball: "",
-								football: boxScore.shootout
-									? "It's good!"
-									: `${entry.scoreType ?? "???"}!`,
-								hockey: "Goal!",
-							})}
+							{label}
 						</span>{" "}
-						{entry.score}
+						{score}
 					</>
 				);
 			}
@@ -194,12 +168,12 @@ const PlayByPlayEntry = memo(
 							{entry.time ? (
 								<div className="text-body-secondary me-auto">{entry.time}</div>
 							) : null}
-							{isSport("basketball") ? scoreBlock : null}
+							{__SPORT === "basketball" ? scoreBlock : null}
 						</div>
 					) : null}
-					{isSport("hockey") ? scoreBlock : null}
+					{__SPORT === "hockey" ? scoreBlock : null}
 					{entry.text}
-					{!isSport("basketball") && !isSport("hockey") ? (
+					{__SPORT !== "basketball" && __SPORT !== "hockey" ? (
 						<div>{scoreBlock}</div>
 					) : null}
 					{entry.outs !== undefined ? (
@@ -219,9 +193,9 @@ const PlayByPlay = ({
 	entries,
 	playByPlayDivRef,
 }: {
-	boxScore: any;
+	boxScore: unknown;
 	entries: PlayByPlayEntryInfo[];
-	playByPlayDivRef: MutableRefObject<HTMLDivElement | null>;
+	playByPlayDivRef: RefObject<HTMLDivElement | null>;
 }) => {
 	useEffect(() => {
 		const setPlayByPlayDivHeight = () => {
@@ -244,15 +218,14 @@ const PlayByPlay = ({
 		return () => {
 			window.removeEventListener("optimizedResize", setPlayByPlayDivHeight);
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	}, [playByPlayDivRef]);
 
 	return (
 		<div
 			className="live-game-playbyplay d-flex flex-column gap-3"
 			ref={playByPlayDivRef}
 			style={{
-				scrollMarginTop: 174,
+				scrollMarginTop: 130,
 			}}
 		>
 			{entries.map((entry) => (
@@ -294,15 +267,19 @@ export const LiveGame = (props: View<"liveGame">) => {
 		props.initialBoxScore ? props.initialBoxScore : {},
 	);
 
-	const overtimes = useRef(0);
+	// All state about the playback of the game lives in here. It's created as soon as the game is available, so the first render of the game already has it.
+	const playback = useRef<LiveGamePlayback | undefined>(undefined);
+	if (!playback.current && props.events) {
+		boxScore.current = props.initialBoxScore;
+		playback.current = new LiveGamePlayback(
+			props.initialBoxScore,
+			props.events,
+		);
+	}
+
 	const playByPlayDiv = useRef<HTMLDivElement | null>(null);
-	const quarters = useRef([]);
-	const possessionChange = useRef<boolean | undefined>(undefined);
 	const componentIsMounted = useRef(false);
-	const events = useRef<any[] | undefined>(undefined);
-	const sportState = useRef(
-		DEFAULT_SPORT_STATE ? { ...DEFAULT_SPORT_STATE } : undefined,
-	);
+	const playbackTimeoutId = useRef<number | undefined>(undefined);
 
 	const playByPlayEntries = useRef<PlayByPlayEntryInfo[]>([]);
 
@@ -313,174 +290,58 @@ export const LiveGame = (props: View<"liveGame">) => {
 		initialDirty: true,
 	});
 
+	const clearPlaybackTimeout = useCallback(() => {
+		window.clearTimeout(playbackTimeoutId.current);
+		playbackTimeoutId.current = undefined;
+	}, []);
+
 	// Make sure to call setPlayIndex after calling this! Can't be done inside because React is not always smart enough to batch renders
 	const processToNextPause = useCallback(
-		(force?: boolean): number => {
+		function processToNextPauseInner(force?: boolean): number {
+			const pb = playback.current;
 			if (
 				!componentIsMounted.current ||
 				(pausedRef.current && !force) ||
-				!events.current
+				!pb ||
+				boxScore.current.gameOver
 			) {
 				return 0;
 			}
 
 			const startSeconds = getSeconds(boxScore.current.time);
 
-			const shootout = !!boxScore.current.shootout;
-			const ptsKey = shootout ? "sPts" : "pts";
-
-			// Save here since it is mutated in processLiveGameEvents
-			const prevOuts = sportState.current?.outs;
-			const prevPts =
-				boxScore.current.teams[0][ptsKey] + boxScore.current.teams[1][ptsKey];
-
-			const output = processLiveGameEvents({
-				boxScore: boxScore.current,
-				events: events.current,
-				overtimes: overtimes.current,
-				quarters: quarters.current,
-				sportState: sportState.current,
-			});
-			const text = output.text;
-			const currentPts =
-				boxScore.current.teams[0][ptsKey] + boxScore.current.teams[1][ptsKey];
-			const scoreDiff = currentPts - prevPts;
-
-			overtimes.current = output.overtimes;
-			quarters.current = output.quarters;
-			possessionChange.current = output.possessionChange;
-			sportState.current = output.sportState;
-
-			if (text !== undefined) {
-				let outs;
-				if (isSport("baseball") && output.sportState.outs > prevOuts) {
-					outs = output.sportState.outs;
-				}
-
-				// For baseball, always show logo of the batting team, since t is not always sent in output (or maybe never sent)
-				const t = isSport("baseball") ? sportState.current.o : output.t;
-
-				let score;
-				let scoreType;
-				if (scoreDiff !== 0) {
-					// Swap team for safety
-					const scoreT =
-						isSport("football") &&
-						sportState.current.plays.at(-1)?.scoreInfo?.type === "SF"
-							? t === 0
-								? 1
-								: 0
-							: t;
-
-					score =
-						scoreT === 0 ? (
-							<>
-								<b>{boxScore.current.teams[0][ptsKey]}</b>-
-								<span className="text-body-secondary">
-									{boxScore.current.teams[1][ptsKey]}
-								</span>
-							</>
-						) : scoreT === 1 ? (
-							<>
-								<span className="text-body-secondary">
-									{boxScore.current.teams[0][ptsKey]}
-								</span>
-								-<b>{boxScore.current.teams[1][ptsKey]}</b>
-							</>
-						) : undefined;
-
-					if (isSport("football")) {
-						// If no score type, then it must be a penalty overturning a score
-						scoreType =
-							sportState.current.plays.at(-1)?.scoreInfo?.long ??
-							"Penalty overturned score";
-					}
-				}
-
-				let time;
-				// Baseball has no time, football it's displayed with down/distance before play. In both cases, skip showing time for individual entries.
-				if (
-					bySport({
-						baseball: false,
-						basketball: true,
-						football: false,
-						hockey: true,
-					})
-				) {
-					if (shootout && t !== undefined) {
-						time = `Attempt ${boxScore.current.teams[t].sAtt}`;
-					} else if (
-						isSport("basketball") &&
-						boxScore.current.elamTarget !== undefined
-					) {
-						time = `Target: ${boxScore.current.elamTarget}`;
-					} else {
-						time = boxScore.current.time;
-					}
-				}
-
+			const entry = pb.next();
+			if (entry) {
 				playByPlayEntries.current.unshift({
+					...entry,
 					key: playByPlayEntries.current.length,
-					score,
-					scoreDiff,
-					scoreType,
-					outs,
-					text,
-					textOnly: output.textOnly,
-					t,
-					time,
 				});
 			}
 
-			if (events.current && events.current.length > 0) {
+			if (!pb.done) {
 				if (!pausedRef.current) {
-					setTimeout(() => {
-						processToNextPause();
+					clearPlaybackTimeout();
+					playbackTimeoutId.current = window.setTimeout(() => {
+						processToNextPauseInner();
 						setPlayIndex((prev) => prev + 1);
 					}, speedToMs(speedRef.current));
 				}
 			} else {
-				boxScore.current.time = "0:00";
-				boxScore.current.gameOver = true;
-				boxScore.current.possession = undefined;
-
 				// Update team records with result of game
-				// Keep in sync with liveGame.ts
 				if (!boxScore.current.exhibition) {
 					for (const t of boxScore.current.teams) {
-						if (boxScore.current.playoffs) {
-							if (t.playoffs) {
-								if (boxScore.current.won.tid === t.tid) {
-									t.playoffs.won += 1;
+						updateRecordForGameResult(t, boxScore.current, props.otl, 1);
 
-									if (props.confetti) {
-										setConfetti({
-											display: true,
-											colors: t.colors,
-										});
-									}
-								} else if (boxScore.current.lost.tid === t.tid) {
-									t.playoffs.lost += 1;
-								}
-							}
-						} else {
-							if (
-								boxScore.current.won.pts === boxScore.current.lost.pts &&
-								boxScore.current.won.sPts === boxScore.current.lost.sPts
-							) {
-								// Tied!
-								if (t.tied !== undefined) {
-									t.tied += 1;
-								}
-							} else if (boxScore.current.won.tid === t.tid) {
-								t.won += 1;
-							} else if (boxScore.current.lost.tid === t.tid) {
-								if (boxScore.current.overtimes > 0 && props.otl) {
-									t.otl += 1;
-								} else {
-									t.lost += 1;
-								}
-							}
+						if (
+							props.confetti &&
+							boxScore.current.playoffs &&
+							t.playoffs &&
+							boxScore.current.won.tid === t.tid
+						) {
+							setConfetti({
+								display: true,
+								colors: t.colors,
+							});
 						}
 					}
 				}
@@ -497,7 +358,7 @@ export const LiveGame = (props: View<"liveGame">) => {
 			const elapsedSeconds = startSeconds - endSeconds;
 			return elapsedSeconds;
 		},
-		[props.confetti, props.otl, setDirty],
+		[clearPlaybackTimeout, props.confetti, props.otl, setDirty],
 	);
 
 	useEffect(() => {
@@ -505,28 +366,22 @@ export const LiveGame = (props: View<"liveGame">) => {
 
 		return () => {
 			componentIsMounted.current = false;
+			clearPlaybackTimeout();
 			onLiveSimOver();
 		};
-	}, []);
-
-	const startLiveGame = useCallback(
-		(events2: any[]) => {
-			events.current = events2;
-			setTimeout(() => {
-				processToNextPause();
-				setPlayIndex((prev) => prev + 1);
-			}, speedToMs(DEFAULT_SPEED));
-		},
-		[processToNextPause],
-	);
+	}, [clearPlaybackTimeout]);
 
 	useEffect(() => {
 		if (props.events && !started) {
-			boxScore.current = props.initialBoxScore;
 			setStarted(true);
-			startLiveGame(props.events.slice());
+
+			clearPlaybackTimeout();
+			playbackTimeoutId.current = window.setTimeout(() => {
+				processToNextPause();
+				setPlayIndex((prev) => prev + 1);
+			}, speedToMs(DEFAULT_SPEED));
 		}
-	}, [props.events, props.initialBoxScore, started, startLiveGame]);
+	}, [clearPlaybackTimeout, processToNextPause, props.events, started]);
 
 	const handleSpeedChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const speed = event.target.value;
@@ -537,12 +392,13 @@ export const LiveGame = (props: View<"liveGame">) => {
 	const handlePause = useCallback(() => {
 		setPaused(true);
 		pausedRef.current = true;
-	}, []);
+		clearPlaybackTimeout();
+	}, [clearPlaybackTimeout]);
 
 	const handlePlay = useCallback(() => {
 		setPaused(false);
 
-		// Without pausedRef check, this was a race condition and could lead to incorrect post-game records (counting as 2 or more wins)
+		// Only restart playback if it was actually paused, otherwise there would be two timers running
 		if (pausedRef.current) {
 			pausedRef.current = false;
 			processToNextPause();
@@ -556,7 +412,18 @@ export const LiveGame = (props: View<"liveGame">) => {
 		setPlayIndex((prev) => prev + 1);
 	}, [processToNextPause]);
 
+	// The fast forward menu changes when a new period starts. Sum of both teams, because in baseball each team bats in its own half of the inning.
+	const { teams } = boxScore.current;
+	const numPeriodStarts = teams
+		? teams[0].ptsQtrs.length + teams[1].ptsQtrs.length
+		: 0;
+
 	const fastForwardMenuItems = useMemo(() => {
+		// boxScore is still empty before the game loads, and these all assume it has teams
+		if (!started) {
+			return [];
+		}
+
 		// Plays up to `cutoffs` seconds, or until end of quarter
 		const playSeconds = (cutoff: number) => {
 			let seconds = 0;
@@ -583,8 +450,11 @@ export const LiveGame = (props: View<"liveGame">) => {
 		};
 
 		const playUntilLastTwoMinutes = () => {
-			// quarters.current.length can be 0 early in the game
-			const initialQuarter = Math.max(1, quarters.current.length);
+			// No period has started yet early in the game
+			const initialQuarter = Math.max(
+				1,
+				boxScore.current.teams[0].ptsQtrs.length,
+			);
 
 			const quartersToPlay =
 				initialQuarter >= boxScore.current.numPeriods
@@ -596,9 +466,9 @@ export const LiveGame = (props: View<"liveGame">) => {
 
 			const currentSeconds = getSeconds(boxScore.current.time);
 			const targetSeconds = 125; // 2 minutes plus 5 seconds, cause can't always be exact
-			const secoundsToPlay = currentSeconds - targetSeconds;
-			if (secoundsToPlay > 0) {
-				playSeconds(secoundsToPlay);
+			const secondsToPlay = currentSeconds - targetSeconds;
+			if (secondsToPlay > 0) {
+				playSeconds(secondsToPlay);
 			}
 		};
 
@@ -632,29 +502,32 @@ export const LiveGame = (props: View<"liveGame">) => {
 			setPlayIndex((prev) => prev + numPlays);
 		};
 
-		const playUntilChangeOfPossession = () => {
+		// Sport-specific ways to skip ahead
+		const playUntil = (shouldStop: () => boolean) => {
 			let numPlays = 0;
-
-			// If currently on one, play through it
-			if (possessionChange.current) {
-				while (possessionChange.current && !boxScore.current.gameOver) {
-					processToNextPause(true);
-					numPlays += 1;
-				}
-			}
-
-			// Find next one
-			while (!possessionChange.current && !boxScore.current.gameOver) {
+			while (!boxScore.current.gameOver) {
 				processToNextPause(true);
 				numPlays += 1;
-			}
 
+				if (shouldStop()) {
+					break;
+				}
+			}
 			setPlayIndex((prev) => prev + numPlays);
 		};
+		const sportFastForwards: FastForward[] = (
+			playback.current?.getFastForwards() ?? []
+		).map(({ label, keyboardShortcut, start }) => ({
+			label,
+			keyboardShortcut,
+			onClick: () => {
+				playUntil(start());
+			},
+		}));
 
 		// elamTarget check is because clock is set to Infinity in Elam ending, so we can't skip ahead minutes
 		let skipMinutes =
-			isSport("baseball") ||
+			__SPORT === "baseball" ||
 			boxScore.current.elamTarget !== undefined ||
 			boxScore.current.shootout
 				? []
@@ -692,196 +565,40 @@ export const LiveGame = (props: View<"liveGame">) => {
 			return true;
 		});
 
-		const getNumSidesSoFar = () =>
-			boxScore.current.teams === undefined
-				? 0
-				: boxScore.current.teams[0].ptsQtrs.length +
-					boxScore.current.teams[1].ptsQtrs.length;
+		const menuItems: FastForward[] = skipMinutes.map(
+			({ minutes, keyboardShortcut }) =>
+				({
+					label: `${minutes} ${helpers.plural("minute", minutes)}`,
+					keyboardShortcut,
+					onClick: () => {
+						playSeconds(60 * minutes);
+					},
+				}) as FastForward,
+		);
 
-		const menuItems: FastForward[] = [
-			...skipMinutes.map(
-				({ minutes, keyboardShortcut }) =>
-					({
-						label: `${minutes} ${helpers.plural("minute", minutes)}`,
-						keyboardShortcut,
-						onClick: () => {
-							playSeconds(60 * minutes);
-						},
-					}) as FastForward,
-			),
-			...(isSport("baseball")
-				? !boxScore.current.shootout
-					? ([
-							{
-								label: "Next batter",
-								keyboardShortcut: "o",
-								onClick: () => {
-									let numPlays = 0;
-
-									const initialBatter = sportState.current?.batterPid;
-									while (!boxScore.current.gameOver) {
-										processToNextPause(true);
-										numPlays += 1;
-
-										const currentBatter = sportState.current?.batterPid;
-										if (
-											currentBatter !== undefined &&
-											currentBatter >= 0 &&
-											initialBatter !== currentBatter
-										) {
-											break;
-										}
-									}
-
-									setPlayIndex((prev) => prev + numPlays);
-								},
-							},
-							{
-								label: "Next baserunner",
-								keyboardShortcut: "t",
-								onClick: () => {
-									const sportStateBaseball =
-										sportState.current as typeof DEFAULT_SPORT_STATE_BASEBALL;
-									const initialBases = sportStateBaseball.bases ?? [];
-									const initialBaserunners = new Set(
-										initialBases.filter((pid) => pid !== undefined),
-									);
-
-									const initialHR =
-										boxScore.current.teams[0].hr + boxScore.current.teams[1].hr;
-
-									let numPlays = 0;
-
-									while (!boxScore.current.gameOver) {
-										processToNextPause(true);
-										numPlays += 1;
-
-										// Any new baserunner -> stop
-										const baserunners = (sportStateBaseball.bases ?? []).filter(
-											(pid) => pid !== undefined,
-										);
-										if (baserunners.length === 0) {
-											// Handle case where it's a new inning and the same guy gets on base
-											initialBaserunners.clear();
-										}
-										if (
-											baserunners.some((pid) => !initialBaserunners.has(pid))
-										) {
-											break;
-										}
-
-										// Home run counts as new baserunner
-										const currentHR =
-											boxScore.current.teams[0].hr +
-											boxScore.current.teams[1].hr;
-										if (initialHR !== currentHR) {
-											break;
-										}
-									}
-
-									setPlayIndex((prev) => prev + numPlays);
-								},
-							},
-							{
-								label: "Side is retired",
-								keyboardShortcut: "c",
-								onClick: () => {
-									let numPlays = 0;
-
-									const numSidesSoFar = getNumSidesSoFar();
-									while (
-										!boxScore.current.gameOver &&
-										!boxScore.current.shootout
-									) {
-										processToNextPause(true);
-										numPlays += 1;
-
-										if (numSidesSoFar !== getNumSidesSoFar()) {
-											break;
-										}
-									}
-
-									setPlayIndex((prev) => prev + numPlays);
-								},
-							},
-							{
-								label: "End of inning",
-								keyboardShortcut: "q",
-								onClick: () => {
-									let numPlays = 0;
-
-									const numSidesSoFar = getNumSidesSoFar();
-									while (
-										!boxScore.current.gameOver &&
-										!boxScore.current.shootout
-									) {
-										processToNextPause(true);
-										numPlays += 1;
-
-										const newNum = getNumSidesSoFar();
-										if (numSidesSoFar !== newNum && newNum % 2 === 1) {
-											break;
-										}
-									}
-
-									setPlayIndex((prev) => prev + numPlays);
-								},
-							},
-							...(getNumSidesSoFar() <= (boxScore.current.numPeriods - 1) * 2
-								? [
-										{
-											label: `${helpers.ordinal(boxScore.current.numPeriods)} inning`,
-											keyboardShortcut: "u",
-											onClick: () => {
-												let numPlays = 0;
-
-												while (
-													getNumSidesSoFar() <=
-														(boxScore.current.numPeriods - 1) * 2 &&
-													!boxScore.current.gameOver
-												) {
-													processToNextPause(true);
-													numPlays += 1;
-												}
-
-												setPlayIndex((prev) => prev + numPlays);
-											},
-										},
-									]
-								: []),
-						] as FastForward[])
-					: ([
-							{
-								label: "End of shootout",
-								keyboardShortcut: "q",
-								onClick: () => {
-									playSeconds(Infinity);
-								},
-							},
-						] as FastForward[])
-				: ([
-						{
-							label: `End of ${
-								boxScore.current.elamTarget !== undefined
-									? "game"
-									: boxScore.current.shootout
-										? "shootout"
-										: boxScore.current.overtime
-											? "period"
-											: getPeriodName(boxScore.current.numPeriods)
-							}`,
-							keyboardShortcut: "q",
-							onClick: () => {
-								playSeconds(Infinity);
-							},
-						},
-					] as FastForward[])),
-		];
+		// Baseball has no clock, except the shootout works the same as other sports
+		if (__SPORT !== "baseball" || boxScore.current.shootout) {
+			menuItems.push({
+				label: `End of ${
+					boxScore.current.elamTarget !== undefined
+						? "game"
+						: boxScore.current.shootout
+							? "shootout"
+							: boxScore.current.overtime
+								? "period"
+								: getPeriodName(boxScore.current.numPeriods)
+				}`,
+				keyboardShortcut: "q",
+				onClick: () => {
+					playSeconds(Infinity);
+				},
+			});
+		}
 
 		if (
 			!boxScore.current.elam &&
 			!boxScore.current.shootout &&
-			!isSport("baseball")
+			__SPORT !== "baseball"
 		) {
 			menuItems.push({
 				label: "Last 2 minutes",
@@ -892,23 +609,7 @@ export const LiveGame = (props: View<"liveGame">) => {
 			});
 		}
 
-		if (
-			bySport({
-				baseball: false,
-				basketball: false,
-				football: true,
-				hockey: false,
-			}) &&
-			!boxScore.current.shootout
-		) {
-			menuItems.push({
-				label: "Change of possession",
-				keyboardShortcut: "c",
-				onClick: () => {
-					playUntilChangeOfPossession();
-				},
-			});
-		}
+		menuItems.push(...sportFastForwards);
 
 		if (
 			bySport({
@@ -952,8 +653,10 @@ export const LiveGame = (props: View<"liveGame">) => {
 		boxScore.current.elamTarget,
 		boxScore.current.overtime,
 		boxScore.current.shootout,
-		quarters.current.length,
+		numPeriodStarts,
 		processToNextPause,
+		props.quarterLength,
+		started,
 	]);
 
 	const scrollTop = useRef<HTMLDivElement>(null);
@@ -980,7 +683,7 @@ export const LiveGame = (props: View<"liveGame">) => {
 					<>
 						{" "}
 						<button
-							className="btn btn-link p-0 border-0"
+							className="btn btn-link p-0 border-0 align-baseline"
 							onClick={() => {
 								setShowWarning(false);
 							}}
@@ -991,16 +694,10 @@ export const LiveGame = (props: View<"liveGame">) => {
 				</p>
 			) : null}
 
-			<div
-				className="row"
-				ref={scrollTop}
-				style={{
-					scrollMarginTop: 174,
-				}}
-			>
+			<div className="row" ref={scrollTop}>
 				<div className="col-md-9">
 					{boxScore.current.gid >= 0 ? (
-						<div className="live-game-sticky mb-3" ref={setLiveGameStickyDiv}>
+						<div className="live-game-sticky" ref={setLiveGameStickyDiv}>
 							<div className="pt-1 pt-md-0 live-game-score-wrapper">
 								<HeadlineScoreLive
 									boxScore={boxScore.current}
@@ -1044,30 +741,23 @@ export const LiveGame = (props: View<"liveGame">) => {
 									>
 										Top
 									</button>
-									{!isSport("football") ? (
-										<>
-											<button
-												className="btn btn-light-bordered"
-												onClick={() => {
-													document
-														.getElementById("scroll-team-1")
-														?.scrollIntoView();
-												}}
-											>
-												{boxScore.current.teams[0].abbrev}
-											</button>
-											<button
-												className="btn btn-light-bordered"
-												onClick={() => {
-													document
-														.getElementById("scroll-team-2")
-														?.scrollIntoView();
-												}}
-											>
-												{boxScore.current.teams[1].abbrev}
-											</button>
-										</>
-									) : null}
+									{__SPORT !== "football"
+										? teamsInDisplayOrder(
+												boxScore.current.teams as [any, any],
+											).map((t, i) => (
+												<button
+													key={i}
+													className="btn btn-light-bordered"
+													onClick={() => {
+														document
+															.getElementById(`scroll-team-${i + 1}`)
+															?.scrollIntoView();
+													}}
+												>
+													{t.abbrev}
+												</button>
+											))
+										: null}
 									<button
 										className="btn btn-light-bordered"
 										onClick={() => {
@@ -1081,12 +771,22 @@ export const LiveGame = (props: View<"liveGame">) => {
 						</div>
 					) : null}
 					{boxScore.current.gid >= 0 ? (
+						// Not in live-game-sticky, because it would take up too much space when scrolled down. On large screens, there is already blank space above the line score next to the team logos, so it doesn't need any margin below.
+						<div className="mt-3 mt-md-1 mb-3 mb-lg-0">
+							<LiveWinProbability
+								boxScore={boxScore.current}
+								quarterLength={props.quarterLength}
+								sportState={playback.current?.sportState}
+							/>
+						</div>
+					) : null}
+					{boxScore.current.gid >= 0 ? (
 						<BoxScoreWrapper
 							Row={PlayerRow}
 							boxScore={boxScore.current}
 							live
 							playIndex={playIndex}
-							sportState={sportState.current}
+							sportState={playback.current?.sportState}
 						/>
 					) : (
 						<h2>Loading...</h2>

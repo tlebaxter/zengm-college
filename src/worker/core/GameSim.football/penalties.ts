@@ -4,6 +4,7 @@ import {
 } from "../../../common/collegiateFootballRules.ts";
 import type { Position } from "../../../common/types.football.ts";
 import { g } from "../../util/index.ts";
+import helpers from "../../util/helpers.ts";
 import type { PenaltyPlayType } from "./types.ts";
 
 type Penalty = {
@@ -28,7 +29,8 @@ type Penalty = {
 	// undefined means no player is assigned the penalty (like delay of game). An empty object means all players will be given equal weight.
 	posOdds?: Partial<Record<Position, number>>;
 };
-const penalties: Penalty[] = [
+
+export const penalties: Penalty[] = [
 	{
 		name: "Holding",
 		side: "offense",
@@ -587,7 +589,7 @@ const penalties: Penalty[] = [
 ];
 
 // Total each season, to compare with penalty.numPerSeason for frequency calculation
-const numPlays = {
+const numPlays: Record<PenaltyPlayType, number> = {
 	kickoffReturn: 2500,
 	punt: 2000,
 	puntReturn: 2000,
@@ -607,15 +609,26 @@ for (const pen of penalties) {
 	pen.probPerPlay = pen.numPerSeason / chances;
 }
 
-export const getPenalties = (): Penalty[] => {
+// Each play type keeps the original definition order, which controls RNG draws.
+export const penaltiesByPlayType = {} as Record<PenaltyPlayType, Penalty[]>;
+for (const playType of helpers.keys(numPlays)) {
+	penaltiesByPlayType[playType] = penalties.filter((pen) =>
+		pen.playTypes.includes(playType),
+	);
+}
+
+export const getPenaltiesByPlayType = (): Record<
+	PenaltyPlayType,
+	Penalty[]
+> => {
 	const collegiateMode = Object.hasOwn(g, "collegiateMode")
 		? g.get("collegiateMode")
 		: false;
 	if (!isCollegiateFootball(collegiateMode)) {
-		return penalties;
+		return penaltiesByPlayType;
 	}
 
-	return penalties.flatMap((pen) => {
+	const collegePenalties: Penalty[] = penalties.flatMap((pen) => {
 		if (pen.name === "Illegal contact") {
 			return [];
 		}
@@ -647,6 +660,12 @@ export const getPenalties = (): Penalty[] => {
 		}
 		return [pen];
 	});
-};
 
-export default penalties;
+	const byPlayType = {} as Record<PenaltyPlayType, Penalty[]>;
+	for (const playType of helpers.keys(numPlays)) {
+		byPlayType[playType] = collegePenalties.filter((pen) =>
+			pen.playTypes.includes(playType),
+		);
+	}
+	return byPlayType;
+};

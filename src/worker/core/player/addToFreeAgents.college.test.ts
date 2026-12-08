@@ -6,7 +6,7 @@ import { g, helpers } from "../../util/index.ts";
 import { player, team } from "../index.ts";
 import addToFreeAgents from "./addToFreeAgents.ts";
 import { idb } from "../../db/index.ts";
-import type { PlayerWithoutKey } from "../../../common/types.ts";
+import type { PlayerStats, PlayerWithoutKey } from "../../../common/types.ts";
 
 const applyCollegeSeasons = (
 	p: PlayerWithoutKey,
@@ -22,7 +22,7 @@ const applyCollegeSeasons = (
 		playoffs: false,
 		season: season - (seasonsUsed - 1 - i),
 		tid,
-	}));
+	})) as unknown as PlayerStats[];
 };
 
 const setupNavy = async (seasonsUsed: number) => {
@@ -67,19 +67,19 @@ const setupNavy = async (seasonsUsed: number) => {
 
 test("keeps a Navy junior on the roster instead of sending them to the portal", async () => {
 	const p = await setupNavy(3);
-	await addToFreeAgents(p, {});
+	await addToFreeAgents(p, {}, undefined);
 	assert.strictEqual(p.tid, 1);
 });
 
 test("lets a Navy sophomore enter the portal", async () => {
 	const p = await setupNavy(2);
-	await addToFreeAgents(p, {});
+	await addToFreeAgents(p, {}, undefined);
 	assert.strictEqual(p.tid, PLAYER.FREE_AGENT);
 });
 
 test("graduates a player with no eligibility remaining instead of sending them to the portal", async () => {
 	const p = await setupNavy(5);
-	await addToFreeAgents(p, {});
+	await addToFreeAgents(p, {}, undefined);
 	assert.strictEqual(p.tid, PLAYER.RETIRED);
 });
 

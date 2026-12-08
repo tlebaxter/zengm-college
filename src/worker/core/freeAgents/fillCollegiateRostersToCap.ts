@@ -29,7 +29,7 @@ const applyWalkOnContract = (p: Player) => {
 		amount,
 	);
 	if (clampedExp !== undefined) {
-		p.contract = {
+		p.contractDemand = {
 			amount,
 			exp: clampedExp,
 		};
@@ -48,7 +48,7 @@ const applyWalkOnContract = (p: Player) => {
 		return false;
 	}
 
-	p.contract = {
+	p.contractDemand = {
 		amount,
 		exp: forcedExp,
 	};
@@ -129,11 +129,12 @@ const fillCollegiateRostersToCap = async () => {
 				}
 			}
 
-			await player.sign(p, t.tid, p.contract, phase);
+			const signedAmount = p.contractDemand!.amount;
+			await player.sign(p, t.tid, p.contractDemand!, phase);
 			await idb.cache.players.put(p);
 			playersSorted = playersSorted.filter((p2) => p2 !== p);
 			playersOnRoster.push(p);
-			payroll += p.contract.amount;
+			payroll += signedAmount;
 		}
 
 		await team.rosterAutoSort(t.tid);

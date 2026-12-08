@@ -4,6 +4,7 @@ import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { last } from "../../../common/utils.ts";
 import { resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
+import type { PlayerStats } from "../../../common/types.ts";
 import develop from "./develop.ts";
 import generate from "./generate.ts";
 
@@ -45,7 +46,9 @@ const makePlayer = (
 	p.collegePeakOvr = overrides.collegePeakOvr ?? ratings.ovr;
 	p.lastCollegeOvrDelta = overrides.lastCollegeOvrDelta;
 	if (overrides.gp !== undefined) {
-		p.stats = [{ season: g.get("season") - 1, tid: 0, gp: overrides.gp }];
+		p.stats = [
+			{ season: g.get("season") - 1, tid: 0, gp: overrides.gp },
+		] as unknown as PlayerStats[];
 	}
 	return p;
 };

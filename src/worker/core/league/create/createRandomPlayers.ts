@@ -8,7 +8,7 @@ import {
 import { groupByUnique, last, orderBy } from "../../../../common/utils.ts";
 import type {
 	PlayerWithoutKey,
-	PlayerContract,
+	FlatContractInfo,
 	Team,
 	TeamSeasonWithoutKey,
 } from "../../../../common/types.ts";
@@ -51,7 +51,7 @@ type NilRosterRatings = {
 	pos?: string;
 };
 
-type NilRosterPlayer = Pick<PlayerWithoutKey, "contract" | "value"> & {
+type NilRosterPlayer = Pick<PlayerWithoutKey, "contractDemand" | "value"> & {
 	ratings?: readonly NilRosterRatings[];
 	recruitStars?: 2 | 3 | 4 | 5;
 };
@@ -185,9 +185,10 @@ export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
 	const random = options.random ?? Math.random;
 
 	for (const p of roster) {
-		p.contract.amount = 0;
+		p.contractDemand ??= { amount: 0, exp: options.contractExp ?? 0 };
+		p.contractDemand.amount = 0;
 		if (options.contractExp !== undefined) {
-			p.contract.exp = options.contractExp;
+			p.contractDemand.exp = options.contractExp;
 		}
 	}
 
@@ -211,7 +212,7 @@ export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
 		nilPoolLimit * getMaxNilShare(nilPoolLimit),
 	);
 	for (const p of paidPlayers) {
-		p.contract.amount = Math.min(
+		p.contractDemand!.amount = Math.min(
 			maxPlayerAmount,
 			COLLEGIATE_NIL_MAX_CONTRACT,
 			getCollegiateMarketAsk({
@@ -222,22 +223,27 @@ export const assignGeneratedNilContractsToRoster = <T extends NilRosterPlayer>(
 		);
 	}
 
-	const rawPayroll = paidPlayers.reduce((sum, p) => sum + p.contract.amount, 0);
+	const rawPayroll = paidPlayers.reduce(
+		(sum, p) => sum + p.contractDemand!.amount,
+		0,
+	);
 	if (rawPayroll > spendLimit && rawPayroll > 0) {
 		const scale = spendLimit / rawPayroll;
 		for (const p of paidPlayers) {
-			p.contract.amount = Math.min(
+			p.contractDemand!.amount = Math.min(
 				maxPlayerAmount,
-				helpers.roundContract(p.contract.amount * scale),
+				helpers.roundContract(p.contractDemand!.amount * scale),
 			);
 		}
 	} else {
 		for (const p of paidPlayers) {
-			p.contract.amount = helpers.roundContract(p.contract.amount);
+			p.contractDemand!.amount = helpers.roundContract(
+				p.contractDemand!.amount,
+			);
 		}
 	}
 
-	const payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	const payroll = roster.reduce((sum, p) => sum + p.contractDemand!.amount, 0);
 	if (payroll > nilPoolLimit) {
 		keepRosterWithinNilPool(roster, nilPoolLimit);
 	}
@@ -247,42 +253,50 @@ export const keepRosterWithinNilPool = <T extends NilRosterPlayer>(
 	roster: T[],
 	nilPoolLimit: number,
 ) => {
-	let payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	let payroll = roster.reduce(
+		(sum, p) => sum + (p.contractDemand?.amount ?? 0),
+		0,
+	);
 	if (payroll <= 0 || payroll <= nilPoolLimit) {
 		return;
 	}
 
 	if (nilPoolLimit <= 0) {
 		for (const p of roster) {
-			p.contract.amount = 0;
+			if (p.contractDemand) {
+				p.contractDemand.amount = 0;
+			}
 		}
 		return;
 	}
 
 	const scale = (nilPoolLimit * 0.95) / payroll;
 	for (const p of roster) {
-		if (p.contract.amount <= 0) {
+		if (!p.contractDemand || p.contractDemand.amount <= 0) {
 			continue;
 		}
 
-		p.contract.amount = Math.max(
+		p.contractDemand.amount = Math.max(
 			0,
-			helpers.roundContract(p.contract.amount * scale),
+			helpers.roundContract(p.contractDemand.amount * scale),
 		);
 	}
 
-	payroll = roster.reduce((sum, p) => sum + p.contract.amount, 0);
+	payroll = roster.reduce((sum, p) => sum + (p.contractDemand?.amount ?? 0), 0);
 	if (payroll <= nilPoolLimit) {
 		return;
 	}
 
 	for (const p of orderBy(
-		roster.filter((p) => p.contract.amount > 0),
-		[(player) => getNilPlayerOvr(player), (player) => player.contract.amount],
+		roster.filter((p) => (p.contractDemand?.amount ?? 0) > 0),
+		[
+			(player) => getNilPlayerOvr(player),
+			(player) => player.contractDemand!.amount,
+		],
 		["asc", "asc"],
 	)) {
-		payroll -= p.contract.amount;
-		p.contract.amount = 0;
+		payroll -= p.contractDemand!.amount;
+		p.contractDemand!.amount = 0;
 
 		if (payroll <= nilPoolLimit) {
 			break;
@@ -290,7 +304,7 @@ export const keepRosterWithinNilPool = <T extends NilRosterPlayer>(
 	}
 };
 
-const createRandomPlayers = async ({
+export const createRandomPlayers = async ({
 	activeTids,
 	onlyFreeAgents,
 	scoutingLevel,
@@ -458,7 +472,7 @@ const createRandomPlayers = async ({
 
 			if (round === 0) {
 				// Guaranteed contracts for undrafted players are overwritten below
-				p.contract.exp = -Infinity;
+				p.contractDemand!.exp = -Infinity;
 			} else {
 				let years;
 				if (g.get("draftPickAutoContract")) {
@@ -468,17 +482,17 @@ const createRandomPlayers = async ({
 					years = Math.min(4 - round, 2);
 				}
 
-				const contract: PlayerContract = {
-					amount: rookieSalaries[i]!,
+				const contract: FlatContractInfo = {
+					amount: draft.getRookieSalary({ round, pick }, rookieSalaries),
 					exp: g.get("season") - numYearsAgo + years,
 				};
 				if (g.get("draftPickAutoContract")) {
 					contract.rookie = true;
 				}
 
-				player.setContract(p, contract, false);
+				player.setContractDemand(p, contract);
 			}
-			p.contract.temp = true;
+			p.contractDemand!.temp = true;
 
 			if (g.get("collegiateMode") && numYearsAgo === 0) {
 				hsSigningClassPlayers.push(p);
@@ -556,8 +570,11 @@ const createRandomPlayers = async ({
 		}
 
 		// Keep rookie contract, or no?
-		if (p.contract.exp >= g.get("season") && g.get("draftPickAutoContract")) {
-			delete p.contract.temp;
+		if (
+			p.contractDemand!.exp >= g.get("season") &&
+			g.get("draftPickAutoContract")
+		) {
+			delete p.contractDemand!.temp;
 		}
 
 		players.push(p);
@@ -597,7 +614,7 @@ const createRandomPlayers = async ({
 	};
 
 	// Drafted players kept with own team, with some probability
-	const playersStayedOnOwnTeam = new Set();
+	const playersStayedOnOwnTeam = new Set<PlayerWithoutKey>();
 	for (let i = 0; i < numPlayerPerTeam * activeTids.length; i++) {
 		const p = keptPlayers[i]!;
 
@@ -680,7 +697,7 @@ const createRandomPlayers = async ({
 				},
 			);
 			for (const p of roster) {
-				delete p.contract.temp;
+				delete p.contractDemand!.temp;
 			}
 		}
 	}
@@ -697,16 +714,16 @@ const createRandomPlayers = async ({
 			// So half will be eligible to retire after the first season
 			p.yearsFreeAgent = Math.random() > 0.5 ? 1 : 0;
 
-			player.setContract(
+			player.setContractDemand(p, {
+				amount: g.get("minContract"),
+				exp: g.get("season"),
+				temp: true,
+			});
+			player.addToFreeAgents(
 				p,
-				{
-					amount: g.get("minContract"),
-					exp: g.get("season"),
-				},
-				false,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
 			);
-			p.contract.temp = true;
-			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
 			players.push(p);
 		}
 	};
@@ -716,17 +733,17 @@ const createRandomPlayers = async ({
 		if (p) {
 			p.yearsFreeAgent = 0;
 
-			player.setContract(
-				p,
-				{
-					amount: g.get("minContract"),
-					exp: g.get("season") + 1,
-				},
-				false,
-			);
-			p.contract.temp = true;
+			player.setContractDemand(p, {
+				amount: g.get("minContract"),
+				exp: g.get("season") + 1,
+				temp: true,
+			});
 
-			await player.addToFreeAgents(p, numPlayersTradedAwayNormalized);
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
 			players.push(p);
 		}
 	};
@@ -773,5 +790,3 @@ const createRandomPlayers = async ({
 
 	return players;
 };
-
-export default createRandomPlayers;

@@ -3,6 +3,7 @@ import { PLAYER } from "../../../common/constants.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
+import type { Player } from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 import { player, team } from "../index.ts";
 import moodComponents from "./moodComponents.ts";
@@ -53,8 +54,8 @@ test("hometown mood is higher for a nearby campus than a distant one", async () 
 		teams: [texasAm, washington],
 	});
 
-	const nearby = await moodComponents(p, texasAm.tid);
-	const distant = await moodComponents(p, washington.tid);
+	const nearby = await moodComponents(p as Player, texasAm.tid);
+	const distant = await moodComponents(p as Player, washington.tid);
 
 	assert.ok(nearby.hometown > distant.hometown);
 	assert.ok(nearby.hometown > 0);
@@ -85,8 +86,8 @@ test("transfer mood is worse toward a rival than a non-rival", async () => {
 		teams: [auburn, alabama, vanderbilt],
 	});
 
-	const rival = await moodComponents(p, alabama.tid);
-	const nonRival = await moodComponents(p, vanderbilt.tid);
+	const rival = await moodComponents(p as Player, alabama.tid);
+	const nonRival = await moodComponents(p as Player, vanderbilt.tid);
 
 	assert.ok(rival.rivals < nonRival.rivals);
 	assert.ok(rival.rivals < 0);

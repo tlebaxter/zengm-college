@@ -21,7 +21,7 @@ type ServiceAcademyPlayer = {
 	stats?:
 		| {
 				gp?: number;
-				playoffs?: boolean;
+				playoffs?: boolean | "combined";
 				season: number;
 				tid?: number;
 		  }[]

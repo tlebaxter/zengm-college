@@ -3,7 +3,7 @@ import { isSport } from "./sportFunctions.ts";
 import type {
 	GameAttributeWithHistory,
 	GameAttributesLeagueWithHistory,
-	PlayerContract,
+	FlatContractInfo,
 	PlayerInjury,
 } from "./types.ts";
 
@@ -20,7 +20,7 @@ type ObsoleteGameAttributes = {
 			number,
 			{
 				tid: number;
-				contract: PlayerContract;
+				contract: FlatContractInfo;
 				injury: PlayerInjury;
 			}
 		>;
@@ -37,7 +37,7 @@ const simpleGameAttributesUpgrade = (
 		delete gameAttributes.hardCap;
 	}
 
-	if (!isSport("basketball") && (version === undefined || version <= 51)) {
+	if (__SPORT !== "basketball" && (version === undefined || version <= 51)) {
 		if (gameAttributes.pace === 100) {
 			gameAttributes.pace = 1;
 		}
@@ -68,9 +68,11 @@ const simpleGameAttributesUpgrade = (
 		if (gameAttributes.collegiateIncludeFcs === undefined) {
 			gameAttributes.collegiateIncludeFcs = true;
 		}
-		for (const conf of gameAttributes.confs) {
-			if ((conf as { collegiateTier?: string }).collegiateTier === "Ivy") {
-				conf.collegiateTier = "FCS";
+		for (const entry of gameAttributes.confs) {
+			for (const conf of entry.value) {
+				if ((conf as { collegiateTier?: string }).collegiateTier === "Ivy") {
+					conf.collegiateTier = "FCS";
+				}
 			}
 		}
 		if (isSport("football")) {

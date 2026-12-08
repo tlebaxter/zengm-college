@@ -11,7 +11,7 @@ export const isCollegiateSeniorBowlPending = async (): Promise<boolean> => {
 		return false;
 	}
 
-	const allStars = await idb.getCopy.allStars({ season: g.get("season") });
+	const allStars = await idb.merged.allStars.get(g.get("season"));
 	if (allStars?.score) {
 		return false;
 	}
@@ -45,7 +45,6 @@ const scheduleCollegiateSeniorBowlIfNeeded = async (): Promise<boolean> => {
 		homeTid: -1,
 		awayTid: -2,
 		day: 0,
-		season: g.get("season"),
 	});
 
 	return true;

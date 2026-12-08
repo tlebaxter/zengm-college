@@ -2,6 +2,21 @@ import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import { getContractDemand } from "../contract/index.ts";
+
+// After the season has already started, free agents ask for a short contract. Very cheap players ask for the shortest possible contract, everyone else asks for an extra season.
+export const getInSeasonContractExp = (
+	amount: number,
+	contractStartSeason: number,
+) => {
+	const minContract = g.get("collegiateMode") ? 0 : g.get("minContract");
+	if (amount < 1.34 * minContract) {
+		return contractStartSeason;
+	}
+
+	return contractStartSeason + 1;
+};
 
 /**
  * Decrease contract demands for all free agents.
@@ -17,56 +32,50 @@ const decreaseDemands = async () => {
 		PLAYER.FREE_AGENT,
 	);
 
-	const minContract = g.get("minContract");
-	const minDemand = g.get("collegiateMode") ? 0 : minContract;
-	const minContractExp =
-		g.get("season") +
-		g.get("minContractLength") +
-		(g.get("phase") <= PHASE.PLAYOFFS ? -1 : 0);
+	const minContract = g.get("collegiateMode") ? 0 : g.get("minContract");
+	const contractStartSeason = getContractStartSeason();
+	const minContractExp = contractStartSeason + g.get("minContractLength") - 1;
 
 	for (const p of players) {
+		const contractDemand = getContractDemand(p);
+
 		const baseAmount = 50 * Math.sqrt(g.get("maxContract") / 20000);
 
 		// 82 is purposely not defaultGameAttributes.numGames so it works across basketball and football
 		const factor =
 			g.get("phase") !== PHASE.FREE_AGENCY ? 82 / g.get("numGames") : 1;
-		p.contract.amount -= helpers.bound(
+		contractDemand.amount -= helpers.bound(
 			baseAmount * factor,
 			baseAmount,
 			Infinity,
 		);
-		p.contract.amount = helpers.roundContract(p.contract.amount);
+		contractDemand.amount = helpers.roundContract(contractDemand.amount);
 
-		if (p.contract.amount < minDemand) {
-			p.contract.amount = minDemand;
+		if (contractDemand.amount < minContract) {
+			contractDemand.amount = minContract;
 		}
 
 		if (g.get("phase") !== PHASE.FREE_AGENCY) {
-			// Since this is after the season has already started, ask for a short contract
-			if (
-				p.contract.amount <= minDemand ||
-				p.contract.amount < 1.34 * minDemand
-			) {
-				p.contract.exp = g.get("season");
-			} else {
-				p.contract.exp = g.get("season") + 1;
-			}
+			contractDemand.exp = getInSeasonContractExp(
+				contractDemand.amount,
+				contractStartSeason,
+			);
 		}
 
-		if (p.contract.exp < minContractExp) {
-			p.contract.exp = minContractExp;
+		if (contractDemand.exp < minContractExp) {
+			contractDemand.exp = minContractExp;
 		}
 
 		if (g.get("collegiateMode")) {
 			const clampedExp = clampCollegiateContractExp(
 				p,
-				p.contract.exp,
+				contractDemand.exp,
 				g.get("season"),
 				g.get("phase"),
-				p.contract.amount,
+				contractDemand.amount,
 			);
 			if (clampedExp !== undefined) {
-				p.contract.exp = clampedExp;
+				contractDemand.exp = clampedExp;
 			}
 		}
 
@@ -84,9 +93,9 @@ const decreaseDemands = async () => {
 				};
 			}
 		}
-
-		await idb.cache.players.put(p);
 	}
+
+	await idb.cache.players.putAll(players);
 };
 
 export default decreaseDemands;

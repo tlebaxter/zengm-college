@@ -48,11 +48,12 @@ const importDraftClassPlayers = async ({
 	await player.remove(toRemove);
 
 	for (const p of players) {
-		p.ratings[0].season = draftYear;
+		const pAny = p as any;
+		pAny.ratings[0].season = draftYear;
 
-		const noDraftProperty = !p.draft;
+		const noDraftProperty = !pAny.draft;
 		if (noDraftProperty) {
-			p.draft = {
+			pAny.draft = {
 				round: 0,
 				pick: 0,
 				tid: -1,
@@ -65,22 +66,22 @@ const importDraftClassPlayers = async ({
 		}
 
 		if (uploadedSeason !== undefined) {
-			p.born.year = draftYear - (uploadedSeason - p.born.year);
+			pAny.born.year = draftYear - (uploadedSeason - pAny.born.year);
 		} else if (noDraftProperty) {
-			p.born.year = draftYear - 19;
+			pAny.born.year = draftYear - 19;
 		}
 
-		delete p.numPlayersTradedAwayNormalized;
-		p.numDaysFreeAgent = 0;
-		p.gamesUntilTradable = 0;
-		p.ptModifier = 1;
+		delete pAny.numPlayersTradedAwayNormalized;
+		pAny.numDaysFreeAgent = 0;
+		pAny.gamesUntilTradable = 0;
+		pAny.ptModifier = 1;
 
 		if (!keepStats) {
-			delete p.stats;
+			delete pAny.stats;
 		}
 
 		const p2 = await player.augmentPartialPlayer(
-			p,
+			pAny,
 			scoutingLevel,
 			leagueFileVersion,
 		);

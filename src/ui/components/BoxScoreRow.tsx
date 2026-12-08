@@ -5,13 +5,14 @@ import BoxScoreRowFootball from "./BoxScoreRow.football.tsx";
 
 export const BoxScoreRow = (props: {
 	className?: string;
+	colAlignClasses: (string | undefined)[];
 	exhibition?: boolean;
 	lastStarter?: boolean;
 	liveGameInProgress?: boolean;
 	onClick?: (event: MouseEvent<HTMLTableRowElement>) => void;
-	p: any;
+	p: unknown;
 	season: number;
-	stats?: string[];
+	stats: string[];
 }) => {
 	return bySport({
 		baseball: BoxScoreRowFootball(props as any),

@@ -12,7 +12,7 @@ import {
 	GAME_NAME,
 	ERROR_MESSAGE_ONE_TAB,
 	WEBSITE_ROOT,
-	ERROR_MESSSAGE_LEAGUE_NOT_FOUND,
+	ERROR_MESSAGE_LEAGUE_NOT_FOUND,
 } from "../common/constants.ts";
 import Bugsnag from "@bugsnag/browser";
 import { LeagueNotFoundMessage } from "./components/LeagueNotFoundMessage.tsx";
@@ -27,9 +27,20 @@ import { unregisterServiceWorkers } from "./util/unregisterServiceWorkers.ts";
 import { safeLocalStorage } from "./util/safeLocalStorage.ts";
 import { showNotification } from "./util/showNotification.ts";
 import { toWorker } from "./util/toWorker.ts";
-window.bbgm = { api, showNotification, toWorker };
+import { installTranslationResilience } from "translation-resilience";
 
-const handleVersion = async () => {
+// Browser translation (like Google Translate) modifies the DOM in ways that crash React or prevent text from updating, so this repairs the DOM when that happens. Breadcrumbs make it clear in Bugsnag when an error happened on a translated page. Only log each message once, since some can happen many times and would push other breadcrumbs out.
+const seenTranslationEvents = new Set<string>();
+installTranslationResilience({
+	onEvent: (message) => {
+		if (!seenTranslationEvents.has(message)) {
+			seenTranslationEvents.add(message);
+			Bugsnag.leaveBreadcrumb("translation-resilience", { message }, "log");
+		}
+	},
+});
+
+const handleVersion = () => {
 	window.addEventListener("storage", (e) => {
 		if (e.key === "bbgmVersionConflict") {
 			const bbgmVersionStored = safeLocalStorage.getItem("bbgmVersion");
@@ -69,8 +80,7 @@ const handleVersion = async () => {
 		if (cmpResult === 1) {
 			// This version is newer than another tab's - send a signal to the other tabs
 			let conflictNum = Number.parseInt(
-				// @ts-expect-error
-				safeLocalStorage.getItem("bbgmVersionConflict"),
+				safeLocalStorage.getItem("bbgmVersionConflict") ?? "",
 			);
 
 			if (Number.isNaN(conflictNum)) {
@@ -139,7 +149,7 @@ const getUrlForAnalytics = (path: string) => {
 const setupRoutes = async () => {
 	let initialLoad = true;
 	await router.start({
-		routeMatched: async ({ context }) => {
+		routeMatched: ({ context }) => {
 			if (!context.state.noTrack) {
 				if (initialLoad) {
 					initialLoad = false;
@@ -159,7 +169,7 @@ const setupRoutes = async () => {
 				// Some "errors" are expected and need either some special UI or are not worth logging
 				if (error instanceof RouteNotFoundError) {
 					errorMessage = "Page not found.";
-				} else if (error.message === ERROR_MESSSAGE_LEAGUE_NOT_FOUND) {
+				} else if (error.message === ERROR_MESSAGE_LEAGUE_NOT_FOUND) {
 					errorMessage = <LeagueNotFoundMessage />;
 				} else if (error.name === "VersionError") {
 					errorMessage = (
@@ -207,7 +217,7 @@ const setupRoutes = async () => {
 				errorPage(context);
 			} else if (!context.state.noTrack) {
 				// If this is not an error page, initialize ads. init() will do nothing if it's already initialized
-				ads.init();
+				void ads.init();
 			}
 
 			if (!context.state.noTrack && window.enableLogging) {
@@ -222,10 +232,10 @@ const setupRoutes = async () => {
 };
 
 (async () => {
-	promiseWorker.register(([name, ...params]) => {
+	promiseWorker.register(([name, ...params]: any) => {
 		if (!Object.hasOwn(api, name)) {
 			throw new Error(
-				`API call to nonexistant UI function "${name}" with params ${JSON.stringify(
+				`API call to nonexistent UI function "${name}" with params ${JSON.stringify(
 					params,
 				)}`,
 			);
@@ -235,7 +245,7 @@ const setupRoutes = async () => {
 		// @ts-expect-error
 		return api[name](...params);
 	});
-	await handleVersion();
+	handleVersion();
 	await setupEnv();
 	render();
 	await setupRoutes();

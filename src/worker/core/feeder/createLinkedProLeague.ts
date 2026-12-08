@@ -3,6 +3,7 @@ import type { Conditions } from "../../../common/types.ts";
 import { league } from "../index.ts";
 import createStreamFromLeagueObject from "../league/create/createStreamFromLeagueObject.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
+import type { NewLeagueSettings } from "../../views/settings.ts";
 import { getNewLeagueLid } from "../../util/getNewLeagueLid.ts";
 import updateMeta from "../league/updateMeta.ts";
 import { DEFAULT_CONFS, DEFAULT_DIVS } from "../../../common/constants.ts";
@@ -83,7 +84,7 @@ const createLinkedProLeague = async ({
 			collegiateMode: false,
 			feederLinkedPro: false,
 			spectator: true,
-		},
+		} as NewLeagueSettings & { feederLinkedPro?: boolean },
 		shuffleRosters: false,
 		startingSeasonFromInput: String(startingSeason),
 		teamsFromInput: proTeams,

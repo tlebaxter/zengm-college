@@ -1,4 +1,5 @@
 import {
+	type AwardCandidate,
 	getPlayers,
 	getTopPlayers,
 	leagueLeaders,
@@ -9,27 +10,37 @@ import {
 	buildTidToCidMap,
 	makeAllConferenceTeams,
 	makeRoyFilter,
+	makeIndividualAward,
+	makeTeamAward,
+	makeTeamAwardFromList,
+	makeConfTeamAwards,
 } from "./awards.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
-import type { Conditions, PlayerFiltered } from "../../../common/types.ts";
-
-import type { AwardPlayer, Awards } from "../../../common/types.football.ts";
+import type { Award, Awards, Conditions } from "../../../common/types.ts";
+import { team } from "../index.ts";
+import {
+	ORDER_TEAMS_SEASON_ATTRS,
+	ORDER_TEAMS_STATS,
+} from "../../util/orderTeams.ts";
+import {
+	defaultAwards,
+	defaultAwardsFootball,
+} from "../../db/migrations/73/defaultAwards.ts";
 import { orderBy } from "../../../common/utils.ts";
 import { getCollegiateChampionshipRounds } from "../../../common/collegiatePostseason.ts";
 
-const getPlayerInfo = (p: PlayerFiltered): AwardPlayer => {
+type WinnerPlayer = { pid: number; tid: number; pos?: string };
+const getPlayerInfo = (p: AwardCandidate): WinnerPlayer => {
 	return {
 		pid: p.pid,
-		name: p.name,
 		pos: p.pos,
 		tid: p.tid,
-		keyStats: p.currentStats.keyStats,
 	};
 };
 
 const getTopByPos = (
-	players: PlayerFiltered[],
+	players: AwardCandidate[],
 	positions?: Set<string>,
 	usedPids?: Set<number>,
 ) => {
@@ -51,9 +62,9 @@ const getTopByPos = (
 };
 
 export const makeTeams = (
-	playersOffense: PlayerFiltered[],
-	playersOL: PlayerFiltered[],
-	playersDefense: PlayerFiltered[],
+	playersOffense: AwardCandidate[],
+	playersOL: AwardCandidate[],
+	playersDefense: AwardCandidate[],
 	rookie: boolean = false,
 ): any => {
 	const usedPids = new Set<number>();
@@ -151,21 +162,21 @@ export const makeTeams = (
 	const kickers = getTopPlayers(
 		{
 			amount: 2,
-			score: (p: PlayerFiltered) => p.currentStats.fg,
+			score: (p: AwardCandidate) => p.currentStats.fg,
 		},
 		playersOffense,
 	);
 	const punters = getTopPlayers(
 		{
 			amount: 2,
-			score: (p: PlayerFiltered) => p.currentStats.pntYds,
+			score: (p: AwardCandidate) => p.currentStats.pntYds,
 		},
 		playersOffense,
 	);
 	const kickReturners = getTopPlayers(
 		{
 			amount: 2,
-			score: (p: PlayerFiltered) =>
+			score: (p: AwardCandidate) =>
 				p.currentStats.krYds + 500 * p.currentStats.krTD,
 		},
 		playersOffense,
@@ -173,7 +184,7 @@ export const makeTeams = (
 	const puntReturners = getTopPlayers(
 		{
 			amount: 2,
-			score: (p: PlayerFiltered) =>
+			score: (p: AwardCandidate) =>
 				p.currentStats.prYds + 500 * p.currentStats.prTD,
 		},
 		playersOffense,
@@ -220,9 +231,9 @@ export const makeTeams = (
 };
 
 const getRealFinalsMvp = async (
-	players: PlayerFiltered[],
+	players: AwardCandidate[],
 	champTid: number,
-): Promise<AwardPlayer | undefined> => {
+): Promise<WinnerPlayer | undefined> => {
 	const games = await idb.cache.games.getAll();
 
 	// Last game of the season will have the two finals teams
@@ -301,10 +312,8 @@ const getRealFinalsMvp = async (
 	if (p) {
 		return {
 			pid: p.pid,
-			name: p.name,
 			tid: p.tid,
 			pos: p.pos,
-			keyStats: "",
 		};
 	}
 };
@@ -316,7 +325,7 @@ const POS_FACTOR: Record<string, number> = {
 	CB: 1.05,
 	S: 0.95,
 };
-export const dpoyScore = (p: PlayerFiltered) => {
+export const dpoyScore = (p: AwardCandidate) => {
 	const s = p.currentStats;
 
 	const posFactor = POS_FACTOR[p.pos] ?? 1;
@@ -334,7 +343,7 @@ export const dpoyScore = (p: PlayerFiltered) => {
 	);
 };
 
-export const opoyScore = (p: PlayerFiltered) => {
+export const opoyScore = (p: AwardCandidate) => {
 	const s = p.currentStats;
 	let rushing = s.rusYds * 0.125 + s.rusTD * 6 - s.fmbLost * 2;
 	const receiving = s.recYds * 0.0975 + s.recTD * 6;
@@ -347,7 +356,7 @@ export const opoyScore = (p: PlayerFiltered) => {
 	return rushing + receiving;
 };
 
-export const offScore = (p: PlayerFiltered) => {
+export const offScore = (p: AwardCandidate) => {
 	const s = p.currentStats;
 	const passing = s.pssYds * 0.04 + s.pssTD * 4 - s.pssInt * 2.5;
 	const rushingReceiving = opoyScore(p);
@@ -355,7 +364,7 @@ export const offScore = (p: PlayerFiltered) => {
 	return 1.1 * passing + rushingReceiving;
 };
 
-export const poyScore = (p: PlayerFiltered) => {
+export const poyScore = (p: AwardCandidate) => {
 	const s = p.currentStats;
 	const attempts = s.pba + s.rba;
 	if (attempts === 0) {
@@ -366,7 +375,7 @@ export const poyScore = (p: PlayerFiltered) => {
 	return ((s.pbw + s.rbw) / attempts) * Math.sqrt(attempts);
 };
 
-export const mvpScore = (p: PlayerFiltered) => {
+export const mvpScore = (p: AwardCandidate) => {
 	const s = p.currentStats;
 	const offense = offScore(p);
 	const defense = 2.25 * dpoyScore(p);
@@ -381,39 +390,17 @@ const doAwards = async (season: number, conditions: Conditions) => {
 	// Careful - this array is mutated in various functions called below
 	const awardsByPlayer: AwardsByPlayer = [];
 	const royFilter = makeRoyFilter(season);
-	const teams = await idb.getCopies.teamsPlus(
-		{
-			attrs: ["tid"],
-			seasonAttrs: [
-				"won",
-				"lost",
-				"tied",
-				"otl",
-				"wonDiv",
-				"lostDiv",
-				"tiedDiv",
-				"otlDiv",
-				"wonConf",
-				"lostConf",
-				"tiedConf",
-				"otlConf",
-				"winp",
-				"pts",
-				"playoffRoundsWon",
-				"abbrev",
-				"region",
-				"name",
-				"cid",
-				"did",
-			],
-			stats: ["pts", "oppPts", "gp"],
-			season,
-			showNoStats: true,
-		},
-		"noCopyCache",
-	);
+	const teams = await team.getFormattedAll({
+		attrs: ["tid"],
+		seasonAttrs: [...ORDER_TEAMS_SEASON_ATTRS, "playoffRoundsWon"],
+		stats: ORDER_TEAMS_STATS,
+		season,
+		showNoStats: true,
+	});
 	const players = await getPlayers(season);
-	const { bestRecord, bestRecordConfs } = await teamAwards(teams);
+	const { bestRecord, bestRecordConfs, bestRecordDivs } = await teamAwards(
+		teams as any,
+	);
 	const categories = [
 		{
 			name: "League Passing Leader",
@@ -444,7 +431,7 @@ const doAwards = async (season: number, conditions: Conditions) => {
 			stat: "totTD",
 		},
 	];
-	await leagueLeaders(players, categories, awardsByPlayer);
+	await leagueLeaders(players, categories as any, awardsByPlayer);
 
 	const mvpPlayers = getTopPlayers(
 		{
@@ -598,22 +585,26 @@ const doAwards = async (season: number, conditions: Conditions) => {
 		finalsMvp = await getRealFinalsMvp(players, champTid);
 	}
 
+	const awardsList: Award[] = [
+		makeIndividualAward(defaultAwards.mvp, mvp),
+		makeIndividualAward(defaultAwardsFootball.opoy, opoy),
+		makeIndividualAward(defaultAwardsFootball.poy, poy),
+		makeIndividualAward(defaultAwardsFootball.dpoy, dpoy),
+		makeIndividualAward(defaultAwardsFootball.oroy, oroy),
+		makeIndividualAward(defaultAwardsFootball.droy, droy),
+		makeIndividualAward(defaultAwards.fmvp, finalsMvp),
+		makeTeamAward(defaultAwards.all, allLeague),
+		makeTeamAwardFromList(defaultAwards.alr, allRookie),
+		...makeConfTeamAwards(defaultAwards.all, allConference),
+	];
 	const awards: Awards = {
 		bestRecord,
 		bestRecordConfs,
-		mvp,
-		opoy,
-		poy,
-		dpoy,
-		oroy,
-		droy,
-		finalsMvp,
-		allLeague,
-		allRookie,
-		allConference,
+		bestRecordDivs,
+		awards: awardsList,
 		season,
 	};
-	addSimpleAndTeamAwardsToAwardsByPlayer(awards, awardsByPlayer);
+	addSimpleAndTeamAwardsToAwardsByPlayer(awardsList, players, awardsByPlayer);
 	await idb.cache.awards.put(awards);
 	await saveAwardsByPlayer(awardsByPlayer, conditions, awards.season);
 };

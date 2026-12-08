@@ -1,10 +1,15 @@
 import { helpers as commonHelpers } from "../../common/helpers.ts";
+import {
+	formatDecimal,
+	type FormatDecimalOptions,
+} from "../../common/formatDecimal.ts";
 import { local } from "./local.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getCollegiateEligibilityInfo } from "../../common/collegiateEligibility.ts";
+import type { LeagueUrlParts } from "../router/types.ts";
 
 const leagueUrl = (
-	components: (number | string | undefined)[],
+	components: Readonly<LeagueUrlParts>,
 	lidOverride?: number,
 ): string => {
 	const lid = lidOverride ?? local.getState().lid;
@@ -14,6 +19,12 @@ const leagueUrl = (
 	}
 
 	return commonHelpers.leagueUrlBase(lid, components);
+};
+
+// Team URL part using the current abbrev, like "ATL_0". The abbrev is just for display, the tid is what's used to find the team.
+const getTeamUrlPart = (tid: number): string => {
+	const abbrev = local.getState().teamInfoCache[tid]?.abbrev;
+	return abbrev === undefined ? String(tid) : `${abbrev}_${tid}`;
 };
 
 const plusMinus = (arg: number, d: number): string => {
@@ -430,12 +441,11 @@ const roundOverrides = bySport<Record<string, RoundType>>({
 	},
 });
 
-const toLocaleStringWithoutNegativeZero = (
+const formatDecimalWithoutNegativeZero = (
 	value: number,
-	locales: Intl.LocalesArgument,
-	options?: Intl.NumberFormatOptions,
+	options: FormatDecimalOptions,
 ) => {
-	const output = value.toLocaleString(locales, options);
+	const output = formatDecimal(value, options);
 	if (output === "-0") {
 		return "0";
 	}
@@ -448,17 +458,17 @@ const formatNumber = (value: number, type: RoundType): string => {
 			return "100";
 		}
 
-		return toLocaleStringWithoutNegativeZero(value, "en-US", {
+		return formatDecimalWithoutNegativeZero(value, {
 			maximumFractionDigits: 1,
 			minimumFractionDigits: 1,
 		});
 	} else if (type === "twoDecimalPlaces") {
-		return toLocaleStringWithoutNegativeZero(value, "en-US", {
+		return formatDecimalWithoutNegativeZero(value, {
 			maximumFractionDigits: 2,
 			minimumFractionDigits: 2,
 		});
 	} else if (type === "threeDecimalPlaces") {
-		return toLocaleStringWithoutNegativeZero(value, "en-US", {
+		return formatDecimalWithoutNegativeZero(value, {
 			maximumFractionDigits: 3,
 			minimumFractionDigits: 3,
 		});
@@ -469,12 +479,12 @@ const formatNumber = (value: number, type: RoundType): string => {
 	} else if (type === "plusMinusNoDecimalPlace") {
 		return plusMinus(value, 0);
 	} else if (type === "noDecimalPlace") {
-		return toLocaleStringWithoutNegativeZero(value, "en-US", {
+		return formatDecimalWithoutNegativeZero(value, {
 			maximumFractionDigits: 0,
 		});
 	} else if (type === "minutes") {
 		if (value > 100) {
-			return toLocaleStringWithoutNegativeZero(value, "en-US", {
+			return formatDecimalWithoutNegativeZero(value, {
 				maximumFractionDigits: 0,
 			});
 		}
@@ -497,21 +507,24 @@ const formatNumber = (value: number, type: RoundType): string => {
 };
 
 const roundStat = (
-	value: number | string,
+	valueInput: unknown,
 	stat: string,
 	totals: boolean = false,
 ): string => {
 	try {
-		if (typeof value === "string") {
-			return value;
+		if (typeof valueInput === "string") {
+			return valueInput;
+		}
+
+		// Missing values (like historical data) or anything else that is not a number
+		if (typeof valueInput !== "number") {
+			return "";
 		}
 
 		// Number of decimals for many stats
 		const decimalPlaces = totals ? 0 : 1;
 
-		if (Number.isNaN(value)) {
-			value = 0;
-		}
+		const value = Number.isNaN(valueInput) ? 0 : valueInput;
 
 		if (value === Infinity) {
 			return "inf";
@@ -534,7 +547,7 @@ const roundStat = (
 			return formatNumber(value, type);
 		}
 
-		return toLocaleStringWithoutNegativeZero(value, "en-US", {
+		return formatDecimalWithoutNegativeZero(value, {
 			maximumFractionDigits: decimalPlaces,
 			minimumFractionDigits: decimalPlaces,
 		});
@@ -543,47 +556,52 @@ const roundStat = (
 	}
 };
 
-const yearRanges = (arrInput: number[]): string[] => {
-	if (arrInput.length <= 1) {
-		return arrInput.map(String);
+const yearRanges = (inputYears: number[]): string[] => {
+	if (inputYears.length <= 1) {
+		return inputYears.map(String);
 	}
 
-	const arr = [...arrInput];
+	const arr = [...inputYears];
 	arr.sort((a, b) => a - b);
 
-	const runArr: string[] = [];
-	const tempArr = [[arr[0]!]];
+	const groups = [[arr[0]!]];
 
 	for (let i = 1; i < arr.length; i++) {
 		// @ts-expect-error
 		if (arr[i] - arr[i - 1] > 1) {
-			tempArr.push([]);
+			groups.push([]);
 		}
 
-		tempArr.at(-1)!.push(arr[i]!);
+		groups.at(-1)!.push(arr[i]!);
 	}
 
-	for (const row of tempArr) {
-		// runs of up to 2 consecutive years are displayed individually
-		if (row.length <= 2) {
-			runArr.push(String(row[0]));
-
-			if (row.length === 2) {
-				runArr.push(String(row[1]));
-			}
+	return groups.map((group) => {
+		if (group.length <= 1) {
+			// If no consecutive years, display individually
+			return String(group[0]);
 		} else {
-			// runs of 3 or more are displayed as a range
-			runArr.push(`${row[0]}-${row.at(-1)}`);
-		}
-	}
+			// If consecutive, display as a range but with the common prefix removed, like 2019-20 for 2019-2020
+			// Leave at least 2 years at end, like 2005-06 rather than 2005-6
+			// Include whole year if more than 2 digits at end, like 2099-2100 rather than 2099-100
+			const first = String(group[0]);
+			let last = String(group.at(-1));
+			if (first.length === last.length) {
+				const index = first.length - 2;
+				if (first.slice(0, index) === last.slice(0, index)) {
+					last = last.slice(index);
+				}
+			}
 
-	return runArr;
+			return `${first}-${last}`;
+		}
+	});
 };
 
 const formatCurrency = (
 	amount: number,
 	initialUnits?: "M" | "",
 	precision?: number,
+	options?: Parameters<typeof commonHelpers.formatCurrencyBase>[4],
 ): string => {
 	const currencyFormat = local.getState().currencyFormat;
 	return commonHelpers.formatCurrencyBase(
@@ -591,6 +609,7 @@ const formatCurrency = (
 		amount,
 		initialUnits,
 		precision,
+		options,
 	);
 };
 
@@ -601,7 +620,7 @@ const getCollegiateClass = (
 		draft: { year: number };
 		highSchoolClassYear?: number;
 		stats?:
-			| { season: number; gp?: number; playoffs?: boolean }[]
+			| { season: number; gp?: number; playoffs?: boolean | "combined" }[]
 			| Record<string, unknown>;
 	},
 	season: number,
@@ -617,7 +636,7 @@ const getCollegiateEligibilityRemainingDisplay = (
 		draft: { year: number };
 		highSchoolClassYear?: number;
 		stats?:
-			| { season: number; gp?: number; playoffs?: boolean }[]
+			| { season: number; gp?: number; playoffs?: boolean | "combined" }[]
 			| Record<string, unknown>;
 	},
 	season: number,
@@ -632,6 +651,7 @@ export const helpers = {
 	formatNumber,
 	getCollegiateClass,
 	getCollegiateEligibilityRemainingDisplay,
+	getTeamUrlPart,
 	leagueUrl,
 	plusMinus,
 	roundStat,

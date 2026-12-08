@@ -7,7 +7,7 @@ export const COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD = 1;
 
 type CollegiateStatsRow = {
 	gp?: number;
-	playoffs?: boolean;
+	playoffs?: boolean | "combined";
 	season: number;
 	tid?: number;
 };

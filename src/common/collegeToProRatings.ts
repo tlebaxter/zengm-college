@@ -4,12 +4,13 @@ import { helpers } from "./helpers.ts";
 export type CollegiateTier = "P4" | "G6" | "FCS";
 
 type AwardRow = {
-	type: string;
+	type?: string;
+	name?: string;
 };
 
 type StatRow = {
 	season: number;
-	playoffs?: boolean;
+	playoffs?: boolean | "combined";
 	tid?: number;
 	gp?: number;
 	pssTD?: number;
@@ -179,7 +180,7 @@ const getAwardBonus = (awards: readonly AwardRow[] | undefined): number => {
 	}
 	let bonus = 0;
 	for (const award of awards) {
-		const type = award.type.toLowerCase();
+		const type = (award.type ?? award.name ?? "").toLowerCase();
 		if (type.includes("heisman") || type === "mvp") {
 			bonus += 4;
 		} else if (type.includes("all-american") || type === "best player") {
@@ -216,7 +217,9 @@ const scaleRating = (value: number, isTrait: boolean): number => {
 };
 
 export const getLastCollegeTid = (
-	stats: readonly { playoffs?: boolean; tid?: number }[] | undefined,
+	stats:
+		| readonly { playoffs?: boolean | "combined"; tid?: number }[]
+		| undefined,
 	fallbackTid?: number,
 ): number | undefined => {
 	if (stats) {

@@ -2,7 +2,7 @@ import { player, team } from "../index.ts";
 import cancel from "./cancel.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, toUI } from "../../util/index.ts";
-import type { Negotiation, PlayerContract } from "../../../common/types.ts";
+import type { Negotiation, FlatContractInfo } from "../../../common/types.ts";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
@@ -12,6 +12,10 @@ import {
 } from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { actualPhase } from "../../util/actualPhase.ts";
+import {
+	getContractDemand,
+	getContractSummaryOrThrow,
+} from "../contract/index.ts";
 
 /**
  * Accept the player's offer.
@@ -59,7 +63,7 @@ const accept = async <
 				t.tid,
 			);
 			const scholarshipPlayers = rosterPlayers.filter(
-				(p) => p.contract.amount > 0,
+				(p) => getContractSummaryOrThrow(p).amount > 0,
 			);
 			const scholarshipLimit = isSport("football") ? 105 : 15;
 
@@ -152,11 +156,11 @@ const accept = async <
 
 	const phase = actualPhase();
 
-	const contract: PlayerContract = {
+	const contract: FlatContractInfo = {
 		amount,
 		exp,
 	};
-	if (p.contract.rookie && phase === PHASE.RESIGN_PLAYERS) {
+	if (getContractDemand(p).rookie && phase === PHASE.RESIGN_PLAYERS) {
 		// Not sure if the phase condition is necessary. The purpose of this is for hard cap rookies with rookie contract scale.
 		contract.rookie = true;
 	}
@@ -168,8 +172,8 @@ const accept = async <
 				p.numPlayersTradedAwayNormalized,
 			),
 			jerseyNumber: p.jerseyNumber,
-			contract: helpers.deepCopy(p.contract),
-			salaries: helpers.deepCopy(p.salaries),
+			contractDemand: helpers.deepCopy(p.contractDemand),
+			contracts: [...p.contracts],
 			transactions: helpers.deepCopy(p.transactions),
 		};
 

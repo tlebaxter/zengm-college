@@ -1,4 +1,4 @@
-import type { Conf, Team } from "../../common/types.ts";
+import type { Conf } from "../../common/types.ts";
 import { league } from "../core/index.ts";
 import { idb } from "../db/index.ts";
 import g from "./g.ts";
@@ -11,7 +11,9 @@ const backfillCollegiateIvyTier = async () => {
 	let confsUpdated = false;
 	const confs = g.get("confs");
 	for (const conf of confs) {
-		if ((conf as Conf & { collegiateTier?: string }).collegiateTier === "Ivy") {
+		if (
+			(conf as unknown as { collegiateTier?: string }).collegiateTier === "Ivy"
+		) {
 			(conf as Conf).collegiateTier = "FCS";
 			confsUpdated = true;
 		}
@@ -22,7 +24,9 @@ const backfillCollegiateIvyTier = async () => {
 
 	const teams = await idb.cache.teams.getAll();
 	for (const t of teams) {
-		if ((t as Team & { collegiateTier?: string }).collegiateTier === "Ivy") {
+		if (
+			(t as unknown as { collegiateTier?: string }).collegiateTier === "Ivy"
+		) {
 			t.collegiateTier = "FCS";
 			await idb.cache.teams.put(t);
 		}
