@@ -35,6 +35,7 @@ export const gameAttributesKeysGameState: GameAttributeKey[] = [
 	"lid",
 	"feederEnabled",
 	"feederProLid",
+	"feederViewOnly",
 	"userTid",
 	"userTids",
 	"season",
@@ -489,6 +490,7 @@ export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 	collegiateIncludeFcs: true,
 	feederEnabled: false,
 	feederProLid: undefined,
+	feederViewOnly: false,
 	nextPhase: undefined, // Used only for fantasy draft
 	playerBioInfo: undefined,
 	jerseyNumbers: undefined,

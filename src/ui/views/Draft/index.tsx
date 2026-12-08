@@ -58,6 +58,7 @@ const Draft = ({
 		collegiateMode,
 		draftType,
 		feederLink,
+		feederViewOnly,
 		godMode,
 		phase,
 		season,
@@ -70,6 +71,7 @@ const Draft = ({
 		"collegiateMode",
 		"draftType",
 		"feederLink",
+		"feederViewOnly",
 		"godMode",
 		"phase",
 		"season",
@@ -477,7 +479,17 @@ const Draft = ({
 				</div>,
 			);
 		}
-		if (spectator) {
+		if (feederViewOnly) {
+			messages.push(
+				<div>
+					<p className="alert alert-info d-inline-block">
+						This pro draft is view-only. Return to your college league to
+						simulate the remaining picks. You can't make picks or edit this
+						league.
+					</p>
+				</div>,
+			);
+		} else if (spectator) {
 			messages.push(
 				<div>
 					<p className="alert alert-danger d-inline-block">
@@ -556,6 +568,7 @@ const Draft = ({
 			<StickyDraftInfo
 				challengeNoRatings={challengeNoRatings}
 				drafted={draftedSorted}
+				feederViewOnly={feederViewOnly}
 				season={season}
 				spectator={spectator}
 				userNextPickYear={userNextPickYear}

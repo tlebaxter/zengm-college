@@ -57,6 +57,10 @@ const simpleGameAttributesUpgrade = (
 		gameAttributes.feederEnabled = false;
 	}
 
+	if (gameAttributes.feederViewOnly === undefined) {
+		gameAttributes.feederViewOnly = false;
+	}
+
 	if (gameAttributes.collegiateMode) {
 		gameAttributes.tradeDeadline = 1;
 		if (

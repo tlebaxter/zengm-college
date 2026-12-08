@@ -1,4 +1,5 @@
 import type { Local } from "../../common/types.ts";
+import { isLinkedProSimActive } from "../core/feeder/linkedProSimGate.ts";
 import { UndoLog } from "./UndoLog.ts";
 
 // These persist when the user switches leagues
@@ -13,6 +14,7 @@ type AccountKey =
 const getLeagueLocal = (): Omit<Local, AccountKey> => ({
 	autoPlayUntil: undefined,
 	autoSave: true,
+	suppressToUI: false,
 	eightyTwoZeroDraft: undefined,
 	exhibitionGamePlayers: undefined,
 	fantasyDraftResults: [],
@@ -42,7 +44,17 @@ const local: Local & {
 	undoLog: new UndoLog(),
 	username: undefined,
 	reset: () => {
+		// A linked pro sim closes and reopens leagues. Keep the flags that stop
+		// that sim from refreshing or redirecting the college page.
+		const suppressToUI = isLinkedProSimActive() && local.suppressToUI;
+		const skipPhaseRedirect = isLinkedProSimActive() && local.skipPhaseRedirect;
 		Object.assign(local, getLeagueLocal());
+		if (suppressToUI) {
+			local.suppressToUI = true;
+		}
+		if (skipPhaseRedirect) {
+			local.skipPhaseRedirect = true;
+		}
 		local.undoLog.invalidate("leagueChange");
 	},
 };

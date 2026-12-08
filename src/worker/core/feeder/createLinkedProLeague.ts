@@ -1,4 +1,3 @@
-import { PHASE } from "../../../common/constants.ts";
 import type { Conditions } from "../../../common/types.ts";
 import { league } from "../index.ts";
 import createStreamFromLeagueObject from "../league/create/createStreamFromLeagueObject.ts";
@@ -83,6 +82,7 @@ const createLinkedProLeague = async ({
 			...defaultSettings,
 			collegiateMode: false,
 			feederLinkedPro: false,
+			feederViewOnly: true,
 			spectator: true,
 		} as NewLeagueSettings & { feederLinkedPro?: boolean },
 		shuffleRosters: false,
@@ -91,9 +91,11 @@ const createLinkedProLeague = async ({
 		tid: 0,
 	});
 
+	// Start on the same preseason as the college league so both seasons can be
+	// played. The draft waits until college graduates are exported.
 	await league.setGameAttributes({
 		feederEnabled: false,
-		phase: PHASE.DRAFT_LOTTERY,
+		feederViewOnly: true,
 		season: startingSeason,
 		spectator: true,
 	});

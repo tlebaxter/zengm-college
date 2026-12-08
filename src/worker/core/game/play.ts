@@ -29,6 +29,7 @@ import {
 	local,
 } from "../../util/index.ts";
 import type { SimRun } from "../../util/sim.ts";
+import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 import type {
 	Conditions,
 	GameResults,
@@ -678,6 +679,19 @@ const play = async (
 	await sim.run((run) =>
 		playDays(run, numDays, conditions, gidOneGame, playByPlay),
 	);
+
+	// Live games stay on the college broadcast. Batch sims also advance the
+	// linked pro league so both seasons produce results together.
+	if (
+		!playByPlay &&
+		numDays > 0 &&
+		g.get("collegiateMode") &&
+		hasLinkedProAttributes()
+	) {
+		const { syncLinkedProWithCollege } =
+			await import("../feeder/syncLinkedProWithCollege.ts");
+		await syncLinkedProWithCollege(numDays, conditions);
+	}
 };
 
 export default play;

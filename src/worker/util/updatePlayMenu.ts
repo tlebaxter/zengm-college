@@ -398,6 +398,10 @@ const updatePlayMenu = async () => {
 		keys = ["stopAuto"];
 	}
 
+	if (Object.hasOwn(g, "feederViewOnly") && g.get("feederViewOnly")) {
+		keys = [];
+	}
+
 	const someOptions: Option[] = keys.map((id) => {
 		return {
 			...allOptions[id],

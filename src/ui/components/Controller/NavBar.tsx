@@ -73,6 +73,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 		godMode,
 		gold,
 		collegiateMode,
+		feederViewOnly,
 		sidebarOpen,
 		spectator,
 		playMenuOptions,
@@ -83,6 +84,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 		"godMode",
 		"gold",
 		"collegiateMode",
+		"feederViewOnly",
 		"sidebarOpen",
 		"spectator",
 		"playMenuOptions",
@@ -133,6 +135,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 				{inLeague ? (
 					<Nav navbar>
 						<PlayMenu
+							feederViewOnly={feederViewOnly}
 							lid={lid}
 							spectator={spectator}
 							options={playMenuOptions}
@@ -144,6 +147,7 @@ export const NavBar = ({ updating }: { updating: boolean }) => {
 				<div className="d-none d-sm-flex">
 					<DropdownLinks
 						collegiateMode={collegiateMode}
+						feederViewOnly={feederViewOnly}
 						godMode={godMode}
 						inLeague={inLeague}
 						lid={lid}

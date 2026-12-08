@@ -46,7 +46,7 @@ const FeederLeagueSwitch = () => {
 					{" "}
 					— {feederLink.proLeagueName}
 				</span>{" "}
-				<span className="badge text-bg-secondary">Spectator</span>
+				<span className="badge text-bg-secondary">View only</span>
 			</a>
 		</div>
 	);

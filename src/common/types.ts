@@ -595,6 +595,8 @@ export type GameAttributesLeague = {
 	collegiateIncludeFcs: boolean;
 	feederEnabled: boolean;
 	feederProLid?: number;
+	// Linked spectator pro league: user can view it, not play or edit it.
+	feederViewOnly: boolean;
 	aiJerseyRetirement: boolean;
 	aiTradesFactor: number;
 	allStarGame: number | null;
@@ -2085,6 +2087,7 @@ export type Local = {
 		start: number;
 	};
 	autoSave: boolean;
+	suppressToUI?: boolean;
 	email: string | undefined;
 	eightyTwoZeroDraft?: {
 		round: number;

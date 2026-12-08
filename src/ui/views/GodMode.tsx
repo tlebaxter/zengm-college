@@ -3,10 +3,15 @@ import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { DAILY_SCHEDULE } from "../../common/constants.ts";
+import { FEEDER_VIEW_ONLY_MESSAGE } from "../../common/feederViewOnly.ts";
 import { useLocal } from "../util/local.ts";
 
 const GodMode = () => {
-	const { collegiateMode, godMode } = useLocal(["collegiateMode", "godMode"]);
+	const { collegiateMode, feederViewOnly, godMode } = useLocal([
+		"collegiateMode",
+		"feederViewOnly",
+		"godMode",
+	]);
 
 	useTitleBar({ title: "God Mode" });
 
@@ -22,6 +27,14 @@ const GodMode = () => {
 
 		await toWorker("main", "updateGameAttributes", attrs);
 	};
+	if (feederViewOnly) {
+		return (
+			<div style={{ maxWidth: 1100 }}>
+				<p className="alert alert-info">{FEEDER_VIEW_ONLY_MESSAGE}</p>
+			</div>
+		);
+	}
+
 	return (
 		<div style={{ maxWidth: 1100 }}>
 			<p>

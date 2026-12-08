@@ -1,6 +1,7 @@
 import { promiseWorker } from "./promiseWorker.ts";
 import type api from "../../ui/api/index.ts";
 import type { Conditions } from "../../common/types.ts";
+import local from "./local.ts";
 
 // When conditions.hostID is set, the message goes to that tab only, and the returned promise rejects with a HostClosedError if that tab closes before responding. Broadcasts (no hostID) can't get that error.
 //
@@ -10,7 +11,7 @@ export const toUI = <Name extends keyof typeof api>(
 	args: Parameters<(typeof api)[Name]>,
 	conditions: Conditions = {},
 ): Promise<ReturnType<(typeof api)[Name]>> => {
-	if (__NODE_ENV === "test") {
+	if (__NODE_ENV === "test" || local.suppressToUI) {
 		// @ts-expect-error
 		return Promise.resolve();
 	}

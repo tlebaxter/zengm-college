@@ -7,6 +7,7 @@ export const gameAttributesSyncedToUi = [
 	"currencyFormat",
 	"draftType",
 	"fantasyPoints",
+	"feederViewOnly",
 	"gameOver",
 	"gender",
 	"godMode",
