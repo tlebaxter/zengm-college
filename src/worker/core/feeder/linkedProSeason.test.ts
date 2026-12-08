@@ -1,8 +1,11 @@
 import * as fakeIndexedDB from "fake-indexeddb";
 import { assert, test } from "vitest";
-import { PHASE, PLAYER } from "../../../common/constants.ts";
-import type { Conditions } from "../../../common/types.ts";
+import { PHASE, PLAYER, SALARY_CAP_SCALE } from "../../../common/constants.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { bySport } from "../../../common/sportFunctions.ts";
+import type { Conditions, TeamSeason } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
+import { getPayrollAmount } from "../contract/index.ts";
 import { game, league, phase } from "../index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
@@ -42,6 +45,47 @@ const installIndexedDb = () => {
 		(globalThis as Record<string, unknown>)[name] = fakeIndexedDB[name];
 	}
 	globalThis.indexedDB = new fakeIndexedDB.IDBFactory();
+};
+
+const seasonRows = async (season: number) => {
+	return idb.cache.teamSeasons.indexGetAll("teamSeasonsBySeasonTid", [
+		[season],
+		[season, "Z"],
+	]);
+};
+
+const gamesOnRow = (row: TeamSeason) =>
+	row.won + row.lost + (row.tied ?? 0) + (row.otl ?? 0);
+
+// National TV is paid every game and scales with this league's salary cap.
+const expectedNationalTvPerGame = () => {
+	const salaryCap = g.get("salaryCap");
+	const numGames = g.get("numGames");
+	const factor = salaryCap / SALARY_CAP_SCALE;
+	const perGame = bySport({
+		football: (factor * 175000) / numGames,
+		default: factor * 375,
+	});
+	const baselineGames = bySport({
+		baseball: 162,
+		basketball: 82,
+		football: 17,
+		hockey: 82,
+	});
+	return perGame * (baselineGames / numGames);
+};
+
+const expectedSalaryPaid = async (tid: number) => {
+	const roster = await idb.cache.players.indexGetAll("playersByTid", tid);
+	const numGames = g.get("numGames");
+	let total = 0;
+	for (const player of roster) {
+		const contract = player.contracts.at(-1);
+		if (contract) {
+			total += getPayrollAmount(contract) / numGames;
+		}
+	}
+	return total;
 };
 
 const gamesPlayed = async (season: number) => {
@@ -203,6 +247,90 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 	assert.ok(proGames > 0, `pro games played: ${proGames}`);
 	assert.equal(g.get("lid"), collegeLid);
 	assert.equal(g.get("feederViewOnly"), false);
+
+	assert.equal(g.get("salaryCap"), 15000);
+	assert.equal(g.get("minPayroll"), 0);
+	const collegeRows = await seasonRows(collegeSeason);
+	const collegeTeamsNow = await idb.cache.teams.getAll();
+	for (const row of collegeRows) {
+		const team = collegeTeamsNow.find((candidate) => candidate.tid === row.tid);
+		assert.ok(team);
+		assert.ok(getTeamNilPoolLimit(team, row) > 0);
+	}
+	const collegeNilLimits = collegeRows.map((row) => row.nilPoolLimit);
+	const collegePlayers = collegeRows.filter(
+		(row) => gamesOnRow(row) === 1 && row.tid !== g.get("userTid"),
+	);
+	assert.ok(collegePlayers.length > 0);
+	const collegeTv = expectedNationalTvPerGame();
+	for (const row of collegePlayers) {
+		assert.ok(row.revenues.ticket >= 0);
+		assert.ok(Number.isFinite(row.cash));
+		const salary = await expectedSalaryPaid(row.tid);
+		assert.ok(
+			Math.abs(row.expenses.salary - salary) < 0.01,
+			`college salary ${row.expenses.salary} expected ${salary}`,
+		);
+		assert.ok(
+			Math.abs(row.revenues.nationalTv - collegeTv) / collegeTv < 0.05,
+			`college national TV ${row.revenues.nationalTv} expected ${collegeTv}`,
+		);
+	}
+	if (__SPORT === "football") {
+		assert.ok(collegePlayers.some((row) => row.expenses.salary > 0));
+	}
+	assert.ok(
+		collegeRows.some((row) => row.gpHome > 0 && row.revenues.ticket > 0),
+	);
+
+	const proFinance = await runOnLeague(proLid, async () => {
+		assert.equal(g.get("collegiateMode"), false);
+		const salaryCap = g.get("salaryCap");
+		assert.ok(salaryCap > 15000);
+		const rows = await seasonRows(collegeSeason);
+		const players = rows.filter(
+			(row) => gamesOnRow(row) === 1 && row.tid !== g.get("userTid"),
+		);
+		const tv = expectedNationalTvPerGame();
+		return {
+			salaryCap,
+			players: players.length,
+			tv,
+			nationalTv: players.map((row) => row.revenues.nationalTv),
+			salary: players.map((row) => row.expenses.salary),
+			hasNilPool: rows.some((row) => row.nilPoolLimit !== undefined),
+			homeTicket: rows.some((row) => row.gpHome > 0 && row.revenues.ticket > 0),
+			cashOk: rows.every((row) => Number.isFinite(row.cash)),
+		};
+	});
+	assert.ok(proFinance.players > 0);
+	assert.equal(proFinance.hasNilPool, false);
+	assert.equal(proFinance.homeTicket, true);
+	assert.equal(proFinance.cashOk, true);
+	const collegeSalaryPaid = Math.max(
+		...collegePlayers.map((row) => row.expenses.salary),
+	);
+	assert.ok(
+		proFinance.salary.every(
+			(salary) => salary > Math.max(1, collegeSalaryPaid * 5),
+		),
+		`pro salary ${proFinance.salary.join(",")} vs college ${collegeSalaryPaid}`,
+	);
+	for (const nationalTv of proFinance.nationalTv) {
+		assert.ok(
+			Math.abs(nationalTv - proFinance.tv) / proFinance.tv < 0.05,
+			`pro national TV ${nationalTv} expected ${proFinance.tv}`,
+		);
+	}
+	assert.ok(proFinance.tv > collegeTv * 2);
+
+	assert.equal(g.get("lid"), collegeLid);
+	assert.equal(g.get("salaryCap"), 15000);
+	const collegeAfter = await seasonRows(collegeSeason);
+	assert.deepEqual(
+		collegeAfter.map((row) => row.nilPoolLimit),
+		collegeNilLimits,
+	);
 
 	const roster = await idb.cache.players.indexGetAll("playersByTid", 0);
 	const prospect = roster[0];
