@@ -72,6 +72,10 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
 - **League Dashboard** and **Team Finances** show NIL pool, prestige, alumni, and
   boosters. Negotiation uses NIL cap space instead of salary cap.
 - Initial generated rosters scale payroll to each school’s pool.
+- Re-signing starts from the open-market ask. The stay discount follows loyalty,
+  playing time, winning, hometown, development, relatives, and how the program
+  has treated him. A money-first player stays closer to the portal price. A
+  typical returner is still about 30% off.
 - **Air Force, Army, and Navy** stay at a **$0 NIL pool** even if a saved season
   row or booster math would raise it. Most recruits still ask full price. About
   one in fifty will take 60% of a normal ask to attend an academy, and about one

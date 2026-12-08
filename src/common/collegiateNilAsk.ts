@@ -98,8 +98,20 @@ export const getCollegiateNilOneYearMultiplier = (
 	return 0.25;
 };
 
-export const getCollegiateNilRetentionMultiplier = () => {
-	return COLLEGIATE_NIL_RETENTION_MULTIPLIER;
+// A typical returner (stay score around 5) keeps the 30% discount. Happier, more
+// loyal players ask less. Unhappy players, and money-first players, stay closer
+// to the portal price. Roster generation passes no score and uses the baseline.
+export const getCollegiateNilRetentionMultiplier = (options?: {
+	stayScore: number;
+	moneyFirst?: boolean;
+}) => {
+	if (!options) {
+		return COLLEGIATE_NIL_RETENTION_MULTIPLIER;
+	}
+
+	const fromStay = 0.95 - 0.05 * options.stayScore;
+	const withMoney = options.moneyFirst ? fromStay + 0.15 : fromStay;
+	return Math.min(1, Math.max(0.4, withMoney));
 };
 
 export const getCollegiateNilContractLengthMultiplier = (years: number) => {

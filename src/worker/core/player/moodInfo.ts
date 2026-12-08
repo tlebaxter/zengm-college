@@ -117,7 +117,18 @@ const moodInfo = async (
 				p.tid === PLAYER.FREE_AGENT &&
 				(await hasActiveNegotiation(tid, p.pid)));
 		if (retainingSchool) {
-			contractAmount *= getCollegiateNilRetentionMultiplier();
+			const stayScore =
+				components.loyalty +
+				components.playingTime +
+				components.teamPerformance +
+				components.hometown +
+				components.development +
+				components.relatives +
+				components.trades;
+			contractAmount *= getCollegiateNilRetentionMultiplier({
+				stayScore,
+				moneyFirst: g.get("playerMoodTraits") && p.moodTraits.includes("$"),
+			});
 		}
 	}
 

@@ -81,6 +81,24 @@ describe("getCollegiateMarketAsk", () => {
 		);
 	});
 
+	test("gives a loyal returner a bigger stay discount than a money-first player", () => {
+		const loyal = getCollegiateNilRetentionMultiplier({ stayScore: 8 });
+		const typical = getCollegiateNilRetentionMultiplier({ stayScore: 5 });
+		const unhappy = getCollegiateNilRetentionMultiplier({ stayScore: 0 });
+		const money = getCollegiateNilRetentionMultiplier({
+			stayScore: 5,
+			moneyFirst: true,
+		});
+
+		assert.strictEqual(getCollegiateNilRetentionMultiplier(), 0.7);
+		assert.strictEqual(typical, 0.7);
+		assert.ok(loyal < typical);
+		assert.ok(typical < unhappy);
+		assert.ok(money > typical);
+		assert.ok(loyal >= 0.4);
+		assert.ok(unhappy <= 1);
+	});
+
 	test("prices retention cheaper than the open market", () => {
 		const portal = getCollegiateMarketAsk({ ovr: 55, pos: "LB" });
 		const retained = getCollegiateMarketAsk({

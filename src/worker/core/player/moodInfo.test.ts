@@ -133,3 +133,34 @@ test("retention ask is cheaper than the same player's portal ask", async () => {
 	assert(retained.contractAmount < portal.contractAmount);
 	assert(retained.contractAmount > 0);
 });
+
+test("a loyal college player asks less to stay than a money-first player", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("playerMoodTraits", true);
+
+	const teamsDefault = helpers.getTeamsDefault();
+	const school = team.generate(teamsDefault[0]!);
+	const p = player.generate(
+		school.tid,
+		19,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	p.moodTraits = ["L"];
+	p.contractDemand!.amount = 1000;
+	p.highSchoolClassYear = g.get("season") - 1;
+
+	await resetCache({
+		players: [p],
+		teams: [school],
+	});
+
+	const loyal = await player.moodInfo(p as Player, school.tid);
+	p.moodTraits = ["$"];
+	const money = await player.moodInfo(p as Player, school.tid);
+
+	assert.ok(loyal.contractAmount < money.contractAmount);
+	assert.ok(money.contractAmount > 0);
+});
