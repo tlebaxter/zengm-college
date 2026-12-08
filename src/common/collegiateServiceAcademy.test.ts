@@ -2,9 +2,13 @@ import { assert, describe, test } from "vitest";
 import { PHASE } from "./constants.ts";
 import {
 	canServiceAcademyPlayerEnterPortal,
+	getServiceAcademyContractAmount,
 	getServiceAcademyIncomingSignBlockReason,
+	getServiceAcademyInterestSeed,
 	getServiceAcademyOutgoingPortalBlockReason,
 	isServiceAcademy,
+	isServiceAcademyMilitaryFamily,
+	SERVICE_ACADEMY_ASK_MULTIPLIER,
 } from "./collegiateServiceAcademy.ts";
 
 const season = 2024;
@@ -132,6 +136,63 @@ describe("getServiceAcademyIncomingSignBlockReason", () => {
 		assert.strictEqual(
 			getServiceAcademyIncomingSignBlockReason(sophomore(), "Texas", season),
 			undefined,
+		);
+	});
+
+	test("discounts every recruit for an academy and zeros only military families there", () => {
+		const recruit = {
+			firstName: "Alex",
+			lastName: "Recruit",
+			born: { year: 2006, loc: "Austin, TX" },
+		};
+		let militaryPid = 1;
+		while (
+			!isServiceAcademyMilitaryFamily(
+				getServiceAcademyInterestSeed({ ...recruit, pid: militaryPid }),
+			)
+		) {
+			militaryPid += 1;
+		}
+		let pricedPid = 1;
+		while (
+			isServiceAcademyMilitaryFamily(
+				getServiceAcademyInterestSeed({ ...recruit, pid: pricedPid }),
+			)
+		) {
+			pricedPid += 1;
+		}
+
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: pricedPid },
+				"Texas",
+			),
+			1000,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: pricedPid },
+				"Navy",
+			),
+			Math.round(1000 * SERVICE_ACADEMY_ASK_MULTIPLIER),
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: militaryPid },
+				"Air Force",
+			),
+			0,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: militaryPid },
+				"Texas",
+			),
+			1000,
 		);
 	});
 

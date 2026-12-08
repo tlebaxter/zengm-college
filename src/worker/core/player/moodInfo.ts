@@ -9,6 +9,10 @@ import { last } from "../../../common/utils.ts";
 import { uniformSeed } from "../../../common/random.ts";
 import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 import { getCollegiateNilRetentionMultiplier } from "../../../common/collegiateNilAsk.ts";
+import {
+	getServiceAcademyContractAmount,
+	isServiceAcademy,
+} from "../../../common/collegiateServiceAcademy.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	return (await idb.cache.negotiations.getAll()).some(
@@ -172,6 +176,19 @@ const moodInfo = async (
 		contractAmount * 0.99 > minDemand
 	) {
 		willing = false;
+	}
+
+	if (g.get("collegiateMode")) {
+		const negotiatingTeam = await idb.cache.teams.get(tid);
+		if (isServiceAcademy(negotiatingTeam?.region)) {
+			contractAmount = getServiceAcademyContractAmount(
+				contractAmount,
+				p,
+				negotiatingTeam?.region,
+			);
+			willing = true;
+			probWilling = 1;
+		}
 	}
 
 	return {

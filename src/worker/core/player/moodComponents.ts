@@ -14,6 +14,11 @@ import {
 import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 import { last } from "../../../common/utils.ts";
 import { COLLEGIATE_PROGRAM_CLASS_MAP } from "../../../common/collegeProgramClasses.ts";
+import {
+	getServiceAcademyInterestSeed,
+	isServiceAcademy,
+	isServiceAcademyMilitaryFamily,
+} from "../../../common/collegiateServiceAcademy.ts";
 import { getContractExp } from "../../../common/contracts.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
 
@@ -199,6 +204,26 @@ const moodComponents = async (
 			if (devScore > 0) {
 				components.development += devScore * (developmentWeight / 2);
 			}
+		}
+
+		if (isServiceAcademy(t.region)) {
+			const militaryFamily = isServiceAcademyMilitaryFamily(
+				getServiceAcademyInterestSeed(p),
+			);
+			if (!components.custom) {
+				components.custom = [];
+			}
+			components.custom.push(
+				militaryFamily
+					? {
+							amount: 2,
+							text: "Military family: will play for a service academy for no NIL",
+						}
+					: {
+							amount: 1,
+							text: "Willing to take a discount to play for a service academy",
+						},
+			);
 		}
 
 		if (p.tid >= 0 && p.tid !== tid) {

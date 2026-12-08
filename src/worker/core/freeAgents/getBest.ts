@@ -5,6 +5,7 @@ import { getTeamOvrDiffs } from "../draft/runPicks.ts";
 import { last, orderBy } from "../../../common/utils.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { getCollegiateGeoFactor } from "../../../common/collegiateProximity.ts";
+import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
 import { getContractDemand } from "../contract/index.ts";
 
 // In some sports, extra check for certain important rare positions in case the only one was traded away. These should only be positions with weird unique skills, where you can't replace them easily with another position. Value is the number of players that should be at each position.
@@ -38,6 +39,9 @@ const getBest = <T extends PlayerWithoutKey>(
 			? getCollegiateGeoFactor(p, teamRegion, g.get("season"))
 			: 1;
 
+	const askingAmount = (p: T) =>
+		getServiceAcademyContractAmount(getContractDemand(p).amount, p, teamRegion);
+
 	let playersSorted: T[];
 	if (DRAFT_BY_TEAM_OVR) {
 		// playersAvailable is sorted by value. So if we hit a player at a minimum contract at a position, no player with lower value needs to be considered
@@ -48,10 +52,7 @@ const getBest = <T extends PlayerWithoutKey>(
 				return false;
 			}
 
-			if (
-				getContractDemand(p).amount <= minContract &&
-				p.injury.gamesRemaining === 0
-			) {
+			if (askingAmount(p) <= minContract && p.injury.gamesRemaining === 0) {
 				seenMinContractAtPos.add(pos);
 			}
 
@@ -127,7 +128,7 @@ const getBest = <T extends PlayerWithoutKey>(
 	};
 
 	for (const p of playersSorted) {
-		const { amount } = getContractDemand(p);
+		const amount = askingAmount(p);
 		const salaryCapCheck =
 			payroll === undefined ||
 			skipSalaryCapCheck ||

@@ -7,6 +7,7 @@ import { g } from "../../util/index.ts";
 import { orderBy } from "../../../common/utils.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
 import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
 import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
@@ -106,7 +107,16 @@ const autoSign = async () => {
 			// Remove from list of free agents
 			playersSorted = playersSorted.filter((p2) => p2 !== p);
 
-			await player.sign(p, t.tid, getContractDemand(p), g.get("phase"));
+			const demand = getContractDemand(p);
+			await player.sign(
+				p,
+				t.tid,
+				{
+					...demand,
+					amount: getServiceAcademyContractAmount(demand.amount, p, t.region),
+				},
+				g.get("phase"),
+			);
 			await idb.cache.players.put(p);
 			await team.rosterAutoSort(t.tid);
 		}

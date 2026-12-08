@@ -72,6 +72,12 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
 - **League Dashboard** and **Team Finances** show NIL pool, prestige, alumni, and
   boosters. Negotiation uses NIL cap space instead of salary cap.
 - Initial generated rosters scale payroll to each school’s pool.
+- **Air Force, Army, and Navy** stay at a **$0 NIL pool** even if a saved season
+  row or booster math would raise it. Recruits will take 60% of a normal ask to
+  attend, and about one in eight (a military family) will come for **$0 NIL**,
+  and only to an academy. Sophomores can still enter the portal. Juniors,
+  seniors, and graduates cannot. Academies do not sign transfers; open spots
+  are filled with walk-ons.
 
 Core logic: [`src/common/collegiateNilPool.ts`](../src/common/collegiateNilPool.ts),
 [`src/common/collegiateProgramProfile.ts`](../src/common/collegiateProgramProfile.ts)

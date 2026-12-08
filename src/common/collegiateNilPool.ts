@@ -1,5 +1,6 @@
 import type { TeamSeasonWithoutKey } from "./types.ts";
 import { COLLEGIATE_BUDGET_MAP } from "./collegeBudgets.ts";
+import { isServiceAcademy } from "./collegiateServiceAcademy.ts";
 import { isSport } from "./sportFunctions.ts";
 
 type CollegiateTier = "P4" | "G6" | "FCS";
@@ -103,6 +104,10 @@ export const getTeamNilPoolLimit = (
 		| "boosterStrength"
 	>,
 ): number => {
+	if (isServiceAcademy(team.region)) {
+		return 0;
+	}
+
 	if (teamSeason?.nilPoolLimit !== undefined) {
 		return teamSeason.nilPoolLimit;
 	}

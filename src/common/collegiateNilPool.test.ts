@@ -2,6 +2,7 @@ import { assert, describe, test } from "vitest";
 import {
 	computeNilPoolLimit,
 	getTeamNilPoolBase,
+	getTeamNilPoolLimit,
 } from "./collegiateNilPool.ts";
 
 describe("computeNilPoolLimit", () => {
@@ -45,6 +46,30 @@ describe("computeNilPoolLimit", () => {
 		});
 
 		assert(boosted > normal);
+	});
+
+	test("keeps service academies at a $0 pool even when a season row says otherwise", () => {
+		assert.strictEqual(
+			getTeamNilPoolBase(
+				{ region: "Air Force", collegiateTier: "G6" },
+				"football",
+			),
+			0,
+		);
+		assert.strictEqual(
+			getTeamNilPoolLimit(
+				{ region: "Navy", collegiateTier: "G6" },
+				{
+					nilPoolBase: 20000,
+					nilPoolLimit: 30000,
+					prestige: 90,
+					alumniWealth: 90,
+					boosterStrength: 80,
+				},
+			),
+			0,
+		);
+		assert.strictEqual(getTeamNilPoolLimit({ region: "Army" }), 0);
 	});
 
 	test("gives Ivy League schools FCS-tier NIL pool fallback", () => {
