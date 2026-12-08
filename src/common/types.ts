@@ -597,6 +597,8 @@ export type GameAttributesLeague = {
 	feederProLid?: number;
 	// Linked spectator pro league: user can view it, not play or edit it.
 	feederViewOnly: boolean;
+	// Season in which collegiate conference championships were already simulated.
+	confChampionshipsSeason: number;
 	aiJerseyRetirement: boolean;
 	aiTradesFactor: number;
 	allStarGame: number | null;
@@ -2262,6 +2264,7 @@ export type ScheduleGameWithoutKey = {
 	homeTid: number;
 	forceWin?: number | "tie"; // either awayTid or homeTid, if defined
 	finals?: boolean; // Used for easily checking neutralSite "finals" setting
+	neutralSite?: boolean;
 	day: number; // In the playoffs the values are kind of weird
 };
 

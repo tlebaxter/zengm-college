@@ -61,6 +61,10 @@ const simpleGameAttributesUpgrade = (
 		gameAttributes.feederViewOnly = false;
 	}
 
+	if (gameAttributes.confChampionshipsSeason === undefined) {
+		gameAttributes.confChampionshipsSeason = 0;
+	}
+
 	if (gameAttributes.collegiateMode) {
 		gameAttributes.tradeDeadline = 1;
 		if (

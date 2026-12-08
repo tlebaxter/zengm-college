@@ -2,13 +2,12 @@ import { assert, describe, test } from "vitest";
 import { PHASE } from "./constants.ts";
 import {
 	canServiceAcademyPlayerEnterPortal,
+	getServiceAcademyAskKind,
 	getServiceAcademyContractAmount,
 	getServiceAcademyIncomingSignBlockReason,
 	getServiceAcademyInterestSeed,
 	getServiceAcademyOutgoingPortalBlockReason,
 	isServiceAcademy,
-	isServiceAcademyMilitaryFamily,
-	SERVICE_ACADEMY_ASK_MULTIPLIER,
 } from "./collegiateServiceAcademy.ts";
 
 const season = 2024;
@@ -139,33 +138,47 @@ describe("getServiceAcademyIncomingSignBlockReason", () => {
 		);
 	});
 
-	test("discounts every recruit for an academy and zeros only military families there", () => {
+	test("asks full price except 1 in 50 at 60% and 1 in 250 at $0, only for an academy", () => {
 		const recruit = {
 			firstName: "Alex",
 			lastName: "Recruit",
 			born: { year: 2006, loc: "Austin, TX" },
 		};
-		let militaryPid = 1;
-		while (
-			!isServiceAcademyMilitaryFamily(
-				getServiceAcademyInterestSeed({ ...recruit, pid: militaryPid }),
-			)
-		) {
-			militaryPid += 1;
-		}
-		let pricedPid = 1;
-		while (
-			isServiceAcademyMilitaryFamily(
-				getServiceAcademyInterestSeed({ ...recruit, pid: pricedPid }),
-			)
-		) {
-			pricedPid += 1;
-		}
+		const pidFor = (kind: "full" | "discount" | "free") => {
+			let pid = 1;
+			while (
+				getServiceAcademyAskKind(
+					getServiceAcademyInterestSeed({ ...recruit, pid }),
+				) !== kind
+			) {
+				pid += 1;
+			}
+			return pid;
+		};
+		const fullPid = pidFor("full");
+		const discountPid = pidFor("discount");
+		const freePid = pidFor("free");
 
 		assert.strictEqual(
 			getServiceAcademyContractAmount(
 				1000,
-				{ ...recruit, pid: pricedPid },
+				{ ...recruit, pid: fullPid },
+				"Navy",
+			),
+			1000,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: discountPid },
+				"Navy",
+			),
+			600,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: discountPid },
 				"Texas",
 			),
 			1000,
@@ -173,15 +186,7 @@ describe("getServiceAcademyIncomingSignBlockReason", () => {
 		assert.strictEqual(
 			getServiceAcademyContractAmount(
 				1000,
-				{ ...recruit, pid: pricedPid },
-				"Navy",
-			),
-			Math.round(1000 * SERVICE_ACADEMY_ASK_MULTIPLIER),
-		);
-		assert.strictEqual(
-			getServiceAcademyContractAmount(
-				1000,
-				{ ...recruit, pid: militaryPid },
+				{ ...recruit, pid: freePid },
 				"Air Force",
 			),
 			0,
@@ -189,7 +194,7 @@ describe("getServiceAcademyIncomingSignBlockReason", () => {
 		assert.strictEqual(
 			getServiceAcademyContractAmount(
 				1000,
-				{ ...recruit, pid: militaryPid },
+				{ ...recruit, pid: freePid },
 				"Texas",
 			),
 			1000,

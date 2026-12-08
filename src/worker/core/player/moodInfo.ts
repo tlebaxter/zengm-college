@@ -10,7 +10,9 @@ import { uniformSeed } from "../../../common/random.ts";
 import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 import { getCollegiateNilRetentionMultiplier } from "../../../common/collegiateNilAsk.ts";
 import {
+	getServiceAcademyAskKind,
 	getServiceAcademyContractAmount,
+	getServiceAcademyInterestSeed,
 	isServiceAcademy,
 } from "../../../common/collegiateServiceAcademy.ts";
 
@@ -181,13 +183,20 @@ const moodInfo = async (
 	if (g.get("collegiateMode")) {
 		const negotiatingTeam = await idb.cache.teams.get(tid);
 		if (isServiceAcademy(negotiatingTeam?.region)) {
-			contractAmount = getServiceAcademyContractAmount(
+			const adjusted = getServiceAcademyContractAmount(
 				contractAmount,
 				p,
 				negotiatingTeam?.region,
 			);
-			willing = true;
-			probWilling = 1;
+			const askKind = getServiceAcademyAskKind(
+				getServiceAcademyInterestSeed(p),
+			);
+			// $0 asks (already $0, or the rare academy-only $0) can be signed whenever.
+			if (adjusted === 0 || askKind === "discount") {
+				contractAmount = adjusted;
+				willing = true;
+				probWilling = 1;
+			}
 		}
 	}
 

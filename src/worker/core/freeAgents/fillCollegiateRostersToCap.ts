@@ -123,6 +123,10 @@ const fillCollegiateRostersToCap = async () => {
 			}
 
 			if (!p) {
+				// Academies only sign players already willing to play for $0.
+				if (isServiceAcademy(t.region)) {
+					break;
+				}
 				if (generatedAttempts >= MAX_GENERATED_ATTEMPTS) {
 					break;
 				}

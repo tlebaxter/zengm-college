@@ -7,7 +7,10 @@ import { g } from "../../util/index.ts";
 import { orderBy } from "../../../common/utils.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
-import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
+import {
+	getServiceAcademyContractAmount,
+	isServiceAcademy,
+} from "../../../common/collegiateServiceAcademy.ts";
 import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
 import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
@@ -62,8 +65,13 @@ const autoSign = async () => {
 			probSkip = 0.5;
 		}
 
-		// Skip teams sometimes, except college teams that are under the floor
-		if (!underMinRoster && Math.random() < probSkip) {
+		// Academies pursue anyone willing to play for $0 on every recruiting day.
+		// Other teams still skip sometimes, except college teams under the floor.
+		if (
+			!isServiceAcademy(t.region) &&
+			!underMinRoster &&
+			Math.random() < probSkip
+		) {
 			continue;
 		}
 

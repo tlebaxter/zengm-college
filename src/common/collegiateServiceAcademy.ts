@@ -8,11 +8,14 @@ import type { Phase } from "./types.ts";
 
 export const SERVICE_ACADEMY_REGIONS = ["Air Force", "Army", "Navy"] as const;
 
-// Every recruit will take this share of a normal NIL ask to attend an academy.
+// One recruit in fifty takes this share of a normal NIL ask to attend an academy.
 export const SERVICE_ACADEMY_ASK_MULTIPLIER = 0.6;
+export const SERVICE_ACADEMY_DISCOUNT_RATE = 1 / 50;
 
-// About one recruit in eight will play for an academy for no NIL, and only for an academy.
-export const SERVICE_ACADEMY_MILITARY_FAMILY_RATE = 0.12;
+// One recruit in 250 will play for an academy for no NIL, and only for an academy.
+export const SERVICE_ACADEMY_ZERO_ASK_RATE = 1 / 250;
+
+export type ServiceAcademyAskKind = "full" | "discount" | "free";
 
 const SERVICE_ACADEMY_REGION_SET: ReadonlySet<string> = new Set(
 	SERVICE_ACADEMY_REGIONS,
@@ -82,11 +85,24 @@ export const getServiceAcademyInterestSeed = (
 	);
 };
 
-export const isServiceAcademyMilitaryFamily = (seed: number) => {
-	return uniformSeed(seed) < SERVICE_ACADEMY_MILITARY_FAMILY_RATE;
+export const getServiceAcademyAskKind = (
+	seed: number,
+): ServiceAcademyAskKind => {
+	const roll = uniformSeed(seed);
+	if (roll < SERVICE_ACADEMY_ZERO_ASK_RATE) {
+		return "free";
+	}
+	if (roll < SERVICE_ACADEMY_ZERO_ASK_RATE + SERVICE_ACADEMY_DISCOUNT_RATE) {
+		return "discount";
+	}
+	return "full";
 };
 
-// Academy asks are lower for everyone. Military-family recruits ask $0, and only from an academy.
+export const isServiceAcademyMilitaryFamily = (seed: number) => {
+	return getServiceAcademyAskKind(seed) === "free";
+};
+
+// Most recruits ask full price. 1 in 50 takes 60%. 1 in 250 takes $0, and only from an academy.
 export const getServiceAcademyContractAmount = (
 	amount: number,
 	player: ServiceAcademyInterestPlayer,
@@ -96,11 +112,14 @@ export const getServiceAcademyContractAmount = (
 		return amount;
 	}
 
-	if (isServiceAcademyMilitaryFamily(getServiceAcademyInterestSeed(player))) {
+	const kind = getServiceAcademyAskKind(getServiceAcademyInterestSeed(player));
+	if (kind === "free") {
 		return 0;
 	}
-
-	return roundContract(amount * SERVICE_ACADEMY_ASK_MULTIPLIER, 0);
+	if (kind === "discount") {
+		return roundContract(amount * SERVICE_ACADEMY_ASK_MULTIPLIER, 0);
+	}
+	return amount;
 };
 
 export const canServiceAcademyPlayerEnterPortal = (

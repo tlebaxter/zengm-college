@@ -73,11 +73,15 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   boosters. Negotiation uses NIL cap space instead of salary cap.
 - Initial generated rosters scale payroll to each school’s pool.
 - **Air Force, Army, and Navy** stay at a **$0 NIL pool** even if a saved season
-  row or booster math would raise it. Recruits will take 60% of a normal ask to
-  attend, and about one in eight (a military family) will come for **$0 NIL**,
-  and only to an academy. Sophomores can still enter the portal. Juniors,
-  seniors, and graduates cannot. Academies do not sign transfers; open spots
-  are filled with walk-ons.
+  row or booster math would raise it. Most recruits still ask full price. About
+  one in fifty will take 60% of a normal ask to attend an academy, and about one
+  in 250 (a military family) will come for **$0 NIL**, and only to an academy.
+  Academies can sign anyone willing to play for $0 at any point in recruiting.
+  They do not invent walk-ons and they do not sign transfers. Sophomores can still
+  enter the portal. Juniors, seniors, and graduates cannot. Academy players
+  remain eligible for the pro draft. Army–Air Force and Navy–Air Force are on
+  the regular-season schedule every year. Army–Navy is played every year after
+  the conference championships and before the playoff bracket.
 
 Core logic: [`src/common/collegiateNilPool.ts`](../src/common/collegiateNilPool.ts),
 [`src/common/collegiateProgramProfile.ts`](../src/common/collegiateProgramProfile.ts)

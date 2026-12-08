@@ -655,31 +655,13 @@ export const createRandomPlayers = async ({
 
 			const currentTeam = teams.find((team) => team.tid === currentTid);
 			const academyRoster = isServiceAcademy(currentTeam?.region);
-			let p = freeAgents.getBest(
+			const p = freeAgents.getBest(
 				players.filter((p2) => p2.tid === currentTid),
 				keptPlayers,
 				academyRoster ? 0 : undefined,
 				academyRoster ? 0 : undefined,
 				currentTeam?.region,
 			);
-
-			if (!p && academyRoster) {
-				p = player.generate(
-					PLAYER.UNDRAFTED,
-					18,
-					g.get("season"),
-					true,
-					scoutingLevel,
-				);
-				p.contractDemand = {
-					amount: 0,
-					exp: g.get("season"),
-				};
-				p.value = player.value(p, {
-					ovrMean: 47,
-					ovrStd: 10,
-				});
-			}
 
 			if (p) {
 				keptPlayers = keptPlayers.filter((p2) => p2 !== p);

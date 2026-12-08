@@ -120,6 +120,64 @@ test("does not sign a portal free agent to Navy", async () => {
 	assert.equal(aiRoster.length, 1);
 });
 
+test("Navy signs a $0 recruit during recruiting even when other teams would skip", async () => {
+	setupCollege();
+	const players: PlayerWithoutKey[] = [];
+	for (let i = 0; i < 4; i++) {
+		players.push(makePlayer(1));
+	}
+	const zeroAsk = makePlayer(PLAYER.FREE_AGENT);
+	zeroAsk.lastName = "ZeroAskRecruit";
+	zeroAsk.contractDemand!.amount = 0;
+	zeroAsk.highSchoolClassYear = g.get("season");
+	zeroAsk.draft.year = zeroAsk.highSchoolClassYear;
+	zeroAsk.stats = [];
+	zeroAsk.value = 40;
+	players.push(zeroAsk);
+	const paidRecruit = makePlayer(PLAYER.FREE_AGENT);
+	paidRecruit.lastName = "PaidRecruit";
+	paidRecruit.contractDemand!.amount = 2000;
+	paidRecruit.highSchoolClassYear = g.get("season");
+	paidRecruit.draft.year = paidRecruit.highSchoolClassYear;
+	paidRecruit.stats = [];
+	paidRecruit.value = 90;
+	players.push(paidRecruit);
+
+	const teamsDefault = helpers.getTeamsDefault();
+	const teams = teamsDefault.slice(0, 2).map(team.generate);
+	teams[1]!.region = "Navy";
+	teams[1]!.collegiateTier = "G6";
+	g.setWithoutSavingToDB(
+		"teamInfoCache",
+		teams.map((t) => ({
+			abbrev: t.abbrev,
+			disabled: false,
+			imgURL: t.imgURL,
+			imgURLSmall: t.imgURLSmall,
+			name: t.name,
+			region: t.region,
+		})),
+	);
+
+	await resetCache({
+		players,
+		teams,
+	});
+
+	const originalRandom = Math.random;
+	Math.random = () => 0.99;
+	try {
+		await autoSign();
+	} finally {
+		Math.random = originalRandom;
+	}
+
+	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	assert.equal(aiRoster.length, 5);
+	assert.ok(aiRoster.some((p) => p.lastName === "ZeroAskRecruit"));
+	assert.ok(aiRoster.every((p) => p.lastName !== "PaidRecruit"));
+});
+
 test("signs the user team when autoplay is running", async () => {
 	setupCollege();
 	local.autoPlayUntil = {

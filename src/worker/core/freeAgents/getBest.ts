@@ -5,7 +5,10 @@ import { getTeamOvrDiffs } from "../draft/runPicks.ts";
 import { last, orderBy } from "../../../common/utils.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { getCollegiateGeoFactor } from "../../../common/collegiateProximity.ts";
-import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
+import {
+	getServiceAcademyContractAmount,
+	isServiceAcademy,
+} from "../../../common/collegiateServiceAcademy.ts";
 import { getContractDemand } from "../contract/index.ts";
 
 // In some sports, extra check for certain important rare positions in case the only one was traded away. These should only be positions with weird unique skills, where you can't replace them easily with another position. Value is the number of players that should be at each position.
@@ -129,6 +132,10 @@ const getBest = <T extends PlayerWithoutKey>(
 
 	for (const p of playersSorted) {
 		const amount = askingAmount(p);
+		// A $0 academy pool can sign anyone willing to play for $0, and nobody else.
+		if (isServiceAcademy(teamRegion) && amount > 0) {
+			continue;
+		}
 		const salaryCapCheck =
 			payroll === undefined ||
 			skipSalaryCapCheck ||
