@@ -3063,6 +3063,14 @@ const cols: {
 		desc: "Collegiate eligibility seasons remaining",
 		sortType: "number",
 	},
+	Hometown: {
+		desc: "Player hometown",
+	},
+	Miles: {
+		desc: "Miles from hometown to the team's campus",
+		sortSequence: ["asc", "desc"],
+		sortType: "number",
+	},
 	Age: {
 		sortType: "number",
 	},
