@@ -15,10 +15,7 @@ import type {
 import { g, helpers } from "../../../util/index.ts";
 import { shuffle } from "../../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../../common/collegiateNilPool.ts";
-import {
-	isServiceAcademy,
-	zeroCurrentAndFutureNil,
-} from "../../../../common/collegiateServiceAcademy.ts";
+import { zeroCurrentAndFutureNil } from "../../../../common/collegiateServiceAcademy.ts";
 import { syncCollegiateEligibilityFields } from "../../../../common/collegiateEligibility.ts";
 import {
 	COLLEGIATE_NIL_MAX_CONTRACT,
@@ -462,6 +459,17 @@ export const createRandomPlayers = async ({
 
 		numPlayersByTid[tid2]! += 1;
 		p.tid = tid2;
+		if (
+			g.get("collegiateMode") &&
+			(p.highSchoolClassYear ?? p.draft.year) === g.get("season")
+		) {
+			p.transactions.push({
+				season: g.get("season"),
+				phase: g.get("phase"),
+				tid: tid2,
+				type: "freeAgent",
+			});
+		}
 		player.setJerseyNumber(
 			p,
 			await player.genJerseyNumber(
@@ -519,6 +527,53 @@ export const createRandomPlayers = async ({
 		return prob;
 	};
 
+	// The current class starts enrolled. It is not a preseason signing pool.
+	if (g.get("collegiateMode") && hsSigningClassPlayers.length > 0) {
+		const freshmenPerTeam = Math.min(
+			numPlayerPerTeam,
+			Math.floor(hsSigningClassPlayers.length / activeTids.length),
+		);
+		for (const p of hsSigningClassPlayers) {
+			player.setContractDemand(p, {
+				amount: 0,
+				exp: g.get("season"),
+				temp: true,
+			});
+			p.value = player.value(p, {
+				ovrMean: 47,
+				ovrStd: 10,
+			});
+		}
+		hsSigningClassPlayers.sort((a, b) => b.value - a.value);
+		let freshmanPool = hsSigningClassPlayers;
+		for (let i = 0; i < freshmenPerTeam; i++) {
+			const tids = collegiateProgramProfiles
+				? getCollegiateRosterOrder(activeTids, collegiateProgramProfiles, i)
+				: [...activeTids];
+			if (!collegiateProgramProfiles) {
+				shuffle(tids);
+			}
+			for (const currentTid of tids) {
+				if (numPlayersByTid[currentTid]! >= numPlayerPerTeam) {
+					continue;
+				}
+				const currentTeam = teams.find((team) => team.tid === currentTid);
+				const p = freeAgents.getBest(
+					players.filter((p2) => p2.tid === currentTid),
+					freshmanPool,
+					undefined,
+					undefined,
+					currentTeam?.region,
+				);
+				if (!p) {
+					continue;
+				}
+				freshmanPool = freshmanPool.filter((p2) => p2 !== p);
+				await addPlayerToTeam(p, currentTid);
+			}
+		}
+	}
+
 	// Drafted players kept with own team, with some probability
 	const playersStayedOnOwnTeam = new Set<PlayerWithoutKey>();
 	for (let i = 0; i < numPlayerPerTeam * activeTids.length; i++) {
@@ -559,12 +614,11 @@ export const createRandomPlayers = async ({
 			}
 
 			const currentTeam = teams.find((team) => team.tid === currentTid);
-			const academyRoster = isServiceAcademy(currentTeam?.region);
 			const p = freeAgents.getBest(
 				players.filter((p2) => p2.tid === currentTid),
 				keptPlayers,
-				academyRoster ? 0 : undefined,
-				academyRoster ? 0 : undefined,
+				undefined,
+				undefined,
 				currentTeam?.region,
 			);
 
@@ -659,28 +713,13 @@ export const createRandomPlayers = async ({
 		}
 	};
 
-	const addHsSigningClassPlayer = async (p: PlayerWithoutKey | undefined) => {
-		// TEMP DISABLE WITH ESLINT 9 UPGRADE eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
-		if (p) {
-			p.yearsFreeAgent = 0;
-
-			player.setContractDemand(p, {
-				amount: 0,
-				exp: g.get("season") + 1,
-				temp: true,
-			});
-
-			await player.addToFreeAgents(
-				p,
-				numPlayersTradedAwayNormalized,
-				"noContractToEnd",
-			);
-			players.push(p);
+	// Finally, free agents. College leftovers are already a balanced mix, so the
+	// position quota would throw away the spare class the portal is supposed to hold.
+	if (g.get("collegiateMode")) {
+		for (const p of keptPlayers.slice(0, maxNumFreeAgents)) {
+			await addToFreeAgents(p);
 		}
-	};
-
-	// Finally, free agents
-	if (Object.keys(POSITION_COUNTS).length === 0) {
+	} else if (Object.keys(POSITION_COUNTS).length === 0) {
 		for (let i = 0; i < maxNumFreeAgents; i++) {
 			await addToFreeAgents(keptPlayers[i]);
 		}
@@ -705,10 +744,6 @@ export const createRandomPlayers = async ({
 	}
 
 	if (g.get("collegiateMode")) {
-		for (const p of hsSigningClassPlayers) {
-			await addHsSigningClassPlayer(p);
-		}
-
 		for (const p of players) {
 			syncCollegiateEligibilityFields(p, g.get("season"), g.get("phase"));
 		}

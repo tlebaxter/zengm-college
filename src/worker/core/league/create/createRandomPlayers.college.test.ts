@@ -14,6 +14,7 @@ test("does not invent pre-league box-score seasons and stores pre-league eligibi
 	g.setWithoutSavingToDB("phase", PHASE.PRESEASON);
 	g.setWithoutSavingToDB("maxRosterSize", 15);
 	g.setWithoutSavingToDB("minRosterSize", 10);
+	g.setWithoutSavingToDB("numActiveTeams", 2);
 
 	const players = await createRandomPlayers({
 		activeTids: [0, 1],
@@ -45,9 +46,15 @@ test("does not invent pre-league box-score seasons and stores pre-league eligibi
 		),
 	);
 
-	const hsClass = players.filter((p) => p.highSchoolClassYear === 2027);
-	assert.ok(hsClass.length > 0);
+	const freshmen = players.filter((p) => p.highSchoolClassYear === 2027);
+	assert.ok(freshmen.length > 0);
 	assert.ok(
-		hsClass.every((p) => p.collegiatePreLeagueSeasonsUsed === undefined),
+		freshmen.every(
+			(p) =>
+				p.tid >= 0 &&
+				p.collegiateClass === "Fr" &&
+				p.collegiatePreLeagueSeasonsUsed === undefined,
+		),
 	);
+	assert.ok(players.every((p) => p.collegiateClass !== "HS"));
 });

@@ -72,18 +72,22 @@ const genPlayersWithoutSaving = async (
 	const averageDraftAge = Math.round((draftAges[0] + draftAges[1]) / 2); // Ideally this would be more intelligently determined, based on getFractionPerYear
 	const forceRetireAgeDiff = forceRetireAge - averageDraftAge;
 	let forceRetireDiff = 0;
-	if (g.get("collegiateMode")) {
-		forceRetireDiff = 4;
-	} else if (forceRetireAgeDiff > 0 && forceRetireSeasons > 0) {
+	if (forceRetireAgeDiff > 0 && forceRetireSeasons > 0) {
 		forceRetireDiff = Math.min(forceRetireAgeDiff, forceRetireSeasons);
 	} else {
 		forceRetireDiff = Math.max(forceRetireAgeDiff, forceRetireSeasons);
 	}
-	if (
-		g.get("collegiateMode") ||
-		forceRetireAgeDiff > 0 ||
-		forceRetireSeasons > 0
-	) {
+	if (g.get("collegiateMode") && g.get("numActiveTeams") > 0) {
+		// Five classes fill the rosters. Another third of a roster stays in the portal.
+		const rosterPlayers = g.get("maxRosterSize") * g.get("numActiveTeams");
+		const portalPlayers = Math.round(rosterPlayers / 3);
+		const numPlayersNeededPerYear = Math.ceil(
+			(rosterPlayers + portalPlayers) / 5,
+		);
+		if (numPlayersNeededPerYear > baseNumPlayers) {
+			baseNumPlayers = numPlayersNeededPerYear;
+		}
+	} else if (forceRetireAgeDiff > 0 || forceRetireSeasons > 0) {
 		const numActivePlayers =
 			(g.get("maxRosterSize") + 1) * g.get("numActiveTeams");
 		const numSeasonsPerPlayer = forceRetireDiff;
