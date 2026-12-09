@@ -13,6 +13,13 @@ type CollegiateStatsRow = {
 	tid?: number;
 };
 
+type CollegiateRosterTransaction = {
+	phase?: Phase;
+	season: number;
+	tid: number;
+	type: string;
+};
+
 type CollegiateEligibilityInput = {
 	draft: {
 		year: number;
@@ -21,6 +28,7 @@ type CollegiateEligibilityInput = {
 	collegiatePreLeagueSeasonsUsed?: number;
 	collegiateSeasonsUsed?: number;
 	stats?: readonly CollegiateStatsRow[] | Record<string, unknown>;
+	transactions?: readonly CollegiateRosterTransaction[];
 };
 
 export type CollegiateClass = "HS" | "Fr" | "So" | "Jr" | "Sr" | "Grad";
@@ -94,11 +102,78 @@ const getResolvedCollegiateSeasonsUsed = (
 	return getCollegiateSeasonsUsed(p, season);
 };
 
+const getClassYear = (p: CollegiateEligibilityInput) =>
+	p.highSchoolClassYear ?? p.draft.year;
+
+const isRosterStatsRow = (row: CollegiateStatsRow) => {
+	if (row.playoffs) {
+		return false;
+	}
+	return row.tid === undefined || row.tid >= 0;
+};
+
+const rosterSeasonForSigning = (season: number, phase?: Phase) => {
+	if (phase === undefined) {
+		return season;
+	}
+	return phase > PHASE.AFTER_TRADE_DEADLINE ? season + 1 : season;
+};
+
+const hasRosterSeason = (p: CollegiateEligibilityInput, season: number) => {
+	for (const row of getCollegiateStatsRows(p.stats)) {
+		if (row.season === season && isRosterStatsRow(row)) {
+			return true;
+		}
+	}
+
+	for (const transaction of p.transactions ?? []) {
+		if (
+			transaction.type !== "freeAgent" &&
+			transaction.type !== "draft" &&
+			transaction.type !== "godMode"
+		) {
+			continue;
+		}
+		if (transaction.tid < 0) {
+			continue;
+		}
+		if (
+			rosterSeasonForSigning(transaction.season, transaction.phase) === season
+		) {
+			return true;
+		}
+	}
+
+	return false;
+};
+
+// Pre-league seasons, or a roster season in the high-school class year, mean
+// college started that year. A later signing does not rewrite the class year.
+const wasEnrolledAtClassYear = (
+	p: CollegiateEligibilityInput,
+	season: number,
+) => {
+	const classYear = getClassYear(p);
+	if (
+		typeof p.collegiatePreLeagueSeasonsUsed === "number" &&
+		p.collegiatePreLeagueSeasonsUsed > 0
+	) {
+		return true;
+	}
+	if (classYear > season) {
+		return false;
+	}
+	return hasRosterSeason(p, classYear);
+};
+
 export const isCollegiateHsRecruit = (
 	p: CollegiateEligibilityInput,
 	season: number,
 ) => {
-	const classYear = p.highSchoolClassYear ?? p.draft.year;
+	const classYear = getClassYear(p);
+	if (wasEnrolledAtClassYear(p, season)) {
+		return false;
+	}
 	const seasonsUsed = getResolvedCollegiateSeasonsUsed(p, season);
 	return classYear === season && seasonsUsed === 0;
 };
@@ -114,7 +189,7 @@ export const getCollegiateEligibilityInfo = (
 	season: number,
 	phase?: Phase,
 ) => {
-	const classYear = p.highSchoolClassYear ?? p.draft.year;
+	const classYear = getClassYear(p);
 	const currentGamesPlayed = getCollegiateGamesPlayed(
 		getCollegiateStatsRows(p.stats),
 		season,
@@ -122,9 +197,12 @@ export const getCollegiateEligibilityInfo = (
 	const playedCurrent =
 		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
 	const completedYears = Math.max(0, season - classYear);
+	const seasonIsOver = phase !== undefined && phase > PHASE.PLAYOFFS;
+	const burnCurrentSit =
+		!playedCurrent && seasonIsOver && hasRosterSeason(p, season);
 	const seasonsUsed = Math.max(
 		getResolvedCollegiateSeasonsUsed(p, season),
-		completedYears + (playedCurrent ? 1 : 0),
+		completedYears + (playedCurrent || burnCurrentSit ? 1 : 0),
 	);
 	const seasonsSinceDraft = season - classYear;
 	const consumeCompletedClockYear =
@@ -150,11 +228,15 @@ export const getCollegiateEligibilityInfo = (
 		(seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS || clockExpired);
 	const classes: readonly CollegiateClass[] = ["Fr", "So", "Jr", "Sr", "Grad"];
 	const classIndex = seasonsUsed > 0 ? seasonsUsed - 1 : 0;
+	const yearInSchool = Math.max(0, season - classYear);
+	const enrolledAtClassYear = wasEnrolledAtClassYear(p, season);
 	const collegiateClass = outOfEligibility
 		? "Grad"
-		: isCollegiateHsRecruit(p, season)
+		: !enrolledAtClassYear && isCollegiateHsRecruit(p, season)
 			? "HS"
-			: classes[Math.min(classIndex, classes.length - 1)]!;
+			: enrolledAtClassYear
+				? classes[Math.min(yearInSchool, classes.length - 1)]!
+				: classes[Math.min(classIndex, classes.length - 1)]!;
 	const seasonsBasedRemaining = Math.max(
 		0,
 		COLLEGIATE_ELIGIBILITY_SEASONS - seasonsUsed,

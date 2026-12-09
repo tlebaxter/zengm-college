@@ -5,6 +5,7 @@ import genJerseyNumber from "./genJerseyNumber.ts";
 import setJerseyNumber from "./setJerseyNumber.ts";
 import { addContract, createContract } from "../contract/index.ts";
 import {
+	getCollegiateContractStartSeason,
 	getCollegiateGhostTransferBlockReason,
 	getCollegiatePortalContractBlockReason,
 	getCollegiateWalkOnMaxContractExp,
@@ -17,6 +18,7 @@ import {
 	getNilSigningCap,
 	nilChargeAlreadyOnPayroll,
 } from "../team/nilPoolHardCap.ts";
+import addStatsRow from "./addStatsRow.ts";
 import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import {
 	clearCollegiatePortalFromTid,
@@ -86,6 +88,23 @@ const sign = async (
 	// Handle stats if the season is in progress. Otherwise, not needed until next season.
 	if (phase <= PHASE.PLAYOFFS) {
 		setJerseyNumber(p, await genJerseyNumber(p));
+	}
+
+	// A college signing for the current season is a roster year even if he never plays.
+	if (g.get("collegiateMode")) {
+		const rosterSeason = getCollegiateContractStartSeason(
+			g.get("season"),
+			phase,
+		);
+		if (rosterSeason === g.get("season")) {
+			const hasRosterRow = p.stats.some(
+				(row) =>
+					row.season === rosterSeason && !row.playoffs && row.tid === p.tid,
+			);
+			if (!hasRosterRow) {
+				addStatsRow(p, rosterSeason, false);
+			}
+		}
 	}
 
 	let score = p.valueFuzz - 45;
