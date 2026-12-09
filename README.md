@@ -38,7 +38,7 @@ Official ZenGM games are at <https://zengm.com/>.
 
 ## Quick start
 
-Install [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/) 11, then:
+Install [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/) 12, then:
 
     pnpm install
 
@@ -56,6 +56,12 @@ omitted):
     SPORT=basketball node --run dev
     SPORT=baseball node --run dev
     SPORT=hockey node --run dev
+
+## Status
+
+Football is the playable college experience. What already ships, and what to
+build next, is in
+[Where things stand](docs/college-fork.md#where-things-stand).
 
 ## Upstream relationship
 
@@ -100,18 +106,24 @@ First install [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/) 12.
 Prefix with `SPORT=football` (or another sport) when testing non-basketball
 builds.
 
-### Git workflow
+### Extending this fork
 
-If you want to contribute changes back to the project, first create a fork on
-GitHub. Then make your changes in a new branch. Confirm that the tests
-(hopefully including new ones you wrote!) and lint scripts all pass. Finally,
-send me a pull request.
+Work in this repository. Create a branch, keep tests and lint passing, and open
+a pull request here. Current college priorities are in
+[Where things stand](docs/college-fork.md#where-things-stand).
+
+### Contributing to upstream ZenGM
+
+Code meant for the official games goes to
+[zengm-games/zengm](https://github.com/zengm-games/zengm), and it needs a signed
+contributor license agreement (see above). Create a fork, work on a branch, and
+confirm tests and lint pass before opening a pull request there.
 
 It's also probably a good idea to [create an issue on
-GitHub](https://github.com/zengm-games/zengm/issues) or [send me a
-message](https://zengm.com/contact/) before you start working on something. I
-don't want you to spend lots of time on something that I don't want to put in
-the game!
+GitHub](https://github.com/zengm-games/zengm/issues) or [send a
+message](https://zengm.com/contact/) before starting work on an upstream change.
+The maintainer does not want time spent on something that will not go in the
+game.
 
 ### Code overview
 

@@ -1,3 +1,7 @@
+College fork status lives in docs/college-fork.md (Where things stand). The
+checklist below is the historical college list. Everything from "custom awards"
+down is upstream ZenGM backlog.
+
 collegiate mode (college football)
 - verified in code
   - [x] collegiateMode game attribute + settings toggle
