@@ -3,11 +3,46 @@ import {
 	COLLEGIATE_CONFS,
 	COLLEGIATE_TEAMS,
 } from "../../../common/collegeDefaultData.ts";
-import { applyCollegiateFcsToTeams } from "../../../common/collegiateLeagueSetup.ts";
+import {
+	applyCollegiateFcsToTeams,
+	getFcsCids,
+} from "../../../common/collegiateLeagueSetup.ts";
+import {
+	COLLEGIATE_SEASON_WEEKS,
+	conferenceGameTarget,
+	conferenceGameTargetsByIndex,
+	getCollegiateConferenceScheduleSpec,
+	requiredAbbrevPairs,
+	rivalryWeekAbbrevPairs,
+} from "../../../common/collegiateScheduleConventions.ts";
 import { numInArrayEqualTo, resetG } from "../../../test/helpers.ts";
 import addDaysToSchedule from "./addDaysToSchedule.ts";
 import newScheduleGood from "./newScheduleGood.ts";
 import { g, helpers } from "../../util/index.ts";
+
+const collegeScheduleTeams = (includeFcs: boolean) => {
+	const source = includeFcs
+		? COLLEGIATE_TEAMS
+		: applyCollegiateFcsToTeams(COLLEGIATE_TEAMS, false).filter(
+				(t) => !t.disabled,
+			);
+	return source.map((t) => ({
+		tid: t.tid,
+		abbrev: t.abbrev,
+		seasonAttrs: {
+			cid: t.cid,
+			did: t.did,
+			abbrev: t.abbrev,
+		},
+	}));
+};
+
+const setCollegeScheduleSettings = (season: number) => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("confs", COLLEGIATE_CONFS);
+	g.setWithoutSavingToDB("season", season);
+};
 
 let defaultTeams: {
 	seasonAttrs: {
@@ -151,30 +186,16 @@ test("collegiate football schedule is packed into weeks", () => {
 		assert.strictEqual(numGames, 12);
 	}
 
-	const schedule = addDaysToSchedule(
-		tids.map(([homeTid, awayTid]) => ({
-			homeTid,
-			awayTid,
-		})),
+	assertCollegeCalendar(
+		defaultTeams.map((team) => team.tid),
+		tids,
 	);
-	const maxDay = Math.max(...schedule.map((game) => game.day));
-
-	assert(maxDay <= 20, `Expected schedule to fit in <=20 weeks, got ${maxDay}`);
-	assert(maxDay < tids.length / 4);
 });
 
 test("collegiate football schedule with FCS keeps academy rivalries", () => {
-	resetG();
-	g.setWithoutSavingToDB("collegiateMode", true);
-	g.setWithoutSavingToDB("confs", COLLEGIATE_CONFS);
+	setCollegeScheduleSettings(2026);
 
-	const teams = COLLEGIATE_TEAMS.map((t) => ({
-		tid: t.tid,
-		seasonAttrs: {
-			cid: t.cid,
-			did: t.did,
-		},
-	}));
+	const teams = collegeScheduleTeams(true);
 
 	const { tids, warning } = newScheduleGood(teams);
 	assert.strictEqual(warning, undefined);
@@ -195,18 +216,9 @@ test("collegiate football schedule with FCS keeps academy rivalries", () => {
 });
 
 test("collegiate football schedule without FCS keeps academy rivalries", () => {
-	resetG();
-	g.setWithoutSavingToDB("collegiateMode", true);
+	setCollegeScheduleSettings(2026);
 
-	const activeTeams = applyCollegiateFcsToTeams(COLLEGIATE_TEAMS, false)
-		.filter((t) => !t.disabled)
-		.map((t) => ({
-			tid: t.tid,
-			seasonAttrs: {
-				cid: t.cid,
-				did: t.did,
-			},
-		}));
+	const activeTeams = collegeScheduleTeams(false);
 
 	const { tids, warning } = newScheduleGood(activeTeams);
 	assert.strictEqual(warning, undefined);
@@ -230,4 +242,314 @@ test("collegiate football schedule without FCS keeps academy rivalries", () => {
 		assert.ok(activeTids.has(homeTid));
 		assert.ok(activeTids.has(awayTid));
 	}
+});
+
+const SUN_BELT_EAST = new Set([
+	"APP",
+	"CCU",
+	"GASO",
+	"GSU",
+	"JMU",
+	"HERD",
+	"ODU",
+]);
+const SUN_BELT_WEST = new Set([
+	"ARST",
+	"LA",
+	"ULM",
+	"LT",
+	"USA",
+	"USM",
+	"TROY",
+]);
+const POWER_CONFERENCES = new Set(["SEC", "Big Ten", "ACC", "Big 12"]);
+
+const assertConferenceConventions = (season: number, includeFcs: boolean) => {
+	setCollegeScheduleSettings(season);
+	const teams = collegeScheduleTeams(includeFcs);
+	const { tids, warning } = newScheduleGood(teams);
+	assert.strictEqual(warning, undefined);
+
+	const teamByTid = new Map(teams.map((t) => [t.tid, t]));
+	const confName = (cid: number) =>
+		COLLEGIATE_CONFS.find((conf) => conf.cid === cid)!.name;
+	const games = new Map<number, number>();
+	const confGames = new Map<number, number>();
+	const opponents = new Map<number, number[]>();
+	const pairCounts = new Map<string, number>();
+	for (const t of teams) {
+		games.set(t.tid, 0);
+		confGames.set(t.tid, 0);
+		opponents.set(t.tid, []);
+	}
+
+	for (const [homeTid, awayTid] of tids) {
+		const key =
+			homeTid < awayTid ? `${homeTid}-${awayTid}` : `${awayTid}-${homeTid}`;
+		pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+		for (const [tid, oppTid] of [
+			[homeTid, awayTid],
+			[awayTid, homeTid],
+		] as const) {
+			games.set(tid, (games.get(tid) ?? 0) + 1);
+			opponents.get(tid)!.push(oppTid);
+			if (
+				teamByTid.get(tid)!.seasonAttrs.cid ===
+				teamByTid.get(oppTid)!.seasonAttrs.cid
+			) {
+				confGames.set(tid, (confGames.get(tid) ?? 0) + 1);
+			}
+		}
+	}
+
+	for (const count of pairCounts.values()) {
+		assert.strictEqual(count, 1);
+	}
+	for (const [tid, count] of games) {
+		const region = COLLEGIATE_TEAMS.find((team) => team.tid === tid)?.region;
+		const expected = region === "Army" || region === "Navy" ? 11 : 12;
+		assert.strictEqual(count, expected, `tid ${tid} (${region ?? "unknown"})`);
+	}
+
+	const teamsByConf = Map.groupBy(teams, (t) => confName(t.seasonAttrs.cid));
+	for (const [name, confTeams] of teamsByConf) {
+		const spec = getCollegiateConferenceScheduleSpec(name);
+		const ordered = [...confTeams].sort((a, b) => a.tid - b.tid);
+		const target = conferenceGameTarget(spec, ordered.length);
+		const expected = conferenceGameTargetsByIndex(
+			target,
+			ordered.length,
+			season,
+		);
+		for (const [i, t] of ordered.entries()) {
+			assert.strictEqual(
+				confGames.get(t.tid),
+				expected[i],
+				`${name} ${t.abbrev} conference games in ${season}`,
+			);
+		}
+
+		const tidByAbbrev = new Map(confTeams.map((t) => [t.abbrev, t.tid]));
+		for (const [left, right] of requiredAbbrevPairs(spec)) {
+			const leftTid = tidByAbbrev.get(left);
+			const rightTid = tidByAbbrev.get(right);
+			if (leftTid === undefined || rightTid === undefined) {
+				continue;
+			}
+			assert.ok(
+				opponents.get(leftTid)!.includes(rightTid),
+				`${name} is missing ${left} vs ${right}`,
+			);
+		}
+	}
+
+	for (const t of teamsByConf.get("Sun Belt") ?? []) {
+		const pod = SUN_BELT_EAST.has(t.abbrev) ? SUN_BELT_EAST : SUN_BELT_WEST;
+		const other = pod === SUN_BELT_EAST ? SUN_BELT_WEST : SUN_BELT_EAST;
+		let divisional = 0;
+		let cross = 0;
+		for (const oppTid of opponents.get(t.tid)!) {
+			const abbrev = teamByTid.get(oppTid)!.abbrev;
+			if (pod.has(abbrev)) {
+				divisional += 1;
+			}
+			if (other.has(abbrev)) {
+				cross += 1;
+			}
+		}
+		assert.strictEqual(
+			divisional,
+			pod.size - 1,
+			`${t.abbrev} divisional games`,
+		);
+		assert.strictEqual(cross, 2, `${t.abbrev} cross-division games`);
+	}
+
+	const powerOpponents = (tid: number) =>
+		opponents.get(tid)!.filter((oppTid) => {
+			const opp = teamByTid.get(oppTid)!;
+			return (
+				opp.abbrev === "ND" ||
+				POWER_CONFERENCES.has(confName(opp.seasonAttrs.cid))
+			);
+		}).length;
+
+	for (const t of teamsByConf.get("SEC") ?? []) {
+		const outside = opponents.get(t.tid)!.filter((oppTid) => {
+			const opp = teamByTid.get(oppTid)!;
+			const name = confName(opp.seasonAttrs.cid);
+			return (
+				name === "ACC" ||
+				name === "Big Ten" ||
+				name === "Big 12" ||
+				opp.abbrev === "ND"
+			);
+		}).length;
+		assert.ok(
+			outside >= 1,
+			`${t.abbrev} has no Power Four non-conference game`,
+		);
+		assert.ok(powerOpponents(t.tid) >= 10, `${t.abbrev} power games`);
+	}
+	for (const t of teamsByConf.get("ACC") ?? []) {
+		assert.ok(powerOpponents(t.tid) >= 10, `${t.abbrev} power games`);
+	}
+
+	const independents = teamsByConf.get("FBS Independents") ?? [];
+	if (independents.length === 2) {
+		assert.ok(
+			!opponents.get(independents[0]!.tid)!.includes(independents[1]!.tid),
+		);
+	}
+
+	assertCollegeCalendar(
+		teams.map((team) => team.tid),
+		tids,
+	);
+
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({ homeTid, awayTid })),
+	);
+	const dayByPair = new Map<string, number>();
+	const week1Opponent = new Map<number, number>();
+	for (const game of schedule) {
+		const key =
+			game.homeTid < game.awayTid
+				? `${game.homeTid}-${game.awayTid}`
+				: `${game.awayTid}-${game.homeTid}`;
+		dayByPair.set(key, game.day);
+		if (game.day === 1) {
+			week1Opponent.set(game.homeTid, game.awayTid);
+			week1Opponent.set(game.awayTid, game.homeTid);
+		}
+	}
+
+	for (const [name, confTeams] of teamsByConf) {
+		const spec = getCollegiateConferenceScheduleSpec(name);
+		const tidByAbbrev = new Map(confTeams.map((t) => [t.abbrev, t.tid]));
+		for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+			const leftTid = tidByAbbrev.get(left);
+			const rightTid = tidByAbbrev.get(right);
+			if (leftTid === undefined || rightTid === undefined) {
+				continue;
+			}
+			const key =
+				leftTid < rightTid
+					? `${leftTid}-${rightTid}`
+					: `${rightTid}-${leftTid}`;
+			assert.strictEqual(
+				dayByPair.get(key),
+				COLLEGIATE_SEASON_WEEKS,
+				`${name} rivalry week game ${left} vs ${right}`,
+			);
+		}
+	}
+
+	if (includeFcs) {
+		const fcsCids = getFcsCids(COLLEGIATE_CONFS);
+		const fbs = teams.filter((team) => !fcsCids.has(team.seasonAttrs.cid));
+		const fbsOpeners = fbs.filter((team) => {
+			const opponent = week1Opponent.get(team.tid);
+			return (
+				opponent !== undefined &&
+				fcsCids.has(teamByTid.get(opponent)!.seasonAttrs.cid)
+			);
+		});
+		// A few FBS teams have no FCS opponent, and finishing the opener can move
+		// a handful more. Most FBS teams still start against FCS.
+		assert.ok(
+			fbsOpeners.length / fbs.length >= 0.7,
+			`${fbsOpeners.length} of ${fbs.length} FBS teams open against FCS`,
+		);
+	}
+};
+
+const assertCollegeCalendar = (
+	teamTids: number[],
+	tids: [number, number][],
+) => {
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({
+			homeTid,
+			awayTid,
+		})),
+	);
+	const maxDay = Math.max(...schedule.map((game) => game.day));
+	assert.strictEqual(maxDay, COLLEGIATE_SEASON_WEEKS);
+
+	const playedDays = new Map<number, Set<number>>();
+	for (const tid of teamTids) {
+		playedDays.set(tid, new Set());
+	}
+	for (const game of schedule) {
+		playedDays.get(game.homeTid)!.add(game.day);
+		playedDays.get(game.awayTid)!.add(game.day);
+	}
+
+	const byeCounts = Array<number>(COLLEGIATE_SEASON_WEEKS + 1).fill(0);
+	for (const tid of teamTids) {
+		const missing: number[] = [];
+		for (let day = 1; day <= COLLEGIATE_SEASON_WEEKS; day++) {
+			if (!playedDays.get(tid)!.has(day)) {
+				missing.push(day);
+			}
+		}
+		const gamesPlayed = tids.filter(
+			([homeTid, awayTid]) => homeTid === tid || awayTid === tid,
+		).length;
+		assert.strictEqual(
+			missing.length,
+			COLLEGIATE_SEASON_WEEKS - gamesPlayed,
+			`tid ${tid} bye weeks`,
+		);
+		assert.strictEqual(
+			playedDays.get(tid)!.size,
+			gamesPlayed,
+			`tid ${tid} plays twice in one week`,
+		);
+		for (const byeWeek of missing) {
+			byeCounts[byeWeek] = (byeCounts[byeWeek] ?? 0) + 1;
+		}
+	}
+
+	const bookendByes = teamTids.length % 2;
+	assert.strictEqual(byeCounts[1], bookendByes);
+	assert.strictEqual(byeCounts[COLLEGIATE_SEASON_WEEKS], bookendByes);
+	for (let day = 2; day < COLLEGIATE_SEASON_WEEKS; day++) {
+		const onDay = schedule.filter((game) => game.day === day);
+		const seen = new Set<number>();
+		for (const game of onDay) {
+			assert.ok(
+				!seen.has(game.homeTid),
+				`tid ${game.homeTid} plays twice on day ${day}`,
+			);
+			assert.ok(
+				!seen.has(game.awayTid),
+				`tid ${game.awayTid} plays twice on day ${day}`,
+			);
+			seen.add(game.homeTid);
+			seen.add(game.awayTid);
+		}
+		assert.ok(byeCounts[day]! >= 1, `week ${day} has no bye`);
+		assert.strictEqual(
+			byeCounts[day]! % 2,
+			teamTids.length % 2,
+			`week ${day} byes ${byeCounts[day]} of ${teamTids.length}`,
+		);
+	}
+};
+
+test("collegiate football schedule follows each conference's conventions", () => {
+	assertConferenceConventions(2026, true);
+	assertConferenceConventions(2026, false);
+
+	setCollegeScheduleSettings(2026);
+	const teams = collegeScheduleTeams(true);
+	const acc = teams
+		.filter((t) => t.seasonAttrs.cid === 2)
+		.sort((a, b) => a.tid - b.tid);
+	const short2026 = acc[Math.abs(2026) % acc.length]!.tid;
+	const short2027 = acc[Math.abs(2027) % acc.length]!.tid;
+	assert.notStrictEqual(short2026, short2027);
+	assertConferenceConventions(2027, true);
 });

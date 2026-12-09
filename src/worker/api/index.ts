@@ -4394,6 +4394,7 @@ const updateGameAttributesGodMode = async (
 	if (teams.length < TOO_MANY_TEAMS_TOO_SLOW) {
 		season.newSchedule(
 			teams.map((t) => ({
+				abbrev: t.abbrev,
 				tid: t.tid,
 				region: t.region,
 				seasonAttrs: {

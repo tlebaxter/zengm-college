@@ -29,6 +29,33 @@ const opponentsOf = (games: ScheduleMatchup[], tid: number) => {
 	);
 };
 
+const sameConference = (
+	a: number,
+	b: number,
+	cidByTid: ReadonlyMap<number, number>,
+) => {
+	const left = cidByTid.get(a);
+	const right = cidByTid.get(b);
+	return left !== undefined && left === right;
+};
+
+// Drop a non-conference opponent before a conference one so the swap does not
+// change how many league games a team plays.
+const opponentsPreferNonConference = (
+	games: ScheduleMatchup[],
+	tid: number,
+	avoid: ReadonlySet<number>,
+	cidByTid: ReadonlyMap<number, number>,
+) => {
+	return opponentsOf(games, tid)
+		.filter((opponent) => !avoid.has(opponent))
+		.sort(
+			(left, right) =>
+				Number(sameConference(tid, left, cidByTid)) -
+				Number(sameConference(tid, right, cidByTid)),
+		);
+};
+
 const removeMatchup = (games: ScheduleMatchup[], a: number, b: number) => {
 	const index = games.findIndex(
 		([home, away]) => (home === a && away === b) || (home === b && away === a),
@@ -44,21 +71,22 @@ const forcePair = (
 	a: number,
 	b: number,
 	homeIsA: boolean,
+	cidByTid: ReadonlyMap<number, number>,
 ) => {
 	if (hasMatchup(games, a, b)) {
 		return;
 	}
 
 	const avoid = new Set([a, b]);
-	const aOpponents = opponentsOf(games, a).filter(
-		(opponent) => !avoid.has(opponent),
-	);
-	const bOpponents = opponentsOf(games, b).filter(
-		(opponent) => !avoid.has(opponent),
-	);
+	const aOpponents = opponentsPreferNonConference(games, a, avoid, cidByTid);
+	const bOpponents = opponentsPreferNonConference(games, b, avoid, cidByTid);
 	for (const aOpponent of aOpponents) {
 		for (const bOpponent of bOpponents) {
-			if (aOpponent === bOpponent || hasMatchup(games, aOpponent, bOpponent)) {
+			if (
+				aOpponent === bOpponent ||
+				hasMatchup(games, aOpponent, bOpponent) ||
+				sameConference(aOpponent, bOpponent, cidByTid)
+			) {
 				continue;
 			}
 			removeMatchup(games, a, aOpponent);
@@ -75,6 +103,7 @@ const reserveArmyNavy = (
 	army: number,
 	navy: number,
 	airForce: number | undefined,
+	cidByTid: ReadonlyMap<number, number>,
 ) => {
 	if (hasMatchup(games, army, navy)) {
 		removeMatchup(games, army, navy);
@@ -85,17 +114,24 @@ const reserveArmyNavy = (
 	if (airForce !== undefined) {
 		avoid.add(airForce);
 	}
-	const armyOpponents = opponentsOf(games, army).filter(
-		(opponent) => !avoid.has(opponent),
+	const armyOpponents = opponentsPreferNonConference(
+		games,
+		army,
+		avoid,
+		cidByTid,
 	);
-	const navyOpponents = opponentsOf(games, navy).filter(
-		(opponent) => !avoid.has(opponent),
+	const navyOpponents = opponentsPreferNonConference(
+		games,
+		navy,
+		avoid,
+		cidByTid,
 	);
 	for (const armyOpponent of armyOpponents) {
 		for (const navyOpponent of navyOpponents) {
 			if (
 				armyOpponent === navyOpponent ||
-				hasMatchup(games, armyOpponent, navyOpponent)
+				hasMatchup(games, armyOpponent, navyOpponent) ||
+				sameConference(armyOpponent, navyOpponent, cidByTid)
 			) {
 				continue;
 			}
@@ -111,6 +147,7 @@ export const applyServiceAcademyRegularSeason = (
 	matchups: ScheduleMatchup[],
 	tidRegion: Map<number, string>,
 	season: number,
+	cidByTid: ReadonlyMap<number, number> = new Map(),
 ) => {
 	const games = matchups.map(
 		(matchup) => [matchup[0], matchup[1]] as ScheduleMatchup,
@@ -132,13 +169,13 @@ export const applyServiceAcademyRegularSeason = (
 
 	const navyHome = season % 2 === 0;
 	if (army !== undefined && airForce !== undefined) {
-		forcePair(games, army, airForce, !navyHome);
+		forcePair(games, army, airForce, !navyHome, cidByTid);
 	}
 	if (navy !== undefined && airForce !== undefined) {
-		forcePair(games, navy, airForce, navyHome);
+		forcePair(games, navy, airForce, navyHome, cidByTid);
 	}
 	if (army !== undefined && navy !== undefined) {
-		reserveArmyNavy(games, army, navy, airForce);
+		reserveArmyNavy(games, army, navy, airForce, cidByTid);
 	}
 	return games;
 };

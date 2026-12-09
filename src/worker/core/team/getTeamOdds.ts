@@ -904,9 +904,10 @@ const getRegularSeasonSchedule = async ({
 		const teams = await idb.cache.teams.getAll();
 		const regionByTid = new Map(teams.map((team) => [team.tid, team.region]));
 		const { tids } = genSchedule(
-			teamSeasons.map(({ cid, did, tid }) => ({
+			teamSeasons.map(({ abbrev, cid, did, tid }) => ({
+				abbrev,
 				region: regionByTid.get(tid),
-				seasonAttrs: { cid, did },
+				seasonAttrs: { abbrev, cid, did },
 				tid,
 			})),
 		);

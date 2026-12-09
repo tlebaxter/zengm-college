@@ -5,26 +5,55 @@ import {
 	orderBy,
 	range,
 } from "../../../common/utils.ts";
-import type { Div, GameAttributesLeague } from "../../../common/types.ts";
+import type { Conf, Div, GameAttributesLeague } from "../../../common/types.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "./getInitialNumGamesConfDivSettings.ts";
 import groupScheduleSeries from "./groupScheduleSeries.ts";
+import groupCollegiateFootballWeeks from "./groupCollegiateFootballWeeks.ts";
 import groupScheduleCompact from "./groupScheduleCompact.ts";
 import { shuffle } from "../../../common/random.ts";
+import { COLLEGIATE_CONFS } from "../../../common/collegeDefaultData.ts";
+import {
+	COLLEGIATE_REGULAR_SEASON_GAMES,
+	conferenceGameTarget,
+	conferenceGameTargetsByIndex,
+	getCollegiateConferenceScheduleSpec,
+	requiredAbbrevPairs,
+	rivalryWeekAbbrevPairs,
+} from "../../../common/collegiateScheduleConventions.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
-import { IVY_LEAGUE_CID } from "../../../common/collegeDefaultData.ts";
 import {
 	applyServiceAcademyRegularSeason,
 	serviceAcademyRegion,
 } from "./serviceAcademySchedule.ts";
 
 type MyTeam = {
+	abbrev?: string;
 	region?: string;
 	seasonAttrs: {
+		abbrev?: string;
 		cid: number;
 		did: number;
 	};
 	tid: number;
+};
+
+const abbrevOf = (t: MyTeam) => t.abbrev ?? t.seasonAttrs.abbrev;
+
+// College leagues store conference tiers. Older leagues may have the college
+// names without tiers. Pro conferences that share a cid (American Conference
+// vs the American) keep their own name and the generic scheduler.
+const resolveCollegiateConf = (cid: number): Conf | undefined => {
+	const liveConfs = g.get("confs");
+	const live = liveConfs.find((conf) => conf.cid === cid);
+	const named = COLLEGIATE_CONFS.find((conf) => conf.cid === cid);
+	if (live?.collegiateTier !== undefined) {
+		return live;
+	}
+	if (named && (live === undefined || live.name === named.name)) {
+		return named;
+	}
+	return live;
 };
 
 export type NewScheduleGoodSettings = {
@@ -875,17 +904,6 @@ const generateCollegiateSchedule = (
 
 	const matches: [number, number][] = [];
 
-	const getTargetConfGames = (cid: number, confSize: number): number => {
-		let target = 8;
-		if (cid === 0) target = 9; // SEC
-		else if (cid === 1) target = 9; // Big Ten
-		else if (cid === 3) target = 9; // Big 12
-		else if (cid === 2) target = 8; // ACC
-		else if (cid === 5) target = 7; // Pac-12
-		else if (cid === IVY_LEAGUE_CID) target = 7;
-		return Math.min(target, confSize - 1);
-	};
-
 	const allConfs = Array.from(new Set(teams.map((t) => t.seasonAttrs.cid)));
 
 	const adj = new Map<number, Set<number>>();
@@ -899,17 +917,73 @@ const generateCollegiateSchedule = (
 		matches.push([u, v]);
 	};
 
+	const regionOf = (team: MyTeam) =>
+		serviceAcademyRegion(team.tid, team.region);
+	const isArmyNavy = (a: MyTeam, b: MyTeam) => {
+		const left = regionOf(a);
+		const right = regionOf(b);
+		return (
+			(left === "Army" && right === "Navy") ||
+			(left === "Navy" && right === "Army")
+		);
+	};
+
+	const confByCid = new Map<number, Conf | undefined>();
+	for (const cid of allConfs) {
+		confByCid.set(cid, resolveCollegiateConf(cid));
+	}
+
+	const season = g.get("season");
+
 	for (const cid of allConfs) {
 		const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
-		if (confTeams.length <= 1) continue;
-
-		const targetConf = getTargetConfGames(cid, confTeams.length);
-
-		const n = confTeams.length;
-		const degrees = Array(n).fill(targetConf);
-		if ((targetConf * n) % 2 !== 0) {
-			degrees[0] = targetConf - 1;
+		if (confTeams.length <= 1) {
+			continue;
 		}
+
+		const conf = confByCid.get(cid);
+		const spec = getCollegiateConferenceScheduleSpec(conf?.name);
+		const ordered = [...confTeams].sort((a, b) => a.tid - b.tid);
+		const baseTarget = conferenceGameTarget(spec, ordered.length);
+		const targetsByIndex = conferenceGameTargetsByIndex(
+			baseTarget,
+			ordered.length,
+			season,
+		);
+		const targets = new Map<number, number>();
+		for (const [i, t] of ordered.entries()) {
+			targets.set(t.tid, targetsByIndex[i] ?? 0);
+		}
+
+		const tidByAbbrev = new Map<string, number>();
+		for (const t of confTeams) {
+			const abbrev = abbrevOf(t);
+			if (abbrev !== undefined) {
+				tidByAbbrev.set(abbrev, t.tid);
+			}
+		}
+		for (const [left, right] of requiredAbbrevPairs(spec)) {
+			const u = tidByAbbrev.get(left);
+			const v = tidByAbbrev.get(right);
+			if (u === undefined || v === undefined || u === v) {
+				continue;
+			}
+			if (adj.get(u)!.has(v)) {
+				continue;
+			}
+			addMatch(u, v);
+		}
+		for (const t of confTeams) {
+			const played = adj.get(t.tid)!.size;
+			if (played > (targets.get(t.tid) ?? 0)) {
+				targets.set(t.tid, played);
+			}
+		}
+
+		const remaining = (tid: number, tempAdj: Map<number, Set<number>>) =>
+			(targets.get(tid) ?? 0) -
+			adj.get(tid)!.size -
+			(tempAdj.get(tid)?.size ?? 0);
 
 		let success = false;
 		for (let attempt = 0; attempt < 2000; attempt++) {
@@ -918,32 +992,38 @@ const generateCollegiateSchedule = (
 				tempAdj.set(t.tid, new Set<number>());
 			}
 
-			const degRemaining = [...degrees];
 			let failed = false;
-
 			while (true) {
-				let maxDeg = -1;
-				let uIdx = -1;
-				for (let i = 0; i < n; i++) {
-					if (degRemaining[i] > maxDeg) {
-						maxDeg = degRemaining[i];
-						uIdx = i;
+				let maxDeg = 0;
+				let uT: MyTeam | undefined;
+				for (const t of confTeams) {
+					const deg = remaining(t.tid, tempAdj);
+					if (deg > maxDeg) {
+						maxDeg = deg;
+						uT = t;
 					}
 				}
 
-				if (maxDeg <= 0) {
+				if (maxDeg === 0 || uT === undefined) {
 					break;
 				}
 
-				const u = confTeams[uIdx]!.tid;
-
-				const candidates: number[] = [];
-				for (let vIdx = 0; vIdx < n; vIdx++) {
-					if (vIdx === uIdx) continue;
-					if (degRemaining[vIdx] <= 0) continue;
-					const v = confTeams[vIdx]!.tid;
-					if (tempAdj.get(u)!.has(v)) continue;
-					candidates.push(vIdx);
+				const u = uT.tid;
+				const candidates: MyTeam[] = [];
+				for (const t of confTeams) {
+					if (t.tid === u) {
+						continue;
+					}
+					if (remaining(t.tid, tempAdj) <= 0) {
+						continue;
+					}
+					if (adj.get(u)!.has(t.tid) || tempAdj.get(u)!.has(t.tid)) {
+						continue;
+					}
+					if (isArmyNavy(uT, t)) {
+						continue;
+					}
+					candidates.push(t);
 				}
 
 				if (candidates.length === 0) {
@@ -952,22 +1032,19 @@ const generateCollegiateSchedule = (
 				}
 
 				shuffle(candidates);
-				candidates.sort((a, b) => degRemaining[b] - degRemaining[a]);
-				const vIdx = candidates[0]!;
-				const v = confTeams[vIdx]!.tid;
-
+				candidates.sort(
+					(a, b) => remaining(b.tid, tempAdj) - remaining(a.tid, tempAdj),
+				);
+				const v = candidates[0]!.tid;
 				tempAdj.get(u)!.add(v);
 				tempAdj.get(v)!.add(u);
-				degRemaining[uIdx]--;
-				degRemaining[vIdx]--;
 			}
 
 			if (!failed) {
-				for (let i = 0; i < n; i++) {
-					const u = confTeams[i]!.tid;
-					for (const v of tempAdj.get(u)!) {
-						if (u < v) {
-							addMatch(u, v);
+				for (const t of confTeams) {
+					for (const v of tempAdj.get(t.tid)!) {
+						if (t.tid < v) {
+							addMatch(t.tid, v);
 						}
 					}
 				}
@@ -977,11 +1054,22 @@ const generateCollegiateSchedule = (
 		}
 
 		if (!success) {
-			for (let i = 0; i < n; i++) {
-				for (let j = i + 1; j < n; j++) {
-					const u = confTeams[i]!.tid;
-					const v = confTeams[j]!.tid;
-					if (adj.get(u)!.size < targetConf && adj.get(v)!.size < targetConf) {
+			for (let i = 0; i < confTeams.length; i++) {
+				for (let j = i + 1; j < confTeams.length; j++) {
+					const uTeam = confTeams[i]!;
+					const vTeam = confTeams[j]!;
+					if (isArmyNavy(uTeam, vTeam)) {
+						continue;
+					}
+					const u = uTeam.tid;
+					const v = vTeam.tid;
+					if (adj.get(u)!.has(v)) {
+						continue;
+					}
+					if (
+						adj.get(u)!.size < (targets.get(u) ?? 0) &&
+						adj.get(v)!.size < (targets.get(v) ?? 0)
+					) {
 						addMatch(u, v);
 					}
 				}
@@ -989,12 +1077,144 @@ const generateCollegiateSchedule = (
 		}
 	}
 
+	const isPowerOpponent = (team: MyTeam, opponent: MyTeam) => {
+		if (team.tid === opponent.tid) {
+			return false;
+		}
+		if (team.seasonAttrs.cid === opponent.seasonAttrs.cid) {
+			return false;
+		}
+		if (abbrevOf(opponent) === "ND") {
+			return true;
+		}
+		return confByCid.get(opponent.seasonAttrs.cid)?.collegiateTier === "P4";
+	};
+
+	const powerNeed = new Map<number, number>();
+	for (const t of teams) {
+		const spec = getCollegiateConferenceScheduleSpec(
+			confByCid.get(t.seasonAttrs.cid)?.name,
+		);
+		if (spec.minimumPowerGames === undefined) {
+			continue;
+		}
+		const ownConferenceIsPower =
+			confByCid.get(t.seasonAttrs.cid)?.collegiateTier === "P4";
+		const powerGames = ownConferenceIsPower ? adj.get(t.tid)!.size : 0;
+		const need = spec.minimumPowerGames - powerGames;
+		if (need > 0) {
+			powerNeed.set(t.tid, need);
+		}
+	}
+
+	if (powerNeed.size > 0) {
+		const openSlots = (tid: number, extra: Map<number, Set<number>>) =>
+			COLLEGIATE_REGULAR_SEASON_GAMES -
+			adj.get(tid)!.size -
+			(extra.get(tid)?.size ?? 0);
+
+		let scheduled: [number, number][] = [];
+		let bestUnmet = Infinity;
+
+		for (let attempt = 0; attempt < 100; attempt++) {
+			const need = new Map(powerNeed);
+			const extra = new Map<number, Set<number>>();
+			for (const t of teams) {
+				extra.set(t.tid, new Set<number>());
+			}
+			const pairs: [number, number][] = [];
+			const skipped = new Set<number>();
+
+			while (true) {
+				const needy = teams.filter(
+					(t) =>
+						(need.get(t.tid) ?? 0) > 0 &&
+						openSlots(t.tid, extra) > 0 &&
+						!skipped.has(t.tid),
+				);
+				if (needy.length === 0) {
+					break;
+				}
+
+				shuffle(needy);
+				needy.sort(
+					(a, b) =>
+						(need.get(b.tid) ?? 0) - (need.get(a.tid) ?? 0) ||
+						openSlots(b.tid, extra) - openSlots(a.tid, extra),
+				);
+
+				let paired = false;
+				for (const uT of needy) {
+					const u = uT.tid;
+					const candidates = teams.filter((t) => {
+						if (t.tid === u) {
+							return false;
+						}
+						if (openSlots(t.tid, extra) <= 0) {
+							return false;
+						}
+						if (adj.get(u)!.has(t.tid) || extra.get(u)!.has(t.tid)) {
+							return false;
+						}
+						return isPowerOpponent(uT, t);
+					});
+					if (candidates.length === 0) {
+						skipped.add(u);
+						continue;
+					}
+					shuffle(candidates);
+					candidates.sort(
+						(a, b) => (need.get(b.tid) ?? 0) - (need.get(a.tid) ?? 0),
+					);
+					const vT = candidates[0]!;
+					const v = vT.tid;
+					extra.get(u)!.add(v);
+					extra.get(v)!.add(u);
+					pairs.push([u, v]);
+					if (isPowerOpponent(uT, vT)) {
+						need.set(u, (need.get(u) ?? 0) - 1);
+					}
+					if (isPowerOpponent(vT, uT)) {
+						need.set(v, Math.max(0, (need.get(v) ?? 0) - 1));
+					}
+					paired = true;
+					break;
+				}
+				if (!paired) {
+					break;
+				}
+			}
+
+			const unmet = Array.from(need.values()).reduce(
+				(sum, value) => sum + Math.max(0, value),
+				0,
+			);
+			if (unmet < bestUnmet) {
+				bestUnmet = unmet;
+				scheduled = pairs;
+			}
+			if (unmet === 0) {
+				break;
+			}
+		}
+
+		for (const [u, v] of scheduled) {
+			if (!adj.get(u)!.has(v)) {
+				addMatch(u, v);
+			}
+		}
+	}
+
 	// Pair FBS and FCS teams for exactly one cross-subdivision non-conference game. Every team plays
 	// an even number of games, so pairing an odd number of teams within a subdivision leaves an odd
 	// number of open slots there, which the remaining non-conference games can never fill exactly.
-	const shuffledFbs = [...fbsTeams];
+	const shuffledFbs = [...fbsTeams].filter(
+		(t) => adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES,
+	);
 	shuffle(shuffledFbs);
-	const shuffledFcs = [...fcsTeams];
+	const shuffledFcs = [...fcsTeams].filter(
+		(t) => adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES,
+	);
 	shuffle(shuffledFcs);
 	const maxPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
 	const numPairs = maxPairs - (maxPairs % 2);
@@ -1003,7 +1223,9 @@ const generateCollegiateSchedule = (
 	}
 
 	const solveNonConfForSubdivision = (subTeams: MyTeam[]) => {
-		if (subTeams.length <= 1) return;
+		if (subTeams.length <= 1) {
+			return;
+		}
 
 		let success = false;
 		for (let attempt = 0; attempt < 500; attempt++) {
@@ -1016,7 +1238,7 @@ const generateCollegiateSchedule = (
 			const degRemaining = new Map<number, number>();
 			for (const t of subTeams) {
 				const confGames = adj.get(t.tid)!.size;
-				degRemaining.set(t.tid, 12 - confGames);
+				degRemaining.set(t.tid, COLLEGIATE_REGULAR_SEASON_GAMES - confGames);
 			}
 
 			let failed = false;
@@ -1040,10 +1262,18 @@ const generateCollegiateSchedule = (
 
 				const candidates: MyTeam[] = [];
 				for (const t of subTeams) {
-					if (t.tid === u) continue;
-					if (t.seasonAttrs.cid === uCid) continue;
-					if (degRemaining.get(t.tid)! <= 0) continue;
-					if (adj.get(u)!.has(t.tid) || tempAdj.get(u)!.has(t.tid)) continue;
+					if (t.tid === u) {
+						continue;
+					}
+					if (t.seasonAttrs.cid === uCid) {
+						continue;
+					}
+					if (degRemaining.get(t.tid)! <= 0) {
+						continue;
+					}
+					if (adj.get(u)!.has(t.tid) || tempAdj.get(u)!.has(t.tid)) {
+						continue;
+					}
 					candidates.push(t);
 				}
 
@@ -1080,12 +1310,18 @@ const generateCollegiateSchedule = (
 				for (let j = i + 1; j < subTeams.length; j++) {
 					const uT = subTeams[i]!;
 					const vT = subTeams[j]!;
-					if (uT.seasonAttrs.cid === vT.seasonAttrs.cid) continue;
+					if (uT.seasonAttrs.cid === vT.seasonAttrs.cid) {
+						continue;
+					}
 					const u = uT.tid;
 					const v = vT.tid;
 					const uTotal = adj.get(u)!.size;
 					const vTotal = adj.get(v)!.size;
-					if (uTotal < 12 && vTotal < 12 && !adj.get(u)!.has(v)) {
+					if (
+						uTotal < COLLEGIATE_REGULAR_SEASON_GAMES &&
+						vTotal < COLLEGIATE_REGULAR_SEASON_GAMES &&
+						!adj.get(u)!.has(v)
+					) {
 						addMatch(u, v);
 					}
 				}
@@ -1122,7 +1358,8 @@ const newSchedule = (
 	settingsInput?: NewScheduleGoodSettings,
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
-		let tids = generateCollegiateSchedule(teams, getFcsCids(g.get("confs")));
+		const fcsCids = getFcsCids(g.get("confs"));
+		let tids = generateCollegiateSchedule(teams, fcsCids);
 		if (isSport("football")) {
 			const tidRegion = new Map<number, string>();
 			for (const team of teams) {
@@ -1131,8 +1368,48 @@ const newSchedule = (
 					tidRegion.set(team.tid, region);
 				}
 			}
-			tids = applyServiceAcademyRegularSeason(tids, tidRegion, g.get("season"));
-			tids = groupScheduleCompact(tids);
+			tids = applyServiceAcademyRegularSeason(
+				tids,
+				tidRegion,
+				g.get("season"),
+				new Map(teams.map((team) => [team.tid, team.seasonAttrs.cid])),
+			);
+			const fcsTids = new Set(
+				teams
+					.filter((team) => fcsCids.has(team.seasonAttrs.cid))
+					.map((team) => team.tid),
+			);
+			const rivalryPairs = new Set<string>();
+			const seenCids = new Set<number>();
+			for (const team of teams) {
+				const cid = team.seasonAttrs.cid;
+				if (seenCids.has(cid)) {
+					continue;
+				}
+				seenCids.add(cid);
+				const abbrevToTid = new Map<string, number>();
+				for (const mate of teams) {
+					if (mate.seasonAttrs.cid !== cid) {
+						continue;
+					}
+					const abbrev = abbrevOf(mate);
+					if (abbrev !== undefined) {
+						abbrevToTid.set(abbrev, mate.tid);
+					}
+				}
+				const spec = getCollegiateConferenceScheduleSpec(
+					resolveCollegiateConf(cid)?.name,
+				);
+				for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+					const home = abbrevToTid.get(left);
+					const away = abbrevToTid.get(right);
+					if (home === undefined || away === undefined) {
+						continue;
+					}
+					rivalryPairs.add(home < away ? `${home}-${away}` : `${away}-${home}`);
+				}
+			}
+			tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
 		}
 
 		return {
