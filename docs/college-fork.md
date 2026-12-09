@@ -3,6 +3,53 @@
 This document describes the collegiate extensions in this personal ZenGM fork.
 For setup and licensing, see [README.md](../README.md).
 
+## Where things stand
+
+Football through December 9, 2026 is the playable college experience. The
+sections below are the full reference. This section is the short version: what
+a new league already does, and what to build next.
+
+### Shipped
+
+- Collegiate mode replaces the draft, trades, and salary cap with a transfer
+  portal, a high-school signing class, and a per-school NIL pool that is a hard
+  cap. Asks come from the rating chart. Staying, loyalty, and a nearby hometown
+  lower them. Cutting a player does not free the rest of that deal.
+- Air Force, Army, and Navy stay at a $0 pool, fill through the portal and
+  walk-ons, and play Army–Navy after the conference title games.
+- The regular season is 13 weeks on the 2026 conference formats, with rivalry
+  week last. The playoff bracket stays on its original path. The Senior Bowl
+  (East/West by campus longitude) is the last playoff game, before the pro-draft
+  pause.
+- A linked pro league plays in step with college, stays view-only, and shows a
+  College column on the draft that highlights the user's school.
+- Rosters show class, eligibility remaining, hometown, and miles to campus. The
+  finances UI says Recruiting.
+
+Two limits are part of the current design. Importing a league does not create
+the linked pro league. The pro league cannot be played or edited.
+
+### Do this next
+
+1. **User-scheduled out-of-conference games.** The user picks the non-conference
+   slate, including buy games both ways (a bigger school paying a smaller one to
+   visit, and a smaller school buying a game against a bigger opponent),
+   multi-year agreements, and buyouts that move money on each school's finances.
+   Today the rest of the non-conference slate is filled automatically. This is
+   the first item under College priorities in [TODO](../TODO#college-priorities).
+   Football notes in that file are a separate list.
+2. **Conference realignment.** Prestige, alumni wealth, and conference TV deals
+   move schools between conferences. A program that rises can move up. A program
+   that falls, or a conference whose TV deal no longer matches its members, can
+   lose teams. Prestige has to drift off the real-program baseline first, so
+   this follows the current roster and NIL work.
+3. **Real team and NIL data for basketball, hockey, and baseball.** The
+   collegiate toggle and labels exist. Football is the only sport with the real
+   team and NIL database.
+4. **Custom awards editor.** Formula-based awards. The field list is under
+   College priorities in [TODO](../TODO#college-priorities). It does not block
+   college football.
+
 ## What this fork adds
 
 Stock ZenGM is built around pro leagues: drafts, trades, salary caps, and free
@@ -166,7 +213,7 @@ non-conference slate is filled automatically. FBS independents are not given a
 fake conference game against each other.
 
 Buying games, multi-year out-of-conference contracts, and buyouts are not
-schedulable yet. See [Planned / WIP](#planned--wip).
+schedulable yet. See [Where things stand](#where-things-stand).
 
 ### Postseason (football)
 
@@ -181,8 +228,8 @@ Honor teams use college naming (e.g. All-American, All-Freshman) via
 [`src/common/awardDisplayNames.ts`](../src/common/awardDisplayNames.ts). History
 views show All-Conference teams in collegiate mode.
 
-There is **no** user-facing custom-award editor in this fork; that remains on the
-internal TODO list.
+There is **no** user-facing custom-award editor in this fork; that remains under
+College priorities in the TODO.
 
 ## Linked pro league (feeder system)
 
@@ -341,17 +388,4 @@ Collegiate-related tests (non-exhaustive):
 
 ## Planned / WIP
 
-Items tracked internally but **not** shipped as documented features:
-
-- **Custom awards editor** — Formula-based awards; see repo `TODO`.
-- **Full collegiate data for basketball/hockey/baseball** — UI mode exists;
-  football has the real team/NIL model.
-- **User-scheduled out-of-conference games** — Let the user pick and schedule
-  their own OOC games, including buy games for smaller programs and for schools
-  buying a bigger opponent. Support multi-year agreements and buyouts, and have
-  those guarantees and buyouts actually move money on each school's finances.
-- **Conference realignment** — Prestige, alumni wealth, and conference TV deals
-  should eventually move schools between conferences. A program that rises can
-  move up. A program that falls, or a conference whose TV deal no longer matches
-  its members, can lose teams. Prestige has to drift off the real baseline first
-  so this has a signal to read. Not part of the current roster, NIL, or rating work.
+Open work is listed, in order, under [Where things stand](#where-things-stand).

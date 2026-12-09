@@ -98,6 +98,10 @@ inbox links are not work for this repo, so they are gone. The guide is
   - Prestige has to drift off the real baseline first so this has a signal to read
   - Not part of the current roster, NIL, or rating work
 
+- [ ] Real team and NIL data for basketball, hockey, and baseball
+  - The collegiate toggle and portal/award labels already exist
+  - Football is the only sport with the real team and NIL database
+
 - [ ] Custom awards editor
   - No user-facing editor yet. Built-in college names above are what leagues get today.
   - Fields: formula, unique short name, long name, stat filters (including a
@@ -122,13 +126,11 @@ inbox links are not work for this repo, so they are gone. The guide is
 
 ## Known limits
 
-These are real, and they are not the next features:
+These are part of the current design:
 
 - Importing a league file does not wire a linked pro league. Feeder setup runs
   only on a fresh create.
-- Basketball, hockey, and baseball can toggle collegiate mode and use the
-  portal/award labels. They do not have a real-college team or NIL database.
-  Football is the built experience.
+- The linked pro league can be browsed. It cannot be played or edited.
 
 ## Football notes
 
