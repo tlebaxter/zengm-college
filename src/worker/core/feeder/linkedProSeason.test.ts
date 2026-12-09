@@ -26,6 +26,8 @@ import {
 import { feederViewOnlyAllowsApi } from "./feederViewOnly.ts";
 import { getFeederDraftExport } from "../../db/feederDraftExports.ts";
 import runOnLeague from "../../util/runOnLeague.ts";
+import draftView from "../../views/draft.ts";
+import draftHistoryView from "../../views/draftHistory.ts";
 
 const IDB_GLOBALS = [
 	"IDBCursor",
@@ -335,6 +337,9 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 	const roster = await idb.cache.players.indexGetAll("playersByTid", 0);
 	const prospect = roster[0];
 	assert.ok(prospect);
+	const userTeam = g.get("teamInfoCache")[g.get("userTid")];
+	assert.ok(userTeam);
+	const userCollege = `${userTeam.region} ${userTeam.name}`;
 	const graduated = await graduateIneligibleCollegiatePlayer(
 		prospect,
 		conditions,
@@ -358,6 +363,37 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 
 	const ingested = await getFeederDraftExport(collegeLid, collegeSeason);
 	assert.equal(ingested?.status, "ingested");
+
+	await runOnLeague(proLid, async () => {
+		const draftPage = await draftView.load({
+			conditions,
+			inputs: {},
+			prevInputs: undefined,
+			prevOutput: {},
+			updateEvents: new Set(["firstRun"]),
+		});
+		assert.ok(draftPage && "undrafted" in draftPage);
+		const fromUndrafted = draftPage.undrafted.find(
+			(row) =>
+				row.firstName === prospect.firstName &&
+				row.lastName === prospect.lastName,
+		);
+		const fromDrafted = draftPage.drafted.find(
+			(
+				row,
+			): row is Extract<
+				(typeof draftPage.drafted)[number],
+				{ college: string; firstName: string; lastName: string }
+			> =>
+				row.pid >= 0 &&
+				"firstName" in row &&
+				row.firstName === prospect.firstName &&
+				row.lastName === prospect.lastName,
+		);
+		const prospectRow = fromUndrafted ?? fromDrafted;
+		assert.ok(prospectRow, "exported player missing from the pro draft");
+		assert.equal(prospectRow.college, userCollege);
+	});
 
 	await finishFeederProOffseason({
 		collegeLid,
@@ -399,5 +435,21 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 		);
 		const played = await gamesPlayed(collegeSeason);
 		assert.ok(played > 0);
+
+		const history = await draftHistoryView.load({
+			conditions,
+			inputs: { season: collegeSeason },
+			prevInputs: undefined,
+			prevOutput: {},
+			updateEvents: new Set(["firstRun"]),
+		});
+		assert.ok(history && "players" in history);
+		const historyRow = history.players.find(
+			(row) =>
+				row.firstName === prospect.firstName &&
+				row.lastName === prospect.lastName &&
+				row.college === userCollege,
+		);
+		assert.ok(historyRow, "draft history is missing the user's college");
 	});
 }, 180_000);

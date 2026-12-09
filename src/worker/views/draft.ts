@@ -32,6 +32,8 @@ const processInputs = () => {
 			redirectUrl: helpers.leagueUrl(["protect_players"]),
 		};
 	}
+
+	return {};
 };
 
 const getUserNextPickYear = async () => {
@@ -145,6 +147,7 @@ export default defineView({
 						"firstName",
 						"lastName",
 						"age",
+						"college",
 						"draft",
 						"injury",
 						"contract",
@@ -243,6 +246,7 @@ export default defineView({
 						"firstName",
 						"lastName",
 						"age",
+						"college",
 						"injury",
 						"contract",
 						"watch",

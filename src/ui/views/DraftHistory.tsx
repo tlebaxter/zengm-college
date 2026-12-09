@@ -19,6 +19,7 @@ import { downloadFile } from "../util/downloadFile.ts";
 import { wrappedSkillsBlock } from "../components/SkillsBlock.tsx";
 import { getCol } from "../../common/getCol.ts";
 import { bySport } from "../../common/sportFunctions.ts";
+import { isPlayerFromLinkedCollege } from "../../common/isPlayerFromLinkedCollege.ts";
 
 const Summary = ({
 	players,
@@ -227,12 +228,16 @@ const DraftHistory = ({
 	summaryStat,
 	teamsByTid,
 }: View<"draftHistory">) => {
-	const { challengeNoRatings, draftType, userTid, teamInfoCache } = useLocal([
-		"challengeNoRatings",
-		"draftType",
-		"userTid",
-		"teamInfoCache",
-	]);
+	const { challengeNoRatings, draftType, feederLink, userTid, teamInfoCache } =
+		useLocal([
+			"challengeNoRatings",
+			"draftType",
+			"feederLink",
+			"userTid",
+			"teamInfoCache",
+		]);
+	const showCollege = feederLink?.activeRole === "pro";
+	const userCollege = showCollege ? feederLink.collegeTeamLabel : undefined;
 
 	const noDraft = draftType === "freeAgents";
 
@@ -255,7 +260,7 @@ const DraftHistory = ({
 	const superCols = [
 		{
 			title: "",
-			colspan: 3,
+			colspan: showCollege ? 4 : 3,
 		},
 		{
 			title: noDraft ? "As Prospect" : "At Draft",
@@ -279,6 +284,7 @@ const DraftHistory = ({
 		"Pick",
 		"Name",
 		"Pos",
+		...(showCollege ? ["College"] : []),
 		"Team",
 		"Age",
 		"Ovr",
@@ -322,6 +328,7 @@ const DraftHistory = ({
 					lastName: p.lastName,
 				}),
 				p.pos,
+				...(showCollege ? [p.college !== "" ? p.college : "None"] : []),
 				wrappedDraftAbbrev(
 					{
 						originalTid: p.draft.originalTid,
@@ -357,7 +364,9 @@ const DraftHistory = ({
 			],
 			classNames: {
 				"table-danger": p.hof,
-				"table-info": p.draft.tid === userTid,
+				"table-info": showCollege
+					? isPlayerFromLinkedCollege(p.college, userCollege)
+					: p.draft.tid === userTid,
 			},
 		};
 	});
@@ -374,10 +383,19 @@ const DraftHistory = ({
 			<Summary key={season} players={players} summaryStat={summaryStat} />
 
 			<p>
-				Players drafted by your team are{" "}
-				<span className="text-info">highlighted in blue</span>. Players in the
-				Hall of Fame are <span className="text-danger">highlighted in red</span>
-				.
+				{userCollege ? (
+					<>
+						Players from {userCollege} are{" "}
+						<span className="text-info">highlighted in blue</span>.{" "}
+					</>
+				) : (
+					<>
+						Players drafted by your team are{" "}
+						<span className="text-info">highlighted in blue</span>.{" "}
+					</>
+				)}
+				Players in the Hall of Fame are{" "}
+				<span className="text-danger">highlighted in red</span>.
 			</p>
 
 			<ExportButton season={season} />
