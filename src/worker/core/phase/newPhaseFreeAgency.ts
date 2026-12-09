@@ -1,4 +1,10 @@
-import { contractNegotiation, draft, freeAgents, player } from "../index.ts";
+import {
+	contractNegotiation,
+	draft,
+	freeAgents,
+	league,
+	player,
+} from "../index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { getFreeAgencyPhaseText } from "../../../common/constants.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
@@ -6,6 +12,7 @@ import { idb } from "../../db/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
 import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
+import { FREE_AGENCY_DAYS } from "./newPhaseResignPlayers.ts";
 
 const generateCollegiateSigningClass = async () => {
 	const season = g.get("season");
@@ -55,6 +62,11 @@ const generateCollegiateSigningClass = async () => {
 const newPhaseFreeAgency = async (
 	conditions?: Conditions,
 ): Promise<PhaseReturn> => {
+	// Re-signing normally stores this already. Set it here too so a league that reached free agency without the attribute (or after a league switch wiped it) still has a day count before status text and portal sim read it.
+	await league.setGameAttributes({
+		daysLeft: FREE_AGENCY_DAYS,
+	});
+
 	// In case some weird situation results in games still in the schedule, clear them
 	await idb.cache.schedule.clear();
 
