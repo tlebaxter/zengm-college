@@ -1,4 +1,6 @@
-# ZenGM College Fork — Upstream Sync Implementation Plan
+# Upstream merge record — December 2026 (completed)
+
+This merge landed on master as `ff307b68e`. Living status for the college fork is [Where things stand](college-fork.md#where-things-stand). The steps below are the record of how the merge was done.
 
 > **For Hermes:** User override is in effect ("do this yourself, don't delegate") — implement directly, no Cursor agent. This plan is the execution spec.
 
