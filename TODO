@@ -1,14 +1,16 @@
 # College fork
 
 Backlog for this collegiate fork. Behavior that is already in the game is
-checked below. Open items are the college-football work that is still ours.
+checked below.
 
-The previous file was upstream ZenGM's scratchpad (about 3,000 lines): loose
-topic notes, then a `# football` dump, then old buckets (`CURRENT`, `BIG NEW
-FEATURES`, `FUTURE`, `# BELOW IS OLD STUFF`). Basketball, baseball, hockey,
-pro drafts, trades, salary cap, accounts, and inbox links are not work for
-this repo, so they are gone. Football notes that still apply to college games
-are under [Football](#football). The guide is [docs/college-fork.md](docs/college-fork.md).
+[College priorities](#college-priorities) are the open work this fork owns.
+[Football notes](#football-notes) are a separate list: upstream football items
+that still show up in college games. They are not the priority list.
+
+The previous file was upstream ZenGM's scratchpad (about 3,000 lines).
+Basketball, baseball, hockey, pro drafts, trades, salary cap, accounts, and
+inbox links are not work for this repo, so they are gone. The guide is
+[docs/college-fork.md](docs/college-fork.md).
 
 ## Shipped
 
@@ -79,7 +81,7 @@ are under [Football](#football). The guide is [docs/college-fork.md](docs/colleg
 - [x] College honor names (All-American, All-Freshman, All-Conference) via `awardDisplayNames`
 - [x] History views show All-Conference teams in collegiate mode
 
-## Open
+## College priorities
 
 - [ ] User-scheduled out-of-conference games
   - User picks the non-conference slate, including buy games in both directions
@@ -118,11 +120,22 @@ are under [Football](#football). The guide is [docs/college-fork.md](docs/colleg
   - Editing a past award's name or formula must not silently wipe hand-edited
     winners. Re-evaluate only what changed, and say that winners will be overwritten.
 
-## Football
+## Known limits
 
-Notes from the upstream football list that still apply here. The sim already
-hurries when a touchdown is required and kneels with a lead. These are the
-gaps that are left.
+These are real, and they are not the next features:
+
+- Importing a league file does not wire a linked pro league. Feeder setup runs
+  only on a fresh create.
+- Basketball, hockey, and baseball can toggle collegiate mode and use the
+  portal/award labels. They do not have a real-college team or NIL database.
+  Football is the built experience.
+
+## Football notes
+
+Separate from the college priorities above. These are upstream football items
+that still show up when a college league plays a game, builds a roster, or
+hands out awards. The sim already hurries when a touchdown is required and
+kneels with a lead. The gaps below are what is left.
 
 ### Game sim
 
@@ -207,13 +220,3 @@ gaps that are left.
 - [ ] Past rosters need a Left column next to Acquired. Portal entries and
   graduation are how players leave, and that needs a transaction record.
 - [ ] Filter the transfer portal by position with a dropdown, not free text.
-
-## Known limits
-
-These are real, and they are not the next features:
-
-- Importing a league file does not wire a linked pro league. Feeder setup runs
-  only on a fresh create.
-- Basketball, hockey, and baseball can toggle collegiate mode and use the
-  portal/award labels. They do not have a real-college team or NIL database.
-  Football is the built experience.
