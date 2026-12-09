@@ -140,7 +140,7 @@ test("a player who is neutral about home asks the same at a nearby and a distant
 				pop: 5,
 				popRank: i + 1,
 			});
-			generated.collegiateTier = teamInfo.collegiateTier;
+			generated.collegiateTier = undefined;
 			return generated;
 		});
 		const target = team.generate({
@@ -314,4 +314,93 @@ test("shared mood context matches a one-player mood lookup", async () => {
 	const rosterShared = await withMoodContext(() => player.moodInfos(first));
 	assert.deepStrictEqual(rosterShared.user, rosterAlone);
 	assert.deepStrictEqual(rosterShared.current, rosterAlone);
+});
+
+test("a star costs an FCS school more until the Power 4 school cannot take him", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.FREE_AGENCY);
+	g.setWithoutSavingToDB("playerMoodTraits", false);
+	g.setWithoutSavingToDB("minContract", 0);
+	g.setWithoutSavingToDB("maxContract", 12000);
+	g.setWithoutSavingToDB("maxRosterSize", 5);
+	g.setWithoutSavingToDB("numTeams", 2);
+	g.setWithoutSavingToDB("numActiveTeams", 2);
+
+	const teamsDefault = helpers.getTeamsDefault();
+	const fcs = team.generate(teamsDefault[0]!);
+	fcs.region = "Montana";
+	fcs.collegiateTier = "FCS";
+	const p4 = team.generate(teamsDefault[1]!);
+	p4.region = "Alabama";
+	p4.collegiateTier = "P4";
+
+	const p = player.generate(
+		PLAYER.FREE_AGENT,
+		18,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	p.born = { year: p.born.year, loc: "Nowhere" };
+	p.proximityWeight = 0;
+	p.moodTraits = [];
+	p.contractDemand!.amount = 4000;
+	p.ratings.at(-1)!.ovr = 75;
+	p.highSchoolClassYear = g.get("season");
+	p.draft.year = p.highSchoolClassYear;
+	p.stats = [];
+
+	const paidSeason = g.get("season") + 1;
+	await resetCache({
+		players: [p],
+		teams: [fcs, p4],
+		teamSeasons: [
+			{ tid: fcs.tid, season: paidSeason, nilPoolLimit: 50000 },
+			{ tid: p4.tid, season: paidSeason, nilPoolLimit: 50000 },
+		],
+	});
+
+	const star = (
+		await idb.cache.players.indexGetAll("playersByTid", PLAYER.FREE_AGENT)
+	)[0];
+	if (!star) {
+		throw new Error("Expected the portal star");
+	}
+
+	const fcsAsk = await player.moodInfo(star, fcs.tid);
+	const p4Ask = await player.moodInfo(star, p4.tid);
+	assert.ok(fcsAsk.contractAmount > p4Ask.contractAmount);
+	assert.strictEqual(p4Ask.contractAmount, 4000);
+
+	for (let i = 0; i < 5; i++) {
+		await idb.cache.players.add(
+			player.generate(p4.tid, 20, g.get("season"), true, DEFAULT_LEVEL),
+		);
+	}
+	const fcsFull = await player.moodInfo(star, fcs.tid);
+	const p4Full = await player.moodInfo(star, p4.tid);
+	assert.strictEqual(fcsFull.contractAmount, p4Full.contractAmount);
+	assert.strictEqual(fcsFull.contractAmount, 4000);
+
+	for (const rosterPlayer of await idb.cache.players.indexGetAll(
+		"playersByTid",
+		p4.tid,
+	)) {
+		await idb.cache.players.delete(rosterPlayer.pid);
+	}
+	const p4Season = await idb.cache.teamSeasons.indexGet(
+		"teamSeasonsByTidSeason",
+		[p4.tid, paidSeason],
+	);
+	if (!p4Season) {
+		throw new Error("Expected the Power 4 season row");
+	}
+	p4Season.nilPoolLimit = 0;
+	await idb.cache.teamSeasons.put(p4Season);
+
+	const fcsBroke = await player.moodInfo(star, fcs.tid);
+	const p4Broke = await player.moodInfo(star, p4.tid);
+	assert.strictEqual(fcsBroke.contractAmount, p4Broke.contractAmount);
+	assert.strictEqual(fcsBroke.contractAmount, 4000);
 });

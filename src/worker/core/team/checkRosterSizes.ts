@@ -10,6 +10,12 @@ import {
 	getCollegiateWalkOnMaxContractExp,
 } from "../../../common/collegiateEligibility.ts";
 import { isCollegiateSignableFreeAgent } from "../freeAgents/isCollegiateSignableFreeAgent.ts";
+import type { CollegiateMarketSchool } from "../../../common/collegiatePortalMarket.ts";
+import {
+	buildCollegiatePortalSnapshot,
+	collegiateOfferForSchool,
+	noteCollegiateSigning,
+} from "../freeAgents/collegiateOffer.ts";
 import { player, freeAgents } from "../index.ts";
 import rosterAutoSort from "./rosterAutoSort.ts";
 import { idb } from "../../db/index.ts";
@@ -141,7 +147,21 @@ const checkRosterSizes = async (
 ): Promise<string | undefined> => {
 	const minFreeAgents: Player[] = [];
 	const portalWalkOns: Player[] = [];
+	let portalSchools: CollegiateMarketSchool[] = [];
 	let userTeamSizeError: string | undefined;
+
+	const offerToSchool = (candidate: Player, schoolTid: number) => {
+		const amount = candidate.contractDemand?.amount ?? 0;
+		if (!g.get("collegiateMode")) {
+			return amount;
+		}
+		return collegiateOfferForSchool(
+			candidate,
+			portalSchools.find((school) => school.tid === schoolTid),
+			portalSchools,
+			amount,
+		);
+	};
 
 	const releasedPIDs: number[] = [];
 
@@ -206,6 +226,8 @@ const checkRosterSizes = async (
 						const minIndex = minFreeAgents.findIndex(
 							(candidate) =>
 								candidate.contractDemand !== undefined &&
+								offerToSchool(candidate, tid) <=
+									candidate.contractDemand.amount &&
 								isCollegiateSignableFreeAgent(
 									candidate as Parameters<
 										typeof isCollegiateSignableFreeAgent
@@ -225,11 +247,17 @@ const checkRosterSizes = async (
 					let generated = false;
 
 					if (!p && g.get("collegiateMode")) {
+						const heldForOtherSchools: Player[] = [];
 						while (portalWalkOns.length > 0) {
 							const candidate = portalWalkOns.shift();
+							if (!candidate || candidate.contractDemand === undefined) {
+								continue;
+							}
+							if (offerToSchool(candidate, tid) > 0) {
+								heldForOtherSchools.push(candidate);
+								continue;
+							}
 							if (
-								!candidate ||
-								candidate.contractDemand === undefined ||
 								!isCollegiateSignableFreeAgent(
 									candidate as Parameters<
 										typeof isCollegiateSignableFreeAgent
@@ -276,6 +304,9 @@ const checkRosterSizes = async (
 							p = candidate;
 							break;
 						}
+						if (heldForOtherSchools.length > 0) {
+							portalWalkOns.unshift(...heldForOtherSchools);
+						}
 					}
 
 					if (!p) {
@@ -321,8 +352,10 @@ const checkRosterSizes = async (
 						}
 					}
 
-					await player.sign(p, tid, getContractDemand(p), g.get("phase"));
+					const signedDemand = getContractDemand(p);
+					await player.sign(p, tid, signedDemand, g.get("phase"));
 					await idb.cache.players.put(p);
+					noteCollegiateSigning(portalSchools, tid, signedDemand.amount);
 					numPlayersOnRoster += 1;
 				}
 			}
@@ -371,6 +404,9 @@ const checkRosterSizes = async (
 	portalWalkOns.sort((a, b) => b.value - a.value);
 
 	const teams = await idb.cache.teams.getAll();
+	if (g.get("collegiateMode")) {
+		portalSchools = await buildCollegiatePortalSnapshot(teams);
+	}
 	for (const t of teams) {
 		if (t.disabled) {
 			continue;

@@ -135,7 +135,20 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   the rest of the deal stays on the pool, and the next contract has to fit on
   top. On a normal portal day a school signs up to three players and spends
   about a fifth of the NIL it still has. The last day has no count cap, because
-  the asks have already fallen.
+  the asks have already fallen. The stored ask is one number for every school,
+  and it reaches $0 on the last portal day. What a school pays is that decayed
+  ask. A top Power 4 program pays 90% of it. Any other school at his level pays
+  the decayed ask. He is at a program's level when his overall is at or under
+  that program's all-time-great rating, and a top Power 4 program is at every
+  player's level. A school below his level pays the decayed ask plus a premium
+  on the chart while some school at his level still has a roster spot and enough
+  NIL for the chart price it would pay: half the chart when he is 1 to 8 overall
+  too high, the full chart at 9 to 20, and 1.75 times the chart at 21 or more.
+  Hometown and the stay discount change the decayed ask only. They do not remove
+  that premium. Re-signing his own school skips the premium. Once no school at
+  his level can take him, the premium comes off and the offer is the decayed
+  ask, which can be $0. A roster fill cuts him to $0 only when that offer is
+  already $0. Otherwise it adds a walk-on.
 - At negotiation, staying follows loyalty, playing time, winning, development,
   relatives, and how the program has treated him. A typical returner asks about
   10% under his market demand. A loyal one can ask 25% under. A money-first
@@ -153,15 +166,18 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   in 250 (a military family) will come for **$0 NIL**, and only to an academy.
   During the portal, each ask falls by an even share of what is left that day, so
   every demand reaches $0 on the last day. The pro league still uses a flat
-  dollar cut and stops at the minimum salary. Academies sign through that same
-  window, and when it closes they fill open spots with walk-ons the same way
-  every other school does. They do not sign transfers. Sophomores can still
-  enter the portal. Juniors, seniors, and graduates cannot. Academy players
+  dollar cut and stops at the minimum salary. Walk-on roster fills zero a player
+  only when his offer to that school is already $0, then use generated walk-ons.
+  Academies sign through that same window, and when it closes they fill open
+  spots with walk-ons the same way every other school does. They do not sign
+  transfers. Sophomores can still enter the portal. Juniors, seniors, and
+  graduates cannot. Academy players
   remain eligible for the pro draft. Army–Air Force and Navy–Air Force are on
   the regular-season schedule every year. Army–Navy is played every year after
   the conference championships and before the playoff bracket.
 
 Core logic: [`src/common/collegiateNilPool.ts`](../src/common/collegiateNilPool.ts),
+[`src/common/collegiatePortalMarket.ts`](../src/common/collegiatePortalMarket.ts),
 [`src/common/collegiateProgramProfile.ts`](../src/common/collegiateProgramProfile.ts)
 
 Design detail for generated football payrolls:

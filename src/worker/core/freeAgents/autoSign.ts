@@ -21,6 +21,11 @@ import {
 	isServiceAcademy,
 } from "../../../common/collegiateServiceAcademy.ts";
 import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
+import {
+	buildCollegiatePortalSnapshot,
+	collegiateOfferForSchool,
+	noteCollegiateSigning,
+} from "./collegiateOffer.ts";
 import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
 /**
@@ -47,6 +52,9 @@ const autoSign = async () => {
 	// Randomly order teams
 	const teams = await idb.cache.teams.getAll();
 	shuffle(teams);
+	const portalSchools = g.get("collegiateMode")
+		? await buildCollegiatePortalSnapshot(teams)
+		: [];
 
 	for (const t of teams) {
 		// Skip the user's team
@@ -113,6 +121,16 @@ const autoSign = async () => {
 		if (g.get("collegiateMode")) {
 			salaryCapOverride = await getNilSigningCap(t.tid, paidSeason);
 		}
+		const school = portalSchools.find((row) => row.tid === t.tid);
+		const offerFor = (candidate: (typeof playersSorted)[number]) =>
+			g.get("collegiateMode")
+				? collegiateOfferForSchool(
+						candidate,
+						school,
+						portalSchools,
+						getContractDemand(candidate).amount,
+					)
+				: getContractDemand(candidate).amount;
 		const playersSortedForTeam = g.get("collegiateMode")
 			? playersSorted.filter((p) =>
 					isCollegiateSignableFreeAgent(
@@ -145,9 +163,7 @@ const autoSign = async () => {
 				g.get("collegiateMode") &&
 				playersOnRoster.length >= g.get("maxRosterSize");
 			const candidates = rosterIsFull
-				? playersSortedForTeam.filter((candidate) => {
-						return getContractDemand(candidate).amount > 0;
-					})
+				? playersSortedForTeam.filter((candidate) => offerFor(candidate) > 0)
 				: playersSortedForTeam;
 			const p = getBest(
 				playersOnRoster,
@@ -155,6 +171,7 @@ const autoSign = async () => {
 				payrollAfterSignings,
 				daySpendCap ?? salaryCapOverride,
 				t.region,
+				g.get("collegiateMode") ? offerFor : undefined,
 			);
 			if (!p) {
 				break;
@@ -167,7 +184,7 @@ const autoSign = async () => {
 			}
 
 			const demand = getContractDemand(p);
-			let amount = getServiceAcademyContractAmount(demand.amount, p, t.region);
+			let amount = getServiceAcademyContractAmount(offerFor(p), p, t.region);
 			let exp = demand.exp;
 			if (g.get("collegiateMode") && amount > 0) {
 				const eligibility = getCollegiateEligibilityInfo(
@@ -216,6 +233,7 @@ const autoSign = async () => {
 			);
 			await idb.cache.players.put(p);
 			playersOnRoster.push(p);
+			noteCollegiateSigning(portalSchools, t.tid, amount);
 			payrollAfterSignings += amount;
 			signings += 1;
 			await team.rosterAutoSort(t.tid);

@@ -27,6 +27,7 @@ const getBest = <T extends PlayerWithoutKey>(
 	payroll?: number,
 	salaryCapOverride?: number,
 	teamRegion?: string,
+	offerAmount?: (p: T) => number,
 ): T | void => {
 	const maxRosterSize = g.get("maxRosterSize");
 	const minContract = g.get("minContract");
@@ -40,7 +41,11 @@ const getBest = <T extends PlayerWithoutKey>(
 			: 1;
 
 	const askingAmount = (p: T) =>
-		getServiceAcademyContractAmount(getContractDemand(p).amount, p, teamRegion);
+		getServiceAcademyContractAmount(
+			offerAmount ? offerAmount(p) : getContractDemand(p).amount,
+			p,
+			teamRegion,
+		);
 
 	let playersSorted: T[];
 	if (DRAFT_BY_TEAM_OVR) {

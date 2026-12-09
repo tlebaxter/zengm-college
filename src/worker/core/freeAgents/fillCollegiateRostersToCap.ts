@@ -10,6 +10,11 @@ import { getServiceAcademyContractAmount } from "../../../common/collegiateServi
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
+import {
+	buildCollegiatePortalSnapshot,
+	collegiateOfferForSchool,
+	noteCollegiateSigning,
+} from "./collegiateOffer.ts";
 import { idb } from "../../db/index.ts";
 import { g, local } from "../../util/index.ts";
 import { orderBy } from "../../../common/utils.ts";
@@ -70,6 +75,7 @@ const fillCollegiateRostersToCap = async () => {
 
 	const teams = await idb.cache.teams.getAll();
 	shuffle(teams);
+	const portalSchools = await buildCollegiatePortalSnapshot(teams);
 
 	const maxRosterSize = g.get("maxRosterSize");
 	const season = g.get("season");
@@ -96,6 +102,15 @@ const fillCollegiateRostersToCap = async () => {
 		let payroll = await team.getPayroll(t.tid, paidSeason);
 		const salaryCapOverride = await getNilSigningCap(t.tid, paidSeason);
 
+		const school = portalSchools.find((row) => row.tid === t.tid);
+		const offerFor = (candidate: Player) =>
+			collegiateOfferForSchool(
+				candidate,
+				school,
+				portalSchools,
+				candidate.contractDemand?.amount ?? 0,
+			);
+
 		let generatedAttempts = 0;
 		while (playersOnRoster.length < maxRosterSize) {
 			const eligible = playersSorted.filter((p) =>
@@ -107,13 +122,21 @@ const fillCollegiateRostersToCap = async () => {
 				payroll,
 				salaryCapOverride,
 				t.region,
+				offerFor,
 			);
+			let pricedFromOffer = p !== undefined;
 
-			if (!p && eligible[0]) {
-				p = eligible[0];
-				if (!applyWalkOnContract(p)) {
-					playersSorted = playersSorted.filter((p2) => p2 !== p);
-					continue;
+			// Only a player whose offer to this school is already $0 can be cut to
+			// a walk-on. Anyone who still costs money stays in the portal.
+			if (!p) {
+				const walkOn = eligible.find((candidate) => offerFor(candidate) <= 0);
+				if (walkOn) {
+					p = walkOn;
+					pricedFromOffer = false;
+					if (!applyWalkOnContract(p)) {
+						playersSorted = playersSorted.filter((p2) => p2 !== p);
+						continue;
+					}
 				}
 			}
 
@@ -123,6 +146,7 @@ const fillCollegiateRostersToCap = async () => {
 				}
 				generatedAttempts += 1;
 				p = await player.genRandomFreeAgent();
+				pricedFromOffer = false;
 				if (!applyWalkOnContract(p)) {
 					continue;
 				}
@@ -130,7 +154,7 @@ const fillCollegiateRostersToCap = async () => {
 
 			const demand = p.contractDemand!;
 			const signedAmount = getServiceAcademyContractAmount(
-				demand.amount,
+				pricedFromOffer ? offerFor(p) : demand.amount,
 				p,
 				t.region,
 			);
@@ -146,6 +170,7 @@ const fillCollegiateRostersToCap = async () => {
 			await idb.cache.players.put(p);
 			playersSorted = playersSorted.filter((p2) => p2 !== p);
 			playersOnRoster.push(p);
+			noteCollegiateSigning(portalSchools, t.tid, signedAmount);
 			payroll += signedAmount;
 		}
 
