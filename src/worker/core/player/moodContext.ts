@@ -1,4 +1,6 @@
 import getLevelLastThree from "../finances/getLevelLastThree.ts";
+import type { CollegiateMarketSchool } from "../../../common/collegiatePortalMarket.ts";
+import { buildCollegiatePortalSnapshot } from "../freeAgents/collegiateOffer.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
@@ -11,6 +13,7 @@ type MoodContext = {
 	facilities: Map<number, number>;
 	rosterPids: Map<number, Set<number>>;
 	negotiations?: Awaited<ReturnType<typeof idb.cache.negotiations.getAll>>;
+	portalSchools?: CollegiateMarketSchool[];
 };
 
 // Set for the duration of one mood list, so every player shares the school
@@ -32,6 +35,18 @@ export const withMoodContext = async <T>(fn: () => Promise<T>): Promise<T> => {
 	} finally {
 		activeContext = undefined;
 	}
+};
+
+export const getMoodPortalSchools = async () => {
+	const teams = await getMoodTeams();
+	const context = activeContext;
+	if (!context) {
+		return buildCollegiatePortalSnapshot(teams);
+	}
+	if (!context.portalSchools) {
+		context.portalSchools = await buildCollegiatePortalSnapshot(teams);
+	}
+	return context.portalSchools;
 };
 
 export const getMoodTeam = async (tid: number) => {

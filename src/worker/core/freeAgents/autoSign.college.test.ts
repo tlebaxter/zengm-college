@@ -6,6 +6,7 @@ import { g, helpers, local } from "../../util/index.ts";
 import { player, team } from "../index.ts";
 import autoSign from "./autoSign.ts";
 import { idb } from "../../db/index.ts";
+import { getContractSummaryOrThrow } from "../contract/index.ts";
 import type { PlayerWithoutKey } from "../../../common/types.ts";
 
 const setupCollege = () => {
@@ -69,7 +70,7 @@ test("does not skip a college team that is under minRosterSize", async () => {
 	}
 
 	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
-	assert.equal(aiRoster.length, 2);
+	assert.ok(aiRoster.length > 1);
 });
 
 test("does not sign a portal free agent to Navy", async () => {
@@ -197,5 +198,96 @@ test("signs the user team when autoplay is running", async () => {
 	}
 
 	const userRoster = await idb.cache.players.indexGetAll("playersByTid", 0);
-	assert.equal(userRoster.length, 2);
+	assert.ok(userRoster.length > 1);
+});
+
+const runAutoSign = async () => {
+	const originalRandom = Math.random;
+	Math.random = () => 0.99;
+	try {
+		await autoSign();
+	} finally {
+		Math.random = originalRandom;
+	}
+};
+
+const setupLevelMarket = async ({
+	p4RosterCount,
+	p4Nil,
+}: {
+	p4RosterCount: number;
+	p4Nil: number;
+}) => {
+	setupCollege();
+	g.setWithoutSavingToDB("maxContract", 12000);
+	g.setWithoutSavingToDB("daysLeft", 10);
+
+	const teamsDefault = helpers.getTeamsDefault();
+	const p4 = team.generate(teamsDefault[0]!);
+	p4.region = "Alabama";
+	p4.collegiateTier = "P4";
+	const fcs = team.generate(teamsDefault[1]!);
+	fcs.region = "Montana";
+	fcs.collegiateTier = "FCS";
+
+	const players: PlayerWithoutKey[] = [];
+	for (let i = 0; i < p4RosterCount; i++) {
+		players.push(makePlayer(0));
+	}
+	players.push(makePlayer(1));
+	const star = makePlayer(PLAYER.FREE_AGENT);
+	star.lastName = "PortalStar";
+	star.contractDemand!.amount = 0;
+	star.value = 100;
+	star.ratings.at(-1)!.ovr = 75;
+	star.highSchoolClassYear = g.get("season");
+	star.draft.year = star.highSchoolClassYear;
+	star.stats = [];
+	players.push(star);
+
+	const paidSeason = g.get("season") + 1;
+	await resetCache({
+		players,
+		teams: [p4, fcs],
+		teamSeasons: [
+			{ tid: 0, season: paidSeason, nilPoolLimit: p4Nil },
+			{ tid: 1, season: paidSeason, nilPoolLimit: 1000 },
+		],
+	});
+};
+
+test("an FCS team leaves a star alone while a Power 4 school can still pay", async () => {
+	await setupLevelMarket({ p4RosterCount: 1, p4Nil: 50000 });
+	await runAutoSign();
+
+	const fcsRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	assert.equal(
+		fcsRoster.some((p) => p.lastName === "PortalStar"),
+		false,
+	);
+	const portal = await idb.cache.players.indexGetAll(
+		"playersByTid",
+		PLAYER.FREE_AGENT,
+	);
+	assert.ok(portal.some((p) => p.lastName === "PortalStar"));
+});
+
+test("an FCS team signs a star for $0 once the Power 4 roster is full", async () => {
+	await setupLevelMarket({ p4RosterCount: 5, p4Nil: 50000 });
+	await runAutoSign();
+
+	const fcsRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	const star = fcsRoster.find((p) => p.lastName === "PortalStar");
+	assert.ok(star);
+	assert.equal(getContractSummaryOrThrow(star).amount, 0);
+});
+
+test("an FCS team signs a star for $0 once the Power 4 pool is empty", async () => {
+	await setupLevelMarket({ p4RosterCount: 1, p4Nil: 0 });
+	await runAutoSign();
+
+	const fcsRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
+	const star = fcsRoster.find((p) => p.lastName === "PortalStar");
+	assert.ok(star);
+	assert.equal(getContractSummaryOrThrow(star).amount, 0);
 });

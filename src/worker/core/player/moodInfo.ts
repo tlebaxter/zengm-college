@@ -18,7 +18,12 @@ import {
 	getServiceAcademyInterestSeed,
 	isServiceAcademy,
 } from "../../../common/collegiateServiceAcademy.ts";
-import { getMoodNegotiations, getMoodTeam } from "./moodContext.ts";
+import { collegiateOfferForSchool } from "../freeAgents/collegiateOffer.ts";
+import {
+	getMoodNegotiations,
+	getMoodPortalSchools,
+	getMoodTeam,
+} from "./moodContext.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	const negotiations = await getMoodNegotiations();
@@ -145,6 +150,22 @@ const moodInfo = async (
 				moneyFirst: g.get("playerMoodTraits") && p.moodTraits.includes("$"),
 			});
 		}
+	}
+
+	if (g.get("collegiateMode")) {
+		const staying =
+			p.tid === tid ||
+			(resigning &&
+				p.tid === PLAYER.FREE_AGENT &&
+				(await hasActiveNegotiation(tid, p.pid)));
+		const schools = await getMoodPortalSchools();
+		contractAmount = collegiateOfferForSchool(
+			p,
+			schools.find((school) => school.tid === tid),
+			schools,
+			contractAmount,
+			staying,
+		);
 	}
 
 	// Up to 50% penalty for bad mood, except if this is a rookie contract

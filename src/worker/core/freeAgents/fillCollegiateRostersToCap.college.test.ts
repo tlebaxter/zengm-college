@@ -137,6 +137,7 @@ test("Navy fills open spots with walk-ons and still skips portal transfers", asy
 	paidRecruit.lastName = "PaidRecruit";
 	paidRecruit.highSchoolClassYear = g.get("season");
 	paidRecruit.draft.year = paidRecruit.highSchoolClassYear;
+	paidRecruit.ratings.at(-1)!.ovr = 75;
 	paidRecruit.stats = [];
 	players.push(paidRecruit);
 	const portalPids: number[] = [];
@@ -188,9 +189,10 @@ test("Navy fills open spots with walk-ons and still skips portal transfers", asy
 	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
 	assert.equal(aiRoster.length, 5);
 	assert.ok(aiRoster.some((p) => p.lastName === "ZeroAskRecruit"));
-	const paid = aiRoster.find((p) => p.lastName === "PaidRecruit");
-	assert.ok(paid);
-	assert.equal(getContractSummaryOrThrow(paid).amount, 0);
+	assert.equal(
+		aiRoster.some((p) => p.lastName === "PaidRecruit"),
+		false,
+	);
 	assert.ok(aiRoster.every((p) => !portalPids.includes(p.pid)));
 });
 

@@ -282,6 +282,19 @@ export const getCollegiateProgramProfiles = (
 	return profiles;
 };
 
+// A player is at a program's level when his overall is at or under that bucket's
+// all-time great. A top Power 4 program is at every player's level. This prices
+// the offer. It does not block a signing.
+export const collegiatePlayerFitsProgramBucket = (
+	ovr: number,
+	bucket: CollegiateProgramBucket | undefined,
+) => {
+	if (bucket === undefined || bucket === "highP4") {
+		return true;
+	}
+	return ovr <= COLLEGIATE_ROSTER_THRESHOLDS[bucket].allTimeGreat;
+};
+
 export const getCollegiateRosterOrder = (
 	tids: number[],
 	profiles: Map<number, CollegiateProgramProfile>,

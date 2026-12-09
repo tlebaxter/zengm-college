@@ -2,6 +2,7 @@ import { assert, describe, test } from "vitest";
 import {
 	type CollegiateProgramProfile,
 	COLLEGIATE_ROSTER_THRESHOLDS,
+	collegiatePlayerFitsProgramBucket,
 	getCollegiateProgramProfiles,
 	getCollegiateRosterOrder,
 } from "./collegiateProgramProfile.ts";
@@ -123,5 +124,19 @@ describe("getCollegiateProgramProfiles", () => {
 		assert(order.indexOf(3) < order.indexOf(6));
 		assert(order.indexOf(6) < order.indexOf(8));
 		assert.strictEqual(order.at(-1), 8);
+	});
+});
+
+describe("collegiatePlayerFitsProgramBucket", () => {
+	test("a player is at a program's level at or under its all-time great", () => {
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(61, "highFCS"), true);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(62, "highFCS"), false);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(49, "lowFCS"), true);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(50, "lowFCS"), false);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(73, "highG6"), true);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(74, "highG6"), false);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(76, "lowP4"), false);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(90, "highP4"), true);
+		assert.strictEqual(collegiatePlayerFitsProgramBucket(40, "lowFCS"), true);
 	});
 });
