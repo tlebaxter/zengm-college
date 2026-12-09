@@ -93,10 +93,9 @@ test("keeps a Navy junior instead of sending them to the portal", async () => {
 
 	const navyRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
 	assert.strictEqual(navyRoster.length, 1);
-	assert.ok(
-		contractToSummary(getCurrentContract(navyRoster[0]!)!).exp >
-			g.get("season"),
-	);
+	const signed = contractToSummary(getCurrentContract(navyRoster[0]!)!);
+	assert.ok(signed.exp > g.get("season"));
+	assert.strictEqual(signed.amount, 0);
 });
 
 test("graduates an expiring ineligible player instead of sending them to the portal", async () => {

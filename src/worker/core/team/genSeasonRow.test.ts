@@ -41,3 +41,35 @@ test("freezes collegiate NIL pool with decayed booster strength", () => {
 		}),
 	);
 });
+
+test("stores a $0 NIL pool for a service academy even when last season had a budget", () => {
+	resetG();
+	const team: TeamBasic = {
+		tid: 1,
+		cid: 0,
+		did: 0,
+		region: "Air Force",
+		name: "Falcons",
+		abbrev: "AFA",
+		pop: 1,
+		imgURL: "/img/logos-primary/AFA.svg",
+		colors: ["#003087", "#ffffff", "#8A8D8F"],
+		collegiateTier: "G6",
+	};
+	const prevSeason = {
+		alumniWealth: 48,
+		alumniWealthBaseline: 48,
+		boosterStrength: 0,
+		nilPoolBase: 3500,
+		nilPoolLimit: 2508,
+		prestige: 15,
+	} as TeamSeasonWithoutKey;
+
+	const carried = genSeasonRow(team, prevSeason, 2027);
+	assert.strictEqual(carried.nilPoolBase, 0);
+	assert.strictEqual(carried.nilPoolLimit, 0);
+
+	const firstSeason = genSeasonRow(team, undefined, 2026);
+	assert.strictEqual(firstSeason.nilPoolBase, 0);
+	assert.strictEqual(firstSeason.nilPoolLimit, 0);
+});

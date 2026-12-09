@@ -99,7 +99,9 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   range, pays the market price. Mood still decides whether he will sign. It does
   not change the college ask again.
 - **Air Force, Army, and Navy** stay at a **$0 NIL pool** even if a saved season
-  row or booster math would raise it. Most recruits still ask full price. About
+  row or booster math would raise it. A saved season and a generated starting
+  roster are stored at $0 too, including a league created under the old Air
+  Force budget. Most recruits still ask full price. About
   one in fifty will take 60% of a normal ask to attend an academy, and about one
   in 250 (a military family) will come for **$0 NIL**, and only to an academy.
   During the portal, each ask falls by an even share of what is left that day, so

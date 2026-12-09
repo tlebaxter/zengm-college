@@ -20,6 +20,7 @@ import { env } from "./env.ts";
 import { initUILocalGames } from "./initUILocalGames.ts";
 import backfillCollegiateEligibilityFields from "./backfillCollegiateEligibilityFields.ts";
 import backfillCollegiateIvyTier from "./backfillCollegiateIvyTier.ts";
+import clearServiceAcademyNil from "./clearServiceAcademyNil.ts";
 import updateFeederLinkToUI from "./updateFeederLinkToUI.ts";
 import { graduateIneligibleCollegiateFreeAgents } from "../core/player/graduateIneligibleCollegiatePlayer.ts";
 
@@ -178,6 +179,7 @@ export const beforeLeague = async (
 	}
 
 	await league.loadGameAttributes({ skipUI });
+	await clearServiceAcademyNil();
 
 	if (skipUI) {
 		local.leagueLoaded = true;

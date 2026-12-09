@@ -4,7 +4,7 @@ import {
 } from "./collegiateEligibility.ts";
 import { uniformSeed } from "./random.ts";
 import { roundContract } from "./roundContract.ts";
-import type { Phase } from "./types.ts";
+import type { Contract, Phase } from "./types.ts";
 
 export const SERVICE_ACADEMY_REGIONS = ["Air Force", "Army", "Navy"] as const;
 
@@ -100,6 +100,37 @@ export const getServiceAcademyAskKind = (
 
 export const isServiceAcademyMilitaryFamily = (seed: number) => {
 	return getServiceAcademyAskKind(seed) === "free";
+};
+
+type NilAmountPlayer = {
+	contractDemand?: {
+		amount: number;
+	};
+	contracts?: Contract[];
+};
+
+// Zeros the ask and every season of the active contract from `season` forward.
+// Seasons already played stay as they were. Returns whether anything changed.
+export const zeroCurrentAndFutureNil = (p: NilAmountPlayer, season: number) => {
+	let changed = false;
+	if (p.contractDemand && p.contractDemand.amount !== 0) {
+		p.contractDemand.amount = 0;
+		changed = true;
+	}
+
+	const contract = p.contracts?.at(-1);
+	if (!contract || contract.endedEarly) {
+		return changed;
+	}
+
+	for (let i = 0; i < contract.amounts.length; i++) {
+		if (contract.start + i >= season && contract.amounts[i] !== 0) {
+			contract.amounts[i] = 0;
+			changed = true;
+		}
+	}
+
+	return changed;
 };
 
 // Most recruits ask full price. 1 in 50 takes 60%. 1 in 250 takes $0, and only from an academy.
