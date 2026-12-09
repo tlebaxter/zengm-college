@@ -636,7 +636,7 @@ export const createRandomPlayers = async ({
 			p.yearsFreeAgent = Math.random() > 0.5 ? 1 : 0;
 
 			player.setContractDemand(p, {
-				amount: g.get("minContract"),
+				amount: g.get("collegiateMode") ? 0 : g.get("minContract"),
 				exp: g.get("season"),
 				temp: true,
 			});
@@ -655,7 +655,7 @@ export const createRandomPlayers = async ({
 			p.yearsFreeAgent = 0;
 
 			player.setContractDemand(p, {
-				amount: g.get("minContract"),
+				amount: 0,
 				exp: g.get("season") + 1,
 				temp: true,
 			});

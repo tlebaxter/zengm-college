@@ -70,7 +70,7 @@ const generate = (
 		},
 		college: g.get("collegiateMode") ? "" : college,
 		contractDemand: {
-			amount: g.get("minContract"),
+			amount: g.get("collegiateMode") ? 0 : g.get("minContract"),
 			exp: g.get("season") + 1,
 		},
 		contracts: [],

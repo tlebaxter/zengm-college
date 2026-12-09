@@ -8,6 +8,7 @@ import {
 } from "../../../common/defaultGameAttributes.ts";
 import type { GameAttributesLeague } from "../../../common/types.ts";
 import { gameAttributeHasHistory } from "../../../common/gameAttributeHasHistory.ts";
+import { upgradeCollegiateMinContract } from "../../../common/collegiateMinContract.ts";
 import { unwrapGameAttribute } from "../../../common/unwrapGameAttribute.ts";
 
 export const ALWAYS_WRAP = [
@@ -108,6 +109,17 @@ const loadGameAttributes = async ({
 	// Avoid IDB upgrade
 	if ((g.get("draftType") as any) === "nba") {
 		g.setWithoutSavingToDB("draftType", "nba2019");
+	}
+
+	const minContract = g.get("minContract");
+	const upgradedMinContract = upgradeCollegiateMinContract(
+		g.get("collegiateMode"),
+		minContract,
+	);
+	if (upgradedMinContract !== minContract) {
+		await league.setGameAttributes({
+			minContract: upgradedMinContract,
+		});
 	}
 
 	if (!skipUI) {
