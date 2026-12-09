@@ -298,3 +298,8 @@ Items tracked internally but **not** shipped as documented features:
 - **Custom awards editor** — Formula-based awards; see repo `TODO`.
 - **Full collegiate data for basketball/hockey/baseball** — UI mode exists;
   football has the real team/NIL model.
+- **Conference realignment** — Prestige, alumni wealth, and conference TV deals
+  should eventually move schools between conferences. A program that rises can
+  move up. A program that falls, or a conference whose TV deal no longer matches
+  its members, can lose teams. Prestige has to drift off the real baseline first
+  so this has a signal to read. Not part of the current roster, NIL, or rating work.
