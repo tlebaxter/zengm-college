@@ -7,8 +7,16 @@ import { addContract, createContract } from "../contract/index.ts";
 import {
 	getCollegiateGhostTransferBlockReason,
 	getCollegiatePortalContractBlockReason,
+	getCollegiateWalkOnMaxContractExp,
 	isCollegiateHsRecruit,
 } from "../../../common/collegiateEligibility.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import getPayroll from "../team/getPayroll.ts";
+import {
+	capNilOffer,
+	getNilSigningCap,
+	nilChargeAlreadyOnPayroll,
+} from "../team/nilPoolHardCap.ts";
 import { getServiceAcademyIncomingSignBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import {
 	clearCollegiatePortalFromTid,
@@ -98,6 +106,29 @@ const sign = async (
 	// Sigh, don't know why this is needed, but people tell me that sometimes the #1 pick has a massively negative contract
 	if (contractSummary.amount < 0) {
 		contractSummary.amount = g.get("minContract");
+	}
+
+	if (g.get("collegiateMode") && contractSummary.amount > 0) {
+		const paidSeason = Math.min(
+			getContractStartSeason(phase),
+			contractSummary.exp,
+		);
+		const limit = await getNilSigningCap(tid, paidSeason);
+		const payroll = await getPayroll(tid, paidSeason);
+		contractSummary.amount = capNilOffer(
+			contractSummary.amount,
+			payroll - nilChargeAlreadyOnPayroll(p, paidSeason),
+			limit,
+		);
+		if (contractSummary.amount === 0) {
+			const walkOnExp = getCollegiateWalkOnMaxContractExp(
+				g.get("season"),
+				phase,
+			);
+			if (contractSummary.exp > walkOnExp) {
+				contractSummary.exp = walkOnExp;
+			}
+		}
 	}
 
 	const resigning =

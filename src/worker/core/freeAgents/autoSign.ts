@@ -9,7 +9,8 @@ import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import { last, orderBy } from "../../../common/utils.ts";
 import { shuffle } from "../../../common/random.ts";
-import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import { getNilSigningCap } from "../team/nilPoolHardCap.ts";
 import {
 	clampCollegiateContractExp,
 	getCollegiateDevelopmentContract,
@@ -106,14 +107,11 @@ const autoSign = async () => {
 		}
 
 		// Ignore roster size, will drop bad player if necessary in checkRosterSizes, and getBest won't sign min contract player unless under the roster limit
-		const payroll = await team.getPayroll(t.tid);
+		const paidSeason = getContractStartSeason();
+		const payroll = await team.getPayroll(t.tid, paidSeason);
 		let salaryCapOverride: number | undefined;
 		if (g.get("collegiateMode")) {
-			const ts = await idb.cache.teamSeasons.indexGet(
-				"teamSeasonsByTidSeason",
-				[t.tid, g.get("season")],
-			);
-			salaryCapOverride = getTeamNilPoolLimit(t, ts);
+			salaryCapOverride = await getNilSigningCap(t.tid, paidSeason);
 		}
 		const playersSortedForTeam = g.get("collegiateMode")
 			? playersSorted.filter((p) =>

@@ -168,9 +168,11 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 			<p>
 				{collegiateMode ? (
 					<>
-						Each school has its own booster-funded NIL pool limit, set before
-						the season from its Sideline baseline, program prestige, donor base,
-						and prior-season booster momentum.
+						Each school has its own booster-funded NIL pool. It is a hard cap:
+						payroll cannot go above it. The limit is set before the season from
+						its Sideline baseline, program prestige, donor base, and
+						prior-season booster momentum. If money already committed is over
+						the new limit, the smallest deals are cut until payroll fits.
 						<br />
 					</>
 				) : salaryCapType !== "none" ? (

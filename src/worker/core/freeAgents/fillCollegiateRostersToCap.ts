@@ -4,7 +4,8 @@ import {
 	getCollegiatePreferredContractExp,
 	getCollegiateWalkOnMaxContractExp,
 } from "../../../common/collegiateEligibility.ts";
-import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import { getNilSigningCap } from "../team/nilPoolHardCap.ts";
 import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
@@ -91,12 +92,9 @@ const fillCollegiateRostersToCap = async () => {
 			"playersByTid",
 			t.tid,
 		);
-		let payroll = await team.getPayroll(t.tid);
-		const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsByTidSeason", [
-			t.tid,
-			season,
-		]);
-		const salaryCapOverride = getTeamNilPoolLimit(t, ts);
+		const paidSeason = getContractStartSeason();
+		let payroll = await team.getPayroll(t.tid, paidSeason);
+		const salaryCapOverride = await getNilSigningCap(t.tid, paidSeason);
 
 		let generatedAttempts = 0;
 		while (playersOnRoster.length < maxRosterSize) {

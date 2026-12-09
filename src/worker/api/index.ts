@@ -140,7 +140,6 @@ import {
 	orderBy,
 	assertDefined,
 } from "../../common/utils.ts";
-import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
 import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiateServiceAcademy.ts";
 import {
@@ -194,6 +193,7 @@ import {
 } from "../core/contract/index.ts";
 import { getCurrentContract } from "../../common/contracts.ts";
 import { getContractStartSeason } from "../util/getContractStartSeason.ts";
+import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
 import getRealTeamPlayerData from "../core/league/create/getRealTeamPlayerData.ts";
 import * as z from "zod";
 import { defaultTragicDeaths } from "../util/defaultTragicDeaths.ts";
@@ -2148,7 +2148,10 @@ const getNegotiationProps = async (pid: number) => {
 		}
 	}
 
-	const payroll = await team.getPayroll(userTid);
+	const paidSeason = g.get("collegiateMode")
+		? getContractStartSeason()
+		: undefined;
+	const payroll = await team.getPayroll(userTid, paidSeason);
 
 	const t = await team.getFormatted({
 		tid: g.get("userTid"),
@@ -2159,16 +2162,9 @@ const getNegotiationProps = async (pid: number) => {
 	let salaryCap = g.get("salaryCap");
 	let capSpace = (salaryCap - payroll) / 1000;
 	if (g.get("collegiateMode")) {
-		const teamObj = await idb.cache.teams.get(userTid);
-		if (teamObj) {
-			const ts = await idb.cache.teamSeasons.indexGet(
-				"teamSeasonsByTidSeason",
-				[teamObj.tid, g.get("season")],
-			);
-			const nilPool = getTeamNilPoolLimit(teamObj, ts);
-			salaryCap = nilPool;
-			capSpace = (nilPool - payroll) / 1000;
-		}
+		const nilPool = await getNilSigningCap(userTid, getContractStartSeason());
+		salaryCap = nilPool;
+		capSpace = (nilPool - payroll) / 1000;
 	}
 
 	return {

@@ -3,6 +3,8 @@ import {
 	computeNilPoolLimit,
 	getTeamNilPoolBase,
 	getTeamNilPoolLimit,
+	nextBoosterStrength,
+	projectNextNilPoolLimit,
 } from "./collegiateNilPool.ts";
 
 describe("computeNilPoolLimit", () => {
@@ -70,6 +72,36 @@ describe("computeNilPoolLimit", () => {
 			0,
 		);
 		assert.strictEqual(getTeamNilPoolLimit({ region: "Army" }), 0);
+	});
+
+	test("projects next season from the same booster decay as the new season row", () => {
+		const team = { region: "Test State", collegiateTier: "G6" as const };
+		const projected = projectNextNilPoolLimit(team, {
+			nilPoolBase: 5000,
+			prestige: 60,
+			alumniWealth: 70,
+			boosterStrength: 40,
+		});
+
+		assert.strictEqual(nextBoosterStrength(40), Math.floor(40 * 0.85));
+		assert.strictEqual(
+			projected,
+			computeNilPoolLimit({
+				nilPoolBase: 5000,
+				prestige: 60,
+				alumniWealth: 70,
+				boosterStrength: nextBoosterStrength(40),
+			}),
+		);
+		assert(
+			projected <
+				computeNilPoolLimit({
+					nilPoolBase: 5000,
+					prestige: 60,
+					alumniWealth: 70,
+					boosterStrength: 40,
+				}),
+		);
 	});
 
 	test("gives Ivy League schools FCS-tier NIL pool fallback", () => {

@@ -5,7 +5,12 @@ import { g, helpers, toUI } from "../../util/index.ts";
 import type { Negotiation, FlatContractInfo } from "../../../common/types.ts";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
-import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import {
+	capNilOffer,
+	getNilSigningCap,
+	nilChargeAlreadyOnPayroll,
+} from "../team/nilPoolHardCap.ts";
 import {
 	getCollegiateGhostTransferBlockReason,
 	getCollegiatePortalContractBlockReason,
@@ -52,12 +57,13 @@ const accept = async <
 
 		const t = await idb.cache.teams.get(tid);
 		if (t && t.collegiateTier !== undefined) {
-			const ts = await idb.cache.teamSeasons.indexGet(
-				"teamSeasonsByTidSeason",
-				[t.tid, g.get("season")],
-			);
-			const nilPool = getTeamNilPoolLimit(t, ts);
-			const payroll = await team.getPayroll(tid);
+			const paidSeason = getContractStartSeason();
+			const nilPool = await getNilSigningCap(tid, paidSeason);
+			const payroll = await team.getPayroll(tid, paidSeason);
+			const signingPlayer = await idb.cache.players.get(negotiation.pid);
+			const alreadyCounted = signingPlayer
+				? nilChargeAlreadyOnPayroll(signingPlayer, paidSeason)
+				: 0;
 			const rosterPlayers = await idb.cache.players.indexGetAll(
 				"playersByTid",
 				t.tid,
@@ -71,8 +77,8 @@ const accept = async <
 				if (scholarshipPlayers.length >= scholarshipLimit) {
 					return `You cannot offer any more scholarships. Your roster is limited to ${scholarshipLimit} scholarships. Any additional players must be signed as Walk-Ons ($0 NIL).`;
 				}
-				if (payroll + amount > nilPool) {
-					return `You cannot exceed your booster-funded NIL Pool of ${helpers.formatCurrency(nilPool / 1000, "M")} (current roster NIL: ${helpers.formatCurrency(payroll / 1000, "M")}). You can only sign Walk-Ons ($0 NIL) now.`;
+				if (capNilOffer(amount, payroll - alreadyCounted, nilPool) < amount) {
+					return `You cannot exceed your booster-funded NIL Pool of ${helpers.formatCurrency(nilPool / 1000, "M")} (current roster NIL: ${helpers.formatCurrency((payroll - alreadyCounted) / 1000, "M")}). You can only sign Walk-Ons ($0 NIL) now.`;
 				}
 			}
 		}

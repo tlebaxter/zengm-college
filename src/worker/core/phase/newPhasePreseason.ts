@@ -36,6 +36,7 @@ import { choice, randInt, uniform } from "../../../common/random.ts";
 import { env } from "../../util/env.ts";
 import { graduateIneligibleCollegiateFreeAgents } from "../player/graduateIneligibleCollegiatePlayer.ts";
 import { getTeamInfoCache } from "../team/getTeamInfoCache.ts";
+import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { getMetaAttribute } from "../../db/metaAttributes.ts";
 import {
 	addContract,
@@ -314,6 +315,10 @@ const newPhasePreseason = async (
 
 		await idb.cache.teamSeasons.add(newTeamSeason);
 		await idb.cache.teamStats.add(team.genStatsRow(t.tid));
+	}
+
+	if (g.get("collegiateMode")) {
+		await enforceNilPoolHardCap(newSeason);
 	}
 
 	const activeTeams = teams.filter((t) => !t.disabled);

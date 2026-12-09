@@ -8,7 +8,8 @@ import { g } from "../util/index.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { AbbrevsCache } from "../util/AbbrevsCache.ts";
 import { bySport } from "../../common/sportFunctions.ts";
-import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getContractStartSeason } from "../util/getContractStartSeason.ts";
+import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
 import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEligibility.ts";
 import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiateServiceAcademy.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
@@ -230,19 +231,18 @@ export default defineView({
 				freeAgencySeason = season;
 			}
 
-			const payroll = await team.getPayroll(userTid);
+			const paidSeason = g.get("collegiateMode")
+				? getContractStartSeason()
+				: undefined;
+			const payroll = await team.getPayroll(userTid, paidSeason);
 			const playersByType = await getPlayers(season, freeAgencySeason, type);
 			let capSpace = (g.get("salaryCap") - payroll) / 1000;
 			if (g.get("collegiateMode")) {
-				const t = await idb.cache.teams.get(userTid);
-				if (t) {
-					const ts = await idb.cache.teamSeasons.indexGet(
-						"teamSeasonsByTidSeason",
-						[t.tid, g.get("season")],
-					);
-					const nilPool = getTeamNilPoolLimit(t, ts);
-					capSpace = (nilPool - payroll) / 1000;
-				}
+				const nilPool = await getNilSigningCap(
+					userTid,
+					getContractStartSeason(),
+				);
+				capSpace = (nilPool - payroll) / 1000;
 			}
 
 			const getPlayersFiltered = (players: Player[]) =>

@@ -325,7 +325,7 @@ const FreeAgents = ({
 									<span className="text-danger">{collegiateSignBlocked}</span>
 								) : (
 									<NegotiateButtons
-										canGoOverCap={salaryCapType === "none"}
+										canGoOverCap={salaryCapType === "none" && !collegiateMode}
 										capSpace={capSpace}
 										disabled={gameSimInProgress}
 										minContract={minContract}
