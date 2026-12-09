@@ -7,7 +7,8 @@ The previous file was upstream ZenGM's scratchpad (about 3,000 lines): loose
 topic notes, then a `# football` dump, then old buckets (`CURRENT`, `BIG NEW
 FEATURES`, `FUTURE`, `# BELOW IS OLD STUFF`). Basketball, baseball, hockey,
 pro drafts, trades, salary cap, accounts, and inbox links are not work for
-this repo, so they are gone. The guide is [docs/college-fork.md](docs/college-fork.md).
+this repo, so they are gone. Football notes that still apply to college games
+are under [Football](#football). The guide is [docs/college-fork.md](docs/college-fork.md).
 
 ## Shipped
 
@@ -116,6 +117,96 @@ this repo, so they are gone. The guide is [docs/college-fork.md](docs/college-fo
     history, season summary, awards records, team records, GOAT formula
   - Editing a past award's name or formula must not silently wipe hand-edited
     winners. Re-evaluate only what changed, and say that winners will be overwritten.
+
+## Football
+
+Notes from the upstream football list that still apply here. The sim already
+hurries when a touchdown is required and kneels with a lead. These are the
+gaps that are left.
+
+### Game sim
+
+- [ ] Clock management
+  - A team with the lead should milk the clock: longer between plays, and stay
+    in bounds. Late in the game the winning team still plays hurry-up.
+  - Take timeouts at sensible times. Not right after a kickoff, and not right
+    before one. Do not take a timeout that only saves time for the other team
+    (offense timeout just to punt at the end of a half). The defense should
+    take that timeout to force the punt. Use a timeout in the last two minutes
+    when an injury stops the clock.
+  - Show whether the clock is running after plays late in a half.
+  - Hail mary is its own play when a touchdown is required. Do not scramble on it.
+
+- [ ] Fourth down and special teams
+  - More runs on 3rd and 4th and short, and go for it when it is short.
+  - Fourth-down decisions should account for a bad kicker. Fourth and 1 on the
+    30 with a bad kicker should not be a punt.
+  - A punt from the 30 with two minutes left is worth little. The kick-or-punt
+    choice should reflect that.
+  - Punts are touchbacks too often. A punt should be shorter when the team is
+    backed up in its own end zone. Blocked punts should happen.
+  - Blocked field goals and extra points count as misses, with a slim chance
+    either team returns one.
+  - Fumbles on kick and punt returns.
+
+- [ ] Passing and rushing
+  - Separate the catch from the run after the catch, and record yards after catch.
+  - Spot an interception at the catch, and defensive pass interference at the
+    spot of the catch. Tack-on fouls come after the run.
+  - Breakaway runs depend on speed. Broken tackles turn into bigger chunks.
+  - Running-back catches gain too many yards.
+  - The red zone is too easy to score in.
+  - Quarterbacks with high speed and elusiveness should scramble. Speed and
+    elusiveness should be generated together for scramblers.
+
+- [ ] Penalties and odd results
+  - Extra-point and two-point penalties do not move the line of scrimmage, so
+    they are disabled. Apply them on the try, including when the offense
+    switches between an extra point and a two-point try.
+  - Too many safeties.
+  - Too many block-in-the-back penalties.
+
+### Rosters
+
+- [ ] Too many players start on both offense and defense. After the roster is
+  built, a starter plays one side only.
+- [ ] Heights and weights are off: short offensive linemen, heavy players with
+  elite speed, small players with elite strength. The weight formula needs another pass.
+- [ ] The gap between the first and second running back is too small when the
+  ratings gap is large. Fewer carries for the second back in that case.
+- [ ] Assign the position that maximizes value, not the position that maximizes
+  overall. An 80 overall quarterback is more useful than a 100 overall kicker.
+- [ ] Jersey numbers follow position, and the classic ranges are more common.
+
+### Injuries
+
+- [ ] Football injury rates should match real position patterns.
+- [ ] Injury history raises the chance of reinjury. Height influences injury
+  probability. Some injuries end a career.
+- [ ] In garbage time, sit players who are already hurt.
+
+### Awards
+
+- [ ] A position on an All-Freshman or All-Conference team requires playing that
+  position. A quarterback with no punts should not fill the punter slot.
+  Punter, kicker, and returner slots are currently the top `pntYds`, `fg`,
+  `krYds`, and `prYds` among offensive players, with no games-played floor.
+- [ ] Conference and division abbreviations should be editable, and award name
+  prefixes should keep working after a school changes conferences.
+
+### Schedule, history, and the portal
+
+- [ ] While the schedule editor is dirty, block game simulation so a sim does
+  not overwrite unsaved moves.
+- [ ] Drag a game in the schedule editor to move it or swap it with another game.
+- [ ] On the customize page, drag to reorder conferences and divisions and to
+  move a school between them.
+- [ ] Two-team matchup page: record, box scores, and notable games between those
+  schools, linked from head-to-head. Head-to-head records already exist.
+- [ ] Player of the game on the schedule and in the box score.
+- [ ] Past rosters need a Left column next to Acquired. Portal entries and
+  graduation are how players leave, and that needs a transaction record.
+- [ ] Filter the transfer portal by position with a dropdown, not free text.
 
 ## Known limits
 
