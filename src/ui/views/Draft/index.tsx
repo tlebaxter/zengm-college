@@ -38,9 +38,8 @@ type DraftedPlayer = Exclude<DraftedRow, RemainingPick>;
 const isDraftedPlayer = (p: DraftedRow): p is DraftedPlayer => p.pid >= 0;
 const isRemainingPick = (p: DraftedRow): p is RemainingPick => p.pid < 0;
 
-// The draft view does not request the college attr, so it may be missing from the row type
-const getCollege = (p: object): string | undefined =>
-	(p as { college?: string }).college;
+const collegeLabel = (college: string | undefined, empty: string | null) =>
+	college !== undefined && college !== "" ? college : empty;
 
 const Draft = ({
 	challengeNoDraftPicks,
@@ -246,8 +245,7 @@ const Draft = ({
 		}
 
 		if (showCollege) {
-			const college = getCollege(p);
-			data.splice(3, 0, college && college !== "" ? college : "None");
+			data.splice(3, 0, collegeLabel(p.college, "None"));
 		}
 
 		return {
@@ -260,7 +258,7 @@ const Draft = ({
 			},
 			data,
 			classNames: {
-				"table-info": isPlayerFromLinkedCollege(getCollege(p), userCollege),
+				"table-info": isPlayerFromLinkedCollege(p.college, userCollege),
 			},
 		};
 	});
@@ -432,9 +430,12 @@ const Draft = ({
 
 		if (showCollege) {
 			const posIndex = expansionDraft ? 4 : 3;
-			const college = getCollege(p);
-			data.splice(posIndex + 1, 0, college && college !== "" ? college : null);
+			const college = isDraftedPlayer(p) ? p.college : undefined;
+			data.splice(posIndex + 1, 0, collegeLabel(college, null));
 		}
+
+		const fromUserCollege =
+			isDraftedPlayer(p) && isPlayerFromLinkedCollege(p.college, userCollege);
 
 		return {
 			// Drafted players may not have a dpid
@@ -449,11 +450,10 @@ const Draft = ({
 				: undefined,
 			data,
 			classNames: {
-				"table-info":
-					userTids.includes(p.draft.tid) ||
-					(prevTid !== undefined && userTids.includes(prevTid)) ||
-					(isDraftedPlayer(p) &&
-						isPlayerFromLinkedCollege(getCollege(p), userCollege)),
+				"table-info": showCollege
+					? fromUserCollege
+					: userTids.includes(p.draft.tid) ||
+						(prevTid !== undefined && userTids.includes(prevTid)),
 			},
 		};
 	});
