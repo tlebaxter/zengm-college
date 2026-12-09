@@ -212,6 +212,10 @@ const getPlayoffInfos = async (game: Game) => {
 		currentRound: playoffSeries.currentRound,
 		numGamesToWinSeries,
 		playoffInfos,
+		seriesName:
+			"name" in series && typeof series.name === "string"
+				? series.name
+				: undefined,
 	};
 };
 
@@ -364,7 +368,7 @@ export const gameSimToBoxScore = async (results: GameResults, att: number) => {
 		}
 	}
 
-	const { currentRound, numGamesToWinSeries, playoffInfos } =
+	const { currentRound, numGamesToWinSeries, playoffInfos, seriesName } =
 		await getPlayoffInfos(gameStats);
 	if (playoffInfos) {
 		gameStats.teams[0].playoffs = playoffInfos[0];
@@ -386,6 +390,7 @@ export const gameSimToBoxScore = async (results: GameResults, att: number) => {
 		numGamesToWinSeries,
 		playoffInfos,
 		playoffs,
+		seriesName,
 		tied,
 		tl,
 		tw,
@@ -405,6 +410,7 @@ const writeGameStats = async (
 		numGamesToWinSeries,
 		playoffInfos,
 		playoffs,
+		seriesName,
 		tied,
 		tl,
 		tw,
@@ -511,11 +517,9 @@ const writeGameStats = async (
 			gameStats.finals = true;
 		}
 
-		const round = helpers.playoffRoundName(
-			currentRound,
-			numPlayoffRounds,
-			playoffsByConf,
-		);
+		const round =
+			seriesName ??
+			helpers.playoffRoundName(currentRound, numPlayoffRounds, playoffsByConf);
 		let score = currentRound === numPlayoffRounds - 1 ? 20 : 10;
 		const gameNum = playoffInfos[0].won + playoffInfos[0].lost;
 		const gameNumText = numGamesToWinSeries > 1 ? ` game ${gameNum} of` : "";
@@ -624,11 +628,13 @@ const writeGameStats = async (
 			}`;
 
 			if (currentRound !== undefined && playoffInfos) {
-				const round = helpers.playoffRoundName(
-					currentRound,
-					numPlayoffRounds,
-					playoffsByConf,
-				);
+				const round =
+					seriesName ??
+					helpers.playoffRoundName(
+						currentRound,
+						numPlayoffRounds,
+						playoffsByConf,
+					);
 
 				const gameNum = playoffInfos[0].won + playoffInfos[0].lost;
 				const numGamesThisRound =

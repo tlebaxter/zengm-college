@@ -19,7 +19,21 @@ const makePlayoffsKey = (game: ScheduleGameWithoutKey) =>
         away teams, respectively, for every game in the season, respectively.
  * @return {Promise}
  */
-const setSchedule = async (tids: [number, number][]) => {
+const setSchedule = async (
+	tids: (
+		| [number, number]
+		| { homeTid: number; awayTid: number; neutralSite?: boolean }
+	)[],
+) => {
+	const games = tids.map((row) =>
+		Array.isArray(row)
+			? { homeTid: row[0], awayTid: row[1], neutralSite: false }
+			: {
+					homeTid: row.homeTid,
+					awayTid: row.awayTid,
+					neutralSite: row.neutralSite === true,
+				},
+	);
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
 
 	const oldPlayoffGames: Record<string, ScheduleGame> = {};
@@ -38,13 +52,16 @@ const setSchedule = async (tids: [number, number][]) => {
 	const finals = playoffs && (await isFinals());
 
 	const schedule = addDaysToSchedule(
-		tids.map(([homeTid, awayTid]) => ({
+		games.map(({ homeTid, awayTid }) => ({
 			homeTid,
 			awayTid,
 		})),
 		await idb.cache.games.getAll(),
 	);
-	for (const game of schedule) {
+	for (const [index, game] of schedule.entries()) {
+		if (games[index]?.neutralSite) {
+			game.neutralSite = true;
+		}
 		if (playoffs) {
 			const key = makePlayoffsKey(game);
 			if (oldPlayoffGames[key]) {

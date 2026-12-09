@@ -176,6 +176,11 @@ const DailySchedule = ({
 											key={game.gid}
 											style={{ maxWidth: 510 }}
 										>
+											{game.postseasonName ? (
+												<div className="small text-body-secondary mb-1">
+													{game.postseasonName}
+												</div>
+											) : null}
 											<ScoreBox
 												game={{
 													// Leave out forceTie, since ScoreBox wants the value for finished games

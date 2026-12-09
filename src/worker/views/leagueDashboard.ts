@@ -93,6 +93,8 @@ const updateTeam = async ({
 				playoffRoundsWon,
 				numPlayoffRounds,
 				playoffsByConf,
+				bowlName: latestSeason?.bowlName,
+				bowlWon: latestSeason?.bowlWon,
 			}),
 		);
 

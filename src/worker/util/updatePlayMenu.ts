@@ -107,6 +107,11 @@ const updatePlayMenu = async () => {
 			label: "Watch pro draft",
 			keyboardShortcut: "secondary",
 		},
+		watchSelection: {
+			url: helpers.leagueUrl(["playoffs"]),
+			label: "Watch selection",
+			keyboardShortcut: "secondary",
+		},
 		returnToCollegeResign: {
 			label: "Return to college — re-sign players",
 			keyboardShortcut: "secondary",
@@ -267,8 +272,16 @@ const updatePlayMenu = async () => {
 			keys.unshift("viewAllStar");
 		}
 	} else if (g.get("phase") === PHASE.PLAYOFFS) {
-		// Playoffs
+		const selectionSeries = g.get("collegiateMode")
+			? await idb.cache.playoffSeries.get(g.get("season"))
+			: undefined;
 		if (
+			selectionSeries?.selection &&
+			!selectionSeries.selection.done &&
+			bySport({ football: true, default: false })
+		) {
+			keys = ["watchSelection", "throughPlayoffs"];
+		} else if (
 			bySport({
 				baseball: true,
 				basketball: true,

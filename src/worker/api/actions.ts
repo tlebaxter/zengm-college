@@ -6,8 +6,15 @@ import {
 	helpers,
 	toUI,
 	toUIWithoutWaiting,
+	updatePlayMenu,
 	updateStatus,
 } from "../util/index.ts";
+import {
+	advanceBowlSelection,
+	pickCfpBowlPath,
+	skipBowlSelection,
+} from "../core/season/bowlSelection.ts";
+import newSchedulePlayoffsDay from "../core/season/newSchedulePlayoffsDay.ts";
 import type { Conditions, TradeTeams } from "../../common/types.ts";
 import { assertFeederViewOnlyAllowsApi } from "../core/feeder/feederViewOnly.ts";
 
@@ -202,11 +209,53 @@ const simToGame = async (gid: number, conditions: Conditions) => {
 	await game.play(numDays, conditions);
 };
 
+const advanceBowlSelectionAction = async (
+	_param: unknown,
+	conditions: Conditions,
+) => {
+	const finished = await advanceBowlSelection(conditions);
+	if (finished) {
+		await newSchedulePlayoffsDay();
+		await updatePlayMenu();
+		await toUI("realtimeUpdate", [["playoffs"]], conditions);
+	}
+};
+
+const skipBowlSelectionAction = async (
+	_param: unknown,
+	conditions: Conditions,
+) => {
+	await skipBowlSelection(conditions);
+	await newSchedulePlayoffsDay();
+	await updatePlayMenu();
+	await toUI("realtimeUpdate", [["playoffs"]], conditions);
+};
+
+const pickCfpBowlAction = async (
+	pick: { quarterfinalId?: unknown; semifinalId?: unknown },
+	conditions: Conditions,
+) => {
+	if (typeof pick?.quarterfinalId !== "string") {
+		throw new Error("Choose a quarterfinal bowl");
+	}
+	await pickCfpBowlPath(
+		{
+			quarterfinalId: pick.quarterfinalId,
+			semifinalId:
+				typeof pick.semifinalId === "string" ? pick.semifinalId : undefined,
+		},
+		conditions,
+	);
+};
+
 const actionFns = {
 	addToTradingBlock,
+	advanceBowlSelection: advanceBowlSelectionAction,
 	liveGame,
+	pickCfpBowl: pickCfpBowlAction,
 	simGame,
 	simToGame,
+	skipBowlSelection: skipBowlSelectionAction,
 	tradeFor,
 	untilPick,
 };

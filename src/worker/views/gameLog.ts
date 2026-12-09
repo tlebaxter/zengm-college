@@ -18,6 +18,7 @@ import {
 	isAllStarTid,
 } from "../../common/specialGames.ts";
 import { getExhibitionTeamAbbrev } from "../../common/exhibitionGame.ts";
+import { findPostseasonGameName } from "../../common/collegiatePostseason.ts";
 
 const processInputs = (params: RouteParams<"gameLog">) => {
 	const team = validateTeam(params.team, ["special"]);
@@ -235,6 +236,13 @@ const boxScore = async (gid: number) => {
 		},
 	};
 
+	const playoffSeries = await idb.merged.playoffSeries.get(game.season);
+	game2.postseasonName = findPostseasonGameName(
+		playoffSeries,
+		game.teams[0].tid,
+		game.teams[1].tid,
+	);
+
 	return game2;
 };
 
@@ -300,6 +308,7 @@ const keepPrevOutput = {
 	gamesList: keepType<{
 		abbrevs: Record<number, string>;
 		games: Game[];
+		postseasonNames: Record<number, string>;
 		tid: number;
 		season: number;
 	}>(),
@@ -358,10 +367,24 @@ const updateGamesList = async ({
 			}
 		}
 
+		const playoffSeries = await idb.merged.playoffSeries.get(season);
+		const postseasonNames: Record<number, string> = {};
+		for (const game of games) {
+			const name = findPostseasonGameName(
+				playoffSeries,
+				game.teams[0].tid,
+				game.teams[1].tid,
+			);
+			if (name) {
+				postseasonNames[game.gid] = name;
+			}
+		}
+
 		return {
 			gamesList: {
 				abbrevs,
 				games,
+				postseasonNames,
 				tid,
 				season,
 			},

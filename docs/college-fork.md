@@ -18,9 +18,9 @@ a new league already does, and what to build next.
 - Air Force, Army, and Navy stay at a $0 pool, fill through the portal and
   walk-ons, and play Army–Navy after the conference title games.
 - The regular season is 13 weeks on the 2026 conference formats, with rivalry
-  week last. The playoff bracket stays on its original path. The Senior Bowl
-  (East/West by campus longitude) is the last playoff game, before the pro-draft
-  pause.
+  week last. The postseason is the 24-team College Football Playoff plus the
+  2026-27 bowls. The Senior Bowl (East/West by campus longitude) is the last
+  playoff game, before the pro-draft pause.
 - A linked pro league plays in step with college, stays view-only, and shows a
   College column on the draft that highlights the user's school.
 - Rosters show class, eligibility remaining, hometown, and miles to campus. The
@@ -233,9 +233,40 @@ schedulable yet. See [Where things stand](#where-things-stand).
 
 ### Postseason (football)
 
-Bowl games and College Football Playoff structure replace a pure pro bracket
-where configured.
+Football uses the 24-team College Football Playoff that starts in 2027-28, plus
+the real 2026-27 bowl slate. Basketball, hockey, and baseball stay on the
+normal bracket.
 
+The field is 24 teams, seeded straight through by the standings order. The ACC,
+Big Ten, Big 12, and SEC champions get automatic bids. Those conferences do not
+play a championship game; the champion is the regular-season leader. The fifth
+automatic bid is the highest-ranked team from the American, C-USA, MAC,
+Mountain West, Pac-12, or Sun Belt, and it does not have to be a conference
+champion. Notre Dame has no automatic bid. The other 19 spots are the
+highest-ranked teams left. Seeds 1–8 have a first-round bye and host the second
+round on campus. Seeds 9–16 host the first round on campus. The bracket is not
+reseeded. Quarterfinals and semifinals use the six-year New Year's Six rotation.
+The No. 1, No. 2, and No. 3 seeds pick from the bowls the higher seeds left,
+and the user's team chooses when it is on the clock. The No. 4 seed is assigned
+the last quarterfinal.
+
+The other bowls keep 2026-27 names, cities, dates, tie-ins, and per-team
+payouts. Arizona, Arizona State, California, Colorado, Oregon, Stanford, UCLA,
+USC, Utah, and Washington stay in the Pac-12 Legacy pool until those bowls have
+picked. A bowl bid pays the school, in the same thousands-of-dollars unit as
+team cash, through national TV revenue. Making the playoff pays $4 million,
+with another $4 million for a quarterfinal, $6 million for a semifinal, and $6
+million for the title game. On-campus rounds do not add a check. A bowl counts
+as a postseason for prestige and is not labeled "made the playoffs."
+
+Selection Day is a watchable show before any postseason game: seeds from 24 to
+1, then the top-four bowl paths, then the other bowls. Next, Play, and Skip
+control it. Simming through the playoffs finishes the show and then plays the
+games. Each calendar date is one sim day. The first round is before the
+December 15 bowls. The Senior Bowl stays last.
+
+[`src/common/collegiateBowls2026.ts`](../src/common/collegiateBowls2026.ts)
+[`src/common/collegiateCfp.ts`](../src/common/collegiateCfp.ts)
 [`src/common/collegiatePostseason.ts`](../src/common/collegiatePostseason.ts)
 
 ### Awards and history

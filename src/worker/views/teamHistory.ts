@@ -74,6 +74,8 @@ export const getHistoryTeam = (
 				playoffRoundsWon: teamSeason.playoffRoundsWon,
 				numPlayoffRounds,
 				playoffsByConf: playoffsByConfBySeason.get(teamSeason.season),
+				bowlName: teamSeason.bowlName,
+				bowlWon: teamSeason.bowlWon,
 			}),
 			numPlayoffRounds,
 			name:

@@ -22,7 +22,10 @@ import writeGameStats from "../game/writeGameStats.ts";
 import { GameSim } from "../index.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import { getCollegiateGameSides } from "../../../common/collegiatePostseason.ts";
-import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
+import {
+	getFcsCids,
+	getP4Cids,
+} from "../../../common/collegiateLeagueSetup.ts";
 import {
 	armyNavyAlreadyPlayed,
 	findActiveServiceAcademies,
@@ -64,10 +67,12 @@ export const simulateConferenceChampionships = async (
 	});
 
 	const fcsCids = getFcsCids(g.get("confs"));
+	const p4Cids = getP4Cids(g.get("confs"));
 
 	for (const conf of g.get("confs")) {
-		// Independents and other tiny groupings don't crown a champion
-		if (fcsCids.has(conf.cid)) {
+		// Power conferences no longer play a championship game. FCS and tiny
+		// groupings don't either.
+		if (fcsCids.has(conf.cid) || p4Cids.has(conf.cid)) {
 			continue;
 		}
 		const cid = conf.cid;
@@ -134,6 +139,14 @@ export const simulateConferenceChampionships = async (
 		);
 		const winnerTid = winner.id;
 		const loserTid = loser.id;
+		const winnerSeason = await idb.cache.teamSeasons.indexGet(
+			"teamSeasonsBySeasonTid",
+			[g.get("season"), winnerTid],
+		);
+		if (winnerSeason) {
+			winnerSeason.confChampion = true;
+			await idb.cache.teamSeasons.put(winnerSeason);
+		}
 		const winnerScore = winner.stat.pts;
 		const loserScore = loser.stat.pts;
 		const winnerName = g.get("teamInfoCache")[winnerTid]?.name;
@@ -300,6 +313,7 @@ const newPhasePlayoffs = async (
 		tidPlayoffs,
 		bowls,
 		extraSeries,
+		selection,
 	} = await season.genPlayoffSeries();
 
 	if (g.get("collegiateMode") && isSport("football") && series.length > 0) {
@@ -325,10 +339,16 @@ const newPhasePlayoffs = async (
 	}
 	const allPlayoffTids = [...new Set([...tidPlayoffs, ...extraSeriesTids])];
 
+	const cfpTids = new Set(selection?.seeds.map((seed) => seed.tid) ?? []);
+
 	for (const type of ["playoffs", "play-in tournament"] as const) {
 		const tids = type === "playoffs" ? allPlayoffTids : tidPlayIn;
 
 		for (const tid of tids) {
+			// Selection Day writes the playoff bid, seed, and opponent.
+			if (type === "playoffs" && cfpTids.has(tid)) {
+				continue;
+			}
 			logEvent(
 				{
 					type: "madePlayoffs",
@@ -361,6 +381,9 @@ const newPhasePlayoffs = async (
 	if (extraSeries) {
 		playoffSeries.extraSeries = extraSeries;
 	}
+	if (selection) {
+		playoffSeries.selection = selection;
+	}
 	if (playIns) {
 		playoffSeries.currentRound = -1;
 		playoffSeries.playIns = playIns;
@@ -374,6 +397,9 @@ const newPhasePlayoffs = async (
 	);
 
 	const tidAll = new Set([...allPlayoffTids, ...tidPlayIn]);
+	const bowlTids = new Set(
+		(bowls ?? []).flatMap((bowl) => [bowl.home.tid, bowl.away.tid]),
+	);
 
 	const teamStatsToSave = [];
 	for (const teamSeason of teamSeasons) {
@@ -387,8 +413,8 @@ const newPhasePlayoffs = async (
 
 			// More hype for making the playoffs
 			teamSeason.hype += 0.05;
-		} else {
-			// Less hype for missing the playoffs
+		} else if (!bowlTids.has(teamSeason.tid)) {
+			// A bowl bid is not a missed playoff. Its hype is paid with the check.
 			teamSeason.hype -= 0.05;
 		}
 		teamSeason.hype = helpers.bound(teamSeason.hype, 0, 1);
@@ -413,7 +439,9 @@ const newPhasePlayoffs = async (
 	await idb.cache.teamSeasons.putAll(teamSeasons);
 
 	await finances.assessPayrollMinLuxury();
-	await season.newSchedulePlayoffsDay();
+	if (!selection || selection.done) {
+		await season.newSchedulePlayoffsDay();
+	}
 
 	// Update clinchedPlayoffs with final values
 	await team.updateClinchedPlayoffs(true, conditions);
