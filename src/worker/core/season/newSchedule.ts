@@ -9,7 +9,9 @@ import {
 } from "../../../common/specialGames.ts";
 
 type ScheduleTeam = {
+	abbrev?: string;
 	seasonAttrs: {
+		abbrev?: string;
 		cid: number;
 		did: number;
 	};

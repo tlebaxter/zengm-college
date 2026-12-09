@@ -52,6 +52,12 @@ collegiate mode (college football)
     - Dashboard YoY NIL pool delta
     - remove getCollegiateNILPool alias
     - add integration tests for season row, phase flow, and portal window gating
+  - [ ] User-scheduled OOC games
+    - user picks the non-conference slate, including buy games in both directions
+      (a bigger school paying a smaller one to visit, and a smaller school buying
+      a game against a bigger opponent)
+    - multi-year agreements and buyouts
+    - guarantees and buyouts move real money on each school's finances
 
 custom awards
 - fields

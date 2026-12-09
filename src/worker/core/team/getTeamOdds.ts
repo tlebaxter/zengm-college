@@ -902,7 +902,8 @@ const getRegularSeasonSchedule = async ({
 }): Promise<{ awayTid: number; day: number; homeTid: number }[]> => {
 	if (phase === PHASE.PRESEASON) {
 		const { tids } = genSchedule(
-			teamSeasons.map(({ cid, did, tid }) => ({
+			teamSeasons.map(({ abbrev, cid, did, tid }) => ({
+				abbrev,
 				seasonAttrs: { cid, did },
 				tid,
 			})),

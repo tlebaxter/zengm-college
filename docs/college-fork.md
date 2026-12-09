@@ -99,6 +99,23 @@ Phase hooks: [`src/worker/core/phase/newPhaseBeforeDraft.ts`](../src/worker/core
 
 All trades are disabled in collegiate mode (user, AI, and UI entry points hidden).
 
+### Schedule (football)
+
+Each conference plays its own 2026 format. The SEC, Big Ten, ACC, and Big 12 play
+nine league games. The ACC has 17 teams, so one school plays eight and that short
+slate rotates each season. The Pac-12, Ivy League, and any other league small
+enough to play everyone once plays a round robin. Larger Group of Six and FCS
+leagues play eight conference games. The Sun Belt keeps its East/West schedule:
+six divisional games and two cross-division games. Permanent rivals stay on the
+slate every year, including the SEC's three annual opponents and the Big Ten's
+protected games. SEC and ACC schools also play enough Power Four or Notre Dame
+opponents to meet those leagues' non-conference standards. The rest of the
+non-conference slate is filled automatically. FBS independents are not given a
+fake conference game against each other.
+
+Buying games, multi-year out-of-conference contracts, and buyouts are not
+schedulable yet. See [Planned / WIP](#planned--wip).
+
 ### Postseason (football)
 
 Bowl games and College Football Playoff structure replace a pure pro bracket
@@ -225,6 +242,7 @@ Re-run those after updating the Sideline JSON if you refresh external data.
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Game flags            | `collegiateMode`, `feederEnabled`, `feederProLid` in [`defaultGameAttributes.ts`](../src/common/defaultGameAttributes.ts), [`types.ts`](../src/common/types.ts)                                                                                                         |
 | League setup          | [`collegiateLeagueSetup.ts`](../src/common/collegiateLeagueSetup.ts), [`collegeDefaultData.ts`](../src/common/collegeDefaultData.ts)                                                                                                                                    |
+| Conference schedule   | [`collegiateScheduleConventions.ts`](../src/common/collegiateScheduleConventions.ts), [`newScheduleGood.ts`](../src/worker/core/season/newScheduleGood.ts)                                                                                                              |
 | NIL                   | [`collegiateNilPool.ts`](../src/common/collegiateNilPool.ts), [`collegiateProgramProfile.ts`](../src/common/collegiateProgramProfile.ts), [`collegeBudgets.ts`](../src/common/collegeBudgets.ts)                                                                        |
 | Eligibility           | [`collegiateEligibility.ts`](../src/common/collegiateEligibility.ts)                                                                                                                                                                                                    |
 | Phases / portal       | [`newPhaseBeforeDraft.ts`](../src/worker/core/phase/newPhaseBeforeDraft.ts), [`newPhaseResignPlayers.ts`](../src/worker/core/phase/newPhaseResignPlayers.ts), [`newPhaseFreeAgency.ts`](../src/worker/core/phase/newPhaseFreeAgency.ts)                                 |
@@ -254,6 +272,7 @@ Collegiate-related tests (non-exhaustive):
 - [`src/common/collegiateEligibility.test.ts`](../src/common/collegiateEligibility.test.ts)
 - [`src/common/collegiateLeagueSetup.test.ts`](../src/common/collegiateLeagueSetup.test.ts)
 - [`src/common/collegiateProgramProfile.test.ts`](../src/common/collegiateProgramProfile.test.ts)
+- [`src/common/collegiateScheduleConventions.test.ts`](../src/common/collegiateScheduleConventions.test.ts)
 - [`src/worker/core/season/newScheduleGood.football.test.ts`](../src/worker/core/season/newScheduleGood.football.test.ts)
 
 ## Planned / WIP
@@ -263,3 +282,7 @@ Items tracked internally but **not** shipped as documented features:
 - **Custom awards editor** — Formula-based awards; see repo `TODO`.
 - **Full collegiate data for basketball/hockey/baseball** — UI mode exists;
   football has the real team/NIL model.
+- **User-scheduled out-of-conference games** — Let the user pick and schedule
+  their own OOC games, including buy games for smaller programs and for schools
+  buying a bigger opponent. Support multi-year agreements and buyouts, and have
+  those guarantees and buyouts actually move money on each school's finances.
