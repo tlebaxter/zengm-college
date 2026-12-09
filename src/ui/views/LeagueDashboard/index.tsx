@@ -14,6 +14,8 @@ const LeagueDashboard = ({
 	abbrev,
 	att,
 	cash,
+	conferenceName,
+	conferenceStandings,
 	confOrAllTeams,
 	events,
 	leagueLeaders,
@@ -95,6 +97,8 @@ const LeagueDashboard = ({
 							) : null}
 							<div className="d-none d-sm-block mt-2">
 								<Standings
+									conferenceName={conferenceName}
+									conferenceStandings={conferenceStandings}
 									confOrAllTeams={confOrAllTeams}
 									maxPlayoffSeed={maxPlayoffSeed}
 									maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
@@ -117,7 +121,8 @@ const LeagueDashboard = ({
 									{playoffRoundsWon < 0 ? (
 										<span>
 											{helpers.ordinal(rank)} in{" "}
-											{playoffsByConf !== false ? "conference" : "league"}
+											{conferenceName ??
+												(conferenceStandings ? "conference" : "league")}
 										</span>
 									) : (
 										<span className="d-none d-sm-inline">{roundsWonText}</span>

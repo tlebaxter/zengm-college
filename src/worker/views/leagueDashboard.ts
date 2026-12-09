@@ -18,6 +18,12 @@ import type { RouteParams } from "../../ui/router/types.ts";
 import { validateTeam } from "../util/processInputs.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import { getFeederDraftExport } from "../db/feederDraftExports.ts";
+import {
+	dashboardShowsConference,
+	LEAGUE_DASHBOARD_STANDINGS_LIMIT,
+	takeDashboardStandings,
+	teamsInDashboardStandings,
+} from "./dashboardConferenceStandings.ts";
 
 const processInputs = (params: RouteParams<"leagueDashboard">) => {
 	return { tid: validateTeam(params.team) };
@@ -181,33 +187,32 @@ const updateTeams = async ({
 			value: number;
 		}[] = [];
 
-		const playoffsByConf = await season.getPlayoffsByConf(g.get("season"));
+		const conferenceStandings = dashboardShowsConference({
+			numConferences: g.get("confs", g.get("season")).length,
+			userCid: cid,
+		});
 		const teamsRank = await orderTeams(
-			teams.filter(
-				(t) => playoffsByConf === false || t.seasonAttrs.cid === cid,
-			),
+			teamsInDashboardStandings(teams, conferenceStandings, cid),
 			teams,
 		);
 
 		for (const t2 of teamsRank) {
-			if (playoffsByConf === false || t2.seasonAttrs.cid === cid) {
-				if (t2.tid === tid) {
-					teamStats = stats.map((stat, i) => {
-						return {
-							name: statNames[i]!,
-							rank: 0,
-							stat,
-							value: (t2.stats as any)[stat],
-						};
-					});
-					att = t2.seasonAttrs.att;
-					revenue = t2.seasonAttrs.revenue;
-					profit = t2.seasonAttrs.profit;
-					break;
-				} else {
-					rank += 1;
-				}
+			if (t2.tid === tid) {
+				teamStats = stats.map((stat, i) => {
+					return {
+						name: statNames[i]!,
+						rank: 0,
+						stat,
+						value: (t2.stats as any)[stat],
+					};
+				});
+				att = t2.seasonAttrs.att;
+				revenue = t2.seasonAttrs.revenue;
+				profit = t2.seasonAttrs.profit;
+				break;
 			}
+
+			rank += 1;
 		}
 
 		for (const stat of stats) {
@@ -550,12 +555,20 @@ const updateStandings = async ({
 
 		// Find selected team's conference
 		const cid = teams.find((t) => t.tid === tid)?.seasonAttrs.cid;
+		const confs = g.get("confs", g.get("season"));
+		const conferenceStandings = dashboardShowsConference({
+			numConferences: confs.length,
+			userCid: cid,
+		});
+		const conferenceName = conferenceStandings
+			? confs.find((conf) => conf.cid === cid)?.name
+			: undefined;
 
 		const playoffsByConf = await season.getPlayoffsByConf(g.get("season"));
 
 		let confOrAllTeams = (
 			await orderTeams(
-				teams.filter((t) => !playoffsByConf || t.seasonAttrs.cid === cid),
+				teamsInDashboardStandings(teams, conferenceStandings, cid),
 				teams,
 			)
 		).map((t) => ({
@@ -567,36 +580,21 @@ const updateStandings = async ({
 		const pointsFormula = g.get("pointsFormula", "current");
 		const usePts = pointsFormula !== "";
 
-		let rank = 1;
-		for (const t of confOrAllTeams) {
-			if (!playoffsByConf || t.seasonAttrs.cid === cid) {
-				t.rank = rank;
-				if (!usePts) {
-					t.gb =
-						rank === 1
-							? 0
-							: helpers.gb(confOrAllTeams[0]!.seasonAttrs, t.seasonAttrs);
-				}
-
-				rank += 1;
+		const leader = confOrAllTeams[0];
+		for (const [i, t] of confOrAllTeams.entries()) {
+			t.rank = i + 1;
+			if (!usePts && leader) {
+				t.gb = i === 0 ? 0 : helpers.gb(leader.seasonAttrs, t.seasonAttrs);
 			}
 		}
 
-		// Keep only up to 16 teams or else it looks ugly, and always keep the selected team
-		const NUM_TEAMS_TO_SHOW = 16;
-		let seenTid = false;
-		confOrAllTeams = confOrAllTeams.filter((t) => {
-			if (t.tid === tid) {
-				seenTid = true;
-				return true;
-			}
-
-			if (seenTid) {
-				return t.rank <= NUM_TEAMS_TO_SHOW;
-			} else {
-				return t.rank < NUM_TEAMS_TO_SHOW;
-			}
-		});
+		// A league-wide table is capped so it fits the column. Conference
+		// standings stay complete.
+		confOrAllTeams = takeDashboardStandings(
+			confOrAllTeams,
+			tid,
+			conferenceStandings ? undefined : LEAGUE_DASHBOARD_STANDINGS_LIMIT,
+		);
 
 		const { maxPlayoffSeed, maxPlayoffSeedNoPlayIn } = await getMaxPlayoffSeed(
 			g.get("season"),
@@ -604,6 +602,8 @@ const updateStandings = async ({
 		);
 
 		return {
+			conferenceName,
+			conferenceStandings,
 			confOrAllTeams,
 			maxPlayoffSeed,
 			maxPlayoffSeedNoPlayIn,
