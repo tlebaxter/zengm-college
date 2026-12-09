@@ -9,8 +9,12 @@ import getWinner from "../../../common/getWinner.ts";
 import { getCol } from "../../../common/getCol.ts";
 import { getBestPlayerBoxScore } from "../../../common/getBestPlayerBoxScore.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
-import { getExhibitionTeamNamesDefault } from "../../../common/exhibitionGame.ts";
 import {
+	getExhibitionTeamAbbrev,
+	getExhibitionTeamNamesDefault,
+} from "../../../common/exhibitionGame.ts";
+import {
+	ALL_STAR_GAME_TIDS,
 	isAllStarGame,
 	isTradeDeadline,
 } from "../../../common/specialGames.ts";
@@ -277,7 +281,7 @@ export const ScoreBox = memo(
 									>
 										{small
 											? collegiateMode
-												? `SB${i}`
+												? getExhibitionTeamAbbrev(exhibitionTeamNames[i - 1]!)
 												: `AS${i}`
 											: collegiateMode
 												? exhibitionTeamNames[i - 1]
@@ -322,12 +326,17 @@ export const ScoreBox = memo(
 							let rosterURL;
 							if (allStarGame) {
 								imgURL = `https://zengm.com/files/logo-${__SPORT}.svg`;
+								// Home tid -1 is East (team 0). Away tid -2 is West (team 1).
+								const exhibitionNameIndex =
+									t.tid === ALL_STAR_GAME_TIDS[0] ? 0 : 1;
 								teamName = small
 									? collegiateMode
-										? `SB${i === 0 ? 2 : 1}`
+										? getExhibitionTeamAbbrev(
+												exhibitionTeamNames[exhibitionNameIndex]!,
+											)
 										: `AS${i === 0 ? 2 : 1}`
 									: collegiateMode
-										? exhibitionTeamNames[i === 0 ? 1 : 0]!
+										? exhibitionTeamNames[exhibitionNameIndex]!
 										: `All-Stars ${i === 0 ? 2 : 1}`;
 								rosterURL = helpers.leagueUrl(["all_star", "history"]);
 							} else {

@@ -21,8 +21,8 @@ describe("collegiate senior bowl roster rules", () => {
 	test("uses Senior Bowl award and team names", () => {
 		assert.strictEqual(getExhibitionAwardType(true), "Senior Bowl");
 		assert.deepStrictEqual(getExhibitionTeamNamesDefault(true), [
-			"American",
-			"National",
+			"East",
+			"West",
 		]);
 	});
 
