@@ -221,8 +221,13 @@ flowchart TD
   resign --> portal
 ```
 
-Standalone college (linked pro unchecked) never sees this pause. After bowls/CFP
-it still jumps straight to re-sign / the transfer portal.
+The Senior Bowl is still the playoffs phase. It is scheduled after bowls and
+the CFP, and **Through playoffs** plays it before the pro draft pause. The play
+menu keeps playing that game as the primary action instead of stopping on the
+Senior Bowl teams page.
+
+Standalone college (linked pro unchecked) never sees this pause. After bowls,
+the CFP, and the Senior Bowl it jumps straight to re-sign / the transfer portal.
 
 1. While you play college days, the linked pro league plays the same number
    of days in the background. Both seasons produce games and standings you can

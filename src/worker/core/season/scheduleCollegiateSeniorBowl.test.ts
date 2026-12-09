@@ -11,7 +11,9 @@ import type { AllStars, PlayoffSeries } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import scheduleCollegiateSeniorBowlIfNeeded, {
+	collegiateSeniorBowlDaysRemaining,
 	isCollegiateSeniorBowlPending,
+	markCollegiateSeniorBowlComplete,
 } from "./scheduleCollegiateSeniorBowl.ts";
 
 const season = 2016;
@@ -143,6 +145,38 @@ describe("scheduleCollegiateSeniorBowlIfNeeded", () => {
 
 		assert.strictEqual(await scheduleCollegiateSeniorBowlIfNeeded(), true);
 		assert.strictEqual((await idb.cache.schedule.getAll()).length, 1);
+	});
+});
+
+describe("collegiateSeniorBowlDaysRemaining", () => {
+	test("counts the Senior Bowl before it is scheduled", async () => {
+		assert.strictEqual(await collegiateSeniorBowlDaysRemaining(), 1);
+	});
+
+	test("does not count the Senior Bowl after it has a score", async () => {
+		await idb.cache.allStars.put(
+			makeAllStars({
+				score: [24, 21],
+			}),
+		);
+
+		assert.strictEqual(await collegiateSeniorBowlDaysRemaining(), 0);
+	});
+
+	test("is zero outside collegiate mode", async () => {
+		g.setWithoutSavingToDB("collegiateMode", false);
+		assert.strictEqual(await collegiateSeniorBowlDaysRemaining(), 0);
+	});
+});
+
+describe("markCollegiateSeniorBowlComplete", () => {
+	test("records a score so the playoffs can end", async () => {
+		await markCollegiateSeniorBowlComplete([14, 10]);
+
+		const allStars = await idb.cache.allStars.get(season);
+		assert.deepStrictEqual(allStars?.score, [14, 10]);
+		assert.strictEqual(await isCollegiateSeniorBowlPending(), false);
+		assert.strictEqual(await collegiateSeniorBowlDaysRemaining(), 0);
 	});
 });
 

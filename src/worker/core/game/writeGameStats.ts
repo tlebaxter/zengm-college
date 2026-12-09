@@ -19,6 +19,7 @@ import {
 	getExhibitionMvpAwardType,
 } from "../../../common/exhibitionGame.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
+import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 
 const allStarMVP = async (
 	game: Game,
@@ -706,6 +707,11 @@ const writeGameStats = async (
 			}
 			allStars.overtimes = results.overtimes;
 			await idb.cache.allStars.put(allStars);
+		} else if (g.get("collegiateMode")) {
+			await markCollegiateSeniorBowlComplete([
+				results.team[0].stat.pts,
+				results.team[1].stat.pts,
+			]);
 		}
 	}
 

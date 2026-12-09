@@ -420,7 +420,9 @@ const loadTeams = async (tids: number[], conditions: Conditions) => {
 	> = {};
 	if (tids.length === 2 && tids.every(isAllStarTid)) {
 		// All-Star Game
-		const allStars = await allStar.getOrCreate(g.get("season"));
+		const allStars = await allStar.getOrCreate(g.get("season"), {
+			force: true,
+		});
 		assertDefined(allStars);
 		if (!allStars.finalized) {
 			await allStar.draftAll();

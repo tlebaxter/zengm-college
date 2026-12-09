@@ -31,6 +31,7 @@ import {
 import type { SimRun } from "../../util/sim.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
+import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
@@ -167,7 +168,7 @@ const playDays = async (
 		}
 		await updateStatus();
 
-		if (schedule.length > 0 && !playoffsOver) {
+		if (schedule.length > 0 && !playoffsOver && !g.get("collegiateMode")) {
 			const allStarNext = await allStar.nextGameIsAllStar(schedule);
 
 			if (allStarNext && gidOneGame === undefined) {
@@ -634,9 +635,40 @@ const playDays = async (
 				tids.add(matchup.awayTid);
 			}
 
-			const teams = await loadTeams(Array.from(tids), conditions); // Play games
+			const seniorBowlDay =
+				g.get("collegiateMode") &&
+				schedule.length > 0 &&
+				schedule.every((game) => isAllStarGame(game.homeTid, game.awayTid));
 
-			await cbSimGames(schedule, teams, dayOver);
+			try {
+				const teams = await loadTeams(Array.from(tids), conditions); // Play games
+
+				await cbSimGames(schedule, teams, dayOver);
+			} catch (error) {
+				// A Senior Bowl that cannot be simulated used to stay on the
+				// schedule and get added again every day, so the pro draft never
+				// started. Record it as played and leave the playoffs.
+				if (!seniorBowlDay) {
+					throw error;
+				}
+
+				console.error(error);
+				logEvent(
+					{
+						type: "error",
+						text: "The Senior Bowl could not be played, so the postseason is moving on.",
+						saveToDb: false,
+						persistent: true,
+					},
+					conditions,
+				);
+				await markCollegiateSeniorBowlComplete();
+				for (const game of schedule) {
+					await idb.cache.schedule.delete(game.gid);
+				}
+				const playoffsOver = await season.newSchedulePlayoffsDay();
+				await cbNoGames(playoffsOver);
+			}
 		}
 	};
 

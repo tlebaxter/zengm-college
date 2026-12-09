@@ -5,8 +5,17 @@ import create from "./create.ts";
 import nextGameIsAllStar from "./nextGameIsAllStar.ts";
 
 let creatingAllStars = false;
-const getOrCreate = async (season: number) => {
-	if (season === g.get("season") && (await nextGameIsAllStar())) {
+const getOrCreate = async (
+	season: number,
+	options?: {
+		// The game being loaded is the exhibition, even if it is not schedule[0].
+		force?: boolean;
+	},
+) => {
+	if (
+		season === g.get("season") &&
+		(options?.force || (await nextGameIsAllStar()))
+	) {
 		let allStars = await idb.cache.allStars.get(season);
 
 		// Race condition if this function is called twice at the same time, resulting in two All-Star awards being given per player, except for this lock check which will wait for the 1st one to finish
