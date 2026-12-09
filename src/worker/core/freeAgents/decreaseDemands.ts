@@ -39,16 +39,26 @@ const decreaseDemands = async () => {
 	for (const p of players) {
 		const contractDemand = getContractDemand(p);
 
-		const baseAmount = 50 * Math.sqrt(g.get("maxContract") / 20000);
+		const portalDaysLeft = g.get("daysLeft");
+		if (
+			g.get("collegiateMode") &&
+			g.get("phase") === PHASE.FREE_AGENCY &&
+			portalDaysLeft > 0
+		) {
+			// Even share of the ask still left, so every demand reaches $0 on the last portal day.
+			contractDemand.amount -= contractDemand.amount / portalDaysLeft;
+		} else {
+			const baseAmount = 50 * Math.sqrt(g.get("maxContract") / 20000);
 
-		// 82 is purposely not defaultGameAttributes.numGames so it works across basketball and football
-		const factor =
-			g.get("phase") !== PHASE.FREE_AGENCY ? 82 / g.get("numGames") : 1;
-		contractDemand.amount -= helpers.bound(
-			baseAmount * factor,
-			baseAmount,
-			Infinity,
-		);
+			// 82 is purposely not defaultGameAttributes.numGames so it works across basketball and football
+			const factor =
+				g.get("phase") !== PHASE.FREE_AGENCY ? 82 / g.get("numGames") : 1;
+			contractDemand.amount -= helpers.bound(
+				baseAmount * factor,
+				baseAmount,
+				Infinity,
+			);
+		}
 		contractDemand.amount = helpers.roundContract(contractDemand.amount);
 
 		if (contractDemand.amount < minContract) {

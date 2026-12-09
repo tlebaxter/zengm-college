@@ -87,6 +87,50 @@ test("schedule each team two home games against every team in the same division"
 	}
 });
 
+const assertAcademySchedule = (
+	tids: [number, number][],
+	teamTids: number[],
+) => {
+	const gamesByTid: Record<number, number> = {};
+	for (const matchup of tids) {
+		gamesByTid[matchup[0]] = (gamesByTid[matchup[0]] ?? 0) + 1;
+		gamesByTid[matchup[1]] = (gamesByTid[matchup[1]] ?? 0) + 1;
+	}
+	for (const tid of teamTids) {
+		const region = COLLEGIATE_TEAMS.find((team) => team.tid === tid)?.region;
+		const expected = region === "Army" || region === "Navy" ? 11 : 12;
+		assert.strictEqual(
+			gamesByTid[tid],
+			expected,
+			`tid ${tid} (${region ?? "unknown"})`,
+		);
+	}
+
+	const tidFor = (region: string) =>
+		COLLEGIATE_TEAMS.find((team) => team.region === region)?.tid;
+	const army = tidFor("Army");
+	const navy = tidFor("Navy");
+	const airForce = tidFor("Air Force");
+	if (
+		army === undefined ||
+		navy === undefined ||
+		airForce === undefined ||
+		!teamTids.includes(army) ||
+		!teamTids.includes(navy) ||
+		!teamTids.includes(airForce)
+	) {
+		return;
+	}
+	const plays = (a: number, b: number) =>
+		tids.filter(
+			([home, away]) =>
+				(home === a && away === b) || (home === b && away === a),
+		).length;
+	assert.strictEqual(plays(army, airForce), 1);
+	assert.strictEqual(plays(navy, airForce), 1);
+	assert.strictEqual(plays(army, navy), 0);
+};
+
 test("collegiate football schedule is packed into weeks", () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
@@ -119,7 +163,7 @@ test("collegiate football schedule is packed into weeks", () => {
 	assert(maxDay < tids.length / 4);
 });
 
-test("collegiate football schedule with FCS gives 12 games per team", () => {
+test("collegiate football schedule with FCS keeps academy rivalries", () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("confs", COLLEGIATE_CONFS);
@@ -144,12 +188,13 @@ test("collegiate football schedule with FCS gives 12 games per team", () => {
 	}
 
 	assert.strictEqual(Object.keys(gamesByTid).length, teams.length);
-	for (const numGames of Object.values(gamesByTid)) {
-		assert.strictEqual(numGames, 12);
-	}
+	assertAcademySchedule(
+		tids,
+		teams.map((team) => team.tid),
+	);
 });
 
-test("collegiate football schedule without FCS gives 12 games per active team", () => {
+test("collegiate football schedule without FCS keeps academy rivalries", () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 
@@ -175,15 +220,10 @@ test("collegiate football schedule without FCS gives 12 games per active team", 
 	}
 
 	assert.strictEqual(Object.keys(gamesByTid).length, activeTeams.length);
-	const badTeams = activeTeams.filter((t) => gamesByTid[t.tid] !== 12);
-	if (badTeams.length > 0) {
-		throw new Error(
-			`${badTeams.length} teams without 12 games, e.g. tid ${badTeams[0]!.tid} has ${gamesByTid[badTeams[0]!.tid]}`,
-		);
-	}
-	for (const numGames of Object.values(gamesByTid)) {
-		assert.strictEqual(numGames, 12);
-	}
+	assertAcademySchedule(
+		tids,
+		activeTeams.map((team) => team.tid),
+	);
 
 	const activeTids = new Set(activeTeams.map((t) => t.tid));
 	for (const [homeTid, awayTid] of tids) {

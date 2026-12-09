@@ -1,4 +1,9 @@
-import { PHASE, PLAYER, POSITION_COUNTS } from "../../../common/constants.ts";
+import {
+	COLLEGIATE_FOOTBALL_POSITION_COUNTS,
+	PHASE,
+	PLAYER,
+	POSITION_COUNTS,
+} from "../../../common/constants.ts";
 import {
 	contractNegotiation,
 	draft,
@@ -21,6 +26,7 @@ import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	clampCollegiateContractExp,
+	getCollegiateDevelopmentContract,
 	getCollegiateEligibilityInfo,
 	getCollegiatePreferredContractExp,
 	isCollegiateHsRecruit,
@@ -108,10 +114,14 @@ const newPhaseResignPlayers = async (
 	>;
 	const positionInfoByTid = new Map<number, PositionInfo>();
 
-	if (Object.keys(POSITION_COUNTS).length > 0) {
+	const resignPositionCounts =
+		g.get("collegiateMode") && __SPORT === "football"
+			? COLLEGIATE_FOOTBALL_POSITION_COUNTS
+			: POSITION_COUNTS;
+	if (Object.keys(resignPositionCounts).length > 0) {
 		for (let tid = 0; tid < g.get("numTeams"); tid++) {
 			const positionInfo: PositionInfo = {};
-			for (const [pos, count] of Object.entries(POSITION_COUNTS)) {
+			for (const [pos, count] of Object.entries(resignPositionCounts)) {
 				positionInfo[pos] = {
 					count,
 					maxValue: 0,
@@ -298,6 +308,42 @@ const newPhaseResignPlayers = async (
 		) {
 			const tid = p.tid;
 
+			if (g.get("collegiateMode")) {
+				const stayMood = await player.moodInfo(p, tid, {
+					contractAmount: contractDemand.amount,
+				});
+				if (stayMood.willing && stayMood.contractAmount === 0) {
+					const contract = {
+						amount: 0,
+						exp: getCollegiatePreferredContractExp(
+							season,
+							PHASE.RESIGN_PLAYERS,
+						),
+					};
+					const clampedExp = clampCollegiateContractExp(
+						p,
+						contract.exp,
+						season,
+						PHASE.RESIGN_PLAYERS,
+						contract.amount,
+					);
+					if (clampedExp !== undefined) {
+						contract.exp = clampedExp;
+						await player.sign(p, tid, contract, PHASE.RESIGN_PLAYERS);
+						const positionInfo = positionInfoByTid.get(tid);
+						const pos = last(p.ratings).pos;
+						if (positionInfo !== undefined && positionInfo[pos] !== undefined) {
+							positionInfo[pos].count -= 1;
+							if (p.value > positionInfo[pos].maxValue) {
+								positionInfo[pos].maxValue = p.value;
+							}
+						}
+						await idb.cache.players.put(p);
+						continue;
+					}
+				}
+			}
+
 			await player.addToFreeAgents(
 				p,
 				numPlayersTradedAwayNormalized,
@@ -340,6 +386,29 @@ const newPhaseResignPlayers = async (
 					season,
 					PHASE.RESIGN_PLAYERS,
 				);
+				const developed = getCollegiateDevelopmentContract({
+					amount: contract.amount,
+					collegiateClass: getCollegiateEligibilityInfo(
+						p,
+						season,
+						PHASE.RESIGN_PLAYERS,
+					).collegiateClass,
+					exp: contract.exp,
+					maxAmount: g.get("maxContract"),
+					ovr: last(p.ratings).ovr,
+					pos: last(p.ratings).pos,
+					pot: last(p.ratings).pot,
+				});
+				const payrollNow = payrollsByTid.get(p.tid);
+				const budgetLimit = nilPoolByTid.get(p.tid);
+				const developedFits =
+					payrollNow === undefined ||
+					budgetLimit === undefined ||
+					developed.amount + payrollNow <= budgetLimit;
+				if (developedFits) {
+					contract.amount = developed.amount;
+					contract.exp = developed.exp;
+				}
 			}
 			const payroll = payrollsByTid.get(p.tid);
 
@@ -392,6 +461,9 @@ const newPhaseResignPlayers = async (
 				// Player must be willing to sign (includes draft picks and first year after expansion, from moodInfo)
 				if (!mood.willing) {
 					reSignPlayer = false;
+				} else if (g.get("collegiateMode")) {
+					// College keeps a willing player who fits the pool and the
+					// college position chart. The pro value test is what emptied rosters.
 				} else {
 					// Is team better off without him?
 					const dv = await valueChangeCalculator.evaluate({
@@ -411,49 +483,50 @@ const newPhaseResignPlayers = async (
 					const whatever =
 						g.get("salaryCapType") === "hard" ? Math.random() > 0.1 : true;
 
-					if (
+					if (!(
 						draftPick ||
 						(mood.willing && dv < 0 && !skipBadPlayer && whatever)
-					) {
-						if (g.get("collegiateMode")) {
-							const clampedExp = clampCollegiateContractExp(
-								p,
-								contract.exp,
-								season,
-								PHASE.RESIGN_PLAYERS,
-								contract.amount,
-							);
-							if (clampedExp === undefined) {
-								reSignPlayer = false;
-							} else {
-								contract.exp = clampedExp;
-							}
-						}
+					)) {
+						reSignPlayer = false;
+					}
+				}
 
-						if (reSignPlayer) {
-							await player.sign(p, p.tid, contract, PHASE.RESIGN_PLAYERS);
-
-							if (
-								positionInfo !== undefined &&
-								positionInfo[pos] !== undefined
-							) {
-								positionInfo[pos].count -= 1;
-								if (p.value > positionInfo[pos].maxValue) {
-									positionInfo[pos].maxValue = p.value;
-								}
-							}
-
-							if (payroll !== undefined) {
-								payrollsByTid.set(p.tid, contract.amount + payroll);
-							}
-
-							// Need to recompute team value stuff now that a player was signed
-							await valueChangeCalculator.invalidateCache({
-								teams: [p.tid],
-							});
-						} else {
+				if (reSignPlayer && mood.willing) {
+					if (g.get("collegiateMode")) {
+						const clampedExp = clampCollegiateContractExp(
+							p,
+							contract.exp,
+							season,
+							PHASE.RESIGN_PLAYERS,
+							contract.amount,
+						);
+						if (clampedExp === undefined) {
 							reSignPlayer = false;
+						} else {
+							contract.exp = clampedExp;
 						}
+					}
+
+					if (reSignPlayer) {
+						await player.sign(p, p.tid, contract, PHASE.RESIGN_PLAYERS);
+
+						if (positionInfo !== undefined && positionInfo[pos] !== undefined) {
+							positionInfo[pos].count -= 1;
+							if (p.value > positionInfo[pos].maxValue) {
+								positionInfo[pos].maxValue = p.value;
+							}
+						}
+
+						if (payroll !== undefined) {
+							payrollsByTid.set(p.tid, contract.amount + payroll);
+						}
+
+						// Need to recompute team value stuff now that a player was signed
+						await valueChangeCalculator.invalidateCache({
+							teams: [p.tid],
+						});
+					} else {
+						reSignPlayer = false;
 					}
 				}
 

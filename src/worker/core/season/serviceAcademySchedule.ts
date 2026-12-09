@@ -1,0 +1,262 @@
+import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
+import { idb } from "../../db/index.ts";
+import { g, local } from "../../util/index.ts";
+import type { Conditions } from "../../../common/types.ts";
+
+export type ScheduleMatchup = [number, number];
+
+const regionByDefaultTid = new Map(
+	COLLEGIATE_TEAMS.map((team) => [team.tid, team.region]),
+);
+
+export const serviceAcademyRegion = (
+	tid: number,
+	region: string | undefined,
+) => {
+	return region ?? regionByDefaultTid.get(tid);
+};
+
+const hasMatchup = (games: ScheduleMatchup[], a: number, b: number) => {
+	return games.some(
+		([home, away]) => (home === a && away === b) || (home === b && away === a),
+	);
+};
+
+const opponentsOf = (games: ScheduleMatchup[], tid: number) => {
+	return games.flatMap(([home, away]) =>
+		home === tid ? [away] : away === tid ? [home] : [],
+	);
+};
+
+const removeMatchup = (games: ScheduleMatchup[], a: number, b: number) => {
+	const index = games.findIndex(
+		([home, away]) => (home === a && away === b) || (home === b && away === a),
+	);
+	if (index >= 0) {
+		games.splice(index, 1);
+	}
+};
+
+// Swap in a required game without changing anyone else's game count.
+const forcePair = (
+	games: ScheduleMatchup[],
+	a: number,
+	b: number,
+	homeIsA: boolean,
+) => {
+	if (hasMatchup(games, a, b)) {
+		return;
+	}
+
+	const avoid = new Set([a, b]);
+	const aOpponents = opponentsOf(games, a).filter(
+		(opponent) => !avoid.has(opponent),
+	);
+	const bOpponents = opponentsOf(games, b).filter(
+		(opponent) => !avoid.has(opponent),
+	);
+	for (const aOpponent of aOpponents) {
+		for (const bOpponent of bOpponents) {
+			if (aOpponent === bOpponent || hasMatchup(games, aOpponent, bOpponent)) {
+				continue;
+			}
+			removeMatchup(games, a, aOpponent);
+			removeMatchup(games, b, bOpponent);
+			games.push(homeIsA ? [a, b] : [b, a], [aOpponent, bOpponent]);
+			return;
+		}
+	}
+};
+
+// Army and Navy save one regular-season game for the week after conference championships.
+const reserveArmyNavy = (
+	games: ScheduleMatchup[],
+	army: number,
+	navy: number,
+	airForce: number | undefined,
+) => {
+	if (hasMatchup(games, army, navy)) {
+		removeMatchup(games, army, navy);
+		return;
+	}
+
+	const avoid = new Set([army, navy]);
+	if (airForce !== undefined) {
+		avoid.add(airForce);
+	}
+	const armyOpponents = opponentsOf(games, army).filter(
+		(opponent) => !avoid.has(opponent),
+	);
+	const navyOpponents = opponentsOf(games, navy).filter(
+		(opponent) => !avoid.has(opponent),
+	);
+	for (const armyOpponent of armyOpponents) {
+		for (const navyOpponent of navyOpponents) {
+			if (
+				armyOpponent === navyOpponent ||
+				hasMatchup(games, armyOpponent, navyOpponent)
+			) {
+				continue;
+			}
+			removeMatchup(games, army, armyOpponent);
+			removeMatchup(games, navy, navyOpponent);
+			games.push([armyOpponent, navyOpponent]);
+			return;
+		}
+	}
+};
+
+export const applyServiceAcademyRegularSeason = (
+	matchups: ScheduleMatchup[],
+	tidRegion: Map<number, string>,
+	season: number,
+) => {
+	const games = matchups.map(
+		(matchup) => [matchup[0], matchup[1]] as ScheduleMatchup,
+	);
+	const tidFor = (region: string) => {
+		for (const [tid, teamRegion] of tidRegion) {
+			if (teamRegion === region) {
+				return tid;
+			}
+		}
+		return undefined;
+	};
+	const airForce = tidFor("Air Force");
+	const army = tidFor("Army");
+	const navy = tidFor("Navy");
+	if (airForce === undefined && (army === undefined || navy === undefined)) {
+		return games;
+	}
+
+	const navyHome = season % 2 === 0;
+	if (army !== undefined && airForce !== undefined) {
+		forcePair(games, army, airForce, !navyHome);
+	}
+	if (navy !== undefined && airForce !== undefined) {
+		forcePair(games, navy, airForce, navyHome);
+	}
+	if (army !== undefined && navy !== undefined) {
+		reserveArmyNavy(games, army, navy, airForce);
+	}
+	return games;
+};
+
+const sameMatchup = (
+	homeTid: number,
+	awayTid: number,
+	armyTid: number,
+	navyTid: number,
+) => {
+	return (
+		(homeTid === armyTid && awayTid === navyTid) ||
+		(homeTid === navyTid && awayTid === armyTid)
+	);
+};
+
+export const findActiveServiceAcademies = async () => {
+	const teams = await idb.cache.teams.getAll();
+	const army = teams.find((team) => team.region === "Army" && !team.disabled);
+	const navy = teams.find((team) => team.region === "Navy" && !team.disabled);
+	if (!army || !navy) {
+		return;
+	}
+	return { armyTid: army.tid, navyTid: navy.tid };
+};
+
+export const armyNavyAlreadyPlayed = async (
+	armyTid: number,
+	navyTid: number,
+	season: number,
+) => {
+	const games = await idb.cache.games.getAll();
+	return games.some(
+		(game) =>
+			game.season === season &&
+			sameMatchup(game.teams[0].tid, game.teams[1].tid, armyTid, navyTid),
+	);
+};
+
+export const armyNavyAlreadyScheduled = async (
+	armyTid: number,
+	navyTid: number,
+) => {
+	const schedule = await idb.cache.schedule.getAll();
+	return schedule.some((game) =>
+		sameMatchup(game.homeTid, game.awayTid, armyTid, navyTid),
+	);
+};
+
+const nextGameDay = async (season: number) => {
+	const games = await idb.cache.games.getAll();
+	let maxDay = 0;
+	for (const game of games) {
+		if (game.season === season && game.day !== undefined && game.day > maxDay) {
+			maxDay = game.day;
+		}
+	}
+	return maxDay + 1;
+};
+
+export const addArmyNavyGame = async (
+	armyTid: number,
+	navyTid: number,
+	season: number,
+) => {
+	const navyHome = season % 2 === 0;
+	await idb.cache.schedule.add({
+		homeTid: navyHome ? navyTid : armyTid,
+		awayTid: navyHome ? armyTid : navyTid,
+		day: await nextGameDay(season),
+		neutralSite: true,
+	});
+};
+
+export type ArmyNavyHold = "continue" | "play-now" | "wait";
+
+// After the regular season, conference championships are simmed and Army-Navy is put on the schedule.
+// A user controlling Army or Navy stops so they can play it. Everyone else sims it in this same run.
+export const prepareArmyNavyWeek = async (
+	conditions: Conditions,
+	simulateConferenceChampionships: (conditions: Conditions) => Promise<void>,
+): Promise<ArmyNavyHold> => {
+	if (!g.get("collegiateMode") || !isSport("football")) {
+		return "continue";
+	}
+
+	const academies = await findActiveServiceAcademies();
+	if (!academies) {
+		return "continue";
+	}
+
+	const season = g.get("season");
+	if (
+		await armyNavyAlreadyPlayed(academies.armyTid, academies.navyTid, season)
+	) {
+		return "continue";
+	}
+
+	if (!(await armyNavyAlreadyScheduled(academies.armyTid, academies.navyTid))) {
+		const championshipsDone =
+			Object.hasOwn(g, "confChampionshipsSeason") &&
+			g.get("confChampionshipsSeason") === season;
+		if (!championshipsDone) {
+			await simulateConferenceChampionships(conditions);
+			const { default: setGameAttributes } =
+				await import("../league/setGameAttributes.ts");
+			await setGameAttributes({ confChampionshipsSeason: season });
+		}
+		await addArmyNavyGame(academies.armyTid, academies.navyTid, season);
+	}
+
+	const userTid = g.get("userTid");
+	const userPlaysIt =
+		!local.autoPlayUntil &&
+		(userTid === academies.armyTid ||
+			userTid === academies.navyTid ||
+			g
+				.get("userTids")
+				.some((tid) => tid === academies.armyTid || tid === academies.navyTid));
+	return userPlaysIt ? "wait" : "play-now";
+};

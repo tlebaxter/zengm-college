@@ -13,8 +13,13 @@ import { shuffle } from "../../../common/random.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { IVY_LEAGUE_CID } from "../../../common/collegeDefaultData.ts";
+import {
+	applyServiceAcademyRegularSeason,
+	serviceAcademyRegion,
+} from "./serviceAcademySchedule.ts";
 
 type MyTeam = {
+	region?: string;
 	seasonAttrs: {
 		cid: number;
 		did: number;
@@ -1119,6 +1124,14 @@ const newSchedule = (
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
 		let tids = generateCollegiateSchedule(teams, getFcsCids(g.get("confs")));
 		if (isSport("football")) {
+			const tidRegion = new Map<number, string>();
+			for (const team of teams) {
+				const region = serviceAcademyRegion(team.tid, team.region);
+				if (region) {
+					tidRegion.set(team.tid, region);
+				}
+			}
+			tids = applyServiceAcademyRegularSeason(tids, tidRegion, g.get("season"));
 			tids = groupScheduleCompact(tids);
 		}
 

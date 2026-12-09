@@ -29,14 +29,21 @@ const Schedule = ({
 		},
 	});
 
-	const { collegiateMode, gameSimInProgress, godMode, phase, userTid } =
-		useLocal([
-			"collegiateMode",
-			"gameSimInProgress",
-			"godMode",
-			"phase",
-			"userTid",
-		]);
+	const {
+		collegiateMode,
+		feederViewOnly,
+		gameSimInProgress,
+		godMode,
+		phase,
+		userTid,
+	} = useLocal([
+		"collegiateMode",
+		"feederViewOnly",
+		"gameSimInProgress",
+		"godMode",
+		"phase",
+		"userTid",
+	]);
 
 	const [forcingAll, setForcingAll] = useState(false);
 	const [forceWinKey, setForceWinKey] = useState(0);
@@ -94,7 +101,7 @@ const Schedule = ({
 								game.teams[0].playoffs || (canLiveSimFirstGame && i === 0);
 
 							const actions =
-								canWatch && tradeDeadline
+								feederViewOnly || (canWatch && tradeDeadline)
 									? undefined
 									: [
 											canWatch

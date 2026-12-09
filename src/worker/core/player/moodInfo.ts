@@ -9,6 +9,16 @@ import { last } from "../../../common/utils.ts";
 import { uniformSeed } from "../../../common/random.ts";
 import { isCollegiateHsRecruit } from "../../../common/collegiateEligibility.ts";
 import { getCollegiateNilRetentionMultiplier } from "../../../common/collegiateNilAsk.ts";
+import {
+	getCollegiateProximityAskMultiplier,
+	getHometownCampusMiles,
+} from "../../../common/collegiateProximity.ts";
+import {
+	getServiceAcademyAskKind,
+	getServiceAcademyContractAmount,
+	getServiceAcademyInterestSeed,
+	isServiceAcademy,
+} from "../../../common/collegiateServiceAcademy.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	return (await idb.cache.negotiations.getAll()).some(
@@ -105,20 +115,45 @@ const moodInfo = async (
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
 	if (g.get("collegiateMode") && contractAmount > 0) {
+		const school = await idb.cache.teams.get(tid);
+		if (school) {
+			contractAmount *= getCollegiateProximityAskMultiplier({
+				miles: getHometownCampusMiles(p.born, school.region),
+				isHsRecruit: isCollegiateHsRecruit(p, season),
+				pot: last(p.ratings).pot,
+				proximityWeight: p.proximityWeight ?? 0,
+				hometownTrait: g.get("playerMoodTraits") && p.moodTraits.includes("H"),
+			});
+		}
+
 		const retainingSchool =
 			p.tid === tid ||
 			(resigning &&
 				p.tid === PLAYER.FREE_AGENT &&
 				(await hasActiveNegotiation(tid, p.pid)));
 		if (retainingSchool) {
-			contractAmount *= getCollegiateNilRetentionMultiplier();
+			const stayScore =
+				components.loyalty +
+				components.playingTime +
+				components.teamPerformance +
+				components.development +
+				components.relatives +
+				components.trades;
+			contractAmount *= getCollegiateNilRetentionMultiplier({
+				stayScore,
+				moneyFirst: g.get("playerMoodTraits") && p.moodTraits.includes("$"),
+			});
 		}
 	}
 
 	// Up to 50% penalty for bad mood, except if this is a rookie contract
 	const autoRookieContract =
 		components.rookieContract > 0 && g.get("draftPickAutoContract");
-	if (!autoRookieContract && contractAmount > g.get("minContract")) {
+	if (
+		!g.get("collegiateMode") &&
+		!autoRookieContract &&
+		contractAmount > g.get("minContract")
+	) {
 		const minMultiplier = g.get("collegiateMode") ? 0.5 : 1;
 		contractAmount *= helpers.bound(
 			1 + (0.5 * -sumComponents) / 10,
@@ -172,6 +207,26 @@ const moodInfo = async (
 		contractAmount * 0.99 > minDemand
 	) {
 		willing = false;
+	}
+
+	if (g.get("collegiateMode")) {
+		const negotiatingTeam = await idb.cache.teams.get(tid);
+		if (isServiceAcademy(negotiatingTeam?.region)) {
+			const adjusted = getServiceAcademyContractAmount(
+				contractAmount,
+				p,
+				negotiatingTeam?.region,
+			);
+			const askKind = getServiceAcademyAskKind(
+				getServiceAcademyInterestSeed(p),
+			);
+			// $0 asks (already $0, or the rare academy-only $0) can be signed whenever.
+			if (adjusted === 0 || askKind === "discount") {
+				contractAmount = adjusted;
+				willing = true;
+				probWilling = 1;
+			}
+		}
 	}
 
 	return {

@@ -1,6 +1,7 @@
 import { assert, test } from "vitest";
 import {
 	getCollegiateGeoFactor,
+	getCollegiateProximityAskMultiplier,
 	getHometownCampusMiles,
 	proximityScore,
 } from "./collegiateProximity.ts";
@@ -10,6 +11,53 @@ const houston = {
 	lat: 29.785743,
 	lon: -95.388806,
 };
+
+test("proximity swings the ask around the market price", () => {
+	const neutral = getCollegiateProximityAskMultiplier({
+		miles: 0,
+		isHsRecruit: true,
+		pot: 50,
+		proximityWeight: 0.5,
+	});
+	const attached = getCollegiateProximityAskMultiplier({
+		miles: 0,
+		isHsRecruit: true,
+		pot: 50,
+		proximityWeight: 2,
+	});
+	const leaving = getCollegiateProximityAskMultiplier({
+		miles: 0,
+		isHsRecruit: true,
+		pot: 50,
+		proximityWeight: -1,
+	});
+	const far = getCollegiateProximityAskMultiplier({
+		miles: 2000,
+		isHsRecruit: true,
+		pot: 50,
+		proximityWeight: 2,
+	});
+	const unknown = getCollegiateProximityAskMultiplier({
+		miles: undefined,
+		isHsRecruit: true,
+		pot: 50,
+		proximityWeight: 2,
+	});
+	const hometownTrait = getCollegiateProximityAskMultiplier({
+		miles: 0,
+		isHsRecruit: true,
+		pot: 50,
+		proximityWeight: 2,
+		hometownTrait: true,
+	});
+
+	assert.strictEqual(neutral, 1);
+	assert.ok(Math.abs(attached - 0.85) < 1e-9);
+	assert.ok(Math.abs(leaving - 1.15) < 1e-9);
+	assert.strictEqual(far, 1);
+	assert.strictEqual(unknown, 1);
+	assert.ok(Math.abs(hometownTrait - 0.75) < 1e-9);
+});
 
 test("Houston is much closer to Texas A&M than Washington", () => {
 	const toTexasAm = getHometownCampusMiles(houston, "Texas A&M");

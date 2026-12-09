@@ -14,6 +14,7 @@ import { runDraft } from "./actions.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { cleanupAutoPlay } from "../core/league/autoPlay.ts";
 import { returnToCollegeResign } from "../core/feeder/runFeederProOffseason.ts";
+import { assertFeederViewOnlyAllowsApi } from "../core/feeder/feederViewOnly.ts";
 import { isCollegiateSeniorBowlPending } from "../core/season/scheduleCollegiateSeniorBowl.ts";
 
 const getNumDaysThisRound = (playoffSeries: PlayoffSeries) => {
@@ -168,7 +169,7 @@ const playStop = async () => {
 	}
 };
 
-const playMenu = {
+const playMenuFns = {
 	stop: async () => {
 		await playStop();
 	},
@@ -277,6 +278,24 @@ const playMenu = {
 		await playStop();
 	},
 };
+
+type PlayMenuName = keyof typeof playMenuFns;
+
+const playMenu = {} as typeof playMenuFns;
+const playMenuWrapped = playMenu as Record<
+	PlayMenuName,
+	(param: unknown, conditions: Conditions) => Promise<unknown>
+>;
+for (const name of Object.keys(playMenuFns) as PlayMenuName[]) {
+	const fn = playMenuFns[name] as (
+		param: unknown,
+		conditions: Conditions,
+	) => Promise<unknown>;
+	playMenuWrapped[name] = async (param, conditions) => {
+		assertFeederViewOnlyAllowsApi("playMenu", name);
+		return await fn(param, conditions);
+	};
+}
 
 // Text for the UI to confirm with before untilFreeAgency, or undefined if there's nothing to warn about
 export const getUntilFreeAgencyWarning = async () => {

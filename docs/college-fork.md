@@ -70,8 +70,47 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
 - Drivers include **prestige**, **alumni wealth**, and **booster strength**, with
   season-frozen limits and year-over-year alumni drift.
 - **League Dashboard** and **Team Finances** show NIL pool, prestige, alumni, and
-  boosters. Negotiation uses NIL cap space instead of salary cap.
-- Initial generated rosters scale payroll to each school’s pool.
+  boosters. Negotiation uses NIL cap space instead of salary cap. Prestige
+  drifts a few points off the program baseline each season. One ordinary year
+  does not replace it.
+- The college contract range is **$0 to $12 million**. A 55-overall quarterback
+  asks about $1.3 million, a 75-overall quarterback about $6 million, and a
+  90-overall quarterback $12 million. Asks come from that chart. A larger NIL
+  pool does not multiply every ask. Initial rosters pay the chart, with the
+  flat 30% stay cut, from the top of the roster until about 75% of the pool is
+  used. Everyone else is $0.
+- Most deals are one year. A two-year deal costs 1.8 times as much per year, and
+  the computer offers it only as a bet that a young player at a scarce position
+  gets better. A walk-on whose chart ask is still $0 is kept without a
+  negotiation. If he plays and his rating moves, the next ask is the chart.
+- Re-signing fills the college position chart (105 in football). A willing
+  player whose price fits the pool stays. Cutting him does not free that money:
+  the rest of the deal stays on the pool, and the next contract has to fit on
+  top. On a normal portal day a school signs up to three players and spends
+  about a fifth of the NIL it still has. The last day has no count cap, because
+  the asks have already fallen.
+- At negotiation, staying follows loyalty, playing time, winning, development,
+  relatives, and how the program has treated him. A typical returner asks about
+  10% under his market demand. A loyal one can ask 25% under. A money-first
+  player who does not want to stay can ask 15% over that demand.
+- Proximity swings the same market demand. On campus, wanting to stay is about
+  15% off, or 25% off with the Hometown trait. Wanting to leave is about 15%
+  more. A player who is neutral about home, or who lives outside his recruiting
+  range, pays the market price. Mood still decides whether he will sign. It does
+  not change the college ask again.
+- **Air Force, Army, and Navy** stay at a **$0 NIL pool** even if a saved season
+  row or booster math would raise it. Most recruits still ask full price. About
+  one in fifty will take 60% of a normal ask to attend an academy, and about one
+  in 250 (a military family) will come for **$0 NIL**, and only to an academy.
+  During the portal, each ask falls by an even share of what is left that day, so
+  every demand reaches $0 on the last day. The pro league still uses a flat
+  dollar cut and stops at the minimum salary. Academies sign through that same
+  window, and when it closes they fill open spots with walk-ons the same way
+  every other school does. They do not sign transfers. Sophomores can still
+  enter the portal. Juniors, seniors, and graduates cannot. Academy players
+  remain eligible for the pro draft. Army–Air Force and Navy–Air Force are on
+  the regular-season schedule every year. Army–Navy is played every year after
+  the conference championships and before the playoff bracket.
 
 Core logic: [`src/common/collegiateNilPool.ts`](../src/common/collegiateNilPool.ts),
 [`src/common/collegiateProgramProfile.ts`](../src/common/collegiateProgramProfile.ts)
@@ -119,12 +158,12 @@ internal TODO list.
 
 When **Linked pro league simulation** is enabled at creation:
 
-1. A second league is created: `{College League Name} Pro`, in **spectator**
-   mode, with standard pro teams and draft.
+1. A second league is created: `{College League Name} Pro`, in **view-only**
+   spectator mode, starting in the same preseason as the college league.
 2. League list metadata links them: college has `linkedProLid` and
    `feederRole: "college"`; pro has `linkedCollegeLid` and `feederRole: "pro"`.
 3. Game attributes on the college league set `feederEnabled: true` and
-   `feederProLid` to the pro league id.
+   `feederProLid` to the pro league id. The pro league sets `feederViewOnly`.
 
 ### Offseason flow
 
@@ -155,36 +194,43 @@ flowchart TD
 Standalone college (linked pro unchecked) never sees this pause. After bowls/CFP
 it still jumps straight to re-sign / the transfer portal.
 
-1. After bowls/CFP, college offseason identifies players leaving (graduation,
+1. While you play college days, the linked pro league plays the same number
+   of days in the background. Both seasons produce games and standings you can
+   open from the **College | Pro** switcher. The pro Play button, draft controls,
+   trades, god mode, and other edits stay off.
+2. After bowls/CFP, college offseason identifies players leaving (graduation,
    declare). They are removed from rosters only at this point.
-2. [`exportCollegiateDraftClass.ts`](../src/worker/core/feeder/exportCollegiateDraftClass.ts)
+3. [`exportCollegiateDraftClass.ts`](../src/worker/core/feeder/exportCollegiateDraftClass.ts)
    queues export rows in meta IndexedDB (`feederDraftExports`), keyed by
    `collegeLid` and season. Each player gets a stable `crossLeagueKey`.
-3. If a linked pro league exists, [`runFeederProOffseason.ts`](../src/worker/core/feeder/runFeederProOffseason.ts)
-   **prepares** the spectator draft (import, leave the pro league in the draft
-   phase). The college play menu offers **Watch pro draft** or **Until re-sign
-   players**. Auto Play skips the watch beat.
-4. **Finish** sims any remaining picks, syncs `feederCareer` / `feederProSummary`
-   (pick, round, pro team), and advances the pro offseason. Then college re-sign
-   negotiations open and the HS signing class is added as free agents.
+4. If a linked pro league exists, any remaining pro regular-season and playoff
+   games are simulated first. Then [`runFeederProOffseason.ts`](../src/worker/core/feeder/runFeederProOffseason.ts)
+   **prepares** the draft (import the college class, leave the pro league in the
+   draft phase). The college play menu offers **Watch pro draft** or **Until
+   re-sign players**. Auto Play skips the watch beat.
+5. **Finish** sims any remaining picks, syncs `feederCareer` / `feederProSummary`
+   (pick, round, pro team), and advances the pro league through free agency to
+   the next preseason. Then college re-sign negotiations open and the HS signing
+   class is added as free agents.
 
 ### Finding linked leagues
 
 On the main dashboard, linked leagues appear as separate entries sharing the
 feeder metadata above. While playing either league, use the **College | Pro**
 switcher in the top navbar (and **Linked Simulation** links in the sidebar) to
-jump between your college program and the spectator pro league. After the
-college season, **Watch pro draft** opens the spectator draft; you can also
-skip it and go straight to re-sign. You normally play only the college league.
+jump between your college program and the view-only pro league. After the
+college season, **Watch pro draft** opens the pro draft; you can also skip it
+and go straight to re-sign. You play only your college team.
 
 ### Limitations
 
 - **Imported leagues** — Feeder auto-setup runs only on fresh league creation
   (`!importLid` in API). Importing a file does not wire up a linked pro league
   automatically.
-- **Background sim** — The linked pro league is spectator-only; you do not
-  control a pro team. You can watch its draft before college re-sign, or skip
-  and let it sim.
+- **View-only pro league** — You can browse the pro league. Play, trades,
+  roster moves, settings, and god mode are rejected there. The college league
+  is where you control a team. You can watch the pro draft before college
+  re-sign, or skip and let it sim.
 - **Alumni board** — Available from the college league and sidebar quick links.
 
 Feeder code lives under [`src/worker/core/feeder/`](../src/worker/core/feeder/).
@@ -263,3 +309,8 @@ Items tracked internally but **not** shipped as documented features:
 - **Custom awards editor** — Formula-based awards; see repo `TODO`.
 - **Full collegiate data for basketball/hockey/baseball** — UI mode exists;
   football has the real team/NIL model.
+- **Conference realignment** — Prestige, alumni wealth, and conference TV deals
+  should eventually move schools between conferences. A program that rises can
+  move up. A program that falls, or a conference whose TV deal no longer matches
+  its members, can lose teams. Prestige has to drift off the real baseline first
+  so this has a signal to read. Not part of the current roster, NIL, or rating work.

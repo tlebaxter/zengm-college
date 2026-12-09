@@ -30,6 +30,7 @@ import {
 	useKeyboardShortcuts,
 } from "../../util/keyboardShortcuts.ts";
 import { menuItems } from "../../util/menuItems.tsx";
+import { isFeederViewOnlyMenuHidden } from "../../../common/feederViewOnly.ts";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
 import { local, useLocal } from "../../util/local.ts";
 import { relativeTime } from "../../util/relativeTime.ts";
@@ -94,6 +95,7 @@ const baseSort = () => 0;
 
 const getResultsGroupedDefault = ({
 	collegiateMode,
+	feederViewOnly,
 	godMode,
 	inLeague,
 	onHide,
@@ -101,6 +103,7 @@ const getResultsGroupedDefault = ({
 	searchText,
 }: {
 	collegiateMode: boolean;
+	feederViewOnly: boolean;
 	godMode: boolean;
 	inLeague: boolean;
 	onHide: () => void;
@@ -130,6 +133,13 @@ const getResultsGroupedDefault = ({
 
 		if (collegiateMode && menuItem.hideIfCollegiate) {
 			return false;
+		}
+
+		if (feederViewOnly) {
+			const label = getText(menuItem.text);
+			if (typeof label === "string" && isFeederViewOnlyMenuHidden(label)) {
+				return false;
+			}
 		}
 
 		return true;
@@ -428,6 +438,7 @@ const getResultsGroupedPlayers = async ({
 const getResultsGrouped = async ({
 	challengeNoRatings,
 	collegiateMode,
+	feederViewOnly,
 	godMode,
 	hideDisabledTeams,
 	inLeague,
@@ -439,6 +450,7 @@ const getResultsGrouped = async ({
 }: {
 	challengeNoRatings: LocalStateUI["challengeNoRatings"];
 	collegiateMode: LocalStateUI["collegiateMode"];
+	feederViewOnly: boolean;
 	godMode: boolean;
 	hideDisabledTeams: LocalStateUI["hideDisabledTeams"];
 	inLeague: boolean;
@@ -479,6 +491,7 @@ const getResultsGrouped = async ({
 	} else {
 		resultsGrouped = getResultsGroupedDefault({
 			collegiateMode,
+			feederViewOnly,
 			godMode,
 			inLeague,
 			onHide,
@@ -747,6 +760,7 @@ const CommandPaletteInner = ({ onHide }: { onHide: () => void }) => {
 	const {
 		challengeNoRatings,
 		collegiateMode,
+		feederViewOnly,
 		godMode,
 		hideDisabledTeams,
 		lid,
@@ -755,6 +769,7 @@ const CommandPaletteInner = ({ onHide }: { onHide: () => void }) => {
 	} = useLocal([
 		"challengeNoRatings",
 		"collegiateMode",
+		"feederViewOnly",
 		"godMode",
 		"hideDisabledTeams",
 		"lid",
@@ -781,6 +796,7 @@ const CommandPaletteInner = ({ onHide }: { onHide: () => void }) => {
 			const newResults = await getResultsGrouped({
 				challengeNoRatings,
 				collegiateMode,
+				feederViewOnly,
 				godMode,
 				hideDisabledTeams,
 				inLeague,
@@ -804,6 +820,7 @@ const CommandPaletteInner = ({ onHide }: { onHide: () => void }) => {
 	}, [
 		challengeNoRatings,
 		collegiateMode,
+		feederViewOnly,
 		godMode,
 		hideDisabledTeams,
 		inLeague,

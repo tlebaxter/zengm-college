@@ -1,3 +1,4 @@
+import { COLLEGIATE_NIL_MAX_CONTRACT } from "./collegiateNilAsk.ts";
 import { TOUCHBACK_KICKOFF_COLLEGE } from "./collegiateFootballRules.ts";
 import { isSport } from "./sportFunctions.ts";
 import type {
@@ -57,7 +58,17 @@ const simpleGameAttributesUpgrade = (
 		gameAttributes.feederEnabled = false;
 	}
 
+	if (gameAttributes.feederViewOnly === undefined) {
+		gameAttributes.feederViewOnly = false;
+	}
+
+	if (gameAttributes.confChampionshipsSeason === undefined) {
+		gameAttributes.confChampionshipsSeason = 0;
+	}
+
 	if (gameAttributes.collegiateMode) {
+		gameAttributes.minContract = 0;
+		gameAttributes.maxContract = COLLEGIATE_NIL_MAX_CONTRACT;
 		gameAttributes.tradeDeadline = 1;
 		if (
 			gameAttributes.allStarGame !== null &&

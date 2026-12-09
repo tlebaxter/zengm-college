@@ -19,10 +19,12 @@ const handleOptionClick = (option: Option, event: MouseEvent) => {
 };
 
 const PlayMenu = ({
+	feederViewOnly,
 	lid,
 	spectator,
 	options,
 }: {
+	feederViewOnly: boolean;
 	lid: number | undefined;
 	spectator: boolean;
 	options: Option[];
@@ -74,6 +76,14 @@ const PlayMenu = ({
 
 	if (lid === undefined) {
 		return null;
+	}
+
+	if (feederViewOnly) {
+		return (
+			<span className="navbar-text small text-body-secondary px-2">
+				View only
+			</span>
+		);
 	}
 
 	return (

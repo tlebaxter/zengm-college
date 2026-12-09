@@ -17,6 +17,7 @@ import { menuItems } from "../../util/menuItems.tsx";
 import { getText, makeAnchorProps } from "../../util/menuItemLinks.ts";
 import { safeLocalStorage } from "../../util/safeLocalStorage.ts";
 import FeederSidebarLinks from "../FeederSidebarLinks.tsx";
+import { isFeederViewOnlyMenuHidden } from "../../../common/feederViewOnly.ts";
 
 const MenuGroup = ({
 	children,
@@ -67,6 +68,7 @@ const MenuGroup = ({
 const MenuItem = ({
 	godMode,
 	collegiateMode,
+	feederViewOnly,
 	lid,
 	menuItem,
 	onMenuItemClick,
@@ -76,6 +78,7 @@ const MenuItem = ({
 }: {
 	godMode: boolean;
 	collegiateMode: boolean;
+	feederViewOnly: boolean;
 	lid?: number;
 	menuItem: MenuItemHeader | MenuItemLink | MenuItemText;
 	onMenuItemClick: () => void;
@@ -89,6 +92,13 @@ const MenuItem = ({
 
 	if (collegiateMode && menuItem.hideIfCollegiate) {
 		return null;
+	}
+
+	if (feederViewOnly && menuItem.type === "link") {
+		const label = getText(menuItem.text);
+		if (typeof label === "string" && isFeederViewOnlyMenuHidden(label)) {
+			return null;
+		}
 	}
 
 	if (!menuItem.league && lid !== undefined) {
@@ -142,6 +152,7 @@ const MenuItem = ({
 				<MenuItem
 					godMode={godMode}
 					collegiateMode={collegiateMode}
+					feederViewOnly={feederViewOnly}
 					key={i}
 					lid={lid}
 					menuItem={child}
@@ -173,12 +184,20 @@ export const SideBar = memo(({ pageID, pathname }: Props) => {
 	const [node, setNode] = useState<null | HTMLDivElement>(null);
 	const [nodeFade, setNodeFade] = useState<null | HTMLDivElement>(null);
 
-	const { godMode, lid, sidebarOpen, collegiateMode, feederLink } = useLocal([
+	const {
+		godMode,
+		lid,
+		sidebarOpen,
+		collegiateMode,
+		feederLink,
+		feederViewOnly,
+	} = useLocal([
 		"godMode",
 		"lid",
 		"sidebarOpen",
 		"collegiateMode",
 		"feederLink",
+		"feederViewOnly",
 	]);
 
 	const getNode = useCallback((node2: HTMLDivElement) => {
@@ -323,6 +342,7 @@ export const SideBar = memo(({ pageID, pathname }: Props) => {
 						<MenuItem
 							godMode={godMode}
 							collegiateMode={collegiateMode}
+							feederViewOnly={feederViewOnly}
 							key={i}
 							lid={lid}
 							menuItem={menuItem}
