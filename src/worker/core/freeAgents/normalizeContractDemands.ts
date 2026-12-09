@@ -95,14 +95,15 @@ export const normalizeContractDemands = async ({
 	let numRounds = DEFAULT_ROUNDS;
 
 	// 0 for FBGM because we don't actually do bidding there, it had too much variance. Instead, use the old genContract formula. Same if minContract and maxContract are the same, no point in doing auction.
+	// Releasing specific players also skips the auction. The only saved output is those players' asks, and a college league is too big to bid the whole pool for that.
+	const releaseSpecificPlayers =
+		type === "dummyExpiringContracts" && pids !== undefined;
 	if (
 		bySport({
 			baseball: true,
-			basketball: false,
+			basketball: releaseSpecificPlayers,
 			football: true,
-
-			// For hockey, we want the fast method (numRounds 0) for any in-season free agents created by releasing players. For basketball (due to fewer players) this optimization is not needed.
-			hockey: type === "dummyExpiringContracts" && pids !== undefined,
+			hockey: releaseSpecificPlayers,
 		}) ||
 		minContract === maxContract ||
 		g.get("numActiveTeams") >= TOO_MANY_TEAMS_TOO_SLOW
@@ -110,13 +111,148 @@ export const normalizeContractDemands = async ({
 		numRounds = 0;
 	}
 
+	// See selectPlayer.ts - for hard cap, players are not auto signed, so special logic here
+	let rookieSalaries: number[] | undefined;
+	if (g.get("draftPickAutoContract") && g.get("salaryCapType") === "hard") {
+		rookieSalaries = draft.getRookieSalaries();
+	}
+
+	// nextSeason is for newPhasePreseason, where season has already been incremented but phase has not been updated yet
+	const contractStartSeason = getContractStartSeason(
+		nextSeason ? PHASE.PRESEASON : undefined,
+	);
+	const minNewContractExp =
+		contractStartSeason + g.get("minContractLength") - 1;
+
+	const writeContractDemands = async (
+		playerInfosToUpdate: {
+			contractAmount: number;
+			p: Player;
+		}[],
+	) => {
+		for (const info of playerInfosToUpdate) {
+			const p = info.p;
+
+			let exp =
+				rookieSalaries && p.draft.year === season
+					? g.get("season") + draft.getRookieContractLength(p.draft.round)
+					: getExpiration(p, type === "newLeague", contractStartSeason);
+
+			// During regular season, should only look for short contracts that teams will actually sign
+			const inSeasonShortContract =
+				type === "dummyExpiringContracts" &&
+				info.contractAmount >= maxContract / 4;
+			if (inSeasonShortContract) {
+				info.contractAmount = (info.contractAmount + maxContract / 4) / 2;
+			}
+
+			let amount = info.contractAmount;
+
+			// HACK - assume within first 3 years it is a rookie contract. Only need to check players with draftPickAutoContract disabled, because otherwise there is other code handling rookie contracts.
+			let labelAsRookieContract = rookieSalaries && p.draft.year === season;
+			if (
+				type === "newLeague" &&
+				p.draft.round > 0 &&
+				!g.get("draftPickAutoContract")
+			) {
+				if (g.get("season") <= p.draft.year + 3) {
+					labelAsRookieContract = true;
+
+					// Decrease salary by 50%, like in newPhaseResignPlayers
+					amount /= 2;
+				}
+			}
+
+			amount = helpers.bound(
+				helpers.roundContract(amount),
+				minDemand,
+				maxContract,
+			);
+
+			if (inSeasonShortContract) {
+				exp = getInSeasonContractExp(amount, contractStartSeason);
+			}
+
+			// Make sure to remove "temp" flag!
+			p.contractDemand = {
+				amount,
+				exp,
+			};
+			if (
+				p.tid === PLAYER.FREE_AGENT &&
+				p.contractDemand.exp < minNewContractExp
+			) {
+				p.contractDemand.exp = minNewContractExp;
+			}
+
+			if (g.get("collegiateMode")) {
+				const clampedExp = clampCollegiateContractExp(
+					p,
+					p.contractDemand.exp,
+					g.get("season"),
+					g.get("phase"),
+					amount,
+				);
+				if (clampedExp !== undefined) {
+					p.contractDemand.exp = clampedExp;
+				}
+			}
+
+			if (labelAsRookieContract) {
+				p.contractDemand.rookie = true;
+			}
+		}
+
+		await idb.cache.players.putAll(playerInfosToUpdate.map((info) => info.p));
+	};
+
+	// A collegiate release only needs a new ask for that player. genContract does not look at other teams, so return before the league-wide scan. Other specific releases with numRounds 0 use the narrower load below. An auction still runs when numRounds is above 0.
+	if (
+		g.get("collegiateMode") &&
+		type === "dummyExpiringContracts" &&
+		pidsSet &&
+		numRounds === 0
+	) {
+		const released: {
+			contractAmount: number;
+			p: Player;
+		}[] = [];
+		for (const pid of pids ?? []) {
+			const p = await idb.cache.players.get(pid);
+			if (!p) {
+				continue;
+			}
+			if (
+				p.tid !== PLAYER.FREE_AGENT &&
+				getContractSummaryOrThrow(p).exp > season
+			) {
+				continue;
+			}
+
+			const contractAmount =
+				rookieSalaries && p.draft.year === season
+					? draft.getRookieSalary(p.draft, rookieSalaries)
+					: player.genContract(p, false).amount;
+			released.push({ contractAmount, p });
+		}
+
+		await writeContractDemands(released);
+		return;
+	}
+
 	// Lower number results in higher bids (more players being selected, and therefore having increases) but seems to be too much in hypothetical FAs (everything except freeAgentsOnly) because we don't know that all these players are actually going to be available
 	const NUM_BIDS_BEFORE_REMOVED = 2;
 
-	const playersAll = await idb.cache.players.indexGetAll("playersByTid", [
-		PLAYER.FREE_AGENT,
-		Infinity,
-	]);
+	// With no auction, a specific-player release only writes those players. Loading every roster and free agent first is wasted work.
+	const playersAll =
+		numRounds === 0 && pids
+			? (
+					await Promise.all(pids.map((pid) => idb.cache.players.get(pid)))
+				).filter((p) => p !== undefined)
+			: await idb.cache.players.indexGetAll("playersByTid", [
+					PLAYER.FREE_AGENT,
+					Infinity,
+				]);
 	let players;
 	if (type === "newLeague") {
 		players = playersAll;
@@ -169,26 +305,38 @@ export const normalizeContractDemands = async ({
 		playerInfosCurrent = playerInfos;
 	}
 
-	const teams = (await idb.cache.teams.getAll())
-		.filter((t) => !t.disabled)
-		.map((t) => ({
-			...t,
-			payroll: 0,
-		}));
-	for (const t of teams) {
-		const contracts = (await team.getContracts(t.tid)).filter((contract) => {
-			if (pidsSet?.has(contract.pid)) {
-				return false;
-			}
+	// Payroll is only read by the auction and by pro-football free agency, which scales asks to league cap space. A specific-player release does neither.
+	const usesProFootballCapSpace =
+		__SPORT === "football" &&
+		!g.get("collegiateMode") &&
+		numRounds === 0 &&
+		maxContract !== minContract &&
+		type === "freeAgentsOnly";
+	const loadTeamPayrolls = async () => {
+		const activeTeams = (await idb.cache.teams.getAll())
+			.filter((t) => !t.disabled)
+			.map((t) => ({
+				...t,
+				payroll: 0,
+			}));
+		for (const t of activeTeams) {
+			const contracts = (await team.getContracts(t.tid)).filter((contract) => {
+				if (pidsSet?.has(contract.pid)) {
+					return false;
+				}
 
-			if (type === "newLeague" || type === "freeAgentsOnly") {
-				return true;
-			}
+				if (type === "newLeague" || type === "freeAgentsOnly") {
+					return true;
+				}
 
-			return contract.exp > season;
-		});
-		t.payroll = await team.getPayroll(contracts);
-	}
+				return contract.exp > season;
+			});
+			t.payroll = await team.getPayroll(contracts);
+		}
+		return activeTeams;
+	};
+	const teams =
+		numRounds > 0 || usesProFootballCapSpace ? await loadTeamPayrolls() : [];
 
 	//console.time("foo");
 	const updatedPIDs = new Set<number>();
@@ -266,12 +414,6 @@ export const normalizeContractDemands = async ({
 		}
 	}
 	//console.timeEnd("foo");
-
-	// See selectPlayer.ts - for hard cap, players are not auto signed, so special logic here
-	let rookieSalaries;
-	if (g.get("draftPickAutoContract") && g.get("salaryCapType") === "hard") {
-		rookieSalaries = draft.getRookieSalaries();
-	}
 
 	// For includeExpiringContracts, every player needs a new contract demand, even if his amount didn't change, because his exp is from his expiring contract
 	const playerInfosToUpdate = playerInfos.filter((info) => {
@@ -377,85 +519,5 @@ export const normalizeContractDemands = async ({
 		}
 	}
 
-	// nextSeason is for newPhasePreseason, where season has already been incremented but phase has not been updated yet
-	const contractStartSeason = getContractStartSeason(
-		nextSeason ? PHASE.PRESEASON : undefined,
-	);
-	const minNewContractExp =
-		contractStartSeason + g.get("minContractLength") - 1;
-
-	for (const info of playerInfosToUpdate) {
-		const p = info.p;
-
-		let exp =
-			rookieSalaries && p.draft.year === season
-				? g.get("season") + draft.getRookieContractLength(p.draft.round)
-				: getExpiration(p, type === "newLeague", contractStartSeason);
-
-		// During regular season, should only look for short contracts that teams will actually sign
-		const inSeasonShortContract =
-			type === "dummyExpiringContracts" &&
-			info.contractAmount >= maxContract / 4;
-		if (inSeasonShortContract) {
-			info.contractAmount = (info.contractAmount + maxContract / 4) / 2;
-		}
-
-		let amount = info.contractAmount;
-
-		// HACK - assume within first 3 years it is a rookie contract. Only need to check players with draftPickAutoContract disabled, because otherwise there is other code handling rookie contracts.
-		let labelAsRookieContract = rookieSalaries && p.draft.year === season;
-		if (
-			type === "newLeague" &&
-			p.draft.round > 0 &&
-			!g.get("draftPickAutoContract")
-		) {
-			if (g.get("season") <= p.draft.year + 3) {
-				labelAsRookieContract = true;
-
-				// Decrease salary by 50%, like in newPhaseResignPlayers
-				amount /= 2;
-			}
-		}
-
-		amount = helpers.bound(
-			helpers.roundContract(amount),
-			minDemand,
-			maxContract,
-		);
-
-		if (inSeasonShortContract) {
-			exp = getInSeasonContractExp(amount, contractStartSeason);
-		}
-
-		// Make sure to remove "temp" flag!
-		p.contractDemand = {
-			amount,
-			exp,
-		};
-		if (
-			p.tid === PLAYER.FREE_AGENT &&
-			p.contractDemand.exp < minNewContractExp
-		) {
-			p.contractDemand.exp = minNewContractExp;
-		}
-
-		if (g.get("collegiateMode")) {
-			const clampedExp = clampCollegiateContractExp(
-				p,
-				p.contractDemand.exp,
-				g.get("season"),
-				g.get("phase"),
-				amount,
-			);
-			if (clampedExp !== undefined) {
-				p.contractDemand.exp = clampedExp;
-			}
-		}
-
-		if (labelAsRookieContract) {
-			p.contractDemand.rookie = true;
-		}
-	}
-
-	await idb.cache.players.putAll(playerInfosToUpdate.map((info) => info.p));
+	await writeContractDemands(playerInfosToUpdate);
 };

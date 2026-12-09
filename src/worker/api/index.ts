@@ -3515,14 +3515,16 @@ const releasePlayer = async ({ pids }: { pids: number[] }) => {
 		undoFunctions.push(await player.release(p, justDrafted));
 	}
 
-	await toUI("realtimeUpdate", [["playerMovement"]]);
-	await recomputeLocalUITeamOvrs();
-
-	// Purposely after realtimeUpdate, so the UI update happens without waiting for this to complete
+	// Update the released players' asks before the page reloads, so a free agent
+	// list sees the new demand. This only touches those players.
 	await freeAgents.normalizeContractDemands({
 		type: "dummyExpiringContracts",
 		pids,
 	});
+
+	await toUI("realtimeUpdate", [["playerMovement"]]);
+	// The roster is already updated. The next game's rating can catch up after the button returns.
+	void recomputeLocalUITeamOvrs();
 
 	return local.undoLog.add(async () => {
 		const values = await Promise.all(undoFunctions.map((undo) => undo()));
@@ -3712,7 +3714,9 @@ const reorderDepthDrag = async ({
 		// @ts-expect-error
 		depth[pos] = sortedPids;
 		await idb.cache.teams.put(t);
-		await toUI("realtimeUpdate", [["playerMovement"]]);
+		// The page already shows the new order. Refreshing it reformats the roster,
+		// so don't make the drop wait for that.
+		toUIWithoutWaiting("realtimeUpdate", [["playerMovement"]]);
 	}
 };
 

@@ -1,4 +1,3 @@
-import { finances } from "../index.ts";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { facilitiesEffectMood } from "../../../common/budgetLevels.ts";
 import type { MoodComponents, Player } from "../../../common/types.ts";
@@ -21,6 +20,12 @@ import {
 } from "../../../common/collegiateServiceAcademy.ts";
 import { getContractExp } from "../../../common/contracts.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
+import {
+	getMoodFacilitiesLevel,
+	getMoodRosterPids,
+	getMoodTeamSeasons,
+	getMoodTeams,
+} from "./moodContext.ts";
 
 // A player whose rookie contract just expired, while his team can re-sign him. That's during the re-signing phase, or before then for a player still on his team, which includes when AI teams re-sign players in newPhaseResignPlayers before the phase is updated.
 const isResigningAfterRookieContract = (p: Player) => {
@@ -121,16 +126,10 @@ const moodComponents = async (
 	const season = g.get("season");
 	const phase = g.get("phase");
 
-	const teamSeasons = await idb.cache.teamSeasons.indexGetAll(
-		"teamSeasonsByTidSeason",
-		[
-			[tid, season - 2],
-			[tid, season],
-		],
-	);
+	const teamSeasons = await getMoodTeamSeasons(tid);
 	const currentTeamSeason = teamSeasons.findLast((ts) => ts.season === season);
 
-	const teams = helpers.addPopRank(await idb.cache.teams.getAll());
+	const teams = await getMoodTeams();
 	const t = teams.find((t) => t.tid === tid);
 	if (!t) {
 		throw new Error(`tid ${tid} not found`);
@@ -249,10 +248,7 @@ const moodComponents = async (
 
 	{
 		// FACILITIES: -2 to 2, based on facilities level
-		const facilitiesLevel = await finances.getLevelLastThree("facilities", {
-			t,
-			teamSeasons,
-		});
+		const facilitiesLevel = await getMoodFacilitiesLevel(tid, t, teamSeasons);
 		components.facilities = facilitiesEffectMood(facilitiesLevel);
 	}
 
@@ -433,8 +429,7 @@ const moodComponents = async (
 		// Relatives
 		if (p.relatives.length > 0) {
 			const relativePids = new Set(p.relatives.map((relative) => relative.pid));
-			const players = await idb.cache.players.indexGetAll("playersByTid", tid);
-			const teamPids = new Set(players.map((p) => p.pid));
+			const teamPids = await getMoodRosterPids(tid);
 			const relativesOnTeam = teamPids.intersection(relativePids);
 			components.relatives = 2 * relativesOnTeam.size;
 		}

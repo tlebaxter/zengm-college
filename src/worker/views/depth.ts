@@ -3,7 +3,7 @@ import { idb } from "../db/index.ts";
 import { g } from "../util/index.ts";
 import { posRatings } from "../../common/posRatings.ts";
 import type { PlayerRatingKey, PlayerStatAttr } from "../../common/types.ts";
-import { defineView } from "../util/defineView.ts";
+import { defineView, keepType } from "../util/defineView.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import {
 	NUM_LINES,
@@ -14,7 +14,7 @@ import { DEPTH_CHART_DEFAULT_POS } from "../../common/constants.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { helpers } from "../util/index.ts";
 import { validateTeam } from "../util/processInputs.ts";
-import { validateSeasonType } from "../util/processInputs.ts";
+import { validateSeasonType, type SeasonType } from "../util/processInputs.ts";
 
 const processInputs = (params: RouteParams<"depth">) => {
 	// Fix broken links
@@ -88,6 +88,127 @@ export const buffOvrDH = (p: {
 			p.ratings[key].DH = player.limitRating((0.95 / 0.7) * p.ratings[key].DH);
 		}
 	}
+};
+
+type DepthViewPlayer = {
+	pid: number;
+	firstName: string;
+	lastName: string;
+};
+
+const samePidSet = (previous: { pid: number }[], roster: { pid: number }[]) => {
+	if (previous.length !== roster.length) {
+		return false;
+	}
+
+	const pids = new Set(previous.map((p) => p.pid));
+	if (pids.size !== previous.length) {
+		return false;
+	}
+
+	return roster.every((p) => pids.has(p.pid));
+};
+
+const getMultiplePositionsWarning = (
+	depthPlayers: Record<string, DepthViewPlayer[]>,
+	rosterLength: number,
+) => {
+	if (__SPORT !== "hockey" || rosterLength < g.get("minRosterSize")) {
+		return;
+	}
+
+	const playerInfoByPid = new Map<
+		number,
+		{
+			name: string;
+			positions: string[];
+		}
+	>();
+
+	for (const [position, posPlayers] of Object.entries(depthPlayers)) {
+		const numStarters =
+			NUM_LINES[position as keyof typeof NUM_LINES] *
+			NUM_PLAYERS_PER_LINE[position as keyof typeof NUM_PLAYERS_PER_LINE];
+
+		for (let i = 0; i < numStarters; i++) {
+			const p = posPlayers[i];
+			if (!p) {
+				break;
+			}
+
+			const { firstName, lastName, pid } = p;
+			let info = playerInfoByPid.get(pid);
+			if (!info) {
+				info = {
+					name: `${firstName} ${lastName}`,
+					positions: [],
+				};
+				playerInfoByPid.set(pid, info);
+			}
+			info.positions.push(position);
+		}
+	}
+
+	const playersAtMultiplePositions = [];
+	for (const { name, positions } of playerInfoByPid.values()) {
+		if (positions.length > 1) {
+			playersAtMultiplePositions.push(`${name} (${positions.join("/")})`);
+		}
+	}
+
+	if (playersAtMultiplePositions.length > 0) {
+		return `Some players are in the rotation at multiple positions, which may lead to erratic substitution patterns: ${playersAtMultiplePositions.join(
+			", ",
+		)}.`;
+	}
+};
+
+// Reorder the rows already on screen when only the depth order changed. Signing,
+// cutting, or a different set of players still needs a full format.
+const reorderShownDepthPlayers = async (
+	tid: number,
+	pos: string,
+	prevPlayers: DepthViewPlayer[],
+) => {
+	const t = await idb.cache.teams.get(tid);
+	if (!t?.depth) {
+		return;
+	}
+
+	const roster = await idb.cache.players.indexGetAll("playersByTid", tid);
+	if (!samePidSet(prevPlayers, roster)) {
+		return;
+	}
+
+	const depthPlayers = team.getDepthPlayers(t.depth, prevPlayers);
+	const players = depthPlayers[pos] ?? [];
+	if (!samePidSet(players, roster)) {
+		return;
+	}
+
+	return {
+		keepRosterSorted: t.keepRosterSorted,
+		multiplePositionsWarning: getMultiplePositionsWarning(
+			depthPlayers,
+			roster.length,
+		),
+		players,
+	};
+};
+
+// Every field the page renders. A depth reorder returns the same object with a new
+// player order, so the view type stays the full page rather than a partial update.
+const keepPrevOutput = {
+	editable: keepType<boolean>(),
+	keepRosterSorted: keepType<boolean>(),
+	multiplePositionsWarning: keepType<string | undefined>(),
+	playoffs: keepType<SeasonType>(),
+	pos: keepType<string>(),
+	players: keepType<any[]>(),
+	ratings: keepType<PlayerRatingKey[]>(),
+	showDH: keepType<"noDH" | "dh" | "both" | undefined>(),
+	stats: keepType<string[]>(),
+	tid: keepType<number>(),
 };
 
 const stats = bySport<Record<string, PlayerStatAttr[]>>({
@@ -174,10 +295,12 @@ const stats = bySport<Record<string, PlayerStatAttr[]>>({
 export default defineView({
 	id: "depth",
 	processInputs,
+	keepPrevOutput,
 	load: async ({
 		inputs: { playoffs, pos, tid },
 		updateEvents,
 		prevInputs,
+		prevOutput,
 	}) => {
 		if (
 			__SPORT !== "baseball" &&
@@ -232,6 +355,48 @@ export default defineView({
 				}
 			}
 
+			const sameView =
+				updateEvents.has("playerMovement") &&
+				!updateEvents.has("firstRun") &&
+				!updateEvents.has("gameSim") &&
+				!updateEvents.has("gameAttributes") &&
+				!updateEvents.has("team") &&
+				prevInputs?.pos === pos &&
+				prevInputs?.playoffs === playoffs &&
+				prevInputs?.tid === tid;
+
+			if (
+				sameView &&
+				prevOutput.players &&
+				prevOutput.ratings &&
+				prevOutput.stats &&
+				prevOutput.playoffs !== undefined &&
+				prevOutput.pos !== undefined &&
+				prevOutput.tid !== undefined &&
+				prevOutput.editable !== undefined &&
+				prevOutput.keepRosterSorted !== undefined
+			) {
+				const reordered = await reorderShownDepthPlayers(
+					tid,
+					pos2,
+					prevOutput.players,
+				);
+				if (reordered) {
+					return {
+						editable: prevOutput.editable,
+						keepRosterSorted: reordered.keepRosterSorted,
+						multiplePositionsWarning: reordered.multiplePositionsWarning,
+						playoffs: prevOutput.playoffs,
+						pos: prevOutput.pos,
+						players: reordered.players as any[],
+						ratings: prevOutput.ratings,
+						showDH: prevOutput.showDH,
+						stats: prevOutput.stats,
+						tid: prevOutput.tid,
+					};
+				}
+			}
+
 			const editable = tid === g.get("userTid") && !g.get("spectator");
 			const ratings: PlayerRatingKey[] = [
 				...(__SPORT === "baseball"
@@ -271,53 +436,10 @@ export default defineView({
 
 			const players2: any[] = depthPlayers[pos2] ?? [];
 
-			let multiplePositionsWarning: string | undefined;
-			if (__SPORT === "hockey" && players.length >= g.get("minRosterSize")) {
-				const playerInfoByPid = new Map<
-					number,
-					{
-						name: string;
-						positions: string[];
-					}
-				>();
-
-				for (const [pos, posPlayers] of Object.entries(depthPlayers)) {
-					const numStarters =
-						NUM_LINES[pos as keyof typeof NUM_LINES] *
-						NUM_PLAYERS_PER_LINE[pos as keyof typeof NUM_PLAYERS_PER_LINE];
-
-					for (let i = 0; i < numStarters; i++) {
-						const p = posPlayers[i];
-						if (!p) {
-							break;
-						}
-
-						const { firstName, lastName, pid } = p;
-						let info = playerInfoByPid.get(pid);
-						if (!info) {
-							info = {
-								name: `${firstName} ${lastName}`,
-								positions: [],
-							};
-							playerInfoByPid.set(pid, info);
-						}
-						info.positions.push(pos);
-					}
-				}
-
-				const playersAtMultiplePositions = [];
-				for (const { name, positions } of playerInfoByPid.values()) {
-					if (positions.length > 1) {
-						playersAtMultiplePositions.push(`${name} (${positions.join("/")})`);
-					}
-				}
-
-				if (playersAtMultiplePositions.length > 0) {
-					multiplePositionsWarning = `Some players are in the rotation at multiple positions, which may lead to erratic substitution patterns: ${playersAtMultiplePositions.join(
-						", ",
-					)}.`;
-				}
-			}
+			const multiplePositionsWarning = getMultiplePositionsWarning(
+				depthPlayers,
+				players.length,
+			);
 
 			if (__SPORT === "baseball") {
 				for (const p of players2) {

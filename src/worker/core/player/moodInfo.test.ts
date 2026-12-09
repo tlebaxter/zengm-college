@@ -1,5 +1,5 @@
 import { assert, test } from "vitest";
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { idb } from "../../db/index.ts";
@@ -7,6 +7,7 @@ import { g, helpers } from "../../util/index.ts";
 import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
 import type { Player } from "../../../common/types.ts";
 import { player, team } from "../index.ts";
+import { withMoodContext } from "./moodContext.ts";
 
 test("allows zero dollar collegiate free agent asks after mood adjustment", async () => {
 	resetG();
@@ -225,4 +226,92 @@ test("a loyal college player asks less to stay than a money-first player", async
 
 	assert.ok(loyal.contractAmount < money.contractAmount);
 	assert.ok(money.contractAmount > 0);
+});
+
+test("shared mood context matches a one-player mood lookup", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("playerMoodTraits", true);
+	g.setWithoutSavingToDB("phase", PHASE.RESIGN_PLAYERS);
+
+	const teams = helpers
+		.getTeamsDefault()
+		.slice(0, 4)
+		.map((info, i) =>
+			team.generate({
+				...info,
+				tid: i,
+				pop: 8 - i,
+			}),
+		);
+	const rosterPlayer = player.generate(
+		0,
+		21,
+		g.get("season"),
+		false,
+		DEFAULT_LEVEL,
+	);
+	rosterPlayer.tid = 0;
+	const teammate = player.generate(
+		0,
+		22,
+		g.get("season"),
+		false,
+		DEFAULT_LEVEL,
+	);
+	teammate.tid = 0;
+	const freeAgent = player.generate(
+		PLAYER.FREE_AGENT,
+		19,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	freeAgent.contractDemand!.amount = 4000;
+	freeAgent.moodTraits = ["L", "H", "$"];
+
+	await resetCache({
+		players: [rosterPlayer, teammate, freeAgent],
+		teams,
+		teamSeasons: teams.map((t) => ({
+			...team.genSeasonRow(t),
+			won: 8 + t.tid,
+			lost: 2,
+			hype: 0.4 + t.tid * 0.1,
+		})),
+	});
+
+	const players = await idb.cache.players.getAll();
+	const onRoster = players.filter((p) => p.tid === 0);
+	const fa = players.find((p) => p.tid === PLAYER.FREE_AGENT);
+	const first = onRoster[0];
+	const second = onRoster[1];
+	if (!fa || !first || !second) {
+		throw new Error("Expected roster players and a free agent");
+	}
+
+	fa.relatives = [
+		{
+			type: "brother",
+			pid: first.pid,
+			name: `${first.firstName} ${first.lastName}`,
+		},
+	];
+	await idb.cache.players.put(fa);
+	await idb.cache.negotiations.add({
+		pid: fa.pid,
+		tid: g.get("userTid"),
+		resigning: true,
+	});
+
+	const alone = await player.moodInfo(fa, g.get("userTid"));
+	const shared = await withMoodContext(() =>
+		player.moodInfo(fa, g.get("userTid")),
+	);
+	assert.deepStrictEqual(shared, alone);
+
+	const rosterAlone = await player.moodInfo(first, g.get("userTid"));
+	const rosterShared = await withMoodContext(() => player.moodInfos(first));
+	assert.deepStrictEqual(rosterShared.user, rosterAlone);
+	assert.deepStrictEqual(rosterShared.current, rosterAlone);
 });
