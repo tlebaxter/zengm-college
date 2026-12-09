@@ -259,10 +259,18 @@ const playMenuFns = {
 	},
 	// The UI confirms with getUntilFreeAgencyWarning before calling this
 	untilFreeAgency: async (param: unknown, conditions: Conditions) => {
-		if (g.get("phase") === PHASE.RESIGN_PLAYERS) {
-			await phase.newPhase(PHASE.FREE_AGENCY, conditions);
-			await updateStatus(helpers.daysLeft(true));
+		if (g.get("phase") !== PHASE.RESIGN_PLAYERS) {
+			return;
 		}
+
+		await phase.newPhase(PHASE.FREE_AGENCY, conditions);
+
+		// newPhase returns without throwing when a phase change is already in progress, leaving the league in re-signing. daysLeft is only guaranteed once free agency has started.
+		if (g.get("phase") !== PHASE.FREE_AGENCY || !Object.hasOwn(g, "daysLeft")) {
+			return;
+		}
+
+		await updateStatus(helpers.daysLeft(true));
 	},
 	untilPreseason: async (param: unknown, conditions: Conditions) => {
 		await playAmount("untilPreseason", conditions);
