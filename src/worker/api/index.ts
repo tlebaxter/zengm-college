@@ -4396,6 +4396,7 @@ const updateGameAttributesGodMode = async (
 			teams.map((t) => ({
 				abbrev: t.abbrev,
 				tid: t.tid,
+				region: t.region,
 				seasonAttrs: {
 					cid: t.cid,
 					did: t.did,

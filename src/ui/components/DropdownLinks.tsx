@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { isFeederViewOnlyMenuHidden } from "../../common/feederViewOnly.ts";
 import { memo, useCallback, useId, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Dropdown, Nav } from "react-bootstrap";
@@ -119,6 +120,7 @@ const makeAnchorProps = (menuItem: MenuItemLink) => {
 
 const MenuItem = ({
 	collegiateMode,
+	feederViewOnly,
 	godMode,
 	hideTitle,
 	inLeague,
@@ -129,6 +131,7 @@ const MenuItem = ({
 	root,
 }: {
 	collegiateMode?: boolean;
+	feederViewOnly?: boolean;
 	godMode?: boolean;
 	hideTitle?: boolean;
 	inLeague: boolean | undefined;
@@ -140,6 +143,13 @@ const MenuItem = ({
 }) => {
 	if (collegiateMode && menuItem.hideIfCollegiate) {
 		return null;
+	}
+
+	if (feederViewOnly && menuItem.type === "link") {
+		const label = getText(menuItem.text);
+		if (typeof label === "string" && isFeederViewOnlyMenuHidden(label)) {
+			return null;
+		}
 	}
 
 	if (menuItem.type === "text") {
@@ -220,6 +230,7 @@ const MenuItem = ({
 			.map((child, i) => (
 				<MenuItem
 					collegiateMode={collegiateMode}
+					feederViewOnly={feederViewOnly}
 					godMode={godMode}
 					lid={lid}
 					inLeague={inLeague}
@@ -255,6 +266,7 @@ const MenuItem = ({
 type DropdownLinksProps = {
 	className?: string;
 	collegiateMode?: boolean;
+	feederViewOnly?: boolean;
 	godMode?: boolean;
 	hideTitle?: boolean;
 	inLeague: boolean | undefined;
@@ -266,6 +278,7 @@ const DropdownLinks = memo(
 	({
 		className,
 		collegiateMode,
+		feederViewOnly,
 		godMode,
 		hideTitle,
 		inLeague,
@@ -288,6 +301,7 @@ const DropdownLinks = memo(
 				{menuItems.map((menuItem, i) => (
 					<MenuItem
 						collegiateMode={collegiateMode}
+						feederViewOnly={feederViewOnly}
 						godMode={godMode}
 						lid={lid}
 						hideTitle={hideTitle}

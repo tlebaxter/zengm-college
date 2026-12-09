@@ -29,6 +29,9 @@ import {
 	local,
 } from "../../util/index.ts";
 import type { SimRun } from "../../util/sim.ts";
+import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
+import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
+import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
 	Conditions,
 	GameResults,
@@ -120,6 +123,20 @@ const playDays = async (
 ) => {
 	// This is called when there are no more games to play, either due to the user's request (e.g. 1 week) elapsing or at the end of the regular season
 	const cbNoGames = async (playoffsOver: boolean = false) => {
+		if (!playoffsOver && g.get("phase") < PHASE.PLAYOFFS) {
+			const scheduleNow = await season.getSchedule();
+			if (scheduleNow.length === 0) {
+				const hold = await prepareArmyNavyWeek(
+					conditions,
+					simulateConferenceChampionships,
+				);
+				if (hold === "play-now") {
+					await playDays(run, 1, conditions);
+					return;
+				}
+			}
+		}
+
 		await run.finish();
 
 		// Check to see if the season is over
@@ -544,9 +561,10 @@ const playDays = async (
 			} else {
 				// Only do neutralSite when not forcing a win, since forcing a win uses homeCourtFactor and I don't want to worry about how that interacts with neutralSite
 				const neutralSite =
-					g.get("phase") === PHASE.PLAYOFFS &&
-					(g.get("neutralSite") === "playoffs" ||
-						(g.get("neutralSite") === "finals" && game.finals));
+					game.neutralSite === true ||
+					(g.get("phase") === PHASE.PLAYOFFS &&
+						(g.get("neutralSite") === "playoffs" ||
+							(g.get("neutralSite") === "finals" && game.finals)));
 
 				const result = getGameResult({
 					gid: game.gid,
@@ -678,6 +696,19 @@ const play = async (
 	await sim.run((run) =>
 		playDays(run, numDays, conditions, gidOneGame, playByPlay),
 	);
+
+	// Live games stay on the college broadcast. Batch sims also advance the
+	// linked pro league so both seasons produce results together.
+	if (
+		!playByPlay &&
+		numDays > 0 &&
+		g.get("collegiateMode") &&
+		hasLinkedProAttributes()
+	) {
+		const { syncLinkedProWithCollege } =
+			await import("../feeder/syncLinkedProWithCollege.ts");
+		await syncLinkedProWithCollege(numDays, conditions);
+	}
 };
 
 export default play;

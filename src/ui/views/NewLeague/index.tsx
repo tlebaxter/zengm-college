@@ -632,8 +632,9 @@ const reducer = (state: State, action: Action): State => {
 							? 168000
 							: originalSettings.luxuryPayroll,
 					minContract: collegiate
-						? 15
-						: originalSettings.minContract === 15
+						? 0
+						: originalSettings.minContract === 0 ||
+							  originalSettings.minContract === 15
 							? 1200
 							: originalSettings.minContract,
 					maxContract: collegiate

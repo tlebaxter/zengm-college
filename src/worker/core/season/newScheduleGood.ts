@@ -5,7 +5,7 @@ import {
 	orderBy,
 	range,
 } from "../../../common/utils.ts";
-import type { Div, GameAttributesLeague } from "../../../common/types.ts";
+import type { Conf, Div, GameAttributesLeague } from "../../../common/types.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "./getInitialNumGamesConfDivSettings.ts";
 import groupScheduleSeries from "./groupScheduleSeries.ts";
 import groupCollegiateFootballWeeks from "./groupCollegiateFootballWeeks.ts";
@@ -22,10 +22,14 @@ import {
 } from "../../../common/collegiateScheduleConventions.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
-import type { Conf } from "../../../common/types.ts";
+import {
+	applyServiceAcademyRegularSeason,
+	serviceAcademyRegion,
+} from "./serviceAcademySchedule.ts";
 
 type MyTeam = {
 	abbrev?: string;
+	region?: string;
 	seasonAttrs: {
 		abbrev?: string;
 		cid: number;
@@ -913,6 +917,17 @@ const generateCollegiateSchedule = (
 		matches.push([u, v]);
 	};
 
+	const regionOf = (team: MyTeam) =>
+		serviceAcademyRegion(team.tid, team.region);
+	const isArmyNavy = (a: MyTeam, b: MyTeam) => {
+		const left = regionOf(a);
+		const right = regionOf(b);
+		return (
+			(left === "Army" && right === "Navy") ||
+			(left === "Navy" && right === "Army")
+		);
+	};
+
 	const confByCid = new Map<number, Conf | undefined>();
 	for (const cid of allConfs) {
 		confByCid.set(cid, resolveCollegiateConf(cid));
@@ -1005,6 +1020,9 @@ const generateCollegiateSchedule = (
 					if (adj.get(u)!.has(t.tid) || tempAdj.get(u)!.has(t.tid)) {
 						continue;
 					}
+					if (isArmyNavy(uT, t)) {
+						continue;
+					}
 					candidates.push(t);
 				}
 
@@ -1038,8 +1056,13 @@ const generateCollegiateSchedule = (
 		if (!success) {
 			for (let i = 0; i < confTeams.length; i++) {
 				for (let j = i + 1; j < confTeams.length; j++) {
-					const u = confTeams[i]!.tid;
-					const v = confTeams[j]!.tid;
+					const uTeam = confTeams[i]!;
+					const vTeam = confTeams[j]!;
+					if (isArmyNavy(uTeam, vTeam)) {
+						continue;
+					}
+					const u = uTeam.tid;
+					const v = vTeam.tid;
 					if (adj.get(u)!.has(v)) {
 						continue;
 					}
@@ -1338,6 +1361,19 @@ const newSchedule = (
 		const fcsCids = getFcsCids(g.get("confs"));
 		let tids = generateCollegiateSchedule(teams, fcsCids);
 		if (isSport("football")) {
+			const tidRegion = new Map<number, string>();
+			for (const team of teams) {
+				const region = serviceAcademyRegion(team.tid, team.region);
+				if (region) {
+					tidRegion.set(team.tid, region);
+				}
+			}
+			tids = applyServiceAcademyRegularSeason(
+				tids,
+				tidRegion,
+				g.get("season"),
+				new Map(teams.map((team) => [team.tid, team.seasonAttrs.cid])),
+			);
 			const fcsTids = new Set(
 				teams
 					.filter((team) => fcsCids.has(team.seasonAttrs.cid))

@@ -153,15 +153,23 @@ const FinancesForm = ({
 > & {
 	gameSimInProgress: boolean;
 }) => {
-	const { challengeNoRatings, godMode, salaryCap, spectator, phase, userTid } =
-		useLocal([
-			"challengeNoRatings",
-			"godMode",
-			"salaryCap",
-			"spectator",
-			"phase",
-			"userTid",
-		]);
+	const {
+		challengeNoRatings,
+		collegiateMode,
+		godMode,
+		salaryCap,
+		spectator,
+		phase,
+		userTid,
+	} = useLocal([
+		"challengeNoRatings",
+		"collegiateMode",
+		"godMode",
+		"salaryCap",
+		"spectator",
+		"phase",
+		"userTid",
+	]);
 
 	const { dirty, setDirty } = useBlocker();
 
@@ -281,7 +289,7 @@ const FinancesForm = ({
 	}[] = [
 		{
 			key: "scouting",
-			title: "Scouting",
+			title: collegiateMode ? "Recruiting" : "Scouting",
 		},
 		{
 			key: "coaching",
@@ -426,8 +434,8 @@ const FinancesForm = ({
 								<div className="row ms-3" style={{ width: 350 }}>
 									{expenseCategory.key === "scouting" && godMode ? (
 										<div className="col-12">
-											Scouting does nothing in God Mode because you always see
-											accurate ratings.
+											{collegiateMode ? "Recruiting" : "Scouting"} does nothing
+											in God Mode because you always see accurate ratings.
 										</div>
 									) : (
 										<>
@@ -1031,7 +1039,9 @@ const TeamFinances = ({
 								tooltip={(row, y) => {
 									const text = {
 										expensesSalary: "player salaries",
-										expensesScouting: "scouting",
+										expensesScouting: collegiateMode
+											? "recruiting"
+											: "scouting",
 										expensesCoaching: "coaching",
 										expensesHealth: "health",
 										expensesFacilities: "facilities",

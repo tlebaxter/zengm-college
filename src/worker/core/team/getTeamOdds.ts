@@ -901,10 +901,13 @@ const getRegularSeasonSchedule = async ({
 	teamSeasons: TeamSeason[];
 }): Promise<{ awayTid: number; day: number; homeTid: number }[]> => {
 	if (phase === PHASE.PRESEASON) {
+		const teams = await idb.cache.teams.getAll();
+		const regionByTid = new Map(teams.map((team) => [team.tid, team.region]));
 		const { tids } = genSchedule(
 			teamSeasons.map(({ abbrev, cid, did, tid }) => ({
 				abbrev,
-				seasonAttrs: { cid, did },
+				region: regionByTid.get(tid),
+				seasonAttrs: { abbrev, cid, did },
 				tid,
 			})),
 		);

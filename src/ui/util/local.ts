@@ -64,6 +64,7 @@ const getLeagueState = (): Pick<
 	currencyFormat: defaultGameAttributes.currencyFormat,
 	draftType: defaultGameAttributes.draftType,
 	fantasyPoints: undefined,
+	feederViewOnly: false,
 	gameOver: false,
 	gender: defaultGameAttributes.gender,
 	godMode: false,

@@ -9,6 +9,7 @@ import {
 	updateStatus,
 } from "../util/index.ts";
 import type { Conditions, TradeTeams } from "../../common/types.ts";
+import { assertFeederViewOnlyAllowsApi } from "../core/feeder/feederViewOnly.ts";
 
 type TradeForOptions = {
 	dpid?: number;
@@ -201,7 +202,7 @@ const simToGame = async (gid: number, conditions: Conditions) => {
 	await game.play(numDays, conditions);
 };
 
-export default {
+const actionFns = {
 	addToTradingBlock,
 	liveGame,
 	simGame,
@@ -209,3 +210,23 @@ export default {
 	tradeFor,
 	untilPick,
 };
+
+type ActionName = keyof typeof actionFns;
+
+const actions = {} as typeof actionFns;
+const actionsWrapped = actions as Record<
+	ActionName,
+	(param: unknown, conditions: Conditions) => Promise<unknown>
+>;
+for (const name of Object.keys(actionFns) as ActionName[]) {
+	const fn = actionFns[name] as (
+		param: unknown,
+		conditions: Conditions,
+	) => Promise<unknown>;
+	actionsWrapped[name] = async (param, conditions) => {
+		assertFeederViewOnlyAllowsApi("actions", name);
+		return await fn(param, conditions);
+	};
+}
+
+export default actions;

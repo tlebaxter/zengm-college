@@ -44,12 +44,14 @@ const DailySchedule = ({
 
 	const {
 		collegiateMode,
+		feederViewOnly,
 		gameSimInProgress,
 		phase,
 		season: currentSeason,
 		userTid,
 	} = useLocal([
 		"collegiateMode",
+		"feederViewOnly",
 		"gameSimInProgress",
 		"phase",
 		"season",
@@ -57,7 +59,7 @@ const DailySchedule = ({
 	]);
 
 	let simToDay = null;
-	if (upcoming.length > 0 && !isToday) {
+	if (upcoming.length > 0 && !isToday && !feederViewOnly) {
 		const minGid = Math.min(...upcoming.map((game) => game.gid));
 		simToDay = (
 			<div className="mb-3">
@@ -111,7 +113,7 @@ const DailySchedule = ({
 							<div className="d-flex flex-wrap" style={{ gap: "1rem 2rem" }}>
 								{upcoming.map((game) => {
 									const actions =
-										isToday && !tradeDeadline
+										isToday && !tradeDeadline && !feederViewOnly
 											? [
 													{
 														disabled: gameSimInProgress,

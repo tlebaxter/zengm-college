@@ -10,6 +10,7 @@ import {
 
 type ScheduleTeam = {
 	abbrev?: string;
+	region?: string;
 	seasonAttrs: {
 		abbrev?: string;
 		cid: number;

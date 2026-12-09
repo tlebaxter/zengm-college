@@ -161,6 +161,7 @@ const YoureUp = ({
 export const StickyDraftInfo = ({
 	challengeNoRatings,
 	drafted,
+	feederViewOnly,
 	season,
 	spectator,
 	userNextPickYear,
@@ -168,6 +169,7 @@ export const StickyDraftInfo = ({
 }: {
 	challengeNoRatings: boolean;
 	drafted: any[];
+	feederViewOnly?: boolean;
 	season: number;
 	spectator: boolean;
 	userNextPickYear: number;
@@ -214,6 +216,7 @@ export const StickyDraftInfo = ({
 			>
 				<div className="d-none d-xxl-block me-3">
 					<DraftButtons
+						feederViewOnly={feederViewOnly}
 						spectator={spectator}
 						userRemaining={userRemaining}
 						usersTurn={usersTurn}
@@ -309,6 +312,7 @@ export const StickyDraftInfo = ({
 					}}
 				>
 					<DraftButtons
+						feederViewOnly={feederViewOnly}
 						spectator={spectator}
 						userRemaining={userRemaining}
 						usersTurn={usersTurn}

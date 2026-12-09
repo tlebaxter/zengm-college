@@ -8,7 +8,6 @@ import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSett
 import { countBy, last, orderBy } from "../../../common/utils.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { randInt, shuffle, uniform } from "../../../common/random.ts";
-import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	clampCollegiateContractExp,
 	getCollegiatePreferredContractExp,
@@ -297,29 +296,41 @@ export const normalizeContractDemands = async ({
 			info.contractAmount *= uniform(0.4, 1.1);
 		}
 	}
+	const collegeDemandPass =
+		g.get("collegiateMode") &&
+		(type === "freeAgentsOnly" || type === "includeExpiringContracts");
 	if (
 		__SPORT === "football" &&
 		numRounds === 0 &&
-		type === "freeAgentsOnly" &&
-		maxContract !== minContract
+		maxContract !== minContract &&
+		(type === "freeAgentsOnly" || collegeDemandPass)
 	) {
 		let totalCapSpace = 0;
-		if (g.get("collegiateMode")) {
-			for (const t of teams) {
-				const ts = await idb.cache.teamSeasons.indexGet(
-					"teamSeasonsByTidSeason",
-					[t.tid, season],
-				);
-				const nilPool = getTeamNilPoolLimit(t, ts);
-				totalCapSpace += helpers.bound(nilPool - t.payroll, 0, Infinity);
-			}
-		} else {
+		if (!g.get("collegiateMode")) {
 			for (const t of teams) {
 				totalCapSpace += helpers.bound(salaryCap - t.payroll, 0, Infinity);
 			}
 		}
 
-		if (totalCapSpace === 0) {
+		if (g.get("collegiateMode")) {
+			// The chart is the ask. A small wobble keeps identical players from
+			// posting the same number. Unspent NIL does not multiply the list.
+			const playersToWobble =
+				type === "includeExpiringContracts"
+					? playerInfosToUpdate.filter(
+							(info) => info.p.tid !== PLAYER.FREE_AGENT,
+						)
+					: playerInfosToUpdate;
+			for (const info of playersToWobble) {
+				info.contractAmount = Math.min(
+					maxContract,
+					Math.max(
+						minDemand,
+						helpers.roundContract(info.contractAmount * uniform(0.95, 1.05)),
+					),
+				);
+			}
+		} else if (totalCapSpace === 0) {
 			// No cap space, min contracts for everyone
 			for (const info of playerInfosToUpdate) {
 				info.contractAmount = minDemand;
@@ -330,7 +341,6 @@ export const normalizeContractDemands = async ({
 				"value",
 				"desc",
 			);
-			const collegiatePortal = g.get("collegiateMode");
 
 			let numOpenRosterSpots = 0;
 			const numPlayersByTid = countBy(playersAll, (p) => p.tid);
@@ -339,16 +349,13 @@ export const normalizeContractDemands = async ({
 				numOpenRosterSpots += Math.max(0, g.get("maxRosterSize") - numPlayers);
 			}
 
-			let playersToScale = playerInfosToUpdateSorted;
-			if (!collegiatePortal) {
-				// Pro FA: only the top free agents up to open roster spots keep a real ask
-				playersToScale = [];
-				for (const [i, info] of playerInfosToUpdateSorted.entries()) {
-					if (i + 1 < numOpenRosterSpots) {
-						playersToScale.push(info);
-					} else {
-						info.contractAmount = minDemand;
-					}
+			// Pro FA: only the top free agents up to open roster spots keep a real ask
+			const playersToScale = [];
+			for (const [i, info] of playerInfosToUpdateSorted.entries()) {
+				if (i + 1 < numOpenRosterSpots) {
+					playersToScale.push(info);
+				} else {
+					info.contractAmount = minDemand;
 				}
 			}
 

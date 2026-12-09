@@ -2,7 +2,10 @@ import { assert, describe, test } from "vitest";
 import { PHASE } from "./constants.ts";
 import {
 	canServiceAcademyPlayerEnterPortal,
+	getServiceAcademyAskKind,
+	getServiceAcademyContractAmount,
 	getServiceAcademyIncomingSignBlockReason,
+	getServiceAcademyInterestSeed,
 	getServiceAcademyOutgoingPortalBlockReason,
 	isServiceAcademy,
 } from "./collegiateServiceAcademy.ts";
@@ -132,6 +135,69 @@ describe("getServiceAcademyIncomingSignBlockReason", () => {
 		assert.strictEqual(
 			getServiceAcademyIncomingSignBlockReason(sophomore(), "Texas", season),
 			undefined,
+		);
+	});
+
+	test("asks full price except 1 in 50 at 60% and 1 in 250 at $0, only for an academy", () => {
+		const recruit = {
+			firstName: "Alex",
+			lastName: "Recruit",
+			born: { year: 2006, loc: "Austin, TX" },
+		};
+		const pidFor = (kind: "full" | "discount" | "free") => {
+			let pid = 1;
+			while (
+				getServiceAcademyAskKind(
+					getServiceAcademyInterestSeed({ ...recruit, pid }),
+				) !== kind
+			) {
+				pid += 1;
+			}
+			return pid;
+		};
+		const fullPid = pidFor("full");
+		const discountPid = pidFor("discount");
+		const freePid = pidFor("free");
+
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: fullPid },
+				"Navy",
+			),
+			1000,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: discountPid },
+				"Navy",
+			),
+			600,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: discountPid },
+				"Texas",
+			),
+			1000,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: freePid },
+				"Air Force",
+			),
+			0,
+		);
+		assert.strictEqual(
+			getServiceAcademyContractAmount(
+				1000,
+				{ ...recruit, pid: freePid },
+				"Texas",
+			),
+			1000,
 		);
 	});
 

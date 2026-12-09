@@ -331,7 +331,10 @@ const SettingsForm = ({
 
 	const [showGodModeSettings, setShowGodModeSettings] = useState(true);
 
-	const { feederLink } = useLocal(["feederLink"]);
+	const { feederLink, feederViewOnly } = useLocal([
+		"feederLink",
+		"feederViewOnly",
+	]);
 
 	const {
 		godMode,
@@ -661,6 +664,8 @@ const SettingsForm = ({
 						<a href={feederLink.collegeDashboardUrl}>
 							{feederLink.collegeTeamLabel} ({feederLink.collegeLeagueName})
 						</a>
+						. This pro league is view-only. Play and roster changes happen on
+						your college team.
 					</div>
 				) : null}
 				{showGodModeSettingsButton ? (
@@ -754,7 +759,7 @@ const SettingsForm = ({
 							<ActionButton
 								className="text-nowrap"
 								type="submit"
-								disabled={submitting || saveDisabled}
+								disabled={submitting || saveDisabled || feederViewOnly}
 								processing={!!newLeague && submitting}
 							>
 								{saveText}

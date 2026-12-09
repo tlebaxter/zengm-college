@@ -465,7 +465,7 @@ const tryLayout = (
 
 	const byeRemaining = new Map<number, number>();
 	for (const tid of teams) {
-		let byes = 1;
+		let byes = COLLEGIATE_SEASON_WEEKS - (degree.get(tid) ?? 0);
 		if (!openerMatched.has(tid)) {
 			byes -= 1;
 		}
@@ -486,11 +486,14 @@ const tryLayout = (
 				(opponents) => opponents.size === 0,
 			);
 		}
-		const canBye = teams.filter((tid) => byeRemaining.get(tid) === 1);
+		const byeSlots = teams.reduce(
+			(sum, tid) => sum + (byeRemaining.get(tid) ?? 0),
+			0,
+		);
 		const required = new Set(
 			teams.filter((tid) => byeRemaining.get(tid) === 0),
 		);
-		const targets = spreadByes(canBye.length, middleWeeks - offset, parity);
+		const targets = spreadByes(byeSlots, middleWeeks - offset, parity);
 		if (!targets) {
 			return false;
 		}
@@ -517,7 +520,9 @@ const tryLayout = (
 			}
 			seen.add(signature);
 			if (
-				teams.some((tid) => !matched.has(tid) && byeRemaining.get(tid) !== 1)
+				teams.some(
+					(tid) => !matched.has(tid) && (byeRemaining.get(tid) ?? 0) < 1,
+				)
 			) {
 				continue;
 			}
@@ -527,7 +532,7 @@ const tryLayout = (
 			const savedByes = new Map(byeRemaining);
 			for (const tid of teams) {
 				if (!matched.has(tid)) {
-					byeRemaining.set(tid, 0);
+					byeRemaining.set(tid, (byeRemaining.get(tid) ?? 0) - 1);
 				}
 			}
 			weeks[offset + 1] = commitWeek(graph, matched, directed);

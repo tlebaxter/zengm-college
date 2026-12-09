@@ -29,6 +29,7 @@ test("allows zero dollar collegiate free agent asks", () => {
 test("prices collegiate portal asks on a convex P4 ovr curve", () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("minContract", 0);
 	g.setWithoutSavingToDB("maxContract", COLLEGIATE_NIL_MAX_CONTRACT);
 
 	const season = g.get("season");
@@ -44,7 +45,7 @@ test("prices collegiate portal asks on a convex P4 ovr curve", () => {
 	const starterAsk = player.genContract(starter, false).amount;
 	const mvpAsk = player.genContract(mvp, false).amount;
 
-	assert.strictEqual(starterAsk, 200);
-	assert.strictEqual(mvpAsk, 1800);
+	assert.strictEqual(starterAsk, 722);
+	assert.strictEqual(mvpAsk, 3333);
 	assert(mvpAsk / starterAsk > 4);
 });

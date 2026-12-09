@@ -118,7 +118,7 @@ test("fills the user roster during autoplay", async () => {
 	);
 });
 
-test("fills Navy leftover spots with generated walk-ons, not portal players", async () => {
+test("Navy fills open spots with walk-ons and still skips portal transfers", async () => {
 	setupCollege();
 	const players: PlayerWithoutKey[] = [];
 	for (let i = 0; i < 5; i++) {
@@ -127,6 +127,18 @@ test("fills Navy leftover spots with generated walk-ons, not portal players", as
 	for (let i = 0; i < 2; i++) {
 		players.push(makePlayer(1, 15));
 	}
+	const zeroAsk = makePlayer(PLAYER.FREE_AGENT, 0);
+	zeroAsk.lastName = "ZeroAskRecruit";
+	zeroAsk.highSchoolClassYear = g.get("season");
+	zeroAsk.draft.year = zeroAsk.highSchoolClassYear;
+	zeroAsk.stats = [];
+	players.push(zeroAsk);
+	const paidRecruit = makePlayer(PLAYER.FREE_AGENT, 2000);
+	paidRecruit.lastName = "PaidRecruit";
+	paidRecruit.highSchoolClassYear = g.get("season");
+	paidRecruit.draft.year = paidRecruit.highSchoolClassYear;
+	paidRecruit.stats = [];
+	players.push(paidRecruit);
 	const portalPids: number[] = [];
 	for (let i = 0; i < 6; i++) {
 		const p = makePlayer(PLAYER.FREE_AGENT, 15);
@@ -166,7 +178,7 @@ test("fills Navy leftover spots with generated walk-ons, not portal players", as
 		PLAYER.FREE_AGENT,
 	);
 	for (const p of portalPlayers) {
-		if (p.pid !== undefined) {
+		if (p.pid !== undefined && p.stats.length > 0) {
 			portalPids.push(p.pid);
 		}
 	}
@@ -175,6 +187,10 @@ test("fills Navy leftover spots with generated walk-ons, not portal players", as
 
 	const aiRoster = await idb.cache.players.indexGetAll("playersByTid", 1);
 	assert.equal(aiRoster.length, 5);
+	assert.ok(aiRoster.some((p) => p.lastName === "ZeroAskRecruit"));
+	const paid = aiRoster.find((p) => p.lastName === "PaidRecruit");
+	assert.ok(paid);
+	assert.equal(getContractSummaryOrThrow(paid).amount, 0);
 	assert.ok(aiRoster.every((p) => !portalPids.includes(p.pid)));
 });
 

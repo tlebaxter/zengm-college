@@ -3,16 +3,22 @@ import { useAction } from "../../util/useAction.ts";
 import { confirm } from "../../util/confirm.tsx";
 
 export const DraftButtons = ({
+	feederViewOnly,
 	spectator,
 	userRemaining,
 	usersTurn,
 }: {
+	feederViewOnly?: boolean;
 	spectator: boolean;
 	userRemaining: boolean;
 	usersTurn: boolean;
 }) => {
 	// This doesn't capture everything, since things can be triggered from outside of this component, but it's something
 	const { busy: running, run } = useAction();
+
+	if (feederViewOnly) {
+		return null;
+	}
 
 	return (
 		<div className="btn-group">

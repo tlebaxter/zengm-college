@@ -458,9 +458,10 @@ export const COLLEGIATE_BUDGET_MAP: Record<string, CollegeBudget> = {
 		basketball: 1.5,
 	},
 	"Air Force": {
-		total: 3.5,
-		football: 3.5,
+		total: 0,
+		football: 0,
 		basketball: 0,
+		baseball: 0,
 	},
 	"San Jose State": {
 		total: 8,
@@ -591,13 +592,13 @@ export const COLLEGIATE_BUDGET_MAP: Record<string, CollegeBudget> = {
 		total: 0,
 		football: 0,
 		basketball: 0,
-		baseball: 3,
+		baseball: 0,
 	},
 	Army: {
 		total: 0,
 		football: 0,
 		basketball: 0,
-		baseball: 3,
+		baseball: 0,
 	},
 	Rice: {
 		total: 8.5,

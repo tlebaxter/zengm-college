@@ -23,9 +23,248 @@ import { GameSim } from "../index.ts";
 import { orderTeams } from "../../util/orderTeams.ts";
 import { getCollegiateGameSides } from "../../../common/collegiatePostseason.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
+import {
+	armyNavyAlreadyPlayed,
+	findActiveServiceAcademies,
+} from "../season/serviceAcademySchedule.ts";
 
 // FBS Independents (and any other small grouping) don't play a conference championship game
 const MIN_TEAMS_FOR_CONF_CHAMPIONSHIP_GAME = 4;
+
+export const simulateConferenceChampionships = async (
+	conditions: Conditions,
+) => {
+	if (!g.get("collegiateMode")) {
+		return;
+	}
+
+	const teams = await team.getFormattedAll({
+		attrs: ["tid", "abbrev", "name"],
+		seasonAttrs: [
+			"cid",
+			"did",
+			"won",
+			"lost",
+			"tied",
+			"otl",
+			"winp",
+			"pts",
+			"wonDiv",
+			"lostDiv",
+			"tiedDiv",
+			"otlDiv",
+			"wonConf",
+			"lostConf",
+			"tiedConf",
+			"otlConf",
+		],
+		stats: ["pts", "oppPts", "gp"],
+		season: g.get("season"),
+		showNoStats: true,
+	});
+
+	const fcsCids = getFcsCids(g.get("confs"));
+
+	for (const conf of g.get("confs")) {
+		// Independents and other tiny groupings don't crown a champion
+		if (fcsCids.has(conf.cid)) {
+			continue;
+		}
+		const cid = conf.cid;
+		const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
+		if (confTeams.length < MIN_TEAMS_FOR_CONF_CHAMPIONSHIP_GAME) {
+			continue;
+		}
+		const sorted = await orderTeams(confTeams, teams);
+		const homeTeam = sorted[0];
+		const awayTeam = sorted[1];
+		if (!homeTeam || !awayTeam) {
+			continue;
+		}
+
+		// Create a temporary schedule game
+		const game = {
+			homeTid: homeTeam.tid,
+			awayTid: awayTeam.tid,
+			season: g.get("season"),
+			playoffs: false,
+			day: 0,
+		};
+		const gid = await idb.cache.schedule.add(game);
+
+		const loadedTeams = await loadTeams(
+			[homeTeam.tid, awayTeam.tid],
+			conditions,
+		);
+		const home = loadedTeams[homeTeam.tid]!;
+		const away = loadedTeams[awayTeam.tid]!;
+		const teamsForSim: [typeof home, typeof away] = [home, away];
+
+		for (const t of teamsForSim) {
+			if (t.depth !== undefined) {
+				t.depth = team.getDepthPlayers(t.depth, t.player);
+			}
+		}
+
+		const sim = new GameSim({
+			gid,
+			day: 0,
+			teams: teamsForSim,
+			doPlayByPlay: false,
+			homeCourtFactor: 1,
+			neutralSite: true,
+			allStarGame: false,
+			baseInjuryRate: g.get("injuryRate"),
+			dh: false,
+		});
+		sim.maxOvertimes = Infinity;
+		const result = sim.run();
+
+		await writePlayerStats([result], conditions);
+		const att = await writeTeamStats(result);
+		await writeGameStats(result, att, conditions);
+
+		// Delete temporary game from schedule
+		await idb.cache.schedule.delete(gid);
+
+		// Log CCG event to feed
+		const { winner, loser } = getCollegiateGameSides(
+			result.team[0],
+			result.team[1],
+		);
+		const winnerTid = winner.id;
+		const loserTid = loser.id;
+		const winnerScore = winner.stat.pts;
+		const loserScore = loser.stat.pts;
+		const winnerName = g.get("teamInfoCache")[winnerTid]?.name;
+		const loserName = g.get("teamInfoCache")[loserTid]?.name;
+		const confName = conf.name;
+
+		logEvent(
+			{
+				type: "playoffs",
+				text: `The <a href="${helpers.leagueUrl([
+					"roster",
+					`${g.get("teamInfoCache")[winnerTid]?.abbrev}_${winnerTid}`,
+					g.get("season"),
+				])}">${winnerName}</a> defeated the <a href="${helpers.leagueUrl([
+					"roster",
+					`${g.get("teamInfoCache")[loserTid]?.abbrev}_${loserTid}`,
+					g.get("season"),
+				])}">${loserName}</a> ${winnerScore}-${loserScore} in the ${confName} Championship Game.`,
+				showNotification:
+					winnerTid === g.get("userTid") || loserTid === g.get("userTid"),
+				tids: [winnerTid, loserTid],
+				score: 20,
+			},
+			conditions,
+		);
+	}
+};
+
+const isArmyNavyMatchup = (
+	homeTid: number,
+	awayTid: number,
+	armyTid: number,
+	navyTid: number,
+) => {
+	return (
+		(homeTid === armyTid && awayTid === navyTid) ||
+		(homeTid === navyTid && awayTid === armyTid)
+	);
+};
+
+// Skip-to-playoffs still plays Army-Navy and counts it before the bracket.
+const simulateArmyNavyIfUnplayed = async (conditions: Conditions) => {
+	const academies = await findActiveServiceAcademies();
+	if (!academies) {
+		return;
+	}
+	const season = g.get("season");
+	const schedule = await idb.cache.schedule.getAll();
+	const scheduled = schedule.find((game) =>
+		isArmyNavyMatchup(
+			game.homeTid,
+			game.awayTid,
+			academies.armyTid,
+			academies.navyTid,
+		),
+	);
+	if (
+		await armyNavyAlreadyPlayed(academies.armyTid, academies.navyTid, season)
+	) {
+		if (scheduled) {
+			await idb.cache.schedule.delete(scheduled.gid);
+		}
+		return;
+	}
+
+	const navyHome = season % 2 === 0;
+	const homeTid = navyHome ? academies.navyTid : academies.armyTid;
+	const awayTid = navyHome ? academies.armyTid : academies.navyTid;
+	const gid =
+		scheduled?.gid ??
+		(await idb.cache.schedule.add({
+			homeTid,
+			awayTid,
+			day: 0,
+			neutralSite: true,
+		}));
+
+	const loadedTeams = await loadTeams([homeTid, awayTid], conditions);
+	const home = loadedTeams[homeTid]!;
+	const away = loadedTeams[awayTid]!;
+	const teamsForSim: [typeof home, typeof away] = [home, away];
+	for (const t of teamsForSim) {
+		if (t.depth !== undefined) {
+			t.depth = team.getDepthPlayers(t.depth, t.player);
+		}
+	}
+
+	const sim = new GameSim({
+		gid,
+		day: scheduled?.day ?? 0,
+		teams: teamsForSim,
+		doPlayByPlay: false,
+		homeCourtFactor: 1,
+		neutralSite: true,
+		allStarGame: false,
+		baseInjuryRate: g.get("injuryRate"),
+		dh: false,
+	});
+	sim.maxOvertimes = Infinity;
+	const result = sim.run();
+	await writePlayerStats([result], conditions);
+	const att = await writeTeamStats(result);
+	await writeGameStats(result, att, conditions);
+	await idb.cache.schedule.delete(gid);
+
+	const { winner, loser } = getCollegiateGameSides(
+		result.team[0],
+		result.team[1],
+	);
+	logEvent(
+		{
+			type: "playoffs",
+			text: `The <a href="${helpers.leagueUrl([
+				"roster",
+				`${g.get("teamInfoCache")[winner.id]?.abbrev}_${winner.id}`,
+				g.get("season"),
+			])}">${g.get("teamInfoCache")[winner.id]?.name}</a> defeated the <a href="${helpers.leagueUrl(
+				[
+					"roster",
+					`${g.get("teamInfoCache")[loser.id]?.abbrev}_${loser.id}`,
+					g.get("season"),
+				],
+			)}">${g.get("teamInfoCache")[loser.id]?.name}</a> ${winner.stat.pts}-${loser.stat.pts} in the Army-Navy Game.`,
+			showNotification:
+				winner.id === g.get("userTid") || loser.id === g.get("userTid"),
+			tids: [winner.id, loser.id],
+			score: 20,
+		},
+		conditions,
+	);
+};
 
 const newPhasePlayoffs = async (
 	conditions: Conditions,
@@ -37,127 +276,18 @@ const newPhasePlayoffs = async (
 	local.playingUntilEndOfRound = false;
 
 	if (g.get("collegiateMode")) {
-		const teams = await team.getFormattedAll({
-			attrs: ["tid", "abbrev", "name"],
-			seasonAttrs: [
-				"cid",
-				"did",
-				"won",
-				"lost",
-				"tied",
-				"otl",
-				"winp",
-				"pts",
-				"wonDiv",
-				"lostDiv",
-				"tiedDiv",
-				"otlDiv",
-				"wonConf",
-				"lostConf",
-				"tiedConf",
-				"otlConf",
-			],
-			stats: ["pts", "oppPts", "gp"],
-			season: g.get("season"),
-			showNoStats: true,
-		});
-
-		const fcsCids = getFcsCids(g.get("confs"));
-
-		for (const conf of g.get("confs")) {
-			// Independents and other tiny groupings don't crown a champion
-			if (fcsCids.has(conf.cid)) {
-				continue;
-			}
-			const cid = conf.cid;
-			const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
-			if (confTeams.length < MIN_TEAMS_FOR_CONF_CHAMPIONSHIP_GAME) {
-				continue;
-			}
-			const sorted = await orderTeams(confTeams, teams);
-			const homeTeam = sorted[0];
-			const awayTeam = sorted[1];
-			if (!homeTeam || !awayTeam) {
-				continue;
-			}
-
-			// Create a temporary schedule game
-			const game = {
-				homeTid: homeTeam.tid,
-				awayTid: awayTeam.tid,
-				season: g.get("season"),
-				playoffs: false,
-				day: 0,
-			};
-			const gid = await idb.cache.schedule.add(game);
-
-			const loadedTeams = await loadTeams(
-				[homeTeam.tid, awayTeam.tid],
-				conditions,
-			);
-			const home = loadedTeams[homeTeam.tid]!;
-			const away = loadedTeams[awayTeam.tid]!;
-			const teamsForSim: [typeof home, typeof away] = [home, away];
-
-			for (const t of teamsForSim) {
-				if (t.depth !== undefined) {
-					t.depth = team.getDepthPlayers(t.depth, t.player);
-				}
-			}
-
-			const sim = new GameSim({
-				gid,
-				day: 0,
-				teams: teamsForSim,
-				doPlayByPlay: false,
-				homeCourtFactor: 1,
-				neutralSite: true,
-				allStarGame: false,
-				baseInjuryRate: g.get("injuryRate"),
-				dh: false,
+		const season = g.get("season");
+		const championshipsDone =
+			Object.hasOwn(g, "confChampionshipsSeason") &&
+			g.get("confChampionshipsSeason") === season;
+		if (!championshipsDone) {
+			await simulateConferenceChampionships(conditions);
+			await league.setGameAttributes({
+				confChampionshipsSeason: season,
 			});
-			sim.maxOvertimes = Infinity;
-			const result = sim.run();
-
-			await writePlayerStats([result], conditions);
-			const att = await writeTeamStats(result);
-			await writeGameStats(result, att, conditions);
-
-			// Delete temporary game from schedule
-			await idb.cache.schedule.delete(gid);
-
-			// Log CCG event to feed
-			const { winner, loser } = getCollegiateGameSides(
-				result.team[0],
-				result.team[1],
-			);
-			const winnerTid = winner.id;
-			const loserTid = loser.id;
-			const winnerScore = winner.stat.pts;
-			const loserScore = loser.stat.pts;
-			const winnerName = g.get("teamInfoCache")[winnerTid]?.name;
-			const loserName = g.get("teamInfoCache")[loserTid]?.name;
-			const confName = conf.name;
-
-			logEvent(
-				{
-					type: "playoffs",
-					text: `The <a href="${helpers.leagueUrl([
-						"roster",
-						`${g.get("teamInfoCache")[winnerTid]?.abbrev}_${winnerTid}`,
-						g.get("season"),
-					])}">${winnerName}</a> defeated the <a href="${helpers.leagueUrl([
-						"roster",
-						`${g.get("teamInfoCache")[loserTid]?.abbrev}_${loserTid}`,
-						g.get("season"),
-					])}">${loserName}</a> ${winnerScore}-${loserScore} in the ${confName} Championship Game.`,
-					showNotification:
-						winnerTid === g.get("userTid") || loserTid === g.get("userTid"),
-					tids: [winnerTid, loserTid],
-					score: 20,
-				},
-				conditions,
-			);
+		}
+		if (isSport("football")) {
+			await simulateArmyNavyIfUnplayed(conditions);
 		}
 	}
 

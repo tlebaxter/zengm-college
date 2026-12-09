@@ -122,6 +122,50 @@ test("schedule each team two home games against every team in the same division"
 	}
 });
 
+const assertAcademySchedule = (
+	tids: [number, number][],
+	teamTids: number[],
+) => {
+	const gamesByTid: Record<number, number> = {};
+	for (const matchup of tids) {
+		gamesByTid[matchup[0]] = (gamesByTid[matchup[0]] ?? 0) + 1;
+		gamesByTid[matchup[1]] = (gamesByTid[matchup[1]] ?? 0) + 1;
+	}
+	for (const tid of teamTids) {
+		const region = COLLEGIATE_TEAMS.find((team) => team.tid === tid)?.region;
+		const expected = region === "Army" || region === "Navy" ? 11 : 12;
+		assert.strictEqual(
+			gamesByTid[tid],
+			expected,
+			`tid ${tid} (${region ?? "unknown"})`,
+		);
+	}
+
+	const tidFor = (region: string) =>
+		COLLEGIATE_TEAMS.find((team) => team.region === region)?.tid;
+	const army = tidFor("Army");
+	const navy = tidFor("Navy");
+	const airForce = tidFor("Air Force");
+	if (
+		army === undefined ||
+		navy === undefined ||
+		airForce === undefined ||
+		!teamTids.includes(army) ||
+		!teamTids.includes(navy) ||
+		!teamTids.includes(airForce)
+	) {
+		return;
+	}
+	const plays = (a: number, b: number) =>
+		tids.filter(
+			([home, away]) =>
+				(home === a && away === b) || (home === b && away === a),
+		).length;
+	assert.strictEqual(plays(army, airForce), 1);
+	assert.strictEqual(plays(navy, airForce), 1);
+	assert.strictEqual(plays(army, navy), 0);
+};
+
 test("collegiate football schedule is packed into weeks", () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
@@ -148,7 +192,7 @@ test("collegiate football schedule is packed into weeks", () => {
 	);
 });
 
-test("collegiate football schedule with FCS gives 12 games per team", () => {
+test("collegiate football schedule with FCS keeps academy rivalries", () => {
 	setCollegeScheduleSettings(2026);
 
 	const teams = collegeScheduleTeams(true);
@@ -165,12 +209,13 @@ test("collegiate football schedule with FCS gives 12 games per team", () => {
 	}
 
 	assert.strictEqual(Object.keys(gamesByTid).length, teams.length);
-	for (const numGames of Object.values(gamesByTid)) {
-		assert.strictEqual(numGames, 12);
-	}
+	assertAcademySchedule(
+		tids,
+		teams.map((team) => team.tid),
+	);
 });
 
-test("collegiate football schedule without FCS gives 12 games per active team", () => {
+test("collegiate football schedule without FCS keeps academy rivalries", () => {
 	setCollegeScheduleSettings(2026);
 
 	const activeTeams = collegeScheduleTeams(false);
@@ -187,15 +232,10 @@ test("collegiate football schedule without FCS gives 12 games per active team", 
 	}
 
 	assert.strictEqual(Object.keys(gamesByTid).length, activeTeams.length);
-	const badTeams = activeTeams.filter((t) => gamesByTid[t.tid] !== 12);
-	if (badTeams.length > 0) {
-		throw new Error(
-			`${badTeams.length} teams without 12 games, e.g. tid ${badTeams[0]!.tid} has ${gamesByTid[badTeams[0]!.tid]}`,
-		);
-	}
-	for (const numGames of Object.values(gamesByTid)) {
-		assert.strictEqual(numGames, 12);
-	}
+	assertAcademySchedule(
+		tids,
+		activeTeams.map((team) => team.tid),
+	);
 
 	const activeTids = new Set(activeTeams.map((t) => t.tid));
 	for (const [homeTid, awayTid] of tids) {
@@ -265,8 +305,10 @@ const assertConferenceConventions = (season: number, includeFcs: boolean) => {
 	for (const count of pairCounts.values()) {
 		assert.strictEqual(count, 1);
 	}
-	for (const count of games.values()) {
-		assert.strictEqual(count, 12);
+	for (const [tid, count] of games) {
+		const region = COLLEGIATE_TEAMS.find((team) => team.tid === tid)?.region;
+		const expected = region === "Army" || region === "Navy" ? 11 : 12;
+		assert.strictEqual(count, expected, `tid ${tid} (${region ?? "unknown"})`);
 	}
 
 	const teamsByConf = Map.groupBy(teams, (t) => confName(t.seasonAttrs.cid));
@@ -452,20 +494,48 @@ const assertCollegeCalendar = (
 				missing.push(day);
 			}
 		}
-		assert.strictEqual(missing.length, 1, `tid ${tid} bye weeks`);
-		const byeWeek = missing[0];
-		if (byeWeek === undefined) {
-			throw new Error(`tid ${tid} has no bye week`);
+		const gamesPlayed = tids.filter(
+			([homeTid, awayTid]) => homeTid === tid || awayTid === tid,
+		).length;
+		assert.strictEqual(
+			missing.length,
+			COLLEGIATE_SEASON_WEEKS - gamesPlayed,
+			`tid ${tid} bye weeks`,
+		);
+		assert.strictEqual(
+			playedDays.get(tid)!.size,
+			gamesPlayed,
+			`tid ${tid} plays twice in one week`,
+		);
+		for (const byeWeek of missing) {
+			byeCounts[byeWeek] = (byeCounts[byeWeek] ?? 0) + 1;
 		}
-		byeCounts[byeWeek] = (byeCounts[byeWeek] ?? 0) + 1;
 	}
 
 	const bookendByes = teamTids.length % 2;
 	assert.strictEqual(byeCounts[1], bookendByes);
 	assert.strictEqual(byeCounts[COLLEGIATE_SEASON_WEEKS], bookendByes);
 	for (let day = 2; day < COLLEGIATE_SEASON_WEEKS; day++) {
+		const onDay = schedule.filter((game) => game.day === day);
+		const seen = new Set<number>();
+		for (const game of onDay) {
+			assert.ok(
+				!seen.has(game.homeTid),
+				`tid ${game.homeTid} plays twice on day ${day}`,
+			);
+			assert.ok(
+				!seen.has(game.awayTid),
+				`tid ${game.awayTid} plays twice on day ${day}`,
+			);
+			seen.add(game.homeTid);
+			seen.add(game.awayTid);
+		}
 		assert.ok(byeCounts[day]! >= 1, `week ${day} has no bye`);
-		assert.strictEqual(byeCounts[day]! % 2, teamTids.length % 2);
+		assert.strictEqual(
+			byeCounts[day]! % 2,
+			teamTids.length % 2,
+			`week ${day} byes ${byeCounts[day]} of ${teamTids.length}`,
+		);
 	}
 };
 

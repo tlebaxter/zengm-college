@@ -1,6 +1,10 @@
 import { PHASE } from "../../../common/constants.ts";
 import { helpers as commonHelpers } from "../../../common/helpers.ts";
-import type { Conditions, FeederDraftResult } from "../../../common/types.ts";
+import type {
+	Conditions,
+	FeederDraftResult,
+	Player,
+} from "../../../common/types.ts";
 import { league, phase } from "../index.ts";
 import importDraftClassPlayers from "../draft/importDraftClassPlayers.ts";
 import {
@@ -8,7 +12,7 @@ import {
 	updateFeederDraftExport,
 } from "../../db/feederDraftExports.ts";
 import { idb } from "../../db/index.ts";
-import { g, helpers, local, lock, logEvent, toUI } from "../../util/index.ts";
+import { g, helpers, logEvent, toUI } from "../../util/index.ts";
 import { beforeLeague } from "../../util/beforeView.ts";
 import runOnLeague from "../../util/runOnLeague.ts";
 import { resolveFeederLeagueIds } from "../../util/updateFeederLinkToUI.ts";
@@ -17,18 +21,11 @@ import {
 	isFeederDraftExportComplete,
 } from "./feederDraftPhase.ts";
 
-const withReleasedPhaseLock = async <T>(fn: () => Promise<T>): Promise<T> => {
-	const wasLocked = lock.get("newPhase");
-	if (wasLocked) {
-		await lock.set("newPhase", false);
-	}
-	try {
-		return await fn();
-	} finally {
-		if (wasLocked) {
-			await lock.set("newPhase", true);
-		}
-	}
+// Dynamic so game.play can also import this module without a static cycle.
+const loadProAdvance = async () => {
+	const { advanceProLeagueTo, withLinkedProSim } =
+		await import("./syncLinkedProWithCollege.ts");
+	return { advanceProLeagueTo, withLinkedProSim };
 };
 
 const syncFeederDraftResultsToCollege = async ({
@@ -50,22 +47,33 @@ const syncFeederDraftResultsToCollege = async ({
 		let notify = false;
 
 		for (const result of draftResults) {
-			const p = await idb.cache.players.get(result.collegePid);
-			if (!p) {
+			const proTeam = teamInfoCache[result.proTid];
+			const applyResult = (p: Player) => {
+				p.feederCareer = { lid: proLid, pid: result.proPid };
+				p.feederProSummary = {
+					pick: result.pick,
+					proAbbrev: proTeam?.abbrev,
+					proTid: result.proTid,
+					round: result.round,
+				};
+			};
+
+			// Graduates are retired before the pro draft, so they are written to
+			// disk and then dropped from the active-player cache.
+			const cached = await idb.cache.players.get(result.collegePid);
+			const stored =
+				cached ?? (await idb.league.get("players", result.collegePid));
+			if (!stored) {
 				continue;
 			}
+			applyResult(stored);
+			if (cached) {
+				await idb.cache.players.put(stored);
+			} else {
+				await idb.league.put("players", stored);
+			}
 
-			p.feederCareer = { lid: proLid, pid: result.proPid };
-			const proTeam = teamInfoCache[result.proTid];
-			p.feederProSummary = {
-				pick: result.pick,
-				proAbbrev: proTeam?.abbrev,
-				proTid: result.proTid,
-				round: result.round,
-			};
-			await idb.cache.players.put(p);
-
-			if (p.statsTids.includes(userTid)) {
+			if (stored.statsTids.includes(userTid)) {
 				notify = true;
 			}
 		}
@@ -146,19 +154,6 @@ const importPendingExport = async ({
 	return exportRow;
 };
 
-const alignProToLottery = async (season: number, conditions: Conditions) => {
-	if (g.get("season") !== season) {
-		await league.setGameAttributes({ season });
-	}
-
-	if (g.get("phase") < PHASE.DRAFT_LOTTERY) {
-		await phase.newPhase(PHASE.DRAFT_LOTTERY, conditions);
-	} else if (g.get("phase") > PHASE.FREE_AGENCY) {
-		await league.setGameAttributes({ phase: PHASE.DRAFT_LOTTERY });
-		await phase.newPhase(PHASE.DRAFT_LOTTERY, conditions);
-	}
-};
-
 const enterProDraft = async (conditions: Conditions) => {
 	if (g.get("phase") === PHASE.DRAFT_LOTTERY) {
 		await phase.newPhase(PHASE.DRAFT, conditions);
@@ -181,22 +176,18 @@ export const prepareFeederProDraft = async ({
 		return;
 	}
 
-	await withReleasedPhaseLock(async () => {
-		local.skipPhaseRedirect = true;
-		try {
-			await runOnLeague(
-				proLid,
-				async () => {
-					await alignProToLottery(season, conditions ?? {});
-					await importPendingExport({ collegeLid, season });
-					await enterProDraft(conditions ?? {});
-					await toUI("realtimeUpdate", [["playerMovement"]]);
-				},
-				conditions ?? {},
-			);
-		} finally {
-			local.skipPhaseRedirect = false;
-		}
+	const { advanceProLeagueTo, withLinkedProSim } = await loadProAdvance();
+	await withLinkedProSim(async () => {
+		await runOnLeague(
+			proLid,
+			async () => {
+				await advanceProLeagueTo(season, PHASE.DRAFT_LOTTERY, conditions ?? {});
+				await importPendingExport({ collegeLid, season });
+				await enterProDraft(conditions ?? {});
+				await toUI("realtimeUpdate", [["playerMovement"]]);
+			},
+			conditions ?? {},
+		);
 	});
 };
 
@@ -223,50 +214,33 @@ export const finishFeederProOffseason = async ({
 
 	let draftResults: FeederDraftResult[] = [];
 
-	await withReleasedPhaseLock(async () => {
-		const savedAutoPlayUntil = local.autoPlayUntil;
-		local.skipPhaseRedirect = true;
-		try {
-			await runOnLeague(
-				proLid,
-				async () => {
-					await alignProToLottery(season, conditions ?? {});
-					const ingested = await importPendingExport({
-						collegeLid,
+	const { advanceProLeagueTo, withLinkedProSim } = await loadProAdvance();
+	await withLinkedProSim(async () => {
+		await runOnLeague(
+			proLid,
+			async () => {
+				await advanceProLeagueTo(season, PHASE.DRAFT_LOTTERY, conditions ?? {});
+				const ingested = await importPendingExport({
+					collegeLid,
+					season,
+				});
+				await enterProDraft(conditions ?? {});
+				await advanceProLeagueTo(season + 1, PHASE.PRESEASON, conditions ?? {});
+
+				if (ingested) {
+					draftResults = await collectFeederDraftResults(
 						season,
-					});
-					await enterProDraft(conditions ?? {});
+						ingested.players,
+					);
+					ingested.draftResults = draftResults;
+					ingested.status = "complete";
+					await updateFeederDraftExport(ingested);
+				}
 
-					local.autoPlayUntil = {
-						...Promise.withResolvers<void>(),
-						phase: PHASE.PRESEASON,
-						season,
-						start: Date.now(),
-					};
-					try {
-						await league.autoPlay(conditions ?? {});
-					} finally {
-						local.autoPlayUntil = savedAutoPlayUntil;
-					}
-
-					if (ingested) {
-						draftResults = await collectFeederDraftResults(
-							season,
-							ingested.players,
-						);
-						ingested.draftResults = draftResults;
-						ingested.status = "complete";
-						await updateFeederDraftExport(ingested);
-					}
-
-					await toUI("realtimeUpdate", [["playerMovement"]]);
-				},
-				conditions ?? {},
-			);
-		} finally {
-			local.skipPhaseRedirect = false;
-			local.autoPlayUntil = savedAutoPlayUntil;
-		}
+				await toUI("realtimeUpdate", [["playerMovement"]]);
+			},
+			conditions ?? {},
+		);
 	});
 
 	await syncFeederDraftResultsToCollege({

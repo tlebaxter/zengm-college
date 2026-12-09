@@ -145,7 +145,7 @@ const newPhaseRegularSeason = async (
 	conditions: Conditions,
 ): Promise<PhaseReturn> => {
 	const teams = await team.getFormattedAll({
-		attrs: ["tid"],
+		attrs: ["tid", "region"],
 		seasonAttrs: ["cid", "did", "abbrev"],
 		season: g.get("season"),
 		active: true,

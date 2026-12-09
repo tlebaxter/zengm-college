@@ -2,9 +2,20 @@ import {
 	getCollegiateEligibilityInfo,
 	isCollegiateHsRecruit,
 } from "./collegiateEligibility.ts";
+import { uniformSeed } from "./random.ts";
+import { roundContract } from "./roundContract.ts";
 import type { Phase } from "./types.ts";
 
 export const SERVICE_ACADEMY_REGIONS = ["Air Force", "Army", "Navy"] as const;
+
+// One recruit in fifty takes this share of a normal NIL ask to attend an academy.
+export const SERVICE_ACADEMY_ASK_MULTIPLIER = 0.6;
+export const SERVICE_ACADEMY_DISCOUNT_RATE = 1 / 50;
+
+// One recruit in 250 will play for an academy for no NIL, and only for an academy.
+export const SERVICE_ACADEMY_ZERO_ASK_RATE = 1 / 250;
+
+export type ServiceAcademyAskKind = "full" | "discount" | "free";
 
 const SERVICE_ACADEMY_REGION_SET: ReadonlySet<string> = new Set(
 	SERVICE_ACADEMY_REGIONS,
@@ -42,6 +53,73 @@ const hasPriorCollegeTeam = (p: ServiceAcademyPlayer) => {
 
 export const isServiceAcademy = (region: string | undefined) => {
 	return region !== undefined && SERVICE_ACADEMY_REGION_SET.has(region);
+};
+
+type ServiceAcademyInterestPlayer = {
+	pid?: number;
+	firstName: string;
+	lastName: string;
+	born: {
+		year: number;
+		loc?: string;
+	};
+};
+
+const hashInterestKey = (value: string) => {
+	let hash = 0;
+	for (let i = 0; i < value.length; i++) {
+		hash = (Math.imul(hash, 31) + value.charCodeAt(i)) | 0;
+	}
+	return hash;
+};
+
+export const getServiceAcademyInterestSeed = (
+	p: ServiceAcademyInterestPlayer,
+) => {
+	if (typeof p.pid === "number") {
+		return p.pid + 7919;
+	}
+
+	return hashInterestKey(
+		`${p.firstName}|${p.lastName}|${p.born.year}|${p.born.loc ?? ""}`,
+	);
+};
+
+export const getServiceAcademyAskKind = (
+	seed: number,
+): ServiceAcademyAskKind => {
+	const roll = uniformSeed(seed);
+	if (roll < SERVICE_ACADEMY_ZERO_ASK_RATE) {
+		return "free";
+	}
+	if (roll < SERVICE_ACADEMY_ZERO_ASK_RATE + SERVICE_ACADEMY_DISCOUNT_RATE) {
+		return "discount";
+	}
+	return "full";
+};
+
+export const isServiceAcademyMilitaryFamily = (seed: number) => {
+	return getServiceAcademyAskKind(seed) === "free";
+};
+
+// Most recruits ask full price. 1 in 50 takes 60%. 1 in 250 takes $0, and only from an academy.
+export const getServiceAcademyContractAmount = (
+	amount: number,
+	player: ServiceAcademyInterestPlayer,
+	teamRegion: string | undefined,
+) => {
+	if (!isServiceAcademy(teamRegion) || amount <= 0) {
+		return amount;
+	}
+
+	const kind = getServiceAcademyAskKind(getServiceAcademyInterestSeed(player));
+	if (kind === "free") {
+		return 0;
+	}
+	if (kind === "discount") {
+		return roundContract(amount * SERVICE_ACADEMY_ASK_MULTIPLIER, 0);
+	}
+	return amount;
 };
 
 export const canServiceAcademyPlayerEnterPortal = (

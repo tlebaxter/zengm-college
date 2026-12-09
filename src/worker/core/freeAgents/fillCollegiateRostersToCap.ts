@@ -5,6 +5,7 @@ import {
 	getCollegiateWalkOnMaxContractExp,
 } from "../../../common/collegiateEligibility.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getServiceAcademyContractAmount } from "../../../common/collegiateServiceAcademy.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import { isCollegiateSignableFreeAgent } from "./isCollegiateSignableFreeAgent.ts";
@@ -129,8 +130,21 @@ const fillCollegiateRostersToCap = async () => {
 				}
 			}
 
-			const signedAmount = p.contractDemand!.amount;
-			await player.sign(p, t.tid, p.contractDemand!, phase);
+			const demand = p.contractDemand!;
+			const signedAmount = getServiceAcademyContractAmount(
+				demand.amount,
+				p,
+				t.region,
+			);
+			await player.sign(
+				p,
+				t.tid,
+				{
+					...demand,
+					amount: signedAmount,
+				},
+				phase,
+			);
 			await idb.cache.players.put(p);
 			playersSorted = playersSorted.filter((p2) => p2 !== p);
 			playersOnRoster.push(p);
