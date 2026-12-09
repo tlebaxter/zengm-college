@@ -19,8 +19,17 @@ import {
 	getServiceAcademyInterestSeed,
 	isServiceAcademy,
 } from "../../../common/collegiateServiceAcademy.ts";
+import type { MoodContext } from "./moodContext.ts";
 
-const hasActiveNegotiation = async (tid: number, pid: number) => {
+const hasActiveNegotiation = async (
+	tid: number,
+	pid: number,
+	context?: MoodContext,
+) => {
+	if (context) {
+		return context.hasNegotiation(tid, pid);
+	}
+
 	return (await idb.cache.negotiations.getAll()).some(
 		(negotiation) => negotiation.tid === tid && negotiation.pid === pid,
 	);
@@ -32,8 +41,11 @@ const moodInfo = async (
 	overrides: {
 		contractAmount?: number;
 	} = {},
+	context?: MoodContext,
 ) => {
-	const components = await moodComponents(p, tid);
+	const components = await moodComponents(p, tid, context);
+	const getTeam = (teamId: number) =>
+		context ? context.teamsByTid.get(teamId) : idb.cache.teams.get(teamId);
 	let probWilling = 0;
 
 	// What he's asking for, or his current contract if he's not asking for anything
@@ -56,7 +68,7 @@ const moodInfo = async (
 			phase <= PHASE.RESIGN_PLAYERS) ||
 		(phase === PHASE.RESIGN_PLAYERS && p.tid === PLAYER.FREE_AGENT)
 	) {
-		const t = await idb.cache.teams.get(tid);
+		const t = await getTeam(tid);
 		if (
 			t &&
 			t.firstSeasonAfterExpansion !== undefined &&
@@ -96,7 +108,7 @@ const moodInfo = async (
 			p.tid === tid ||
 			(resigning &&
 				p.tid === PLAYER.FREE_AGENT &&
-				(await hasActiveNegotiation(tid, p.pid)))
+				(await hasActiveNegotiation(tid, p.pid, context)))
 		) {
 			valueDiff = MAX_RESIGNING_VALUE_DIFF;
 		}
@@ -115,7 +127,7 @@ const moodInfo = async (
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
 	if (g.get("collegiateMode") && contractAmount > 0) {
-		const school = await idb.cache.teams.get(tid);
+		const school = await getTeam(tid);
 		if (school) {
 			contractAmount *= getCollegiateProximityAskMultiplier({
 				miles: getHometownCampusMiles(p.born, school.region),
@@ -130,7 +142,7 @@ const moodInfo = async (
 			p.tid === tid ||
 			(resigning &&
 				p.tid === PLAYER.FREE_AGENT &&
-				(await hasActiveNegotiation(tid, p.pid)));
+				(await hasActiveNegotiation(tid, p.pid, context)));
 		if (retainingSchool) {
 			const stayScore =
 				components.loyalty +
@@ -210,7 +222,7 @@ const moodInfo = async (
 	}
 
 	if (g.get("collegiateMode")) {
-		const negotiatingTeam = await idb.cache.teams.get(tid);
+		const negotiatingTeam = await getTeam(tid);
 		if (isServiceAcademy(negotiatingTeam?.region)) {
 			const adjusted = getServiceAcademyContractAmount(
 				contractAmount,

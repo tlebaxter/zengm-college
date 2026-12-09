@@ -2,7 +2,13 @@ import { PHASE, POSITIONS } from "../../common/constants.ts";
 import { finances, player, season, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
-import type { TeamSeasonAttr } from "../../common/types.ts";
+import type {
+	Team,
+	TeamSeason,
+	TeamSeasonAttr,
+	TeamStats,
+} from "../../common/types.ts";
+import { orderBy } from "../../common/utils.ts";
 import { defineView } from "../util/defineView.ts";
 import { canReleasePlayers } from "../../common/transactionPhases.ts";
 import { addMood } from "./freeAgents.ts";
@@ -63,14 +69,115 @@ const sortByPos = (p: {
 	return (POSITIONS.length - ind) * 1000 + p.ratings.ovr;
 };
 
+// Current-season rows are already in the cache. Formatting every school just to rank one team loads payroll and stats the roster page does not show.
+const getCurrentSeasonOrderTeams = async (season: number) => {
+	const [teamSeasons, teamStats, teams] = await Promise.all([
+		idb.cache.teamSeasons.indexGetAll("teamSeasonsBySeasonTid", [
+			[season],
+			[season, "Z"],
+		]),
+		idb.cache.teamStats.getAll(),
+		idb.cache.teams.getAll(),
+	]);
+
+	const teamsByTid = new Map(teams.map((t) => [t.tid, t]));
+	const statsByTid = new Map<number, TeamStats>();
+	const regularSeasonStats = orderBy(
+		teamStats.filter((row) => row.season === season && !row.playoffs),
+		["season", "playoffs", "rid"],
+	);
+	for (const row of regularSeasonStats) {
+		if (!statsByTid.has(row.tid)) {
+			statsByTid.set(row.tid, row);
+		}
+	}
+
+	const rows = [];
+	for (const ts of teamSeasons) {
+		if (ts.season !== season) {
+			continue;
+		}
+		const teamRow = teamsByTid.get(ts.tid);
+		if (!teamRow) {
+			continue;
+		}
+		rows.push(orderTeamFromSeason(ts, teamRow, statsByTid.get(ts.tid)));
+	}
+	rows.sort((a, b) => a.tid - b.tid);
+	return rows;
+};
+
+const orderTeamFromSeason = (
+	ts: TeamSeason,
+	teamRow: Team | undefined,
+	statsRow: TeamStats | undefined,
+) => {
+	const seasonAttrs: Record<string, number> = {};
+	for (const attr of ORDER_TEAMS_SEASON_ATTRS) {
+		if (attr === "winp") {
+			seasonAttrs.winp = helpers.calcWinp(ts);
+		} else if (attr === "pts") {
+			seasonAttrs.pts = team.evaluatePointsFormula(ts, { season: ts.season });
+		} else {
+			const value = ts[attr];
+			if (
+				value === undefined &&
+				(attr === "cid" || attr === "did") &&
+				teamRow
+			) {
+				seasonAttrs[attr] = teamRow[attr];
+			} else if (typeof value === "number") {
+				seasonAttrs[attr] = value;
+			}
+		}
+	}
+
+	const stats = team.processStats(
+		statsRow ?? ({} as TeamStats),
+		ORDER_TEAMS_STATS,
+		false,
+		"perGame",
+	);
+
+	return {
+		tid: ts.tid,
+		seasonAttrs: seasonAttrs as {
+			cid: number;
+			did: number;
+			won: number;
+			lost: number;
+			tied: number;
+			otl: number;
+			winp: number;
+			pts: number;
+			wonDiv: number;
+			lostDiv: number;
+			tiedDiv: number;
+			otlDiv: number;
+			wonConf: number;
+			lostConf: number;
+			tiedConf: number;
+			otlConf: number;
+		},
+		stats: {
+			gp: stats.gp,
+			pts: stats.pts,
+			oppPts: stats.oppPts,
+		},
+	};
+};
+
 const getStandingsInfo = async (info: { season: number; tid: number }) => {
-	const teams = await team.getFormattedAll({
-		attrs: ["tid"],
-		seasonAttrs: ORDER_TEAMS_SEASON_ATTRS,
-		stats: ORDER_TEAMS_STATS,
-		season: info.season,
-		showNoStats: true,
-	});
+	const teams =
+		info.season === g.get("season")
+			? await getCurrentSeasonOrderTeams(info.season)
+			: await team.getFormattedAll({
+					attrs: ["tid"],
+					seasonAttrs: ORDER_TEAMS_SEASON_ATTRS,
+					stats: ORDER_TEAMS_STATS,
+					season: info.season,
+					showNoStats: true,
+				});
 
 	const cid = teams.find((t) => t.tid === info.tid)?.seasonAttrs.cid;
 

@@ -14,6 +14,7 @@ import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiat
 import type { RouteParams } from "../../ui/router/types.ts";
 import { helpers } from "../util/index.ts";
 import { validateSeason } from "../util/processInputs.ts";
+import { createMoodContext } from "../core/player/moodContext.ts";
 
 const processInputs = (params: RouteParams<"freeAgents">) => {
 	if (g.get("phase") === PHASE.RESIGN_PLAYERS) {
@@ -54,6 +55,7 @@ export const addMood = async <T extends { pid: number }>(
 	getContractAmount?: (p: T) => number,
 ) => {
 	const playersRawByPid = groupByUnique(playersRaw, "pid");
+	const context = await createMoodContext();
 
 	const output: (T & {
 		mood: Awaited<ReturnType<(typeof player)["moodInfos"]>>;
@@ -66,9 +68,13 @@ export const addMood = async <T extends { pid: number }>(
 
 		output.push({
 			...p,
-			mood: await player.moodInfos(pRaw, {
-				contractAmount: getContractAmount?.(p),
-			}),
+			mood: await player.moodInfos(
+				pRaw,
+				{
+					contractAmount: getContractAmount?.(p),
+				},
+				context,
+			),
 		});
 	}
 
@@ -196,7 +202,7 @@ export default defineView({
 	load: async ({ inputs: { season, type }, updateEvents, prevInputs }) => {
 		if (
 			updateEvents.has("firstRun") ||
-			season === "current" ||
+			(season === "current" && updateEvents.has("playerMovement")) ||
 			(updateEvents.has("newPhase") && g.get("phase") === PHASE.FREE_AGENCY) ||
 			season !== prevInputs?.season ||
 			type !== prevInputs?.type
@@ -291,14 +297,17 @@ export default defineView({
 				}
 			};
 
+			const availableByPid = groupByUnique(playersByType.available, "pid");
 			const availablePlayers = (
 				await addMood(
 					await getPlayersFiltered(playersByType.available),
 					playersByType.available,
 				)
 			).map((p) => {
-				const pRaw =
-					playersByType.available.find((row) => row.pid === p.pid) ?? p;
+				const pRaw = availableByPid[p.pid];
+				if (!pRaw) {
+					throw new Error(`Raw player not found for pid ${p.pid}`);
+				}
 				return {
 					...p,
 					collegiateSignBlocked: g.get("collegiateMode")

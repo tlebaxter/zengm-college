@@ -20,7 +20,15 @@ export const getNegotiationPids = async (tid: number) => {
 
 export default defineView({
 	id: "negotiationList",
-	load: async () => {
+	load: async ({ updateEvents }) => {
+		if (
+			!updateEvents.has("firstRun") &&
+			!updateEvents.has("playerMovement") &&
+			!updateEvents.has("newPhase")
+		) {
+			return;
+		}
+
 		const stats = ["yearsWithTeam", ...FREE_AGENT_STATS] as const;
 
 		const userTid = g.get("userTid");
