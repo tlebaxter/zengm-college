@@ -1,6 +1,5 @@
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { g, helpers } from "../../util/index.ts";
-import { idb } from "../../db/index.ts";
 import moodComponents from "./moodComponents.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
 import type { Player } from "../../../common/types.ts";
@@ -19,7 +18,7 @@ import {
 	getServiceAcademyInterestSeed,
 	isServiceAcademy,
 } from "../../../common/collegiateServiceAcademy.ts";
-import { getMoodNegotiations } from "./moodContext.ts";
+import { getMoodNegotiations, getMoodTeam } from "./moodContext.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	const negotiations = await getMoodNegotiations();
@@ -58,7 +57,7 @@ const moodInfo = async (
 			phase <= PHASE.RESIGN_PLAYERS) ||
 		(phase === PHASE.RESIGN_PLAYERS && p.tid === PLAYER.FREE_AGENT)
 	) {
-		const t = await idb.cache.teams.get(tid);
+		const t = await getMoodTeam(tid);
 		if (
 			t &&
 			t.firstSeasonAfterExpansion !== undefined &&
@@ -117,7 +116,7 @@ const moodInfo = async (
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
 	if (g.get("collegiateMode") && contractAmount > 0) {
-		const school = await idb.cache.teams.get(tid);
+		const school = await getMoodTeam(tid);
 		if (school) {
 			contractAmount *= getCollegiateProximityAskMultiplier({
 				miles: getHometownCampusMiles(p.born, school.region),
@@ -212,7 +211,7 @@ const moodInfo = async (
 	}
 
 	if (g.get("collegiateMode")) {
-		const negotiatingTeam = await idb.cache.teams.get(tid);
+		const negotiatingTeam = await getMoodTeam(tid);
 		if (isServiceAcademy(negotiatingTeam?.region)) {
 			const adjusted = getServiceAcademyContractAmount(
 				contractAmount,

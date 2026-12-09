@@ -2,8 +2,9 @@ import { PHASE, POSITIONS } from "../../common/constants.ts";
 import { finances, player, season, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
-import type { TeamSeasonAttr } from "../../common/types.ts";
-import { defineView } from "../util/defineView.ts";
+import type { Player, TeamSeasonAttr } from "../../common/types.ts";
+import { defineView, keepType } from "../util/defineView.ts";
+import { planPlayerReuse } from "./reusePlayerRows.ts";
 import { canReleasePlayers } from "../../common/transactionPhases.ts";
 import { addMood } from "./freeAgents.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
@@ -17,7 +18,7 @@ import {
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateTeam } from "../util/processInputs.ts";
 import { validateSeason } from "../util/processInputs.ts";
-import { validateSeasonType } from "../util/processInputs.ts";
+import { validateSeasonType, type SeasonType } from "../util/processInputs.ts";
 
 const processInputs = (params: RouteParams<"roster">) => {
 	// Fix broken links
@@ -129,10 +130,82 @@ const getStandingsInfo = async (info: { season: number; tid: number }) => {
 	};
 };
 
+const formatCurrentRosterPlayers = async (
+	playersAll: Player[],
+	season: number,
+	playoffs: SeasonType,
+	tid: number,
+) => {
+	const stats = bySport({
+		baseball: ["gp", "keyStats", "war"],
+		basketball: ["gp", "min", "pts", "trb", "ast", "per"],
+		football: ["gp", "keyStats", "av"],
+		hockey: ["gp", "amin", "keyStats", "ops", "dps", "ps"],
+	} as const);
+	const playersWithMood = await addMood(
+		await player.formatAll(playersAll, {
+			attrs: [
+				"pid",
+				"name",
+				"tid",
+				"draft",
+				"firstName",
+				"lastName",
+				"age",
+				"born",
+				"contract",
+				"rosterOrder",
+				"injury",
+				"ptModifier",
+				"watch",
+				"untradable",
+				"hof",
+				"latestTransaction",
+				"value",
+				"awards",
+				"collegiateClass",
+				"collegiateEligibilityRemaining",
+				"collegiateSeasonsUsed",
+				"highSchoolClassYear",
+			],
+			ratings: ["ovr", "pot", "dovr", "dpot", "skills", "pos", "ovrs"],
+			seasonType: playoffs,
+			stats: [...stats, "yearsWithTeam", "jerseyNumber", "min", "gp"],
+			season,
+			tid,
+			showNoStats: true,
+			showRookies: true,
+			fuzz: true,
+		}),
+		playersAll,
+	);
+
+	if (__SPORT === "basketball") {
+		playersWithMood.sort((a, b) => a.rosterOrder - b.rosterOrder);
+	} else {
+		playersWithMood.sort((a, b) => sortByPos(b) - sortByPos(a));
+	}
+
+	return playersWithMood;
+};
+
+type CurrentRosterPlayer = Awaited<
+	ReturnType<typeof formatCurrentRosterPlayers>
+>[number];
+
 export default defineView({
 	id: "roster",
 	processInputs,
-	load: async ({ inputs, updateEvents, prevInputs }) => {
+	// College rosters are about 105 players, and the standings read every school.
+	// A cut sends the current rows back and skips both.
+	keepPrevOutput: {
+		gb: keepType<number>(),
+		playoffsByConf: keepType<number | false>(),
+		players: keepType<{ pid: number }[]>(),
+		rank: keepType<number | undefined>(),
+		usePts: keepType<boolean>(),
+	},
+	load: async ({ inputs, updateEvents, prevInputs, prevOutput }) => {
 		if (
 			updateEvents.has("firstRun") ||
 			updateEvents.has("gameAttributes") ||
@@ -249,6 +322,7 @@ export default defineView({
 			] as const;
 
 			let players;
+			let reuseStandings = false;
 			let payroll: number | undefined;
 			let luxuryTaxAmount: number | undefined;
 			let minPayrollAmount: number | undefined;
@@ -263,25 +337,54 @@ export default defineView({
 				luxuryTaxAmount = finances.getLuxuryTaxAmount(payroll);
 				minPayrollAmount = finances.getMinPayrollAmount(payroll);
 
-				const playersWithMood = await addMood(
-					await player.formatAll(playersAll, {
-						attrs,
-						ratings,
-						seasonType: inputs.playoffs,
-						stats: stats2,
-						season: inputs.season,
-						tid: inputs.tid,
-						showNoStats: true,
-						showRookies: true,
-						fuzz: true,
-					}),
-					playersAll,
-				);
+				const onlyPlayersMoved =
+					updateEvents.size === 1 &&
+					updateEvents.has("playerMovement") &&
+					prevInputs?.tid === inputs.tid &&
+					prevInputs?.season === inputs.season &&
+					prevInputs?.playoffs === inputs.playoffs &&
+					prevOutput.players !== undefined &&
+					prevOutput.gb !== undefined &&
+					prevOutput.playoffsByConf !== undefined &&
+					prevOutput.usePts !== undefined;
 
-				if (__SPORT === "basketball") {
-					playersWithMood.sort((a, b) => a.rosterOrder - b.rosterOrder);
-				} else {
-					playersWithMood.sort((a, b) => sortByPos(b) - sortByPos(a));
+				let playersWithMood: CurrentRosterPlayer[] | undefined;
+				if (onlyPlayersMoved && prevOutput.players) {
+					const plan = planPlayerReuse(
+						prevOutput.players,
+						playersAll.map((p) => p.pid),
+					);
+					if (plan) {
+						const addedPids = new Set(plan.addedPids);
+						const addedRaw = playersAll.filter((p) => addedPids.has(p.pid));
+						const added =
+							addedRaw.length === 0
+								? []
+								: await formatCurrentRosterPlayers(
+										addedRaw,
+										inputs.season,
+										inputs.playoffs,
+										inputs.tid,
+									);
+						playersWithMood = [
+							...(plan.kept as CurrentRosterPlayer[]),
+							...added,
+						];
+						reuseStandings = true;
+						if (__SPORT === "basketball") {
+							playersWithMood.sort((a, b) => a.rosterOrder - b.rosterOrder);
+						} else {
+							playersWithMood.sort((a, b) => sortByPos(b) - sortByPos(a));
+						}
+					}
+				}
+				if (!playersWithMood) {
+					playersWithMood = await formatCurrentRosterPlayers(
+						playersAll,
+						inputs.season,
+						inputs.playoffs,
+						inputs.tid,
+					);
 				}
 
 				const canRelease =
@@ -351,7 +454,17 @@ export default defineView({
 				inputs.playoffs === "playoffs";
 
 			const { gb, playoffsByConf, rank, usePts } =
-				await getStandingsInfo(inputs);
+				reuseStandings &&
+				prevOutput.gb !== undefined &&
+				prevOutput.playoffsByConf !== undefined &&
+				prevOutput.usePts !== undefined
+					? {
+							gb: prevOutput.gb,
+							playoffsByConf: prevOutput.playoffsByConf,
+							rank: prevOutput.rank,
+							usePts: prevOutput.usePts,
+						}
+					: await getStandingsInfo(inputs);
 
 			const t2 = {
 				...t,

@@ -32,6 +32,15 @@ export const withMoodContext = async <T>(fn: () => Promise<T>): Promise<T> => {
 	}
 };
 
+export const getMoodTeam = async (tid: number) => {
+	if (!activeContext) {
+		return idb.cache.teams.get(tid);
+	}
+
+	const teams = await getMoodTeams();
+	return teams.find((team) => team.tid === tid);
+};
+
 export const getMoodTeams = async () => {
 	const load = async () => helpers.addPopRank(await idb.cache.teams.getAll());
 	const context = activeContext;

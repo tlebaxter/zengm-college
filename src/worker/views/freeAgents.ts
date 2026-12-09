@@ -1,6 +1,6 @@
 import { PHASE, PLAYER } from "../../common/constants.ts";
 import type { Phase, Player } from "../../common/types.ts";
-import { defineView } from "../util/defineView.ts";
+import { defineView, keepType } from "../util/defineView.ts";
 import { groupByUnique, orderBy } from "../../common/utils.ts";
 import { player, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
@@ -14,6 +14,8 @@ import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiat
 import type { RouteParams } from "../../ui/router/types.ts";
 import { helpers } from "../util/index.ts";
 import { withMoodContext } from "../core/player/moodContext.ts";
+import { getContractSummaryOrThrow } from "../core/contract/index.ts";
+import { planPlayerReuse, sameContractAmounts } from "./reusePlayerRows.ts";
 import { validateSeason } from "../util/processInputs.ts";
 
 const processInputs = (params: RouteParams<"freeAgents">) => {
@@ -196,7 +198,17 @@ const getPlayers = async (
 export default defineView({
 	id: "freeAgents",
 	processInputs,
-	load: async ({ inputs: { season, type }, updateEvents, prevInputs }) => {
+	// The portal can be thousands of players in college football. A sign or cut
+	// sends the rows already on screen back so only the players who moved are rebuilt.
+	keepPrevOutput: {
+		players: keepType<{ pid: number; contractAmountBeforeMood?: number }[]>(),
+	},
+	load: async ({
+		inputs: { season, type },
+		updateEvents,
+		prevInputs,
+		prevOutput,
+	}) => {
 		if (
 			updateEvents.has("firstRun") ||
 			season === "current" ||
@@ -258,13 +270,105 @@ export default defineView({
 					mergeStats: "totOnly",
 				});
 
+			const loadAvailablePlayers = async (available: Player[]) => {
+				const rawByPid = new Map(available.map((p) => [p.pid, p]));
+				const prevTeamStatsRowsByPid = new Map<
+					number,
+					ReturnType<typeof getPrevTeamStatsRow>
+				>();
+				for (const p of available) {
+					prevTeamStatsRowsByPid.set(p.pid, getPrevTeamStatsRow(p, undefined));
+				}
+
+				const abbrevsCache = new AbbrevsCache();
+				for (const statsRow of prevTeamStatsRowsByPid.values()) {
+					if (statsRow) {
+						abbrevsCache.add(statsRow.season, statsRow.tid);
+					}
+				}
+				await abbrevsCache.load();
+
+				return (
+					await addMood(await getPlayersFiltered(available), available)
+				).map((p) => {
+					const pRaw = rawByPid.get(p.pid);
+					const statsRow = prevTeamStatsRowsByPid.get(p.pid);
+					return {
+						...p,
+						contractAmountBeforeMood: pRaw
+							? getContractSummaryOrThrow(pRaw).amount
+							: undefined,
+						collegiateSignBlocked: g.get("collegiateMode")
+							? (getCollegiateGhostTransferBlockReason(
+									pRaw ?? p,
+									userTid,
+									g.get("season"),
+									g.get("phase"),
+								) ??
+								getServiceAcademyIncomingSignBlockReason(
+									pRaw ?? p,
+									g.get("teamInfoCache")[userTid]?.region,
+									g.get("season"),
+								))
+							: undefined,
+						freeAgentType: "available" as const,
+						prevTeam: statsRow
+							? {
+									...statsRow,
+									abbrev: abbrevsCache.get(statsRow.season, statsRow.tid),
+								}
+							: undefined,
+					};
+				});
+			};
+
+			const onlyPlayersMoved =
+				season === "current" &&
+				type === "available" &&
+				updateEvents.size === 1 &&
+				updateEvents.has("playerMovement") &&
+				prevInputs?.season === season &&
+				prevInputs?.type === type &&
+				prevOutput.players !== undefined;
+
+			type AvailablePlayer = Awaited<
+				ReturnType<typeof loadAvailablePlayers>
+			>[number];
+			let availablePlayers: AvailablePlayer[] | undefined;
+			if (onlyPlayersMoved && prevOutput.players) {
+				const amountByPid = new Map(
+					playersByType.available.map((p) => [
+						p.pid,
+						getContractSummaryOrThrow(p).amount,
+					]),
+				);
+				const plan = planPlayerReuse(
+					prevOutput.players,
+					playersByType.available.map((p) => p.pid),
+				);
+				if (plan && sameContractAmounts(plan.kept, amountByPid)) {
+					const rawByPid = new Map(
+						playersByType.available.map((p) => [p.pid, p]),
+					);
+					const addedRaw = plan.addedPids.flatMap((pid) => {
+						const p = rawByPid.get(pid);
+						return p ? [p] : [];
+					});
+					const added = await loadAvailablePlayers(addedRaw);
+					availablePlayers = [
+						...(plan.kept.map((row) => ({ ...row })) as AvailablePlayer[]),
+						...added,
+					];
+				}
+			}
+			if (!availablePlayers) {
+				availablePlayers = await loadAvailablePlayers(playersByType.available);
+			}
+
 			const prevTeamStatsRowsByPid = new Map<
 				number,
 				ReturnType<typeof getPrevTeamStatsRow>
 			>();
-			for (const p of playersByType.available) {
-				prevTeamStatsRowsByPid.set(p.pid, getPrevTeamStatsRow(p, undefined));
-			}
 			for (const { p, freeAgentTransaction } of playersByType.signed) {
 				prevTeamStatsRowsByPid.set(
 					p.pid,
@@ -293,34 +397,6 @@ export default defineView({
 					};
 				}
 			};
-
-			const availablePlayers = (
-				await addMood(
-					await getPlayersFiltered(playersByType.available),
-					playersByType.available,
-				)
-			).map((p) => {
-				const pRaw =
-					playersByType.available.find((row) => row.pid === p.pid) ?? p;
-				return {
-					...p,
-					collegiateSignBlocked: g.get("collegiateMode")
-						? (getCollegiateGhostTransferBlockReason(
-								pRaw,
-								userTid,
-								g.get("season"),
-								g.get("phase"),
-							) ??
-							getServiceAcademyIncomingSignBlockReason(
-								pRaw,
-								g.get("teamInfoCache")[userTid]?.region,
-								g.get("season"),
-							))
-						: undefined,
-					freeAgentType: "available" as const,
-					prevTeam: getPrevTeam(p.pid),
-				};
-			});
 
 			const signedByPid = groupByUnique(
 				playersByType.signed,
