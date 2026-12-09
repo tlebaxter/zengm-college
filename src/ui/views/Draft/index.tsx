@@ -483,9 +483,9 @@ const Draft = ({
 			messages.push(
 				<div>
 					<p className="alert alert-info d-inline-block">
-						This pro draft is view-only. Return to your college league to
-						simulate the remaining picks. You can't make picks or edit this
-						league.
+						You don't control a pro team. Sim one pick at a time, or return to
+						college to finish the remaining picks. You can't make picks or edit
+						this league.
 					</p>
 				</div>,
 			);
@@ -568,7 +568,6 @@ const Draft = ({
 			<StickyDraftInfo
 				challengeNoRatings={challengeNoRatings}
 				drafted={draftedSorted}
-				feederViewOnly={feederViewOnly}
 				season={season}
 				spectator={spectator}
 				userNextPickYear={userNextPickYear}

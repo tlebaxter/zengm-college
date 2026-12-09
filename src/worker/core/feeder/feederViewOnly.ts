@@ -1,3 +1,4 @@
+import { PHASE } from "../../../common/constants.ts";
 import { FEEDER_VIEW_ONLY_MESSAGE } from "../../../common/feederViewOnly.ts";
 import { g } from "../../util/index.ts";
 
@@ -80,6 +81,12 @@ const READ_MAIN = new Set([
 // It is not a way to control a pro team.
 const READ_PLAY_MENU = new Set(["returnToCollegeResign", "stop"]);
 
+// Watching the pro draft. These do not assign a team or edit the league.
+const DRAFT_WATCH_PLAY_MENU = new Set(["onePick", "untilEnd"]);
+
+const watchingProDraft = (): boolean =>
+	Object.hasOwn(g, "phase") && g.get("phase") === PHASE.DRAFT;
+
 export const feederViewOnlyAllowsApi = (
 	type: string,
 	name: string,
@@ -89,7 +96,14 @@ export const feederViewOnlyAllowsApi = (
 	}
 
 	if (type === "playMenu") {
-		return READ_PLAY_MENU.has(name);
+		if (READ_PLAY_MENU.has(name)) {
+			return true;
+		}
+		return watchingProDraft() && DRAFT_WATCH_PLAY_MENU.has(name);
+	}
+
+	if (type === "actions" && name === "untilPick") {
+		return watchingProDraft();
 	}
 
 	if (type === "main") {

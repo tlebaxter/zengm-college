@@ -122,6 +122,14 @@ const loadGameAttributes = async ({
 		});
 	}
 
+	// Linked pro leagues are spectator boards. Older saves still stored team 0
+	// as the user team, which made the draft pause on that team's picks.
+	if (g.get("feederViewOnly") && g.get("userTids").length > 0) {
+		await league.setGameAttributes({
+			userTids: [],
+		});
+	}
+
 	if (!skipUI) {
 		await gameAttributesToUI(g as any);
 	}
