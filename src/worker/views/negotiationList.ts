@@ -6,9 +6,10 @@ import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { addMood, FREE_AGENT_STATS } from "./freeAgents.ts";
 import { defineView } from "../util/defineView.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getMoodNegotiations } from "../core/player/moodContext.ts";
 
 export const getNegotiationPids = async (tid: number) => {
-	const negotiations = await idb.cache.negotiations.getAll();
+	const negotiations = await getMoodNegotiations();
 
 	// Need to check tid for Multi Team Mode, might have other team's negotiations going on
 	return new Set(

@@ -13,6 +13,7 @@ import { getCollegiateGhostTransferBlockReason } from "../../common/collegiateEl
 import { getServiceAcademyIncomingSignBlockReason } from "../../common/collegiateServiceAcademy.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { helpers } from "../util/index.ts";
+import { withMoodContext } from "../core/player/moodContext.ts";
 import { validateSeason } from "../util/processInputs.ts";
 
 const processInputs = (params: RouteParams<"freeAgents">) => {
@@ -48,31 +49,33 @@ const processInputs = (params: RouteParams<"freeAgents">) => {
 };
 
 // Call this after player.formatAll, with the raw player objects that were passed to player.formatAll. getContractAmount can override the contract amount used for each player's mood
-export const addMood = async <T extends { pid: number }>(
+export const addMood = <T extends { pid: number }>(
 	players: T[],
 	playersRaw: Player[],
 	getContractAmount?: (p: T) => number,
 ) => {
-	const playersRawByPid = groupByUnique(playersRaw, "pid");
+	return withMoodContext(async () => {
+		const playersRawByPid = groupByUnique(playersRaw, "pid");
 
-	const output: (T & {
-		mood: Awaited<ReturnType<(typeof player)["moodInfos"]>>;
-	})[] = [];
-	for (const p of players) {
-		const pRaw = playersRawByPid[p.pid];
-		if (!pRaw) {
-			throw new Error(`Raw player not found for pid ${p.pid}`);
+		const output: (T & {
+			mood: Awaited<ReturnType<(typeof player)["moodInfos"]>>;
+		})[] = [];
+		for (const p of players) {
+			const pRaw = playersRawByPid[p.pid];
+			if (!pRaw) {
+				throw new Error(`Raw player not found for pid ${p.pid}`);
+			}
+
+			output.push({
+				...p,
+				mood: await player.moodInfos(pRaw, {
+					contractAmount: getContractAmount?.(p),
+				}),
+			});
 		}
 
-		output.push({
-			...p,
-			mood: await player.moodInfos(pRaw, {
-				contractAmount: getContractAmount?.(p),
-			}),
-		});
-	}
-
-	return output;
+		return output;
+	});
 };
 
 export const FREE_AGENT_STATS = bySport({

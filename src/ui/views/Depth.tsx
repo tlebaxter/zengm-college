@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { dropdownOptions } from "../hooks/useDropdownOptions.tsx";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
@@ -20,6 +20,7 @@ import {
 import { range } from "../../common/utils.ts";
 import type { DataTableRow } from "../components/DataTable/index.tsx";
 import { wrappedPlayerNameLabels } from "../components/PlayerNameLabels.tsx";
+import { shouldClearPendingDepthOrder } from "./depthPendingOrder.ts";
 
 const handleAutoSort = async (pos: string) => {
 	await toWorker("main", "autoSortRoster", { pos });
@@ -127,6 +128,7 @@ const Depth = ({
 	const [sortedPids, setSortedPids] = useState<number[] | undefined>();
 	const [prevPos, setPrevPos] = useState(pos);
 	const [prevPlayers, setPrevPlayers] = useState(players);
+	const pendingDepthOrder = useRef<number[] | undefined>(undefined);
 
 	useTitleBar({
 		title: bySport({
@@ -157,11 +159,16 @@ const Depth = ({
 	});
 
 	if (pos !== prevPos) {
+		pendingDepthOrder.current = undefined;
 		setSortedPids(undefined);
 		setPrevPos(pos);
 	}
 	if (players !== prevPlayers) {
-		setSortedPids(undefined);
+		const incoming = players.map((player) => player.pid);
+		if (shouldClearPendingDepthOrder(pendingDepthOrder.current, incoming)) {
+			pendingDepthOrder.current = undefined;
+			setSortedPids(undefined);
+		}
 		setPrevPlayers(players);
 	}
 
@@ -448,11 +455,20 @@ const Depth = ({
 					<div className="d-flex gap-2 mb-2">
 						<button
 							className="btn btn-secondary"
-							onClick={() => handleAutoSort(pos)}
+							onClick={() => {
+								pendingDepthOrder.current = undefined;
+								return handleAutoSort(pos);
+							}}
 						>
 							Auto sort {posNames ? lowerCaseWords(posNames[pos]!) : pos}
 						</button>
-						<button className="btn btn-secondary" onClick={handleAutoSortAll}>
+						<button
+							className="btn btn-secondary"
+							onClick={() => {
+								pendingDepthOrder.current = undefined;
+								return handleAutoSortAll();
+							}}
+						>
 							Auto sort all
 						</button>
 					</div>
@@ -464,6 +480,7 @@ const Depth = ({
 							id="ai-sort-user-roster"
 							onChange={async () => {
 								if (!keepRosterSorted) {
+									pendingDepthOrder.current = undefined;
 									await handleAutoSortAll();
 								}
 								await toWorker("main", "updateKeepRosterSorted", {
@@ -543,8 +560,9 @@ const Depth = ({
 									highlightHandle: ({ index }) =>
 										index < numStarters * numLines,
 									onChange: async ({ oldIndex, newIndex }) => {
-										const pids = players.map((p) => p.pid);
+										const pids = playersSorted.map((p) => p.pid);
 										const newSortedPids = arrayMove(pids, oldIndex, newIndex);
+										pendingDepthOrder.current = newSortedPids;
 										setSortedPids(newSortedPids);
 										await toWorker("main", "reorderDepthDrag", {
 											pos,
@@ -552,9 +570,15 @@ const Depth = ({
 										});
 									},
 									onSwap: async (index1, index2) => {
-										const newSortedPids = players.map((p) => p.pid);
-										newSortedPids[index1] = players[index2].pid;
-										newSortedPids[index2] = players[index1].pid;
+										const newSortedPids = playersSorted.map((p) => p.pid);
+										const pid1 = playersSorted[index1]?.pid;
+										const pid2 = playersSorted[index2]?.pid;
+										if (pid1 === undefined || pid2 === undefined) {
+											throw new Error("Player not found");
+										}
+										newSortedPids[index1] = pid2;
+										newSortedPids[index2] = pid1;
+										pendingDepthOrder.current = newSortedPids;
 										setSortedPids(newSortedPids);
 										await toWorker("main", "reorderDepthDrag", {
 											pos,

@@ -19,9 +19,11 @@ import {
 	getServiceAcademyInterestSeed,
 	isServiceAcademy,
 } from "../../../common/collegiateServiceAcademy.ts";
+import { getMoodNegotiations } from "./moodContext.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
-	return (await idb.cache.negotiations.getAll()).some(
+	const negotiations = await getMoodNegotiations();
+	return negotiations.some(
 		(negotiation) => negotiation.tid === tid && negotiation.pid === pid,
 	);
 };
