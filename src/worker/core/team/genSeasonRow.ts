@@ -8,6 +8,8 @@ import { DEFAULT_JERSEY } from "../../../common/constants.ts";
 import {
 	computeNilPoolLimit,
 	getTeamNilPoolBase,
+	nextBoosterStrength,
+	projectNextNilPoolLimit,
 } from "../../../common/collegiateNilPool.ts";
 import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
 import { randInt } from "../../../common/random.ts";
@@ -137,8 +139,8 @@ const genSeasonRow = (
 			newSeason.alumniWealth = prevSeason.alumniWealth;
 			newSeason.alumniWealthBaseline =
 				prevSeason.alumniWealthBaseline ?? prevSeason.alumniWealth;
-			newSeason.boosterStrength = Math.floor(
-				(prevSeason.boosterStrength ?? 0) * 0.85,
+			newSeason.boosterStrength = nextBoosterStrength(
+				prevSeason.boosterStrength,
 			);
 			newSeason.draftPipeline = prevSeason.draftPipeline;
 			newSeason.historyAlumniSuccess = prevSeason.historyAlumniSuccess
@@ -153,11 +155,11 @@ const genSeasonRow = (
 			newSeason.nilPoolBase = prevSeason.nilPoolBase ?? getTeamNilPoolBase(t);
 			newSeason.prestige = prevSeason.prestige;
 			newSeason.uefaCoefficient = prevSeason.uefaCoefficient;
-			newSeason.nilPoolLimit = computeNilPoolLimit({
+			newSeason.nilPoolLimit = projectNextNilPoolLimit(t, {
 				nilPoolBase: newSeason.nilPoolBase,
-				prestige: newSeason.prestige ?? 50,
-				alumniWealth: newSeason.alumniWealth ?? 50,
-				boosterStrength: newSeason.boosterStrength,
+				prestige: newSeason.prestige,
+				alumniWealth: newSeason.alumniWealth,
+				boosterStrength: prevSeason.boosterStrength,
 			});
 		}
 	}

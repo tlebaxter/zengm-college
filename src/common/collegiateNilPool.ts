@@ -93,6 +93,33 @@ export const computeNilPoolLimit = ({
 	return Math.round(nilPoolBase * prestigeMult * alumniMult * boosterMult);
 };
 
+// Same decay genSeasonRow applies when it freezes next season's pool.
+export const nextBoosterStrength = (boosterStrength: number | undefined) => {
+	return Math.floor((boosterStrength ?? DEFAULT_BOOSTER_STRENGTH) * 0.85);
+};
+
+// The pool a contract signed for next season has to fit, before that season's
+// row exists. Matches the limit genSeasonRow will freeze.
+export const projectNextNilPoolLimit = (
+	team: TeamLike,
+	teamSeason?: Pick<
+		TeamSeasonWithoutKey,
+		"nilPoolBase" | "prestige" | "alumniWealth" | "boosterStrength"
+	>,
+	sport = getCurrentSport(),
+): number => {
+	if (isServiceAcademy(team.region)) {
+		return 0;
+	}
+
+	return computeNilPoolLimit({
+		nilPoolBase: teamSeason?.nilPoolBase ?? getTeamNilPoolBase(team, sport),
+		prestige: teamSeason?.prestige ?? DEFAULT_PRESTIGE,
+		alumniWealth: teamSeason?.alumniWealth ?? DEFAULT_ALUMNI_WEALTH,
+		boosterStrength: nextBoosterStrength(teamSeason?.boosterStrength),
+	});
+};
+
 export const getTeamNilPoolLimit = (
 	team: TeamLike,
 	teamSeason?: Pick<

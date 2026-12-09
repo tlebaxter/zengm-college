@@ -5,7 +5,8 @@ import { g } from "../util/index.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { addMood, FREE_AGENT_STATS } from "./freeAgents.ts";
 import { defineView } from "../util/defineView.ts";
-import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getContractStartSeason } from "../util/getContractStartSeason.ts";
+import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
 
 export const getNegotiationPids = async (tid: number) => {
 	const negotiations = await idb.cache.negotiations.getAll();
@@ -74,18 +75,14 @@ export default defineView({
 		}
 		sumContracts /= 1000;
 
-		const payroll = await team.getPayroll(userTid);
+		const paidSeason = g.get("collegiateMode")
+			? getContractStartSeason()
+			: undefined;
+		const payroll = await team.getPayroll(userTid, paidSeason);
 		let capSpace = (g.get("salaryCap") - payroll) / 1000;
 		if (g.get("collegiateMode")) {
-			const t = await idb.cache.teams.get(userTid);
-			if (t) {
-				const ts = await idb.cache.teamSeasons.indexGet(
-					"teamSeasonsByTidSeason",
-					[t.tid, g.get("season")],
-				);
-				const nilPool = getTeamNilPoolLimit(t, ts);
-				capSpace = (nilPool - payroll) / 1000;
-			}
+			const nilPool = await getNilSigningCap(userTid, getContractStartSeason());
+			capSpace = (nilPool - payroll) / 1000;
 		}
 
 		const userPlayers = await player.formatAll(userPlayersAll, {

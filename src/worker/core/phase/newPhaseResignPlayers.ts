@@ -23,7 +23,8 @@ import { last, orderBy } from "../../../common/utils.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
-import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import { getNilSigningCap } from "../team/nilPoolHardCap.ts";
 import {
 	clampCollegiateContractExp,
 	getCollegiateDevelopmentContract,
@@ -154,17 +155,11 @@ const newPhaseResignPlayers = async (
 	if (g.get("salaryCapType") === "hard" || g.get("collegiateMode")) {
 		for (let tid = 0; tid < g.get("numTeams"); tid++) {
 			// Payroll for next season, so it does not include expiring contracts or unsigned draft picks. Explicit season because the phase is not updated to RESIGN_PLAYERS until after this function, so the default payroll season would still be this season.
-			payrollsByTid.set(tid, await team.getPayroll(tid, g.get("season") + 1));
+			const signingSeason = getContractStartSeason();
+			payrollsByTid.set(tid, await team.getPayroll(tid, signingSeason));
 
 			if (g.get("collegiateMode")) {
-				const t = await idb.cache.teams.get(tid);
-				if (t) {
-					const ts = await idb.cache.teamSeasons.indexGet(
-						"teamSeasonsByTidSeason",
-						[tid, g.get("season")],
-					);
-					nilPoolByTid.set(tid, getTeamNilPoolLimit(t, ts));
-				}
+				nilPoolByTid.set(tid, await getNilSigningCap(tid, signingSeason));
 			}
 		}
 	}

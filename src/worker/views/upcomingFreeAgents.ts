@@ -10,7 +10,7 @@ import { addMood, FREE_AGENT_STATS } from "./freeAgents.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { getSeasonState, validateSeason } from "../util/processInputs.ts";
 import { getFirstUpcomingFreeAgentsSeason } from "../../common/seasons.ts";
-import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
 
 const processInputs = (params: RouteParams<"upcomingFreeAgents">) => {
 	const firstSeason = getFirstUpcomingFreeAgentsSeason(getSeasonState());
@@ -96,14 +96,7 @@ export default defineView({
 		);
 		let budgetLimit = g.get("salaryCap");
 		if (g.get("collegiateMode")) {
-			const t = await idb.cache.teams.get(g.get("userTid"));
-			if (t) {
-				const ts = await idb.cache.teamSeasons.indexGet(
-					"teamSeasonsByTidSeason",
-					[t.tid, inputs.season],
-				);
-				budgetLimit = getTeamNilPoolLimit(t, ts);
-			}
+			budgetLimit = await getNilSigningCap(g.get("userTid"), inputs.season);
 		}
 		const projectedCapSpace = budgetLimit - projectedPayroll;
 

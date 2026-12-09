@@ -104,7 +104,10 @@ const NegotiationList = ({
 	const rows: DataTableRow<"player">[] = players.map((p) => {
 		const negotiateButtons = (
 			<NegotiateButtons
-				canGoOverCap={salaryCapType === "none" || salaryCapType === "soft"}
+				canGoOverCap={
+					(salaryCapType === "none" || salaryCapType === "soft") &&
+					!collegiateMode
+				}
 				capSpace={capSpace}
 				minContract={minContract}
 				onNegotiate={async () => {

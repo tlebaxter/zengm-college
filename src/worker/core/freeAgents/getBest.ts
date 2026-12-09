@@ -140,15 +140,23 @@ const getBest = <T extends PlayerWithoutKey>(
 			? maxRosterSize
 			: maxRosterSize - 2;
 		const shouldAddPlayerNormal = salaryCapCheck && amount > minContract;
+		// College NIL is a hard cap, including for a minimum ask. Only a $0 walk-on
+		// can be added once the pool is full.
+		const collegeHardCapOk =
+			!g.get("collegiateMode") || amount <= 0 || salaryCapCheck;
 		const shouldAddPlayerMinContract =
-			amount <= minContract && playersOnRoster.length < minContractRosterLimit;
+			amount <= minContract &&
+			playersOnRoster.length < minContractRosterLimit &&
+			collegeHardCapOk;
 
 		// If none of the other checks were true and we can afford this player and it's at a position we have nobody at (like hockey goalie), go for it
 		const shouldAddPlayerPosition =
 			p.injury.gamesRemaining === 0 &&
 			!shouldAddPlayerNormal &&
 			!shouldAddPlayerMinContract &&
-			(salaryCapCheck || amount <= minContract) &&
+			(salaryCapCheck ||
+				(amount <= minContract && !g.get("collegiateMode")) ||
+				amount <= 0) &&
 			getKeyPositionsNeeded()?.has(last(p.ratings).pos);
 
 		if (

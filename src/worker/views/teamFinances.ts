@@ -7,7 +7,7 @@ import { defineView } from "../util/defineView.ts";
 import { getPayrollSeason } from "../util/getPayrollSeason.ts";
 import { getAutoTicketPriceByTid } from "../core/game/attendance.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
-import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateOption, validateTeam } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
@@ -37,14 +37,8 @@ export default defineView({
 			payroll /= 1000;
 			let nilPoolLimit: number | undefined;
 			if (g.get("collegiateMode")) {
-				const t = await idb.cache.teams.get(inputs.tid);
-				if (t) {
-					const ts = await idb.cache.teamSeasons.indexGet(
-						"teamSeasonsByTidSeason",
-						[t.tid, g.get("season")],
-					);
-					nilPoolLimit = getTeamNilPoolLimit(t, ts) / 1000;
-				}
+				nilPoolLimit =
+					(await getNilSigningCap(inputs.tid, getPayrollSeason())) / 1000;
 			}
 			const budgetLimit = nilPoolLimit ?? g.get("salaryCap") / 1000;
 

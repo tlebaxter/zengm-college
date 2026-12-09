@@ -31,6 +31,7 @@ import {
 import type { SimRun } from "../../util/sim.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
+import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
 	Conditions,
@@ -364,6 +365,12 @@ const playDays = async (
 
 			// Do this stuff after injuries, so autoSign knows the injury status of players for the next game
 			const phase = g.get("phase");
+			if (
+				g.get("collegiateMode") &&
+				(phase === PHASE.REGULAR_SEASON || phase === PHASE.AFTER_TRADE_DEADLINE)
+			) {
+				await enforceNilPoolHardCap(g.get("season"));
+			}
 			if (
 				phase === PHASE.REGULAR_SEASON ||
 				phase === PHASE.AFTER_TRADE_DEADLINE ||
