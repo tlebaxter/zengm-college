@@ -1,5 +1,6 @@
 import { assert, test } from "vitest";
 import { PHASE } from "../../../../common/constants.ts";
+import { getCollegiatePortalMaxContractExp } from "../../../../common/collegiateEligibility.ts";
 import { resetG } from "../../../../test/helpers.ts";
 import { g } from "../../../util/index.ts";
 import {
@@ -35,4 +36,14 @@ test("fills every roster and leaves a portal", async () => {
 	const portal = players.filter((p) => p.tid < 0);
 	assert.ok(portal.length >= Math.round((perTeam * 2) / 3));
 	assert.ok(portal.every((p) => p.collegiateClass !== "HS"));
+	assert.ok(
+		portal.every(
+			(p) =>
+				getCollegiatePortalMaxContractExp(
+					p,
+					g.get("season"),
+					g.get("phase"),
+				) !== undefined,
+		),
+	);
 });
