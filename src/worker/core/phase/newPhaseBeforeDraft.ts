@@ -675,7 +675,7 @@ const newPhaseBeforeDraft = async (
 					) {
 						setCollegiatePortalFromTid(p);
 						p.tid = PLAYER.FREE_AGENT;
-						const amount = g.get("minContract");
+						const amount = 0;
 						const clampedExp = clampCollegiateContractExp(
 							p,
 							g.get("season") + 1,

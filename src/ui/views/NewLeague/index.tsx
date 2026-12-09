@@ -26,6 +26,7 @@ import {
 	COLLEGIATE_TEAMS,
 } from "../../../common/collegeDefaultData.ts";
 import { applyCollegiateFcsLeagueSetup } from "../../../common/collegiateLeagueSetup.ts";
+import { LEGACY_COLLEGIATE_MIN_CONTRACT } from "../../../common/collegiateMinContract.ts";
 import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../common/collegiateNilAsk.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { ActionButton } from "../../components/ActionButton.tsx";
@@ -634,7 +635,7 @@ const reducer = (state: State, action: Action): State => {
 					minContract: collegiate
 						? 0
 						: originalSettings.minContract === 0 ||
-							  originalSettings.minContract === 15
+							  originalSettings.minContract === LEGACY_COLLEGIATE_MIN_CONTRACT
 							? 1200
 							: originalSettings.minContract,
 					maxContract: collegiate

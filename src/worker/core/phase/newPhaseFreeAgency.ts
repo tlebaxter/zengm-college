@@ -35,7 +35,7 @@ const generateCollegiateSigningClass = async () => {
 		await getNumPlayersTradedAwayNormalizedAll();
 	for (const p of prospects) {
 		await player.addToFreeAgents(p, numPlayersTradedAwayNormalized, undefined);
-		const amount = g.get("minContract");
+		const amount = 0;
 		const clampedExp = clampCollegiateContractExp(
 			p,
 			season + 1,
