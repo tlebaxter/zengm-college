@@ -326,6 +326,8 @@ const createGameAttributes = (
 		gameAttributes.maxContract = COLLEGIATE_NIL_MAX_CONTRACT;
 		gameAttributes.tradeDeadline = 1;
 		gameAttributes.allStarGame = null;
+		// Football's pro default reseeds each round. College brackets do not.
+		gameAttributes.playoffsReseed = false;
 		if (isSport("football")) {
 			gameAttributes.minRosterSize = 85;
 			gameAttributes.maxRosterSize = 105;

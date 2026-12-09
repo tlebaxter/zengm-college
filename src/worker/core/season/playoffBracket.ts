@@ -89,6 +89,15 @@ export const placePlayInWinner = (
 	}
 };
 
+// Pro football reseeds so the best remaining team plays the worst. College brackets stay on the original path, same as the CFP and FCS.
+export const shouldReseedPlayoffRounds = ({
+	collegiateMode,
+	playoffsReseed,
+}: {
+	collegiateMode: boolean;
+	playoffsReseed: boolean;
+}) => playoffsReseed && !collegiateMode;
+
 /**
  * Matchups for the next round of the playoffs, from the winners of the current round in bracket order.
  *

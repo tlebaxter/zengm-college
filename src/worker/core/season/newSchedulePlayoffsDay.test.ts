@@ -82,6 +82,82 @@ beforeEach(async () => {
 });
 
 describe("newSchedulePlayoffsDay collegiate postseason", () => {
+	const putQuarterfinals = async () => {
+		// Bracket order is 1 vs 8, 4 vs 5, 2 vs 7, 3 vs 6. Seeds 1, 5, 7, and 3 won.
+		// makeTeam's seed is tid + 1, so those winners are tids 0, 4, 6, and 2.
+		await idb.cache.playoffSeries.put({
+			season,
+			currentRound: 0,
+			byConf: false,
+			series: [
+				[
+					{ home: makeTeam(0, 1), away: makeTeam(7, 0) },
+					{ home: makeTeam(3, 0), away: makeTeam(4, 1) },
+					{ home: makeTeam(1, 0), away: makeTeam(6, 1) },
+					{ home: makeTeam(5, 0), away: makeTeam(2, 1) },
+				],
+				[],
+				[],
+				[],
+				[],
+			],
+		});
+	};
+
+	const addWinnerSeasons = async () => {
+		for (const tid of [2, 4, 6]) {
+			await idb.cache.teamSeasons.add({
+				tid,
+				season,
+				playoffRoundsWon: 0,
+				hype: 0.5,
+			} as never);
+		}
+	};
+
+	test("keeps the original bracket when a college round ends", async () => {
+		g.setWithoutSavingToDB("playoffsReseed", true);
+		g.setWithoutSavingToDB("playoffsByConf", false);
+		// The next games include tid 0. Leave the user on another team so scheduling does not need a roster.
+		g.setWithoutSavingToDB("userTid", 99);
+		await addWinnerSeasons();
+		await putQuarterfinals();
+
+		assert.strictEqual(await newSchedulePlayoffsDay(), false);
+
+		const playoffSeries = await idb.cache.playoffSeries.get(season);
+		const nextRound = playoffSeries?.series[1];
+		// Fixed bracket: 1 plays 5, and 3 plays 7. Reseeding would be 1 vs 7 and 3 vs 5.
+		assert.deepEqual(
+			nextRound?.map(({ home, away }) => [home.tid, away?.tid]),
+			[
+				[0, 4],
+				[2, 6],
+			],
+		);
+	});
+
+	test("reseeds a pro round when that setting is on", async () => {
+		g.setWithoutSavingToDB("collegiateMode", false);
+		g.setWithoutSavingToDB("playoffsReseed", true);
+		g.setWithoutSavingToDB("playoffsByConf", false);
+		g.setWithoutSavingToDB("userTid", 99);
+		await addWinnerSeasons();
+		await putQuarterfinals();
+
+		assert.strictEqual(await newSchedulePlayoffsDay(), false);
+
+		const playoffSeries = await idb.cache.playoffSeries.get(season);
+		const nextRound = playoffSeries?.series[1];
+		assert.deepEqual(
+			nextRound?.map(({ home, away }) => [home.tid, away?.tid]),
+			[
+				[0, 6],
+				[2, 4],
+			],
+		);
+	});
+
 	test("plays the CFP championship before the draft when the league setting is still four rounds", async () => {
 		g.setWithoutSavingToDB("numGamesPlayoffSeries", [1, 1, 1, 1]);
 		for (const tid of [4, 5]) {

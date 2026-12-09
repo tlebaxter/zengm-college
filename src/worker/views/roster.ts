@@ -2,8 +2,16 @@ import { PHASE, POSITIONS } from "../../common/constants.ts";
 import { finances, player, season, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
-import type { TeamSeasonAttr } from "../../common/types.ts";
-import { defineView } from "../util/defineView.ts";
+import type {
+	Player,
+	Team,
+	TeamSeason,
+	TeamSeasonAttr,
+	TeamStats,
+} from "../../common/types.ts";
+import { orderBy } from "../../common/utils.ts";
+import { defineView, keepType } from "../util/defineView.ts";
+import { planPlayerReuse } from "./reusePlayerRows.ts";
 import { canReleasePlayers } from "../../common/transactionPhases.ts";
 import { addMood } from "./freeAgents.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
@@ -17,7 +25,7 @@ import {
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateTeam } from "../util/processInputs.ts";
 import { validateSeason } from "../util/processInputs.ts";
-import { validateSeasonType } from "../util/processInputs.ts";
+import { validateSeasonType, type SeasonType } from "../util/processInputs.ts";
 
 const processInputs = (params: RouteParams<"roster">) => {
 	// Fix broken links
@@ -63,14 +71,115 @@ const sortByPos = (p: {
 	return (POSITIONS.length - ind) * 1000 + p.ratings.ovr;
 };
 
+// Current-season rows are already in the cache. Formatting every school just to rank one team loads payroll and stats the roster page does not show.
+const getCurrentSeasonOrderTeams = async (season: number) => {
+	const [teamSeasons, teamStats, teams] = await Promise.all([
+		idb.cache.teamSeasons.indexGetAll("teamSeasonsBySeasonTid", [
+			[season],
+			[season, "Z"],
+		]),
+		idb.cache.teamStats.getAll(),
+		idb.cache.teams.getAll(),
+	]);
+
+	const teamsByTid = new Map(teams.map((t) => [t.tid, t]));
+	const statsByTid = new Map<number, TeamStats>();
+	const regularSeasonStats = orderBy(
+		teamStats.filter((row) => row.season === season && !row.playoffs),
+		["season", "playoffs", "rid"],
+	);
+	for (const row of regularSeasonStats) {
+		if (!statsByTid.has(row.tid)) {
+			statsByTid.set(row.tid, row);
+		}
+	}
+
+	const rows = [];
+	for (const ts of teamSeasons) {
+		if (ts.season !== season) {
+			continue;
+		}
+		const teamRow = teamsByTid.get(ts.tid);
+		if (!teamRow) {
+			continue;
+		}
+		rows.push(orderTeamFromSeason(ts, teamRow, statsByTid.get(ts.tid)));
+	}
+	rows.sort((a, b) => a.tid - b.tid);
+	return rows;
+};
+
+const orderTeamFromSeason = (
+	ts: TeamSeason,
+	teamRow: Team | undefined,
+	statsRow: TeamStats | undefined,
+) => {
+	const seasonAttrs: Record<string, number> = {};
+	for (const attr of ORDER_TEAMS_SEASON_ATTRS) {
+		if (attr === "winp") {
+			seasonAttrs.winp = helpers.calcWinp(ts);
+		} else if (attr === "pts") {
+			seasonAttrs.pts = team.evaluatePointsFormula(ts, { season: ts.season });
+		} else {
+			const value = ts[attr];
+			if (
+				value === undefined &&
+				(attr === "cid" || attr === "did") &&
+				teamRow
+			) {
+				seasonAttrs[attr] = teamRow[attr];
+			} else if (typeof value === "number") {
+				seasonAttrs[attr] = value;
+			}
+		}
+	}
+
+	const stats = team.processStats(
+		statsRow ?? ({} as TeamStats),
+		ORDER_TEAMS_STATS,
+		false,
+		"perGame",
+	);
+
+	return {
+		tid: ts.tid,
+		seasonAttrs: seasonAttrs as {
+			cid: number;
+			did: number;
+			won: number;
+			lost: number;
+			tied: number;
+			otl: number;
+			winp: number;
+			pts: number;
+			wonDiv: number;
+			lostDiv: number;
+			tiedDiv: number;
+			otlDiv: number;
+			wonConf: number;
+			lostConf: number;
+			tiedConf: number;
+			otlConf: number;
+		},
+		stats: {
+			gp: stats.gp,
+			pts: stats.pts,
+			oppPts: stats.oppPts,
+		},
+	};
+};
+
 const getStandingsInfo = async (info: { season: number; tid: number }) => {
-	const teams = await team.getFormattedAll({
-		attrs: ["tid"],
-		seasonAttrs: ORDER_TEAMS_SEASON_ATTRS,
-		stats: ORDER_TEAMS_STATS,
-		season: info.season,
-		showNoStats: true,
-	});
+	const teams =
+		info.season === g.get("season")
+			? await getCurrentSeasonOrderTeams(info.season)
+			: await team.getFormattedAll({
+					attrs: ["tid"],
+					seasonAttrs: ORDER_TEAMS_SEASON_ATTRS,
+					stats: ORDER_TEAMS_STATS,
+					season: info.season,
+					showNoStats: true,
+				});
 
 	const cid = teams.find((t) => t.tid === info.tid)?.seasonAttrs.cid;
 
@@ -129,10 +238,82 @@ const getStandingsInfo = async (info: { season: number; tid: number }) => {
 	};
 };
 
+const formatCurrentRosterPlayers = async (
+	playersAll: Player[],
+	season: number,
+	playoffs: SeasonType,
+	tid: number,
+) => {
+	const stats = bySport({
+		baseball: ["gp", "keyStats", "war"],
+		basketball: ["gp", "min", "pts", "trb", "ast", "per"],
+		football: ["gp", "keyStats", "av"],
+		hockey: ["gp", "amin", "keyStats", "ops", "dps", "ps"],
+	} as const);
+	const playersWithMood = await addMood(
+		await player.formatAll(playersAll, {
+			attrs: [
+				"pid",
+				"name",
+				"tid",
+				"draft",
+				"firstName",
+				"lastName",
+				"age",
+				"born",
+				"contract",
+				"rosterOrder",
+				"injury",
+				"ptModifier",
+				"watch",
+				"untradable",
+				"hof",
+				"latestTransaction",
+				"value",
+				"awards",
+				"collegiateClass",
+				"collegiateEligibilityRemaining",
+				"collegiateSeasonsUsed",
+				"highSchoolClassYear",
+			],
+			ratings: ["ovr", "pot", "dovr", "dpot", "skills", "pos", "ovrs"],
+			seasonType: playoffs,
+			stats: [...stats, "yearsWithTeam", "jerseyNumber", "min", "gp"],
+			season,
+			tid,
+			showNoStats: true,
+			showRookies: true,
+			fuzz: true,
+		}),
+		playersAll,
+	);
+
+	if (__SPORT === "basketball") {
+		playersWithMood.sort((a, b) => a.rosterOrder - b.rosterOrder);
+	} else {
+		playersWithMood.sort((a, b) => sortByPos(b) - sortByPos(a));
+	}
+
+	return playersWithMood;
+};
+
+type CurrentRosterPlayer = Awaited<
+	ReturnType<typeof formatCurrentRosterPlayers>
+>[number];
+
 export default defineView({
 	id: "roster",
 	processInputs,
-	load: async ({ inputs, updateEvents, prevInputs }) => {
+	// College rosters are about 105 players, and the standings read every school.
+	// A cut sends the current rows back and skips both.
+	keepPrevOutput: {
+		gb: keepType<number>(),
+		playoffsByConf: keepType<number | false>(),
+		players: keepType<{ pid: number }[]>(),
+		rank: keepType<number | undefined>(),
+		usePts: keepType<boolean>(),
+	},
+	load: async ({ inputs, updateEvents, prevInputs, prevOutput }) => {
 		if (
 			updateEvents.has("firstRun") ||
 			updateEvents.has("gameAttributes") ||
@@ -249,6 +430,7 @@ export default defineView({
 			] as const;
 
 			let players;
+			let reuseStandings = false;
 			let payroll: number | undefined;
 			let luxuryTaxAmount: number | undefined;
 			let minPayrollAmount: number | undefined;
@@ -263,25 +445,54 @@ export default defineView({
 				luxuryTaxAmount = finances.getLuxuryTaxAmount(payroll);
 				minPayrollAmount = finances.getMinPayrollAmount(payroll);
 
-				const playersWithMood = await addMood(
-					await player.formatAll(playersAll, {
-						attrs,
-						ratings,
-						seasonType: inputs.playoffs,
-						stats: stats2,
-						season: inputs.season,
-						tid: inputs.tid,
-						showNoStats: true,
-						showRookies: true,
-						fuzz: true,
-					}),
-					playersAll,
-				);
+				const onlyPlayersMoved =
+					updateEvents.size === 1 &&
+					updateEvents.has("playerMovement") &&
+					prevInputs?.tid === inputs.tid &&
+					prevInputs?.season === inputs.season &&
+					prevInputs?.playoffs === inputs.playoffs &&
+					prevOutput.players !== undefined &&
+					prevOutput.gb !== undefined &&
+					prevOutput.playoffsByConf !== undefined &&
+					prevOutput.usePts !== undefined;
 
-				if (__SPORT === "basketball") {
-					playersWithMood.sort((a, b) => a.rosterOrder - b.rosterOrder);
-				} else {
-					playersWithMood.sort((a, b) => sortByPos(b) - sortByPos(a));
+				let playersWithMood: CurrentRosterPlayer[] | undefined;
+				if (onlyPlayersMoved && prevOutput.players) {
+					const plan = planPlayerReuse(
+						prevOutput.players,
+						playersAll.map((p) => p.pid),
+					);
+					if (plan) {
+						const addedPids = new Set(plan.addedPids);
+						const addedRaw = playersAll.filter((p) => addedPids.has(p.pid));
+						const added =
+							addedRaw.length === 0
+								? []
+								: await formatCurrentRosterPlayers(
+										addedRaw,
+										inputs.season,
+										inputs.playoffs,
+										inputs.tid,
+									);
+						playersWithMood = [
+							...(plan.kept as CurrentRosterPlayer[]),
+							...added,
+						];
+						reuseStandings = true;
+						if (__SPORT === "basketball") {
+							playersWithMood.sort((a, b) => a.rosterOrder - b.rosterOrder);
+						} else {
+							playersWithMood.sort((a, b) => sortByPos(b) - sortByPos(a));
+						}
+					}
+				}
+				if (!playersWithMood) {
+					playersWithMood = await formatCurrentRosterPlayers(
+						playersAll,
+						inputs.season,
+						inputs.playoffs,
+						inputs.tid,
+					);
 				}
 
 				const canRelease =
@@ -351,7 +562,17 @@ export default defineView({
 				inputs.playoffs === "playoffs";
 
 			const { gb, playoffsByConf, rank, usePts } =
-				await getStandingsInfo(inputs);
+				reuseStandings &&
+				prevOutput.gb !== undefined &&
+				prevOutput.playoffsByConf !== undefined &&
+				prevOutput.usePts !== undefined
+					? {
+							gb: prevOutput.gb,
+							playoffsByConf: prevOutput.playoffsByConf,
+							rank: prevOutput.rank,
+							usePts: prevOutput.usePts,
+						}
+					: await getStandingsInfo(inputs);
 
 			const t2 = {
 				...t,

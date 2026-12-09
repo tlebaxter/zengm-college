@@ -9,6 +9,12 @@ import { idb } from "../../db/index.ts";
 import { normalizeContractDemands } from "./normalizeContractDemands.ts";
 import { last } from "../../../common/utils.ts";
 import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../common/collegiateNilAsk.ts";
+import {
+	clampCollegiateContractExp,
+	getCollegiatePreferredContractExp,
+} from "../../../common/collegiateEligibility.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
+import { getInSeasonContractExp } from "./decreaseDemands.ts";
 
 const requirePid = (pid: number | undefined) => {
 	if (pid === undefined) {
@@ -210,4 +216,85 @@ test("pro free agency still clamps asks between 60% and 140% before the downward
 		updated?.contractDemand?.amount ?? 0,
 		helpers.roundContract(expected),
 	);
+});
+
+test("collegiate release reprices only the released player", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);
+	g.setWithoutSavingToDB("minContract", 0);
+	g.setWithoutSavingToDB("maxContract", COLLEGIATE_NIL_MAX_CONTRACT);
+
+	const released = makeCollegePlayer(80, PLAYER.FREE_AGENT);
+	released.contractDemand = { amount: 500, exp: g.get("season") };
+	const other = makeCollegePlayer(55, PLAYER.FREE_AGENT);
+	other.contractDemand = { amount: 1111, exp: g.get("season") };
+	const schools = [0, 1].map((tid) => {
+		const raw = helpers.getTeamsDefault()[tid]!;
+		const school = team.generate({ ...raw, tid });
+		school.region = tid === 0 ? "Alabama" : "Ohio State";
+		school.collegiateTier = "P4";
+		return {
+			school,
+			season: {
+				...genSeasonRow(school),
+				nilPoolLimit: 20_000,
+			},
+		};
+	});
+
+	await resetCache({
+		players: [released, other],
+		teams: schools.map((row) => row.school),
+		teamSeasons: schools.map((row) => row.season),
+	});
+
+	const players = await idb.cache.players.getAll();
+	const releasedSaved = players.find((p) => last(p.ratings).ovr === 80);
+	const otherSaved = players.find((p) => last(p.ratings).ovr === 55);
+	if (!releasedSaved || !otherSaved) {
+		throw new Error("Expected both free agents");
+	}
+
+	const maxContract = g.get("maxContract");
+	let amount = player.genContract(releasedSaved, false).amount;
+	const contractStartSeason = getContractStartSeason();
+	let exp = getCollegiatePreferredContractExp(g.get("season"), g.get("phase"));
+	const inSeasonShortContract = amount >= maxContract / 4;
+	if (inSeasonShortContract) {
+		amount = (amount + maxContract / 4) / 2;
+	}
+	amount = helpers.bound(helpers.roundContract(amount), 0, maxContract);
+	if (inSeasonShortContract) {
+		exp = getInSeasonContractExp(amount, contractStartSeason);
+	}
+	const minNewContractExp =
+		contractStartSeason + g.get("minContractLength") - 1;
+	if (releasedSaved.tid === PLAYER.FREE_AGENT && exp < minNewContractExp) {
+		exp = minNewContractExp;
+	}
+	const clampedExp = clampCollegiateContractExp(
+		releasedSaved,
+		exp,
+		g.get("season"),
+		g.get("phase"),
+		amount,
+	);
+	if (clampedExp !== undefined) {
+		exp = clampedExp;
+	}
+
+	await normalizeContractDemands({
+		type: "dummyExpiringContracts",
+		pids: [requirePid(releasedSaved.pid)],
+	});
+
+	const updated = await idb.cache.players.get(requirePid(releasedSaved.pid));
+	const untouched = await idb.cache.players.get(requirePid(otherSaved.pid));
+	assert.strictEqual(updated?.contractDemand?.amount, amount);
+	assert.strictEqual(updated?.contractDemand?.exp, exp);
+	assert.deepStrictEqual(untouched?.contractDemand, {
+		amount: 1111,
+		exp: g.get("season"),
+	});
 });

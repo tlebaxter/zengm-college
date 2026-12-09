@@ -234,10 +234,8 @@ const newPhaseResignPlayers = async (
 				const contract = {
 					...getContractSummaryOrThrow(p),
 				};
-				const mood = await player.moodInfo(p, p.tid, {
-					contractAmount: getContractSummaryOrThrow(p).amount,
-				});
-				contract.amount = mood.contractAmount;
+				// The academy has no NIL pool. A normal ask would put the money back.
+				contract.amount = 0;
 				contract.exp = getCollegiatePreferredContractExp(
 					season,
 					PHASE.RESIGN_PLAYERS,

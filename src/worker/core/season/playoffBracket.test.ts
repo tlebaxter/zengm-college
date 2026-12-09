@@ -8,6 +8,7 @@ import {
 	getPlayInFinalGame,
 	getPlayInTargetTid,
 	placePlayInWinner,
+	shouldReseedPlayoffRounds,
 } from "./playoffBracket.ts";
 
 const team = (
@@ -23,6 +24,35 @@ const getTids = (
 // Best first is lowest tid, so it's easy to tell apart from seed
 const orderAcrossConfs = (teams: PlayoffSeriesTeam[]) =>
 	teams.toSorted((a, b) => a.tid - b.tid);
+
+describe("shouldReseedPlayoffRounds", () => {
+	test("college keeps the original bracket even when the pro reseed setting is on", () => {
+		assert.strictEqual(
+			shouldReseedPlayoffRounds({
+				collegiateMode: true,
+				playoffsReseed: true,
+			}),
+			false,
+		);
+	});
+
+	test("follows the reseed setting outside college", () => {
+		assert.strictEqual(
+			shouldReseedPlayoffRounds({
+				collegiateMode: false,
+				playoffsReseed: true,
+			}),
+			true,
+		);
+		assert.strictEqual(
+			shouldReseedPlayoffRounds({
+				collegiateMode: false,
+				playoffsReseed: false,
+			}),
+			false,
+		);
+	});
+});
 
 describe("getNextRoundMatchups", () => {
 	// Bracket order 1v8, 4v5, 2v7, 3v6 and seeds 1, 5, 7, 3 won
