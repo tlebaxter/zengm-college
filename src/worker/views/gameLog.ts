@@ -17,6 +17,7 @@ import {
 	ALL_STAR_GAME_TIDS,
 	isAllStarTid,
 } from "../../common/specialGames.ts";
+import { getExhibitionTeamAbbrev } from "../../common/exhibitionGame.ts";
 
 const processInputs = (params: RouteParams<"gameLog">) => {
 	const team = validateTeam(params.team, ["special"]);
@@ -61,7 +62,9 @@ export const setTeamInfo = async (
 		}
 
 		if (allStars.type === "top") {
-			t.abbrev = `AS${i === 0 ? 2 : 1}`;
+			t.abbrev = g.get("collegiateMode")
+				? getExhibitionTeamAbbrev(allStars.teamNames[ind])
+				: `AS${i === 0 ? 2 : 1}`;
 		} else {
 			t.abbrev = t.name.slice(0, 3).toUpperCase();
 			if (i === 1 && t.abbrev === game.teams[0].abbrev) {

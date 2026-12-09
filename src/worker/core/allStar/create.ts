@@ -4,7 +4,10 @@ import { isCollegiateSeniorBowlEligible } from "../../../common/collegiateEligib
 import {
 	getExhibitionAwardType,
 	getExhibitionTeamNamesDefault,
+	splitSchoolsEastWest,
+	type ExhibitionSide,
 } from "../../../common/exhibitionGame.ts";
+import { getCampusCoords } from "../../../common/collegiateProximity.ts";
 import type {
 	AllStars,
 	Conditions,
@@ -195,6 +198,8 @@ const create = async (conditions: Conditions) => {
 
 	let healthyPids = new Set<number>();
 	let pickedAllStars = false;
+	// East players are picked first, so team 0 is East and team 1 is West.
+	let pickedByGeography = false;
 
 	const pickAllStars = (
 		candidates: typeof sortedPlayers,
@@ -409,6 +414,32 @@ const create = async (conditions: Conditions) => {
 		}
 	}
 
+	if (collegiateMode && !pickedAllStars) {
+		const teams = (await idb.cache.teams.getAll()).filter((t) => !t.disabled);
+		const schoolSides = splitSchoolsEastWest(
+			teams.map((t) => ({
+				tid: t.tid,
+				lon: getCampusCoords(t.region)?.lon,
+			})),
+		);
+
+		if (schoolSides) {
+			const playersOnSide = (side: ExhibitionSide) =>
+				playerPool.filter((p) => p.tid >= 0 && schoolSides.get(p.tid) === side);
+
+			// East first so the later sequential fill puts East on team 0.
+			const eastSuccess = pickAllStars(playersOnSide("east"), 1);
+			const westSuccess = eastSuccess && pickAllStars(playersOnSide("west"), 1);
+			if (eastSuccess && westSuccess) {
+				pickedAllStars = true;
+				pickedByGeography = true;
+			} else {
+				healthyPids = new Set();
+				allStars.remaining = [];
+			}
+		}
+	}
+
 	if (!pickedAllStars) {
 		const success = pickAllStars(playerPool, 2);
 		if (collegiateMode && !success) {
@@ -469,20 +500,25 @@ const create = async (conditions: Conditions) => {
 		if (allStars.teamNames[0] === allStars.teamNames[1]) {
 			allStars.teamNames[1] += " 2";
 		}
-	} else if (allStarType === "byConf") {
-		// First half of allStars.remaining is 1st conference, second half is 2nd conference
+	} else if (allStarType === "byConf" || pickedByGeography) {
+		// First half of allStars.remaining is team 0, second half is team 1.
+		// Conference order is cid ascending. Geographic order is East then West.
 		for (const i of [0, 1] as const) {
 			while (allStars.teams[i].length < allStarNum) {
 				assignTopPlayerToTeam(allStars.teams[i]);
 			}
 		}
 
-		// Order by cid ascending, same as players
-		const confNames = orderBy(Object.values(confs), "cid", "asc").map(
-			(conf) => conf.name,
-		);
-		allStars.teamNames[1] = `${confNames[1]}`;
-		allStars.teamNames[0] = `${confNames[0]}`;
+		if (pickedByGeography) {
+			allStars.teamNames = getExhibitionTeamNamesDefault(true);
+		} else {
+			// Order by cid ascending, same as players
+			const confNames = orderBy(Object.values(confs), "cid", "asc").map(
+				(conf) => conf.name,
+			);
+			allStars.teamNames[1] = `${confNames[1]}`;
+			allStars.teamNames[0] = `${confNames[0]}`;
+		}
 	} else {
 		// Alternate team assignment when going through list of players, in snake fashion
 		const snakeOrder = Math.random() < 0.5 ? [0, 1, 1, 0] : [1, 0, 0, 1];
