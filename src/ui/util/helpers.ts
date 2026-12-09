@@ -6,6 +6,7 @@ import {
 import { local } from "./local.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { getCollegiateEligibilityInfo } from "../../common/collegiateEligibility.ts";
+import type { Phase } from "../../common/types.ts";
 import type { LeagueUrlParts } from "../router/types.ts";
 
 const leagueUrl = (
@@ -613,16 +614,29 @@ const formatCurrency = (
 	);
 };
 
+type CollegiateClassPlayer = {
+	collegiatePreLeagueSeasonsUsed?: number;
+	collegiateSeasonsUsed?: number;
+	draft: { year: number };
+	highSchoolClassYear?: number;
+	stats?:
+		| {
+				season: number;
+				gp?: number;
+				playoffs?: boolean | "combined";
+				tid?: number;
+		  }[]
+		| Record<string, unknown>;
+	transactions?: readonly {
+		phase?: Phase;
+		season: number;
+		tid: number;
+		type: string;
+	}[];
+};
+
 const getCollegiateClass = (
-	p: {
-		collegiatePreLeagueSeasonsUsed?: number;
-		collegiateSeasonsUsed?: number;
-		draft: { year: number };
-		highSchoolClassYear?: number;
-		stats?:
-			| { season: number; gp?: number; playoffs?: boolean | "combined" }[]
-			| Record<string, unknown>;
-	},
+	p: CollegiateClassPlayer,
 	season: number,
 ): string => {
 	return getCollegiateEligibilityInfo(p, season, local.getState().phase)
@@ -630,15 +644,7 @@ const getCollegiateClass = (
 };
 
 const getCollegiateEligibilityRemainingDisplay = (
-	p: {
-		collegiatePreLeagueSeasonsUsed?: number;
-		collegiateSeasonsUsed?: number;
-		draft: { year: number };
-		highSchoolClassYear?: number;
-		stats?:
-			| { season: number; gp?: number; playoffs?: boolean | "combined" }[]
-			| Record<string, unknown>;
-	},
+	p: CollegiateClassPlayer,
 	season: number,
 ): number => {
 	return getCollegiateEligibilityInfo(p, season, local.getState().phase)

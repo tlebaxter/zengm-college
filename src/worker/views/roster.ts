@@ -274,7 +274,9 @@ const formatCurrentRosterPlayers = async (
 				"collegiateClass",
 				"collegiateEligibilityRemaining",
 				"collegiateSeasonsUsed",
+				"collegiatePreLeagueSeasonsUsed",
 				"highSchoolClassYear",
+				"transactions",
 			],
 			ratings: ["ovr", "pot", "dovr", "dpot", "skills", "pos", "ovrs"],
 			seasonType: playoffs,
@@ -409,7 +411,9 @@ export default defineView({
 				"collegiateClass",
 				"collegiateEligibilityRemaining",
 				"collegiateSeasonsUsed",
+				"collegiatePreLeagueSeasonsUsed",
 				"highSchoolClassYear",
+				"transactions",
 			] as const;
 
 			const ratings = [

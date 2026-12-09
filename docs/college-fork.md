@@ -55,8 +55,10 @@ Implementation: [`src/ui/views/NewLeague/index.tsx`](../src/ui/views/NewLeague/i
 - Players have **class** (Fr, So, Jr, Sr, Grad) and **eligibility remaining**
   on roster, player profile, and negotiation views. Grad is the fifth year.
 - **5-for-5** eligibility: five playable seasons within a five-year clock from
-  high-school class year. Playing burns the current season immediately; sitting
-  burns it when the season rolls over. There is no redshirt.
+  high-school class year. HS is an unsigned recruit. A signed player is a
+  freshman that season. Playing burns the current season immediately; a sit
+  burns when the season ends, and the next season is the next class. There is
+  no redshirt.
 - Early declare / graduation handling at end of career.
 - Football rosters target up to **105** players with a hard minimum of **85** to
   field a team; other sports keep pro-style roster sizes.
