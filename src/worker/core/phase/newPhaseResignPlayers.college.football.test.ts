@@ -31,10 +31,16 @@ test("college re-signing keeps a full linebacker room instead of the pro chart",
 		ratings.pos = "LB";
 		ratings.ovr = 30;
 		ratings.pot = 30;
+		p.moodTraits = ["L"];
 		p.contractDemand = {
 			amount: 0,
 			exp: g.get("season"),
 		};
+		if (ratings.ovrs) {
+			for (const pos of Object.keys(ratings.ovrs)) {
+				ratings.ovrs[pos] = 30;
+			}
+		}
 		return p;
 	});
 

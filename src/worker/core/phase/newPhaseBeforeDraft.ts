@@ -40,6 +40,10 @@ import {
 	syncCollegiateEligibilityFields,
 } from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
+import {
+	collegiateShouldEnterPortal,
+	getCollegiateWalkOnDecision,
+} from "../player/collegiateWalkOn.ts";
 import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 import {
@@ -657,6 +661,15 @@ const newPhaseBeforeDraft = async (
 						currentStats !== undefined && (currentStats.gp ?? 0) < 3;
 					const isGradTransfer =
 						eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
+					const walkOnDecision =
+						__SPORT === "football"
+							? await getCollegiateWalkOnDecision(p, p.tid)
+							: undefined;
+					const buried =
+						walkOnDecision !== undefined &&
+						(walkOnDecision.oneYearWalkOn || walkOnDecision.outsideTwoDeep);
+					const fame =
+						buried && g.get("playerMoodTraits") && p.moodTraits.includes("F");
 
 					const academyPortalBlocked =
 						getServiceAcademyOutgoingPortalBlockReason(
@@ -669,13 +682,18 @@ const newPhaseBeforeDraft = async (
 					if (
 						!academyPortalBlocked &&
 						!eligibilityInfo.outOfEligibility &&
-						(mood.probWilling < 0.3 ||
-							lowPlayingTime ||
-							(isGradTransfer && Math.random() < 0.7))
+						collegiateShouldEnterPortal({
+							buried,
+							fame,
+							gradTransfer: isGradTransfer && Math.random() < 0.7,
+							lowPlayingTime,
+							probWilling: mood.probWilling,
+						})
 					) {
 						setCollegiatePortalFromTid(p);
 						p.tid = PLAYER.FREE_AGENT;
-						const amount = 0;
+						const amount =
+							__SPORT === "football" ? player.genContract(p, false).amount : 0;
 						const clampedExp = clampCollegiateContractExp(
 							p,
 							g.get("season") + 1,

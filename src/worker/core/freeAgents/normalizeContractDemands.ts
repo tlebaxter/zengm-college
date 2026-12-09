@@ -15,6 +15,7 @@ import {
 import { getCumulativeWeights } from "./getCumulativeWeights.ts";
 import { getInSeasonContractExp } from "./decreaseDemands.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
+import { getCollegiateWalkOnDecision } from "../player/collegiateWalkOn.ts";
 
 const TEMP = 0.35;
 const LEARNING_RATE = 0.5;
@@ -515,6 +516,22 @@ export const normalizeContractDemands = async ({
 				info.contractAmount =
 					minDemand +
 					(info.contractAmount - minDemand) * fraction * uniform(0.75, 1);
+			}
+		}
+	}
+
+	if (
+		g.get("collegiateMode") &&
+		__SPORT === "football" &&
+		type === "includeExpiringContracts"
+	) {
+		for (const info of playerInfosToUpdate) {
+			if (info.p.tid < 0) {
+				continue;
+			}
+			const decision = await getCollegiateWalkOnDecision(info.p, info.p.tid);
+			if (decision.oneYearWalkOn) {
+				info.contractAmount = 0;
 			}
 		}
 	}

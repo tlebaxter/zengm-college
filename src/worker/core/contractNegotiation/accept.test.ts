@@ -465,6 +465,14 @@ test("limits walk-on contract options to one year", async () => {
 	p.tid = PLAYER.FREE_AGENT;
 	p.contractDemand!.amount = 0;
 	p.contractDemand!.exp = g.get("season") + 1;
+	const ratings = p.ratings.at(-1)!;
+	ratings.ovr = 10;
+	ratings.pot = 10;
+	if (ratings.ovrs) {
+		for (const pos of Object.keys(ratings.ovrs)) {
+			ratings.ovrs[pos] = 10;
+		}
+	}
 	await idb.cache.players.put(p);
 
 	const negotiation = await contractNegotiation.create(pid, false);
