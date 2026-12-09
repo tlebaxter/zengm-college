@@ -36,7 +36,8 @@ the linked pro league. The pro league cannot be played or edited.
    visit, and a smaller school buying a game against a bigger opponent),
    multi-year agreements, and buyouts that move money on each school's finances.
    Today the rest of the non-conference slate is filled automatically. This is
-   the only open item on the college checklist in [TODO](../TODO).
+   the first item under College priorities in [TODO](../TODO#college-priorities).
+   Football notes in that file are a separate list.
 2. **Conference realignment.** Prestige, alumni wealth, and conference TV deals
    move schools between conferences. A program that rises can move up. A program
    that falls, or a conference whose TV deal no longer matches its members, can
@@ -45,8 +46,9 @@ the linked pro league. The pro league cannot be played or edited.
 3. **Real team and NIL data for basketball, hockey, and baseball.** The
    collegiate toggle and labels exist. Football is the only sport with the real
    team and NIL database.
-4. **Custom awards editor.** Formula-based awards, still the upstream design in
-   [TODO](../TODO). It does not block college football.
+4. **Custom awards editor.** Formula-based awards. The field list is under
+   College priorities in [TODO](../TODO#college-priorities). It does not block
+   college football.
 
 ## What this fork adds
 
@@ -242,8 +244,8 @@ Honor teams use college naming (e.g. All-American, All-Freshman) via
 [`src/common/awardDisplayNames.ts`](../src/common/awardDisplayNames.ts). History
 views show All-Conference teams in collegiate mode.
 
-There is **no** user-facing custom-award editor in this fork; that remains on the
-internal TODO list.
+There is **no** user-facing custom-award editor in this fork; that remains under
+College priorities in the TODO.
 
 ## Linked pro league (feeder system)
 
