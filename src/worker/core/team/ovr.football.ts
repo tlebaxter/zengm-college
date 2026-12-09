@@ -1,4 +1,5 @@
 import type { PrimaryPosition } from "../../../common/types.football.ts";
+import g from "../../util/g.ts";
 import ovrByPosFactory from "./ovrByPosFactory.ts";
 
 // See analysis/team-ovr-football
@@ -20,10 +21,31 @@ const weights: Record<PrimaryPosition, number[]> = {
 	P: [0.01899517],
 };
 
-const scale = (predictedMOV: number) => {
+const weightSum = Object.values(weights).reduce(
+	(sum, row) => sum + row.reduce((rowSum, weight) => rowSum + weight, 0),
+	0,
+);
+
+const proScale = (predictedMOV: number) => {
 	// Translate from -10/10 to 0/100 scale
 	const rawOVR = (predictedMOV * 100) / 20 + 42;
 	return Math.round(rawOVR);
+};
+
+// The pro formula was fit to NFL starters and prints negative numbers for a
+// college roster. Map the same weighted starters onto 0-100: a high Power 4
+// group lands in the 70s or 80s, and a low Group of 6 group lands in the 40s.
+const collegeScale = (predictedMOV: number) => {
+	const starterAverage = (predictedMOV - intercept) / weightSum;
+	const raw = 45 + (starterAverage - 48) * (35 / 22);
+	return Math.round(Math.min(100, Math.max(0, raw)));
+};
+
+const scale = (predictedMOV: number) => {
+	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
+		return collegeScale(predictedMOV);
+	}
+	return proScale(predictedMOV);
 };
 
 const { ovr, prepareWholeRoster } = ovrByPosFactory(weights, intercept, scale);

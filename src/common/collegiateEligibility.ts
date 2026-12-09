@@ -1,4 +1,5 @@
 import { PHASE } from "./constants.ts";
+import { getCollegiateNilContractLengthMultiplier } from "./collegiateNilAsk.ts";
 import type { Phase } from "./types.ts";
 
 export const COLLEGIATE_ELIGIBILITY_SEASONS = 5;
@@ -211,6 +212,56 @@ export const getCollegiatePreferredContractExp = (
 	phase: Phase,
 ) => {
 	return getCollegiateContractStartSeason(season, phase);
+};
+
+// A two-year deal costs 1.8x per year. Offer it only when the school is betting
+// that a young player at a hard-to-replace spot becomes more than he is today.
+export const shouldOfferCollegiateDevelopmentDeal = (input: {
+	collegiateClass: CollegiateClass;
+	ovr: number;
+	pos: string;
+	pot: number;
+}) => {
+	if (input.pot < input.ovr + 10) {
+		return false;
+	}
+	if (input.ovr >= 75) {
+		return false;
+	}
+	if (input.collegiateClass !== "Fr" && input.collegiateClass !== "So") {
+		return false;
+	}
+	return (
+		input.pos === "QB" ||
+		input.pos === "OL" ||
+		input.pos === "TE" ||
+		input.pos === "DL"
+	);
+};
+
+export const getCollegiateDevelopmentContract = (input: {
+	amount: number;
+	collegiateClass: CollegiateClass;
+	exp: number;
+	maxAmount: number;
+	ovr: number;
+	pos: string;
+	pot: number;
+}) => {
+	if (!shouldOfferCollegiateDevelopmentDeal(input)) {
+		return {
+			amount: input.amount,
+			exp: input.exp,
+		};
+	}
+
+	return {
+		amount: Math.min(
+			input.maxAmount,
+			Math.round(input.amount * getCollegiateNilContractLengthMultiplier(2)),
+		),
+		exp: input.exp + 1,
+	};
 };
 
 export const COLLEGIATE_WALK_ON_MAX_CONTRACT_LENGTH = 1;

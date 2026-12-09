@@ -70,14 +70,25 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
 - Drivers include **prestige**, **alumni wealth**, and **booster strength**, with
   season-frozen limits and year-over-year alumni drift.
 - **League Dashboard** and **Team Finances** show NIL pool, prestige, alumni, and
-  boosters. Negotiation uses NIL cap space instead of salary cap.
-- The college contract range is **$0 to $7.5 million**. The chart below that
-  ceiling is unchanged, so a 55-overall linebacker still asks $200,000 and a
-  90-overall player asks $7.5 million. Initial generated rosters still take a
-  flat 30% off to stay, and their payroll scales to each school’s pool.
-- Re-signing prices expiring players at about half of the NIL schools have not
-  spent. The portal and the new recruiting class then ask about 85% of whatever
-  is still left. A thin market asks less than a rich one. An empty pool asks $0.
+  boosters. Negotiation uses NIL cap space instead of salary cap. Prestige
+  drifts a few points off the program baseline each season. One ordinary year
+  does not replace it.
+- The college contract range is **$0 to $12 million**. A 55-overall quarterback
+  asks about $1.3 million, a 75-overall quarterback about $6 million, and a
+  90-overall quarterback $12 million. Asks come from that chart. A larger NIL
+  pool does not multiply every ask. Initial rosters pay the chart, with the
+  flat 30% stay cut, from the top of the roster until about 75% of the pool is
+  used. Everyone else is $0.
+- Most deals are one year. A two-year deal costs 1.8 times as much per year, and
+  the computer offers it only as a bet that a young player at a scarce position
+  gets better. A walk-on whose chart ask is still $0 is kept without a
+  negotiation. If he plays and his rating moves, the next ask is the chart.
+- Re-signing fills the college position chart (105 in football). A willing
+  player whose price fits the pool stays. Cutting him does not free that money:
+  the rest of the deal stays on the pool, and the next contract has to fit on
+  top. On a normal portal day a school signs up to three players and spends
+  about a fifth of the NIL it still has. The last day has no count cap, because
+  the asks have already fallen.
 - At negotiation, staying follows loyalty, playing time, winning, development,
   relatives, and how the program has treated him. A typical returner asks about
   10% under his market demand. A loyal one can ask 25% under. A money-first

@@ -10,6 +10,13 @@ import { normalizeContractDemands } from "./normalizeContractDemands.ts";
 import { last } from "../../../common/utils.ts";
 import { COLLEGIATE_NIL_MAX_CONTRACT } from "../../../common/collegiateNilAsk.ts";
 
+const requirePid = (pid: number | undefined) => {
+	if (pid === undefined) {
+		throw new Error("generated player is missing a pid");
+	}
+	return pid;
+};
+
 const withCenteredRandom = async (run: () => Promise<void>) => {
 	const random = Math.random;
 	Math.random = () => 0.5;
@@ -48,7 +55,7 @@ const makeSchool = (nilPoolLimit: number) => {
 	};
 };
 
-test("college portal asks sum to about 85% of the NIL still left", async () => {
+test("college portal asks stay on the chart instead of unspent NIL", async () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("phase", PHASE.FREE_AGENCY);
@@ -71,11 +78,38 @@ test("college portal asks sum to about 85% of the NIL still left", async () => {
 	const demands = await idb.cache.players.getAll();
 	const amounts = demands.map((p) => p.contractDemand?.amount ?? 0);
 	const sum = amounts.reduce((total, amount) => total + amount, 0);
-	assert.strictEqual(sum, 1700);
+	assert.strictEqual(sum, 722 + 3333);
 	assert.ok(Math.max(...amounts) < COLLEGIATE_NIL_MAX_CONTRACT);
 });
 
-test("a richer college pool produces higher portal asks than a thin one", async () => {
+test("a mid college quarterback is not pinned at the contract cap", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.FREE_AGENCY);
+	g.setWithoutSavingToDB("minContract", 0);
+	g.setWithoutSavingToDB("maxContract", COLLEGIATE_NIL_MAX_CONTRACT);
+
+	const quarterback = makeCollegePlayer(64, PLAYER.FREE_AGENT);
+	last(quarterback.ratings).pos = "QB";
+	const { school, season } = makeSchool(30000);
+	await resetCache({
+		players: [quarterback],
+		teams: [school],
+		teamSeasons: [season],
+	});
+
+	await withCenteredRandom(() =>
+		normalizeContractDemands({ type: "freeAgentsOnly" }),
+	);
+
+	const updated = await idb.cache.players.get(requirePid(quarterback.pid));
+	const amount = updated?.contractDemand?.amount ?? 0;
+	assert.ok(amount > 1000);
+	assert.ok(amount < 6000);
+	assert.ok(amount < COLLEGIATE_NIL_MAX_CONTRACT);
+});
+
+test("college portal asks do not grow just because the pool is larger", async () => {
 	const askSum = async (nilPoolLimit: number) => {
 		resetG();
 		g.setWithoutSavingToDB("collegiateMode", true);
@@ -106,13 +140,12 @@ test("a richer college pool produces higher portal asks than a thin one", async 
 	const thin = await askSum(1000);
 	const empty = await askSum(0);
 
-	assert.ok(rich > thin);
-	assert.strictEqual(rich, 3400);
-	assert.strictEqual(thin, 850);
-	assert.strictEqual(empty, 0);
+	assert.strictEqual(rich, 722 + 3333);
+	assert.strictEqual(thin, rich);
+	assert.strictEqual(empty, rich);
 });
 
-test("college re-signing prices expiring players at half of the remaining NIL", async () => {
+test("college re-signing uses the chart ask", async () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("phase", PHASE.RESIGN_PLAYERS);
@@ -131,8 +164,8 @@ test("college re-signing prices expiring players at half of the remaining NIL", 
 		normalizeContractDemands({ type: "includeExpiringContracts" }),
 	);
 
-	const updated = await idb.cache.players.get(returner.pid);
-	assert.strictEqual(updated?.contractDemand?.amount, 1000);
+	const updated = await idb.cache.players.get(requirePid(returner.pid));
+	assert.strictEqual(updated?.contractDemand?.amount ?? 0, 722);
 });
 
 test("pro free agency still clamps asks between 60% and 140% before the downward shave", async () => {
@@ -169,12 +202,12 @@ test("pro free agency still clamps asks between 60% and 140% before the downward
 		normalizeContractDemands({ type: "freeAgentsOnly" }),
 	);
 
-	const updated = await idb.cache.players.get(prospect.pid);
+	const updated = await idb.cache.players.get(requirePid(prospect.pid));
 	const minContract = 500;
 	const expected =
 		minContract + (chart - minContract) * 1.4 * (0.75 + 0.5 * 0.25);
 	assert.strictEqual(
-		updated?.contractDemand?.amount,
+		updated?.contractDemand?.amount ?? 0,
 		helpers.roundContract(expected),
 	);
 });

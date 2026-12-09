@@ -16,10 +16,10 @@ describe("getCollegiateMarketAsk", () => {
 
 	test("uses the P4 band anchors for 1.0x skill players", () => {
 		assert.strictEqual(getCollegiateMarketAsk({ ovr: 45, pos: "LB" }), 30);
-		assert.strictEqual(getCollegiateMarketAsk({ ovr: 55, pos: "LB" }), 200);
-		assert.strictEqual(getCollegiateMarketAsk({ ovr: 65, pos: "LB" }), 650);
-		assert.strictEqual(getCollegiateMarketAsk({ ovr: 75, pos: "LB" }), 1800);
-		assert.strictEqual(getCollegiateMarketAsk({ ovr: 85, pos: "LB" }), 3500);
+		assert.strictEqual(getCollegiateMarketAsk({ ovr: 55, pos: "LB" }), 722);
+		assert.strictEqual(getCollegiateMarketAsk({ ovr: 65, pos: "LB" }), 1778);
+		assert.strictEqual(getCollegiateMarketAsk({ ovr: 75, pos: "LB" }), 3333);
+		assert.strictEqual(getCollegiateMarketAsk({ ovr: 85, pos: "LB" }), 5000);
 		assert.strictEqual(
 			getCollegiateMarketAsk({ ovr: 90, pos: "LB" }),
 			COLLEGIATE_NIL_MAX_CONTRACT,
@@ -31,7 +31,7 @@ describe("getCollegiateMarketAsk", () => {
 		const lb = getCollegiateMarketAsk({ ovr: 55, pos: "LB" });
 		const wr = getCollegiateMarketAsk({ ovr: 55, pos: "WR" });
 
-		assert(Math.abs(rb - 110) < 1e-9);
+		assert(Math.abs(rb - 722 * 0.55) < 1e-9);
 		assert(rb < lb);
 		assert(rb < wr);
 	});
@@ -52,10 +52,10 @@ describe("getCollegiateMarketAsk", () => {
 		const qbCeiling = getCollegiateMarketAsk({ ovr: 90, pos: "QB" });
 
 		assert.strictEqual(qbMvp, skillMvp * 1.8);
-		assert.strictEqual(qbGreat, 3500 * 1.8);
+		assert.strictEqual(qbGreat, 5000 * 1.8);
 		assert(qbGreat < COLLEGIATE_NIL_MAX_CONTRACT);
 		assert.strictEqual(qbCeiling, COLLEGIATE_NIL_MAX_CONTRACT);
-		assert.strictEqual(COLLEGIATE_NIL_MAX_CONTRACT, 7500);
+		assert.strictEqual(COLLEGIATE_NIL_MAX_CONTRACT, 12000);
 	});
 
 	test("keeps money for skilled one-year rentals", () => {
@@ -70,8 +70,8 @@ describe("getCollegiateMarketAsk", () => {
 			eligibilityRemaining: 1,
 		});
 
-		assert.strictEqual(starter, 200);
-		assert.strictEqual(allLeague, 650 * 1.1);
+		assert.strictEqual(starter, 722);
+		assert.strictEqual(allLeague, 1778 * 1.1);
 	});
 
 	test("steeply cuts one-year role players", () => {

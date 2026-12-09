@@ -25,6 +25,7 @@ import { updateColaAfterPlayoffs } from "../draft/cola.ts";
 import { last } from "../../../common/utils.ts";
 import { randInt, shuffle, truncGauss } from "../../../common/random.ts";
 import { genMessage } from "./genMessage.ts";
+import { driftCollegiatePrestige } from "../../../common/collegiatePrestige.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { env } from "../../util/env.ts";
 import {
@@ -328,7 +329,6 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 	]);
 	const awards = await idb.cache.awards.get(season);
 
-	const maxPop = Math.max(...teams.map((t) => t.pop));
 	const numPlayoffRounds = g.get("numGamesPlayoffSeries", "current").length;
 
 	for (const t of teams) {
@@ -432,16 +432,8 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 		const draftScore = Math.min(100, rollingDraftPoints * 4);
 		ts.draftPipeline = draftScore;
 
-		// C. SCHOOL & CITY SIZE (MARKET WEIGHT)
-		const cityWeight =
-			maxPop > 0
-				? Math.min(100, Math.max(0, (Math.log(t.pop) / Math.log(maxPop)) * 100))
-				: 50;
-
 		ts.schoolSize = ts.schoolSize || randInt(15, 45) * 1000;
 		ts.alumniSize = ts.alumniSize || ts.schoolSize * 10;
-		const schoolWeight = Math.min(100, (ts.schoolSize / 65000) * 100);
-
 		// D. ALUMNI WEALTH (10-year rolling, gradual drift)
 		const alumniUpdate = updateAlumniWealth({
 			alumniWealth: ts.alumniWealth,
@@ -455,13 +447,16 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 		ts.alumniWealthBaseline = alumniUpdate.alumniWealthBaseline;
 		ts.historyAlumniSuccess = alumniUpdate.historyAlumniSuccess;
 
-		// E. RESOLVE PRESTIGE (decoupled from alumni wealth)
-		const prestige =
-			0.35 * successScore +
-			0.25 * draftScore +
-			0.2 * cityWeight +
-			0.2 * schoolWeight;
-		ts.prestige = Math.round(helpers.bound(prestige, 15, 99));
+		// E. PRESTIGE DRIFTS OFF THE STORED BASELINE
+		const prestigeBaseline = prevTs?.prestige ?? ts.prestige;
+		if (prestigeBaseline !== undefined) {
+			ts.prestige = driftCollegiatePrestige({
+				baseline: prestigeBaseline,
+				madePostseason,
+				winp,
+				wonTitle,
+			});
+		}
 		ts.boosterStrength = computeStarBoosts({
 			team: t,
 			teamSeason: ts,

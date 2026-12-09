@@ -1,12 +1,20 @@
-import { PLAYER } from "../../../common/constants.ts";
+import {
+	COLLEGIATE_FOOTBALL_POSITION_COUNTS,
+	PLAYER,
+} from "../../../common/constants.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import { getContractDemand } from "../contract/index.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
-import { orderBy } from "../../../common/utils.ts";
+import { last, orderBy } from "../../../common/utils.ts";
 import { shuffle } from "../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import {
+	clampCollegiateContractExp,
+	getCollegiateDevelopmentContract,
+	getCollegiateEligibilityInfo,
+} from "../../../common/collegiateEligibility.ts";
 import {
 	getServiceAcademyContractAmount,
 	isServiceAcademy,
@@ -57,6 +65,19 @@ const autoSign = async () => {
 		const underMinRoster =
 			g.get("collegiateMode") &&
 			playersOnRoster.length < g.get("minRosterSize");
+		const positionCounts = new Map<string, number>();
+		if (g.get("collegiateMode") && __SPORT === "football") {
+			for (const rosterPlayer of playersOnRoster) {
+				const pos = last(rosterPlayer.ratings).pos;
+				positionCounts.set(pos, (positionCounts.get(pos) ?? 0) + 1);
+			}
+		}
+		const shortACollegePosition =
+			g.get("collegiateMode") &&
+			__SPORT === "football" &&
+			Object.entries(COLLEGIATE_FOOTBALL_POSITION_COUNTS).some(
+				([pos, needed]) => (positionCounts.get(pos) ?? 0) < needed,
+			);
 
 		let probSkip;
 		if (__SPORT === "basketball") {
@@ -66,10 +87,11 @@ const autoSign = async () => {
 		}
 
 		// Academies pursue anyone willing to play for $0 on every recruiting day.
-		// Other teams still skip sometimes, except college teams under the floor.
+		// A college team that is short at a position does not skip the day.
 		if (
 			!isServiceAcademy(t.region) &&
 			!underMinRoster &&
+			!shortACollegePosition &&
 			Math.random() < probSkip
 		) {
 			continue;
@@ -104,28 +126,100 @@ const autoSign = async () => {
 					),
 				)
 			: playersSorted;
-		const p = getBest(
-			playersOnRoster,
-			playersSortedForTeam,
-			payroll,
-			salaryCapOverride,
-			t.region,
-		);
-		if (p) {
-			// Remove from list of free agents
+		const lastPortalDay = g.get("collegiateMode") && g.get("daysLeft") <= 1;
+		const maxSignings = !g.get("collegiateMode")
+			? 1
+			: lastPortalDay
+				? Number.POSITIVE_INFINITY
+				: 3;
+		const nilLeft =
+			salaryCapOverride === undefined
+				? undefined
+				: Math.max(0, salaryCapOverride - payroll);
+		const daySpendCap =
+			salaryCapOverride === undefined || lastPortalDay || nilLeft === undefined
+				? undefined
+				: payroll + Math.floor(nilLeft / 5);
+		let signings = 0;
+		let payrollAfterSignings = payroll;
+		while (signings < maxSignings) {
+			const rosterIsFull =
+				g.get("collegiateMode") &&
+				playersOnRoster.length >= g.get("maxRosterSize");
+			const candidates = rosterIsFull
+				? playersSortedForTeam.filter((candidate) => {
+						return getContractDemand(candidate).amount > 0;
+					})
+				: playersSortedForTeam;
+			const p = getBest(
+				playersOnRoster,
+				candidates,
+				payrollAfterSignings,
+				daySpendCap ?? salaryCapOverride,
+				t.region,
+			);
+			if (!p) {
+				break;
+			}
+
 			playersSorted = playersSorted.filter((p2) => p2 !== p);
+			const demandIndex = playersSortedForTeam.indexOf(p);
+			if (demandIndex >= 0) {
+				playersSortedForTeam.splice(demandIndex, 1);
+			}
 
 			const demand = getContractDemand(p);
+			let amount = getServiceAcademyContractAmount(demand.amount, p, t.region);
+			let exp = demand.exp;
+			if (g.get("collegiateMode") && amount > 0) {
+				const eligibility = getCollegiateEligibilityInfo(
+					p,
+					g.get("season"),
+					g.get("phase"),
+				);
+				const developed = getCollegiateDevelopmentContract({
+					amount,
+					collegiateClass: eligibility.collegiateClass,
+					exp,
+					maxAmount: g.get("maxContract"),
+					ovr: last(p.ratings).ovr,
+					pos: last(p.ratings).pos,
+					pot: last(p.ratings).pot,
+				});
+				const ceiling = daySpendCap ?? salaryCapOverride;
+				const developedFits =
+					ceiling === undefined ||
+					developed.amount + payrollAfterSignings <= ceiling;
+				if (developedFits) {
+					amount = developed.amount;
+					exp = developed.exp;
+				}
+				const clampedExp = clampCollegiateContractExp(
+					p,
+					exp,
+					g.get("season"),
+					g.get("phase"),
+					amount,
+				);
+				if (clampedExp === undefined) {
+					continue;
+				}
+				exp = clampedExp;
+			}
 			await player.sign(
 				p,
 				t.tid,
 				{
 					...demand,
-					amount: getServiceAcademyContractAmount(demand.amount, p, t.region),
+					amount,
+					exp,
 				},
 				g.get("phase"),
 			);
 			await idb.cache.players.put(p);
+			playersOnRoster.push(p);
+			payrollAfterSignings += amount;
+			signings += 1;
 			await team.rosterAutoSort(t.tid);
 		}
 	}

@@ -145,10 +145,9 @@ test("rich NIL programs pay past a P4 two-deep while low-budget teams pay fewer"
 	);
 
 	assert(highPaidCount > lowPaidCount);
-	assert(highPaidCount >= 65);
-	assert(highPaidCount <= 85);
 	assert(highBudgetRoster.some((p) => p.contractDemand!.amount === 0));
-	assert(highPayroll <= 40000);
+	assert(highPayroll <= 40000 * 0.75);
+	assert(highPayroll > 10000);
 	assert(highTopAmount <= COLLEGIATE_NIL_MAX_CONTRACT);
 	assert(highTopAmount <= 40000 * 0.35);
 });

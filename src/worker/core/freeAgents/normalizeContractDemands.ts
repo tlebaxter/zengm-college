@@ -8,7 +8,6 @@ import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSett
 import { countBy, last, orderBy } from "../../../common/utils.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { randInt, shuffle, uniform } from "../../../common/random.ts";
-import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	clampCollegiateContractExp,
 	getCollegiatePreferredContractExp,
@@ -307,51 +306,29 @@ export const normalizeContractDemands = async ({
 		(type === "freeAgentsOnly" || collegeDemandPass)
 	) {
 		let totalCapSpace = 0;
-		if (g.get("collegiateMode")) {
-			for (const t of teams) {
-				const ts = await idb.cache.teamSeasons.indexGet(
-					"teamSeasonsByTidSeason",
-					[t.tid, season],
-				);
-				const nilPool = getTeamNilPoolLimit(t, ts);
-				totalCapSpace += helpers.bound(nilPool - t.payroll, 0, Infinity);
-			}
-		} else {
+		if (!g.get("collegiateMode")) {
 			for (const t of teams) {
 				totalCapSpace += helpers.bound(salaryCap - t.payroll, 0, Infinity);
 			}
 		}
 
 		if (g.get("collegiateMode")) {
-			// Portal prices the unsigned class at 85% of the NIL still left. Re-signing
-			// prices only expiring players at 50%, so the recruiting class keeps the rest.
-			const spendShare = type === "freeAgentsOnly" ? 0.85 : 0.5;
-			const playersToScale =
+			// The chart is the ask. A small wobble keeps identical players from
+			// posting the same number. Unspent NIL does not multiply the list.
+			const playersToWobble =
 				type === "includeExpiringContracts"
 					? playerInfosToUpdate.filter(
 							(info) => info.p.tid !== PLAYER.FREE_AGENT,
 						)
 					: playerInfosToUpdate;
-			if (totalCapSpace === 0) {
-				for (const info of playersToScale) {
-					info.contractAmount = minDemand;
-				}
-			} else {
-				let chartSum = 0;
-				for (const info of playersToScale) {
-					chartSum += info.contractAmount;
-				}
-				const fraction =
-					chartSum <= 0 ? 1 : (totalCapSpace * spendShare) / chartSum;
-				for (const info of playersToScale) {
-					info.contractAmount = Math.min(
-						maxContract,
-						minDemand +
-							(info.contractAmount - minDemand) *
-								fraction *
-								uniform(0.95, 1.05),
-					);
-				}
+			for (const info of playersToWobble) {
+				info.contractAmount = Math.min(
+					maxContract,
+					Math.max(
+						minDemand,
+						helpers.roundContract(info.contractAmount * uniform(0.95, 1.05)),
+					),
+				);
 			}
 		} else if (totalCapSpace === 0) {
 			// No cap space, min contracts for everyone

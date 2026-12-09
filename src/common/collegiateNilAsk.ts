@@ -1,6 +1,6 @@
 import { COLLEGIATE_ROSTER_THRESHOLDS } from "./collegiateProgramProfile.ts";
 
-export const COLLEGIATE_NIL_MAX_CONTRACT = 7500;
+export const COLLEGIATE_NIL_MAX_CONTRACT = 12000;
 export const COLLEGIATE_NIL_RETENTION_MULTIPLIER = 0.7;
 export const COLLEGIATE_NIL_CONTRACT_LENGTH_GROWTH = 1.8;
 
@@ -15,10 +15,10 @@ type NilAskAnchor = {
 const OVR_ANCHORS: readonly NilAskAnchor[] = [
 	{ ovr: 25, amount: 5 },
 	{ ovr: P4_BANDS.rolePlayer, amount: 30 },
-	{ ovr: P4_BANDS.starter, amount: 200 },
-	{ ovr: P4_BANDS.allLeague, amount: 650 },
-	{ ovr: P4_BANDS.mvpCandidate, amount: 1800 },
-	{ ovr: P4_BANDS.allTimeGreat, amount: 3500 },
+	{ ovr: P4_BANDS.starter, amount: 722 },
+	{ ovr: P4_BANDS.allLeague, amount: 1778 },
+	{ ovr: P4_BANDS.mvpCandidate, amount: 3333 },
+	{ ovr: P4_BANDS.allTimeGreat, amount: 5000 },
 	{ ovr: 90, amount: COLLEGIATE_NIL_MAX_CONTRACT },
 ];
 

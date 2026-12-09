@@ -17,7 +17,7 @@ test("college football sets a 12-game season and 25-yard kickoff touchback", asy
 
 	assert.strictEqual(gameAttributes.minContract, 0);
 	assert.strictEqual(gameAttributes.maxContract, COLLEGIATE_NIL_MAX_CONTRACT);
-	assert.strictEqual(COLLEGIATE_NIL_MAX_CONTRACT, 7500);
+	assert.strictEqual(COLLEGIATE_NIL_MAX_CONTRACT, 12000);
 	assert.strictEqual(unwrapGameAttribute(gameAttributes, "numGames"), 12);
 	assert.strictEqual(
 		gameAttributes.scrimmageTouchbackKickoff,
