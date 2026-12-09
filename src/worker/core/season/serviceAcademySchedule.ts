@@ -1,6 +1,7 @@
 import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { idb } from "../../db/index.ts";
+import setGameAttributes from "../league/setGameAttributes.ts";
 import { g, local } from "../../util/index.ts";
 import type { Conditions } from "../../../common/types.ts";
 
@@ -280,8 +281,6 @@ export const prepareArmyNavyWeek = async (
 			g.get("confChampionshipsSeason") === season;
 		if (!championshipsDone) {
 			await simulateConferenceChampionships(conditions);
-			const { default: setGameAttributes } =
-				await import("../league/setGameAttributes.ts");
 			await setGameAttributes({ confChampionshipsSeason: season });
 		}
 		await addArmyNavyGame(academies.armyTid, academies.navyTid, season);
