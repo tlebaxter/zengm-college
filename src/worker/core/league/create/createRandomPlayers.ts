@@ -600,8 +600,13 @@ export const createRandomPlayers = async ({
 			const thresholds = programProfiles?.get(tid)?.rosterThresholds;
 			if (thresholds && roster.length > 0) {
 				fitCollegiateRosterToBands(roster, thresholds);
+				// Cache is still empty during league creation, so this cannot use
+				// updateValues, which reads every player from the cache.
 				for (const p of roster) {
-					await player.updateValues(p);
+					p.value = player.value(p, {
+						ovrMean: 47,
+						ovrStd: 10,
+					});
 				}
 			}
 			assignGeneratedNilContractsToRoster(

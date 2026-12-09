@@ -30,6 +30,7 @@ import { CountryFlag } from "../../components/CountryFlag.tsx";
 import { wrappedSafeHtml } from "../../components/SafeHtml.tsx";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
 import { showUndoNotification } from "../../components/UndoNotification.tsx";
+import { getHometownCampusMiles } from "../../../common/collegiateProximity.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { AsyncButton } from "../../components/AsyncButton.tsx";
 import { wrappedActionCell } from "../../components/wrappedActionCell.ts";
@@ -156,7 +157,7 @@ const Roster = ({
 			"Name",
 			"Pos",
 			collegiateMode ? "Class" : "Age",
-			...(collegiateMode ? ["Elig"] : []),
+			...(collegiateMode ? ["Elig", "Hometown", "Miles"] : []),
 			"Ovr",
 			"Pot",
 			...(season === currentSeason ? ["Contract"] : []),
@@ -266,9 +267,14 @@ const Roster = ({
 	// Sort by pos for non-basketball sports
 	const defaultSortCol = 1;
 
+	const teamRegion = t.seasonAttrs?.region ?? t.region;
+
 	const rows: DataTableRow<"player">[] = playersSorted.map((p, i) => {
 		const showRatings = !challengeNoRatings || p.tid === PLAYER.RETIRED;
 		const nextPlayer = playersSorted[i + 1];
+		const hometownMiles = getHometownCampusMiles(p.born, teamRegion);
+		const roundedMiles =
+			hometownMiles === undefined ? undefined : Math.round(hometownMiles);
 
 		return {
 			key: p.pid,
@@ -312,7 +318,19 @@ const Roster = ({
 				p.ratings.pos,
 				collegiateMode ? helpers.getCollegiateClass(p, season) : p.age,
 				...(collegiateMode
-					? [helpers.getCollegiateEligibilityRemainingDisplay(p, season)]
+					? [
+							helpers.getCollegiateEligibilityRemainingDisplay(p, season),
+							p.born.loc,
+							roundedMiles === undefined
+								? {
+										value: null,
+										sortValue: Infinity,
+									}
+								: {
+										value: helpers.numberWithCommas(roundedMiles),
+										sortValue: roundedMiles,
+									},
+						]
 					: []),
 				showRatings
 					? wrappedRatingWithChange(p.ratings.ovr, p.ratings.dovr)
