@@ -1,4 +1,3 @@
-import { finances } from "../index.ts";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { facilitiesEffectMood } from "../../../common/budgetLevels.ts";
 import type { MoodComponents, Player } from "../../../common/types.ts";
@@ -21,7 +20,12 @@ import {
 } from "../../../common/collegiateServiceAcademy.ts";
 import { getContractExp } from "../../../common/contracts.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
-import type { MoodContext } from "./moodContext.ts";
+import {
+	getMoodFacilitiesLevel,
+	getMoodRosterPids,
+	getMoodTeamSeasons,
+	getMoodTeams,
+} from "./moodContext.ts";
 
 // A player whose rookie contract just expired, while his team can re-sign him. That's during the re-signing phase, or before then for a player still on his team, which includes when AI teams re-sign players in newPhaseResignPlayers before the phase is updated.
 const isResigningAfterRookieContract = (p: Player) => {
@@ -118,33 +122,18 @@ const getMinFractionDiff = async (pid: number, tid: number) => {
 const moodComponents = async (
 	p: Player,
 	tid: number,
-	context?: MoodContext,
 ): Promise<MoodComponents> => {
 	const season = g.get("season");
 	const phase = g.get("phase");
 
-	const teamSeasons = context
-		? await context.teamSeasons(tid)
-		: await idb.cache.teamSeasons.indexGetAll("teamSeasonsByTidSeason", [
-				[tid, season - 2],
-				[tid, season],
-			]);
+	const teamSeasons = await getMoodTeamSeasons(tid);
 	const currentTeamSeason = teamSeasons.findLast((ts) => ts.season === season);
 
-	const teams = context
-		? undefined
-		: helpers.addPopRank(await idb.cache.teams.getAll());
-	const t = context
-		? context.teamsByTid.get(tid)
-		: teams?.find((t) => t.tid === tid);
+	const teams = await getMoodTeams();
+	const t = teams.find((t) => t.tid === tid);
 	if (!t) {
 		throw new Error(`tid ${tid} not found`);
 	}
-	const teamCount = context ? context.teamCount : teams!.length;
-	const teamByTid = (teamId: number) =>
-		context
-			? context.teamsByTid.get(teamId)
-			: teams?.find((team) => team.tid === teamId);
 
 	const components: MoodComponents = {
 		marketSize: 0,
@@ -239,7 +228,7 @@ const moodComponents = async (
 		}
 
 		if (p.tid >= 0 && p.tid !== tid) {
-			const currentTeam = teamByTid(p.tid);
+			const currentTeam = teams.find((team) => team.tid === p.tid);
 			const rivals =
 				currentTeam === undefined
 					? undefined
@@ -253,16 +242,13 @@ const moodComponents = async (
 
 	{
 		// MARKET SIZE: -2 to 2, based on population rank
-		const marketSize0to1 = (teamCount - t.popRank) / (teamCount - 1);
+		const marketSize0to1 = (teams.length - t.popRank) / (teams.length - 1);
 		components.marketSize = -2 + marketSize0to1 * 4;
 	}
 
 	{
 		// FACILITIES: -2 to 2, based on facilities level
-		const facilitiesLevel = await finances.getLevelLastThree("facilities", {
-			t,
-			teamSeasons,
-		});
+		const facilitiesLevel = await getMoodFacilitiesLevel(tid, t, teamSeasons);
 		components.facilities = facilitiesEffectMood(facilitiesLevel);
 	}
 
@@ -393,9 +379,7 @@ const moodComponents = async (
 			phase === PHASE.RESIGN_PLAYERS
 		) {
 			// Is this a free agent that a user team can re-sign? If so, apply bonus only for that team.
-			const negotiationPids = context
-				? await context.negotiationPids(tid)
-				: await getNegotiationPids(tid);
+			const negotiationPids = await getNegotiationPids(tid);
 			wantsToReSign = negotiationPids.has(p.pid);
 		}
 
@@ -445,13 +429,7 @@ const moodComponents = async (
 		// Relatives
 		if (p.relatives.length > 0) {
 			const relativePids = new Set(p.relatives.map((relative) => relative.pid));
-			const teamPids = context
-				? await context.rosterPids(tid)
-				: new Set(
-						(await idb.cache.players.indexGetAll("playersByTid", tid)).map(
-							(rosterPlayer) => rosterPlayer.pid,
-						),
-					);
+			const teamPids = await getMoodRosterPids(tid);
 			const relativesOnTeam = teamPids.intersection(relativePids);
 			components.relatives = 2 * relativesOnTeam.size;
 		}

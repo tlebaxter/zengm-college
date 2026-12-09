@@ -1,5 +1,4 @@
 import { g } from "../../util/index.ts";
-import type { MoodContext } from "./moodContext.ts";
 import moodInfo from "./moodInfo.ts";
 import type { Player } from "../../../common/types.ts";
 
@@ -9,17 +8,16 @@ const moodInfos = async (
 	overrides: {
 		contractAmount?: number;
 	} = {},
-	context?: MoodContext,
 ) => {
 	const userTid = g.get("userTid");
 
-	const user = await moodInfo(p, userTid, overrides, context);
+	const user = await moodInfo(p, userTid, overrides);
 
 	let current;
 	if (p.tid === userTid) {
 		current = user;
 	} else if (p.tid >= 0) {
-		current = await moodInfo(p, p.tid, overrides, context);
+		current = await moodInfo(p, p.tid, overrides);
 	}
 
 	return {

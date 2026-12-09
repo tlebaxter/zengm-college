@@ -7,7 +7,7 @@ import { g, helpers } from "../../util/index.ts";
 import { COLLEGIATE_TEAMS } from "../../../common/collegeDefaultData.ts";
 import type { Player } from "../../../common/types.ts";
 import { player, team } from "../index.ts";
-import { createMoodContext } from "./moodContext.ts";
+import { withMoodContext } from "./moodContext.ts";
 
 test("allows zero dollar collegiate free agent asks after mood adjustment", async () => {
 	resetG();
@@ -305,12 +305,13 @@ test("shared mood context matches a one-player mood lookup", async () => {
 	});
 
 	const alone = await player.moodInfo(fa, g.get("userTid"));
-	const context = await createMoodContext();
-	const shared = await player.moodInfo(fa, g.get("userTid"), {}, context);
+	const shared = await withMoodContext(() =>
+		player.moodInfo(fa, g.get("userTid")),
+	);
 	assert.deepStrictEqual(shared, alone);
 
 	const rosterAlone = await player.moodInfo(first, g.get("userTid"));
-	const rosterShared = await player.moodInfos(first, {}, context);
+	const rosterShared = await withMoodContext(() => player.moodInfos(first));
 	assert.deepStrictEqual(rosterShared.user, rosterAlone);
 	assert.deepStrictEqual(rosterShared.current, rosterAlone);
 });
