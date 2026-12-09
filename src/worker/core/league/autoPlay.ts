@@ -86,8 +86,16 @@ const autoPlay = async (conditions: Conditions = {}) => {
 		await game.play(numDays, conditions);
 	} else if (currentPhase === PHASE.PLAYOFFS) {
 		await game.play(100, conditions);
-		if (g.get("collegiateMode") && g.get("phase") === PHASE.PLAYOFFS) {
+		// The last counted day can be the one that schedules the Senior Bowl
+		// rather than the one that plays it. Finish that game before stopping.
+		let extraDays = 0;
+		while (
+			g.get("collegiateMode") &&
+			g.get("phase") === PHASE.PLAYOFFS &&
+			extraDays < 5
+		) {
 			await game.play(1, conditions);
+			extraDays += 1;
 		}
 	} else if (currentPhase === PHASE.DRAFT_LOTTERY) {
 		const type = g.get("repeatSeason")?.type;

@@ -313,7 +313,14 @@ const updatePlayMenu = async () => {
 			isAllStarGame(game.homeTid, game.awayTid),
 		);
 		if (allStarIndex === 0) {
-			keys.unshift("viewAllStar");
+			// The Senior Bowl is the last playoff day, right before the pro
+			// draft. Keep "One week" / "Through playoffs" as the primary action
+			// so the Play button does not just reopen the teams page.
+			if (g.get("collegiateMode")) {
+				keys.push("viewAllStar");
+			} else {
+				keys.unshift("viewAllStar");
+			}
 		}
 	} else if (g.get("phase") === PHASE.DRAFT_LOTTERY) {
 		const repeatSeasonType = g.get("repeatSeason")?.type;

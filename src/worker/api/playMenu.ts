@@ -15,7 +15,7 @@ import { bySport } from "../../common/sportFunctions.ts";
 import { cleanupAutoPlay } from "../core/league/autoPlay.ts";
 import { returnToCollegeResign } from "../core/feeder/runFeederProOffseason.ts";
 import { assertFeederViewOnlyAllowsApi } from "../core/feeder/feederViewOnly.ts";
-import { isCollegiateSeniorBowlPending } from "../core/season/scheduleCollegiateSeniorBowl.ts";
+import { collegiateSeniorBowlDaysRemaining } from "../core/season/scheduleCollegiateSeniorBowl.ts";
 
 const getNumDaysThisRound = (playoffSeries: PlayoffSeries) => {
 	let numDaysThisRound = 0;
@@ -95,8 +95,10 @@ const getNumDaysPlayoffs = async () => {
 	if (!g.get("collegiateMode") && g.get("allStarGame") === -1) {
 		// All-Star Game will happen right before finals. Would be nice to precisely figure out if it's happened yet or not, but whatever, just add 1
 		numDaysAllStar += 1;
-	} else if (await isCollegiateSeniorBowlPending()) {
-		numDaysAllStar += 1;
+	} else {
+		// Count the Senior Bowl before it is on the schedule. Otherwise
+		// "Through playoffs" ends the day the bowl is added and never plays it.
+		numDaysAllStar += await collegiateSeniorBowlDaysRemaining();
 	}
 
 	return (
@@ -219,9 +221,19 @@ const playMenuFns = {
 		}
 	},
 	throughPlayoffs: async (param: unknown, conditions: Conditions) => {
-		if (g.get("phase") === PHASE.PLAYOFFS) {
-			const numDays = await getNumDaysPlayoffs();
-			game.play(numDays, conditions);
+		if (g.get("phase") !== PHASE.PLAYOFFS) {
+			return;
+		}
+
+		// Bowls can spill past the counted days, and the Senior Bowl is added
+		// on the day the bracket ends. Keep playing until that phase is over.
+		for (
+			let attempt = 0;
+			attempt < 6 && g.get("phase") === PHASE.PLAYOFFS;
+			attempt++
+		) {
+			const numDays = Math.max(await getNumDaysPlayoffs(), 1);
+			await game.play(numDays, conditions);
 		}
 	},
 	untilDraft: async (param: unknown, conditions: Conditions) => {

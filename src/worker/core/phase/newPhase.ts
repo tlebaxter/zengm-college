@@ -18,7 +18,6 @@ import {
 	local,
 	logEvent,
 	updatePlayMenu,
-	updatePhase,
 	updateStatus,
 } from "../../util/index.ts";
 import type { Conditions, Phase } from "../../../common/types.ts";
@@ -117,8 +116,9 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 
 				if (shouldPauseForProDraft) {
 					const feederProLid = g.get("feederProLid");
-					clearAutoPlayIfReached();
-					await finalize(PHASE.DRAFT_LOTTERY, conditions, beforeDraftResult);
+					// Prepare while the phase lock is still held, so the play menu
+					// does not offer "Watch pro draft" before that draft exists.
+					let prepareError: unknown;
 					if (feederProLid !== undefined) {
 						try {
 							await prepareFeederProDraft({
@@ -128,11 +128,23 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 								season: g.get("season"),
 							});
 						} catch (error) {
+							prepareError = error;
 							console.error(error);
 						}
 					}
-					await updatePhase();
-					await updatePlayMenu();
+					clearAutoPlayIfReached();
+					await finalize(PHASE.DRAFT_LOTTERY, conditions, beforeDraftResult);
+					if (prepareError instanceof Error) {
+						logEvent(
+							{
+								type: "error",
+								text: `The linked pro draft could not be prepared (${prepareError.message}). Use "Until re-sign players" to try again.`,
+								saveToDb: false,
+								persistent: true,
+							},
+							conditions,
+						);
+					}
 					await updateFeederLinkToUI(g.get("lid"));
 				} else {
 					const result = await newPhaseResignPlayers(conditions);
