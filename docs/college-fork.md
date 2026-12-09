@@ -101,6 +101,14 @@ All trades are disabled in collegiate mode (user, AI, and UI entry points hidden
 
 ### Schedule (football)
 
+The regular season is 13 weeks: 12 games and one bye. Byes are spread through the
+middle of the season. An odd number of teams also leaves one school off the
+opener and a different school off rivalry week, because each Saturday needs an
+even number of teams. When the league includes FCS, an FBS team's first game is
+usually against an FCS opponent. The last week is rivalry week, so the Iron Bowl,
+Michigan–Ohio State, and the other designated finales are played on the final
+Saturday.
+
 Each conference plays its own 2026 format. The SEC, Big Ten, ACC, and Big 12 play
 nine league games. The ACC has 17 teams, so one school plays eight and that short
 slate rotates each season. The Pac-12, Ivy League, and any other league small

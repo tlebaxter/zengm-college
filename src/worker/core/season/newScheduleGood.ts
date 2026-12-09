@@ -8,6 +8,7 @@ import {
 import type { Div, GameAttributesLeague } from "../../../common/types.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "./getInitialNumGamesConfDivSettings.ts";
 import groupScheduleSeries from "./groupScheduleSeries.ts";
+import groupCollegiateFootballWeeks from "./groupCollegiateFootballWeeks.ts";
 import groupScheduleCompact from "./groupScheduleCompact.ts";
 import { shuffle } from "../../../common/random.ts";
 import { COLLEGIATE_CONFS } from "../../../common/collegeDefaultData.ts";
@@ -17,6 +18,7 @@ import {
 	conferenceGameTargetsByIndex,
 	getCollegiateConferenceScheduleSpec,
 	requiredAbbrevPairs,
+	rivalryWeekAbbrevPairs,
 } from "../../../common/collegiateScheduleConventions.ts";
 import { getFcsCids } from "../../../common/collegiateLeagueSetup.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
@@ -1333,9 +1335,45 @@ const newSchedule = (
 	settingsInput?: NewScheduleGoodSettings,
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
-		let tids = generateCollegiateSchedule(teams, getFcsCids(g.get("confs")));
+		const fcsCids = getFcsCids(g.get("confs"));
+		let tids = generateCollegiateSchedule(teams, fcsCids);
 		if (isSport("football")) {
-			tids = groupScheduleCompact(tids);
+			const fcsTids = new Set(
+				teams
+					.filter((team) => fcsCids.has(team.seasonAttrs.cid))
+					.map((team) => team.tid),
+			);
+			const rivalryPairs = new Set<string>();
+			const seenCids = new Set<number>();
+			for (const team of teams) {
+				const cid = team.seasonAttrs.cid;
+				if (seenCids.has(cid)) {
+					continue;
+				}
+				seenCids.add(cid);
+				const abbrevToTid = new Map<string, number>();
+				for (const mate of teams) {
+					if (mate.seasonAttrs.cid !== cid) {
+						continue;
+					}
+					const abbrev = abbrevOf(mate);
+					if (abbrev !== undefined) {
+						abbrevToTid.set(abbrev, mate.tid);
+					}
+				}
+				const spec = getCollegiateConferenceScheduleSpec(
+					resolveCollegiateConf(cid)?.name,
+				);
+				for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+					const home = abbrevToTid.get(left);
+					const away = abbrevToTid.get(right);
+					if (home === undefined || away === undefined) {
+						continue;
+					}
+					rivalryPairs.add(home < away ? `${home}-${away}` : `${away}-${home}`);
+				}
+			}
+			tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
 		}
 
 		return {

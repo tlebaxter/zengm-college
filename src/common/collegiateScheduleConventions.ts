@@ -22,7 +22,13 @@ export type CollegiateConferenceScheduleSpec = {
 	// Games against a Power Four conference or Notre Dame, counting this
 	// conference's own games when the conference itself is Power Four.
 	minimumPowerGames?: number;
+	// Season-ending rivalry week games. The pairs in one conference are disjoint,
+	// so they can all be played on the final Saturday.
+	rivalryWeekPairs?: readonly (readonly [string, string])[];
 };
+
+// 12 games, one bye, opener through rivalry week. Not the 18-week / 17-game pro calendar.
+export const COLLEGIATE_SEASON_WEEKS = 13;
 
 const SUN_BELT_EAST = [
 	"APP",
@@ -96,10 +102,30 @@ const CONFERENCE_SCHEDULE_CONVENTIONS: Record<
 		games: 9,
 		protectedPairs: SEC_PROTECTED_PAIRS,
 		minimumPowerGames: 10,
+		rivalryWeekPairs: [
+			["BAMA", "AUB"],
+			["MISS", "MSST"],
+			["TENN", "VANDY"],
+			["UF", "UGA"],
+			["UK", "SCAR"],
+			["ARK", "LSU"],
+			["UT", "TAMU"],
+			["OU", "MIZZ"],
+		],
 	},
 	"Big Ten": {
 		games: 9,
 		protectedPairs: BIG_TEN_PROTECTED_PAIRS,
+		rivalryWeekPairs: [
+			["MICH", "OSU"],
+			["ORE", "WASH"],
+			["UCLA", "USC"],
+			["IOWA", "NEB"],
+			["MINN", "WISC"],
+			["ILL", "NW"],
+			["IND", "PUR"],
+			["UMD", "RUTG"],
+		],
 	},
 	// 17 teams cannot all play 9. One school plays 8; that school rotates by season.
 	ACC: {
@@ -175,6 +201,11 @@ export const conferenceGameTargetsByIndex = (
 	}
 	return targets;
 };
+
+export const rivalryWeekAbbrevPairs = (
+	spec: CollegiateConferenceScheduleSpec,
+): [string, string][] =>
+	(spec.rivalryWeekPairs ?? []).map((pair) => [pair[0], pair[1]]);
 
 export const requiredAbbrevPairs = (
 	spec: CollegiateConferenceScheduleSpec,

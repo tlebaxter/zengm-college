@@ -3,12 +3,17 @@ import {
 	COLLEGIATE_CONFS,
 	COLLEGIATE_TEAMS,
 } from "../../../common/collegeDefaultData.ts";
-import { applyCollegiateFcsToTeams } from "../../../common/collegiateLeagueSetup.ts";
 import {
+	applyCollegiateFcsToTeams,
+	getFcsCids,
+} from "../../../common/collegiateLeagueSetup.ts";
+import {
+	COLLEGIATE_SEASON_WEEKS,
 	conferenceGameTarget,
 	conferenceGameTargetsByIndex,
 	getCollegiateConferenceScheduleSpec,
 	requiredAbbrevPairs,
+	rivalryWeekAbbrevPairs,
 } from "../../../common/collegiateScheduleConventions.ts";
 import { numInArrayEqualTo, resetG } from "../../../test/helpers.ts";
 import addDaysToSchedule from "./addDaysToSchedule.ts";
@@ -137,16 +142,10 @@ test("collegiate football schedule is packed into weeks", () => {
 		assert.strictEqual(numGames, 12);
 	}
 
-	const schedule = addDaysToSchedule(
-		tids.map(([homeTid, awayTid]) => ({
-			homeTid,
-			awayTid,
-		})),
+	assertCollegeCalendar(
+		defaultTeams.map((team) => team.tid),
+		tids,
 	);
-	const maxDay = Math.max(...schedule.map((game) => game.day));
-
-	assert(maxDay <= 20, `Expected schedule to fit in <=20 weeks, got ${maxDay}`);
-	assert(maxDay < tids.length / 4);
 });
 
 test("collegiate football schedule with FCS gives 12 games per team", () => {
@@ -359,6 +358,114 @@ const assertConferenceConventions = (season: number, includeFcs: boolean) => {
 		assert.ok(
 			!opponents.get(independents[0]!.tid)!.includes(independents[1]!.tid),
 		);
+	}
+
+	assertCollegeCalendar(
+		teams.map((team) => team.tid),
+		tids,
+	);
+
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({ homeTid, awayTid })),
+	);
+	const dayByPair = new Map<string, number>();
+	const week1Opponent = new Map<number, number>();
+	for (const game of schedule) {
+		const key =
+			game.homeTid < game.awayTid
+				? `${game.homeTid}-${game.awayTid}`
+				: `${game.awayTid}-${game.homeTid}`;
+		dayByPair.set(key, game.day);
+		if (game.day === 1) {
+			week1Opponent.set(game.homeTid, game.awayTid);
+			week1Opponent.set(game.awayTid, game.homeTid);
+		}
+	}
+
+	for (const [name, confTeams] of teamsByConf) {
+		const spec = getCollegiateConferenceScheduleSpec(name);
+		const tidByAbbrev = new Map(confTeams.map((t) => [t.abbrev, t.tid]));
+		for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+			const leftTid = tidByAbbrev.get(left);
+			const rightTid = tidByAbbrev.get(right);
+			if (leftTid === undefined || rightTid === undefined) {
+				continue;
+			}
+			const key =
+				leftTid < rightTid
+					? `${leftTid}-${rightTid}`
+					: `${rightTid}-${leftTid}`;
+			assert.strictEqual(
+				dayByPair.get(key),
+				COLLEGIATE_SEASON_WEEKS,
+				`${name} rivalry week game ${left} vs ${right}`,
+			);
+		}
+	}
+
+	if (includeFcs) {
+		const fcsCids = getFcsCids(COLLEGIATE_CONFS);
+		const fbs = teams.filter((team) => !fcsCids.has(team.seasonAttrs.cid));
+		const fbsOpeners = fbs.filter((team) => {
+			const opponent = week1Opponent.get(team.tid);
+			return (
+				opponent !== undefined &&
+				fcsCids.has(teamByTid.get(opponent)!.seasonAttrs.cid)
+			);
+		});
+		// A few FBS teams have no FCS opponent, and finishing the opener can move
+		// a handful more. Most FBS teams still start against FCS.
+		assert.ok(
+			fbsOpeners.length / fbs.length >= 0.7,
+			`${fbsOpeners.length} of ${fbs.length} FBS teams open against FCS`,
+		);
+	}
+};
+
+const assertCollegeCalendar = (
+	teamTids: number[],
+	tids: [number, number][],
+) => {
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({
+			homeTid,
+			awayTid,
+		})),
+	);
+	const maxDay = Math.max(...schedule.map((game) => game.day));
+	assert.strictEqual(maxDay, COLLEGIATE_SEASON_WEEKS);
+
+	const playedDays = new Map<number, Set<number>>();
+	for (const tid of teamTids) {
+		playedDays.set(tid, new Set());
+	}
+	for (const game of schedule) {
+		playedDays.get(game.homeTid)!.add(game.day);
+		playedDays.get(game.awayTid)!.add(game.day);
+	}
+
+	const byeCounts = Array<number>(COLLEGIATE_SEASON_WEEKS + 1).fill(0);
+	for (const tid of teamTids) {
+		const missing: number[] = [];
+		for (let day = 1; day <= COLLEGIATE_SEASON_WEEKS; day++) {
+			if (!playedDays.get(tid)!.has(day)) {
+				missing.push(day);
+			}
+		}
+		assert.strictEqual(missing.length, 1, `tid ${tid} bye weeks`);
+		const byeWeek = missing[0];
+		if (byeWeek === undefined) {
+			throw new Error(`tid ${tid} has no bye week`);
+		}
+		byeCounts[byeWeek] = (byeCounts[byeWeek] ?? 0) + 1;
+	}
+
+	const bookendByes = teamTids.length % 2;
+	assert.strictEqual(byeCounts[1], bookendByes);
+	assert.strictEqual(byeCounts[COLLEGIATE_SEASON_WEEKS], bookendByes);
+	for (let day = 2; day < COLLEGIATE_SEASON_WEEKS; day++) {
+		assert.ok(byeCounts[day]! >= 1, `week ${day} has no bye`);
+		assert.strictEqual(byeCounts[day]! % 2, teamTids.length % 2);
 	}
 };
 

@@ -5,6 +5,7 @@ import {
 	conferenceGameTargetsByIndex,
 	getCollegiateConferenceScheduleSpec,
 	requiredAbbrevPairs,
+	rivalryWeekAbbrevPairs,
 } from "./collegiateScheduleConventions.ts";
 
 const abbrevsIn = (confName: string) => {
@@ -93,6 +94,30 @@ test("independents do not play a conference schedule", () => {
 		2,
 	);
 	assert.strictEqual(target, 0);
+});
+
+test("rivalry week games are disjoint protected opponents", () => {
+	for (const conf of COLLEGIATE_CONFS) {
+		const spec = getCollegiateConferenceScheduleSpec(conf.name);
+		const protectedPairs = new Set(
+			requiredAbbrevPairs(spec).map(([left, right]) =>
+				left < right ? `${left}-${right}` : `${right}-${left}`,
+			),
+		);
+		const seen = new Set<string>();
+		for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+			assert.ok(
+				protectedPairs.has(
+					left < right ? `${left}-${right}` : `${right}-${left}`,
+				),
+				`${conf.name} ${left}-${right}`,
+			);
+			assert.ok(!seen.has(left), `${conf.name} ${left}`);
+			assert.ok(!seen.has(right), `${conf.name} ${right}`);
+			seen.add(left);
+			seen.add(right);
+		}
+	}
 });
 
 test("an eight-team conference plays a round robin", () => {
