@@ -1711,6 +1711,7 @@ export const settings: Setting[] = (
 			key: "playoffsReseed",
 			name: "Reseed Rounds",
 			godModeRequired: "existingLeagueOnly",
+			showOnlyIf: ({ collegiateMode }) => !collegiateMode,
 			description:
 				"When enabled, the matchups in each round of the playoffs will be reset so the best team always plays the worst team.",
 			type: "bool",

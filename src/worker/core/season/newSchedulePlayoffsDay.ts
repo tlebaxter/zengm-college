@@ -23,6 +23,7 @@ import {
 	betterSeedHome,
 	getNextRoundMatchups,
 	getPlayInFinalGame,
+	shouldReseedPlayoffRounds,
 } from "./playoffBracket.ts";
 
 const seriesIsNotOver = (
@@ -32,6 +33,7 @@ const seriesIsNotOver = (
 ): away is PlayoffSeriesTeam =>
 	!!(away && home.won < numGamesToWin && away.won < numGamesToWin);
 
+// The other subdivision's bracket stays on its original path, same as the main college bracket.
 const advanceSubdivisionSeries = (
 	series: PlayoffSeries["series"],
 	rnd: number,
@@ -373,7 +375,10 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 	const matchups = await getNextRoundMatchups({
 		orderAcrossConfs,
 		playoffsByConf,
-		reseed: g.get("playoffsReseed"),
+		reseed: shouldReseedPlayoffRounds({
+			collegiateMode: g.get("collegiateMode"),
+			playoffsReseed: g.get("playoffsReseed"),
+		}),
 		teamsWon,
 	});
 	for (const [i, matchup] of matchups.entries()) {

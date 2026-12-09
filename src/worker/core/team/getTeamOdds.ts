@@ -28,6 +28,7 @@ import {
 	getPlayInTargetTid,
 	getPlayInWinnerLoser,
 	placePlayInWinner,
+	shouldReseedPlayoffRounds,
 } from "../season/playoffBracket.ts";
 import {
 	getHypotheticalTeam,
@@ -323,7 +324,10 @@ const simBracket = async (
 			await getNextRoundMatchups({
 				orderAcrossConfs,
 				playoffsByConf: byConf,
-				reseed: g.get("playoffsReseed"),
+				reseed: shouldReseedPlayoffRounds({
+					collegiateMode: g.get("collegiateMode"),
+					playoffsReseed: g.get("playoffsReseed"),
+				}),
 				teamsWon: winners,
 			})
 		).map(({ home, away }) => ({

@@ -70,6 +70,7 @@ const simpleGameAttributesUpgrade = (
 		gameAttributes.minContract = 0;
 		gameAttributes.maxContract = COLLEGIATE_NIL_MAX_CONTRACT;
 		gameAttributes.tradeDeadline = 1;
+		gameAttributes.playoffsReseed = false;
 		if (
 			gameAttributes.allStarGame !== null &&
 			gameAttributes.allStarGame !== undefined

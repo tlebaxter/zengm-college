@@ -185,6 +185,9 @@ export const beforeLeague = async (
 	}
 
 	await updateFeederLinkToUI(newLid);
+	if (g.get("collegiateMode") && g.get("playoffsReseed")) {
+		await league.setGameAttributes({ playoffsReseed: false });
+	}
 	await cleanupCollegiateTradeDeadline();
 	await backfillCollegiateEligibilityFields();
 	await backfillCollegiateIvyTier();

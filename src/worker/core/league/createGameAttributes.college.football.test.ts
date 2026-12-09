@@ -24,3 +24,17 @@ test("college football sets a 12-game season and 25-yard kickoff touchback", asy
 		TOUCHBACK_KICKOFF_COLLEGE,
 	);
 });
+
+test("college football keeps a fixed playoff bracket", async () => {
+	const gameAttributes = await createGameAttributes({
+		startingSeason: 2026,
+		gameAttributesInput: {
+			collegiateMode: true,
+			playoffsReseed: true,
+		},
+		teamInfos: helpers.getTeamsDefault(),
+		userTid: 0,
+	});
+
+	assert.strictEqual(gameAttributes.playoffsReseed, false);
+});
