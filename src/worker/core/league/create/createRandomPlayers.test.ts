@@ -58,6 +58,29 @@ test("allows zero NIL contracts for zero-pool collegiate rosters", () => {
 	);
 });
 
+test("zeroes a finalized academy contract when the NIL pool is $0", () => {
+	resetG();
+
+	const roster = [
+		{
+			value: 80,
+			contractDemand: undefined,
+			contracts: [
+				{
+					type: "unknown" as const,
+					start: 2015,
+					amounts: [20, 15, 15],
+					payments: [],
+				},
+			],
+		},
+	];
+
+	keepRosterWithinNilPool(roster, 0);
+
+	assert.deepStrictEqual(roster[0]!.contracts[0]!.amounts, [20, 0, 0]);
+});
+
 test("scales NIL contracts under a positive pool while preserving contracts", () => {
 	resetG();
 

@@ -9,6 +9,7 @@ import {
 	computeNilPoolLimit,
 	getTeamNilPoolBase,
 } from "../../../common/collegiateNilPool.ts";
+import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
 import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
 import { randInt } from "../../../common/random.ts";
 
@@ -178,6 +179,13 @@ const genSeasonRow = (
 			alumniWealth: newSeason.alumniWealth,
 			boosterStrength: newSeason.boosterStrength,
 		});
+	}
+
+	// A carried-forward Air Force base from the old $3.5M budget would keep
+	// writing a real pool. Academies never store one.
+	if (isServiceAcademy(t.region)) {
+		newSeason.nilPoolBase = 0;
+		newSeason.nilPoolLimit = 0;
 	}
 
 	return newSeason;

@@ -15,7 +15,10 @@ import type {
 import { g, helpers } from "../../../util/index.ts";
 import { shuffle } from "../../../../common/random.ts";
 import { getTeamNilPoolLimit } from "../../../../common/collegiateNilPool.ts";
-import { isServiceAcademy } from "../../../../common/collegiateServiceAcademy.ts";
+import {
+	isServiceAcademy,
+	zeroCurrentAndFutureNil,
+} from "../../../../common/collegiateServiceAcademy.ts";
 import { syncCollegiateEligibilityFields } from "../../../../common/collegiateEligibility.ts";
 import {
 	COLLEGIATE_NIL_MAX_CONTRACT,
@@ -48,6 +51,7 @@ type NilRosterRatings = {
 };
 
 type NilRosterPlayer = Pick<PlayerWithoutKey, "contractDemand" | "value"> & {
+	contracts?: PlayerWithoutKey["contracts"];
 	ratings?: readonly NilRosterRatings[];
 	recruitStars?: 2 | 3 | 4 | 5;
 };
@@ -154,20 +158,21 @@ export const keepRosterWithinNilPool = <T extends NilRosterPlayer>(
 	roster: T[],
 	nilPoolLimit: number,
 ) => {
+	// Finalize already turned the demand into a contract and deleted the demand.
+	// A $0 pool has to clear those contract rows, or the roster still shows the pay.
+	if (nilPoolLimit <= 0) {
+		const season = g.get("season");
+		for (const p of roster) {
+			zeroCurrentAndFutureNil(p, season);
+		}
+		return;
+	}
+
 	let payroll = roster.reduce(
 		(sum, p) => sum + (p.contractDemand?.amount ?? 0),
 		0,
 	);
 	if (payroll <= 0 || payroll <= nilPoolLimit) {
-		return;
-	}
-
-	if (nilPoolLimit <= 0) {
-		for (const p of roster) {
-			if (p.contractDemand) {
-				p.contractDemand.amount = 0;
-			}
-		}
 		return;
 	}
 
