@@ -156,6 +156,22 @@ export const copyFiles = async (
 		);
 	}
 
+	const nflLogoDir = "data/nfl_logos";
+	await fs.mkdir("build/img/nfl-logos", { recursive: true });
+	for (const filename of await fs.readdir(nflLogoDir)) {
+		if (!filename.endsWith(".png") || signal?.aborted) {
+			continue;
+		}
+		await fs.copyFile(
+			path.join(nflLogoDir, filename),
+			path.join("build/img/nfl-logos", filename),
+		);
+	}
+
+	if (signal?.aborted) {
+		return;
+	}
+
 	for (const filename of Object.values(COLLEGIATE_CONFERENCE_LOGO_FILES)) {
 		if (signal?.aborted) {
 			return;

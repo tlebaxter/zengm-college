@@ -578,6 +578,32 @@ const geographicCoordinates: Record<
 		longitude: 21.0122,
 	},
 
+	Arizona: {
+		continent: "North America",
+		latitude: 33.5276,
+		longitude: -112.2626,
+	},
+	Carolina: {
+		continent: "North America",
+		latitude: 35.2258,
+		longitude: -80.8528,
+	},
+	"Green Bay": {
+		continent: "North America",
+		latitude: 44.5013,
+		longitude: -88.0622,
+	},
+	"New England": {
+		continent: "North America",
+		latitude: 42.0909,
+		longitude: -71.2643,
+	},
+	Tennessee: {
+		continent: "North America",
+		latitude: 36.1665,
+		longitude: -86.7713,
+	},
+
 	// 2025-07-19
 	Riyadh: {
 		continent: "Asia",

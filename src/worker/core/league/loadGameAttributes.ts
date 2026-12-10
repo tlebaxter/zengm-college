@@ -10,6 +10,7 @@ import type { GameAttributesLeague } from "../../../common/types.ts";
 import { gameAttributeHasHistory } from "../../../common/gameAttributeHasHistory.ts";
 import { upgradeCollegiateMinContract } from "../../../common/collegiateMinContract.ts";
 import { unwrapGameAttribute } from "../../../common/unwrapGameAttribute.ts";
+import applyProFootballIdentities from "../team/applyProFootballIdentities.ts";
 
 export const ALWAYS_WRAP = [
 	"confs",
@@ -129,6 +130,8 @@ const loadGameAttributes = async ({
 			userTids: [],
 		});
 	}
+
+	await applyProFootballIdentities();
 
 	if (!skipUI) {
 		await gameAttributesToUI(g as any);

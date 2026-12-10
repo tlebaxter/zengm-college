@@ -14,6 +14,7 @@ export const buildSw = async () => {
 			"img/logos-primary/*.svg",
 			"img/logos-secondary/*.svg",
 			"img/cfb-logos/*.png",
+			"img/nfl-logos/*.png",
 			"img/cfb-conferences/*.png",
 			"ico/icon.svg",
 			"ico/spinner.svg",
