@@ -8,6 +8,7 @@ import { MoreLinks } from "../../components/MoreLinks.tsx";
 import HideableSection from "../../components/HideableSection.tsx";
 import { useLocal } from "../../util/local.ts";
 import { Championships } from "./Championships.tsx";
+import ProAlumni from "./ProAlumni.tsx";
 import useLocalStorageState from "use-local-storage-state";
 import clsx from "clsx";
 
@@ -18,6 +19,8 @@ const TeamHistory = ({
 	history,
 	players,
 	playoffAppearances,
+	proAlumni,
+	showProAlumni,
 	retiredJerseyNumbers,
 	stats,
 	tid,
@@ -126,6 +129,11 @@ const TeamHistory = ({
 						userTid={userTid}
 					/>
 					<Championships history={seasonsHistory} />
+					{showProAlumni ? (
+						<HideableSection title="Pro alumni" className="mb-3">
+							<ProAlumni proAlumni={proAlumni ?? []} />
+						</HideableSection>
+					) : null}
 					<HideableSection title="Players">
 						<Players
 							godMode={godMode}

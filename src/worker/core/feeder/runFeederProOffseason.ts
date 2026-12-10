@@ -91,37 +91,57 @@ const syncFeederDraftResultsToCollege = async ({
 	});
 };
 
+export const signedProTid = (proPlayer: {
+	draft: { tid: number };
+	tid: number;
+}) => {
+	return proPlayer.tid >= 0 ? proPlayer.tid : proPlayer.draft.tid;
+};
+
+export const feederDraftResultForExport = (
+	season: number,
+	exportPlayer: { collegePid: number; crossLeagueKey: string },
+	proPlayers: readonly {
+		crossLeagueKey?: string;
+		draft: { pick: number; round: number; tid: number; year: number };
+		pid: number;
+		tid: number;
+	}[],
+): FeederDraftResult | undefined => {
+	const proPlayer = proPlayers.find(
+		(p) =>
+			p.crossLeagueKey === exportPlayer.crossLeagueKey &&
+			p.draft.year === season,
+	);
+	if (!proPlayer) {
+		return undefined;
+	}
+
+	return {
+		collegePid: exportPlayer.collegePid,
+		crossLeagueKey: exportPlayer.crossLeagueKey,
+		pick: proPlayer.draft.pick,
+		proPid: proPlayer.pid,
+		proTid: signedProTid(proPlayer),
+		round: proPlayer.draft.round,
+	};
+};
+
 const collectFeederDraftResults = async (
 	season: number,
 	exportPlayers: { crossLeagueKey: string; collegePid: number }[],
 ): Promise<FeederDraftResult[]> => {
-	const results: FeederDraftResult[] = [];
 	const players = await idb.cache.players.indexGetAll(
 		"playersByDraftYearRetiredYear",
 		[[season], [season, Infinity]],
 	);
-
+	const results: FeederDraftResult[] = [];
 	for (const exportPlayer of exportPlayers) {
-		const proPlayer = players.find(
-			(p) =>
-				p.crossLeagueKey === exportPlayer.crossLeagueKey &&
-				p.draft.year === season &&
-				p.draft.round > 0,
-		);
-		if (!proPlayer) {
-			continue;
+		const result = feederDraftResultForExport(season, exportPlayer, players);
+		if (result) {
+			results.push(result);
 		}
-
-		results.push({
-			collegePid: exportPlayer.collegePid,
-			crossLeagueKey: exportPlayer.crossLeagueKey,
-			pick: proPlayer.draft.pick,
-			proPid: proPlayer.pid,
-			proTid: proPlayer.draft.tid,
-			round: proPlayer.draft.round,
-		});
 	}
-
 	return results;
 };
 

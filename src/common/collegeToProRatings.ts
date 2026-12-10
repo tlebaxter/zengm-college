@@ -1,5 +1,7 @@
 import type { CollegiateClass } from "./collegiateEligibility.ts";
 import { helpers } from "./helpers.ts";
+import { makeSeededRandom } from "./random.ts";
+import { roundContract } from "./roundContract.ts";
 
 export type CollegiateTier = "P4" | "G6" | "FCS";
 
@@ -41,6 +43,7 @@ export type CollegeToProPlayer = {
 		year: number;
 	};
 	collegiateClass?: CollegiateClass;
+	pid?: number;
 	proCeiling?: number;
 	ratings: readonly CollegeRatings[];
 	stats?: readonly StatRow[];
@@ -123,55 +126,99 @@ const getTraitScore = (ratings: CollegeRatings): number => {
 	return total / keys.length;
 };
 
-const getCareerStat = (
-	stats: readonly StatRow[] | undefined,
-	key: keyof StatRow,
-) => {
-	if (stats === undefined) {
-		return 0;
-	}
-	let total = 0;
-	for (const row of stats) {
-		if (row.playoffs) {
-			continue;
-		}
+const STAT_KEYS = [
+	"gp",
+	"pssTD",
+	"pssYds",
+	"rusYds",
+	"rusTD",
+	"recYds",
+	"recTD",
+	"defTck",
+	"defSk",
+	"defInt",
+] as const satisfies readonly (keyof StatRow)[];
+
+const addStat = (total: StatRow, row: StatRow) => {
+	for (const key of STAT_KEYS) {
 		const value = row[key];
 		if (typeof value === "number") {
-			total += value;
+			const current = total[key];
+			total[key] = (typeof current === "number" ? current : 0) + value;
 		}
 	}
-	return total;
 };
 
+const scoreSeasonTotals = (
+	pos: string,
+	totals: StatRow,
+	tier: CollegiateTier | undefined,
+) => {
+	const stat = (key: keyof StatRow) => {
+		const value = totals[key];
+		return typeof value === "number" ? value : 0;
+	};
+	let raw = 0;
+	if (pos === "QB") {
+		raw = stat("pssTD") * 4 + stat("pssYds") / 80;
+	} else if (pos === "RB") {
+		raw = stat("rusYds") / 40 + stat("rusTD") * 3;
+	} else if (pos === "WR" || pos === "TE") {
+		raw = stat("recYds") / 30 + stat("recTD") * 4;
+	} else if (pos === "DL") {
+		raw = stat("defSk") * 8 + stat("defTck") / 8;
+	} else if (pos === "LB" || pos === "S" || pos === "CB") {
+		raw = stat("defTck") / 6 + stat("defInt") * 6 + stat("defSk") * 4;
+	} else {
+		raw = stat("gp") / 2;
+	}
+
+	const tierScale = tier === "P4" ? 1 : tier === "G6" ? 0.75 : 0.55;
+	return helpers.bound(raw * tierScale, 0, 100);
+};
+
+// Best year caps the score. The latest year is weighted more than the rest of
+// the career, and one peak season does not fill the cap by itself.
 export const getProductionScore = (
 	pos: string,
 	stats: readonly StatRow[] | undefined,
 	tier: CollegiateTier | undefined,
 ): number => {
-	let raw = 0;
-	if (pos === "QB") {
-		raw =
-			getCareerStat(stats, "pssTD") * 4 + getCareerStat(stats, "pssYds") / 80;
-	} else if (pos === "RB") {
-		raw =
-			getCareerStat(stats, "rusYds") / 40 + getCareerStat(stats, "rusTD") * 3;
-	} else if (pos === "WR" || pos === "TE") {
-		raw =
-			getCareerStat(stats, "recYds") / 30 + getCareerStat(stats, "recTD") * 4;
-	} else if (pos === "DL") {
-		raw =
-			getCareerStat(stats, "defSk") * 8 + getCareerStat(stats, "defTck") / 8;
-	} else if (pos === "LB" || pos === "S" || pos === "CB") {
-		raw =
-			getCareerStat(stats, "defTck") / 6 +
-			getCareerStat(stats, "defInt") * 6 +
-			getCareerStat(stats, "defSk") * 4;
-	} else {
-		raw = getCareerStat(stats, "gp") / 2;
+	const bySeason = new Map<number, StatRow>();
+	for (const row of stats ?? []) {
+		if (row.playoffs) {
+			continue;
+		}
+		const totals = bySeason.get(row.season) ?? { season: row.season };
+		addStat(totals, row);
+		bySeason.set(row.season, totals);
+	}
+	if (bySeason.size === 0) {
+		return 0;
 	}
 
-	const tierScale = tier === "P4" ? 1 : tier === "G6" ? 0.75 : 0.55;
-	return helpers.bound(raw * tierScale, 0, 100);
+	const seasons = [...bySeason.keys()].sort((a, b) => a - b);
+	const scores = seasons.map((season) =>
+		scoreSeasonTotals(pos, bySeason.get(season)!, tier),
+	);
+	const best = Math.max(...scores);
+	if (best <= 0) {
+		return 0;
+	}
+	const recent = scores.at(-1)!;
+	const bestIndex = scores.indexOf(best);
+	const others = scores.filter((_, index) => index !== bestIndex);
+	const otherAverage =
+		others.length === 0
+			? 0
+			: others.reduce((sum, score) => sum + score, 0) / others.length;
+	const recentPremium = recent >= best - 5 ? 1 : recent / best;
+	const careerDepth = Math.min(1, otherAverage / best);
+	return helpers.bound(
+		best * (0.55 * recentPremium + 0.25 * careerDepth + 0.2),
+		0,
+		best,
+	);
 };
 
 const getAwardBonus = (awards: readonly AwardRow[] | undefined): number => {
@@ -182,14 +229,14 @@ const getAwardBonus = (awards: readonly AwardRow[] | undefined): number => {
 	for (const award of awards) {
 		const type = (award.type ?? award.name ?? "").toLowerCase();
 		if (type.includes("heisman") || type === "mvp") {
-			bonus += 4;
+			bonus += 8;
 		} else if (type.includes("all-american") || type === "best player") {
-			bonus += 2;
+			bonus += 4;
 		} else if (type.includes("all-conference")) {
-			bonus += 1;
+			bonus += 2;
 		}
 	}
-	return helpers.bound(bonus, 0, 6);
+	return bonus;
 };
 
 const getRemainingNflYears = (
@@ -251,17 +298,209 @@ export const getCollegiateDraftStock = (
 	return score;
 };
 
-export const shouldDeclareEarly = (
-	stock: number,
-	random: () => number = Math.random,
+const PRO_TEAMS = 32;
+const PRO_ROUNDS = 7;
+const PRO_MIN_CONTRACT = 500;
+const PRO_MAX_CONTRACT = 30000;
+const PRO_FIRST_PICK_PERCENT = 25;
+const PRO_SCALE_ROUNDS = 1;
+
+export const PRO_FOOTBALL_DRAFT_PICKS = PRO_TEAMS * PRO_ROUNDS;
+
+const proFootballRookieSalaries = (): number[] => {
+	const firstPickSalary = Math.max(
+		(PRO_MAX_CONTRACT * PRO_FIRST_PICK_PERCENT) / 100,
+		PRO_MIN_CONTRACT,
+	);
+	const excessSalary = firstPickSalary - PRO_MIN_CONTRACT;
+	const numPlayersHighSlope = Math.round(PRO_TEAMS / 3);
+	const numPlayersLowSlope =
+		PRO_TEAMS * Math.min(PRO_SCALE_ROUNDS, PRO_ROUNDS) - numPlayersHighSlope;
+	const numPlayersNoSlope =
+		PRO_FOOTBALL_DRAFT_PICKS - numPlayersHighSlope - numPlayersLowSlope;
+	const highSlope =
+		numPlayersHighSlope > 1
+			? -(excessSalary / 2) / (numPlayersHighSlope - 1)
+			: -(excessSalary / 2);
+	const plusOne = PRO_ROUNDS > PRO_SCALE_ROUNDS ? 1 : 0;
+	const lowSlope =
+		numPlayersLowSlope > 0
+			? -(excessSalary / 2) / (numPlayersLowSlope + plusOne)
+			: 0;
+	const salaries = [firstPickSalary];
+	for (let i = 1; i < numPlayersHighSlope; i++) {
+		salaries.push(salaries.at(-1)! + highSlope);
+	}
+	for (let i = 0; i < numPlayersLowSlope; i++) {
+		salaries.push(salaries.at(-1)! + lowSlope);
+	}
+	for (let i = 0; i < numPlayersNoSlope; i++) {
+		salaries.push(PRO_MIN_CONTRACT);
+	}
+	return salaries.map((salary) => roundContract(salary, PRO_MIN_CONTRACT));
+};
+
+const ROOKIE_SALARIES = proFootballRookieSalaries();
+
+// Full rookie contract in thousands of dollars. Past the draft, the slot pays nothing.
+export const proFootballRookieDeal = (overallPick: number): number => {
+	if (
+		!Number.isInteger(overallPick) ||
+		overallPick < 1 ||
+		overallPick > PRO_FOOTBALL_DRAFT_PICKS
+	) {
+		return 0;
+	}
+	const annual = ROOKIE_SALARIES[overallPick - 1] ?? PRO_MIN_CONTRACT;
+	const years = overallPick <= PRO_TEAMS ? 3 : 2;
+	return annual * years;
+};
+
+// 0 below 0.8x NIL, a rising chance through 1.5x, then usually declare.
+export const declareProbability = (
+	rookieDeal: number,
+	nilAsk: number,
+): number => {
+	if (rookieDeal <= 0) {
+		return 0;
+	}
+	if (nilAsk <= 0) {
+		return 0.9;
+	}
+	const ratio = rookieDeal / nilAsk;
+	if (ratio < 0.8) {
+		return 0;
+	}
+	if (ratio >= 1.5) {
+		return 0.9;
+	}
+	const t = (ratio - 0.8) / 0.7;
+	return 0.35 + t * 0.55;
+};
+
+export const shouldDeclareForMoney = (
+	rookieDeal: number,
+	nilAsk: number,
+	random: () => number,
 ): boolean => {
-	if (stock >= 70) {
-		return random() < 0.95;
+	const probability = declareProbability(rookieDeal, nilAsk);
+	if (probability <= 0) {
+		return false;
 	}
-	if (stock >= 62) {
-		return random() < 0.6;
+	return random() < probability;
+};
+
+export const collegiateDeclareRandom = (pid: number, season: number) => {
+	return makeSeededRandom(pid * 100003 + season + 17);
+};
+
+export type DraftClassEntrant = {
+	mustLeave: boolean;
+	nilAsk: number;
+	pid: number;
+	stock: number;
+};
+
+export type DraftSlotProjection = {
+	declareProbability: number;
+	pick: number;
+	pid: number;
+};
+
+const seededGauss = (random: () => number, sigma: number) => {
+	return (random() * 2 - 1 + (random() * 2 - 1) + (random() * 2 - 1)) * sigma;
+};
+
+// Rank is among this year's class. Must-leave players count for sure. Other
+// juniors and seniors count only as a chance they declare, then a seeded swing.
+export const projectCollegiateDraftSlots = (
+	entrants: readonly DraftClassEntrant[],
+): DraftSlotProjection[] => {
+	const sorted = [...entrants].sort(
+		(a, b) => b.stock - a.stock || a.pid - b.pid,
+	);
+	const probabilityByPid = new Map<number, number>();
+	for (let i = 0; i < sorted.length; i++) {
+		const entrant = sorted[i]!;
+		if (entrant.mustLeave) {
+			probabilityByPid.set(entrant.pid, 1);
+			continue;
+		}
+		probabilityByPid.set(
+			entrant.pid,
+			declareProbability(proFootballRookieDeal(i + 1), entrant.nilAsk),
+		);
 	}
-	return false;
+
+	return sorted.map((entrant, index) => {
+		let mustAhead = 0;
+		let optionalAhead = 0;
+		let optionalExpected = 0;
+		for (let j = 0; j < index; j++) {
+			const other = sorted[j]!;
+			if (other.mustLeave) {
+				mustAhead += 1;
+			} else {
+				optionalAhead += 1;
+				optionalExpected += probabilityByPid.get(other.pid) ?? 0;
+			}
+		}
+		let noise = 0;
+		if (optionalAhead > 0) {
+			const random = makeSeededRandom(entrant.pid * 100003 + 7919);
+			const sigma = Math.max(1, optionalExpected * 0.35);
+			const limit = Math.max(2, optionalExpected);
+			noise = helpers.bound(seededGauss(random, sigma), -limit, limit);
+		}
+		const pick = Math.max(
+			1,
+			Math.round(1 + mustAhead + optionalExpected + noise),
+		);
+		return {
+			declareProbability: probabilityByPid.get(entrant.pid) ?? 0,
+			pick,
+			pid: entrant.pid,
+		};
+	});
+};
+
+const luckBand = (
+	collegiateClass: CollegiateClass | undefined,
+	age: number,
+): { clamp: number; sigma: number } => {
+	if (collegiateClass === "Sr") {
+		return { clamp: 4, sigma: 1.6 };
+	}
+	if (
+		collegiateClass === "Grad" ||
+		getRemainingNflYears(collegiateClass, age) <= 1
+	) {
+		return { clamp: 3, sigma: 1.2 };
+	}
+	return { clamp: 6, sigma: 2.4 };
+};
+
+const translationLuck = (
+	pid: number | undefined,
+	season: number,
+	collegiateClass: CollegiateClass | undefined,
+	age: number,
+) => {
+	const band = luckBand(collegiateClass, age);
+	if (pid === undefined) {
+		return { band, luck: 0 };
+	}
+	const random = makeSeededRandom(pid * 100003 + season);
+	const luck = helpers.bound(
+		seededGauss(random, band.sigma),
+		-band.clamp,
+		band.clamp,
+	);
+	return { band, luck };
+};
+
+const isTraitRating = (key: string) => {
+	return key === "hgt" || key === "spd" || key === "stre" || key === "thp";
 };
 
 export const translateCollegeToPro = (
@@ -274,31 +513,33 @@ export const translateCollegeToPro = (
 		tier?: CollegiateTier;
 	},
 ): CollegeToProResult => {
-	const campus = p.ratings[p.ratings.length - 1];
+	const campus = p.ratings.at(-1);
 	if (campus === undefined) {
 		throw new Error("Player is missing ratings");
 	}
 	const traitScore = getTraitScore(campus);
 	const compressed = compressCampusOvr(campus.ovr);
-	const production = getProductionScore(campus.pos, p.stats, tier);
-	const awardBonus = getAwardBonus(p.awards);
-	const ceiling = p.proCeiling ?? compressed;
-	const production01 = helpers.bound(production / 80, 0, 1);
-	const ceilingReveal = ceiling * (0.35 + 0.65 * production01);
-
-	const proOvr = helpers.bound(
-		Math.round(
-			traitScore * 0.45 +
-				compressed * getPositionTax(campus.pos, traitScore) * 0.25 +
-				(production + awardBonus) * 0.15 +
-				ceilingReveal * 0.15 +
-				getTierAdj(tier),
-		),
+	const production = helpers.bound(
+		getProductionScore(campus.pos, p.stats, tier) + getAwardBonus(p.awards),
 		0,
 		100,
 	);
-
+	const ceiling = p.proCeiling ?? compressed;
+	const base =
+		traitScore * 0.45 +
+		compressed * getPositionTax(campus.pos, traitScore) * 0.25 +
+		getTierAdj(tier) -
+		8;
+	const room = Math.max(0, ceiling - base);
+	const raise = room * (production / 100);
 	const age = season - p.born.year;
+	const { band, luck } = translationLuck(p.pid, season, p.collegiateClass, age);
+	const proOvr = helpers.bound(
+		Math.round(base + raise + luck),
+		0,
+		Math.min(100, Math.max(base, ceiling) + band.clamp),
+	);
+
 	const remainingYears = getRemainingNflYears(p.collegiateClass, age);
 	const mixedCeiling =
 		ceiling * (0.35 + 0.15 * remainingYears) +
@@ -315,12 +556,13 @@ export const translateCollegeToPro = (
 		pot: proPot,
 	};
 
+	const skillBonus = Math.round(raise + luck);
 	for (const key of RATING_KEYS) {
 		const current = getRating(campus, key);
-		ratings[key] = scaleRating(
-			current,
-			key === "hgt" || key === "spd" || key === "stre" || key === "thp",
-		);
+		const scaled = scaleRating(current, isTraitRating(key));
+		ratings[key] = isTraitRating(key)
+			? scaled
+			: helpers.bound(scaled + skillBonus, 0, 100);
 	}
 
 	if (campus.ovrs) {
