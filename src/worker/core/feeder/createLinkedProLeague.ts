@@ -98,6 +98,7 @@ const createLinkedProLeague = async ({
 		feederViewOnly: true,
 		season: startingSeason,
 		spectator: true,
+		userTids: [],
 	});
 
 	await updateMeta(

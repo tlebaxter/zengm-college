@@ -21,8 +21,9 @@ a new league already does, and what to build next.
   week last. The playoff bracket stays on its original path. The Senior Bowl
   (East/West by campus longitude) is the last playoff game, before the pro-draft
   pause.
-- A linked pro league plays in step with college, stays view-only, and shows a
-  College column on the draft that highlights the user's school.
+- A linked pro league plays in step with college, stays view-only, has no user
+  team, and shows a College column on the draft that highlights the user's
+  school. The draft can be watched one pick at a time.
 - Rosters show class, eligibility remaining, hometown, and miles to campus. The
   finances UI says Recruiting.
 
@@ -294,8 +295,10 @@ the CFP, and the Senior Bowl it jumps straight to re-sign / the transfer portal.
 
 1. While you play college days, the linked pro league plays the same number
    of days in the background. Both seasons produce games and standings you can
-   open from the **College | Pro** switcher. The pro Play button, draft controls,
-   trades, god mode, and other edits stay off.
+   open from the **College | Pro** switcher. The pro league has no user team.
+   During the draft you can sim one pick, sim to a pick, or sim to the end.
+   Outside the draft the Play button stays off. Trades, god mode, and other
+   edits stay off.
 2. After bowls/CFP, college offseason identifies players leaving (graduation,
    declare). They are removed from rosters only at this point.
 3. [`exportCollegiateDraftClass.ts`](../src/worker/core/feeder/exportCollegiateDraftClass.ts)
@@ -317,18 +320,19 @@ On the main dashboard, linked leagues appear as separate entries sharing the
 feeder metadata above. While playing either league, use the **College | Pro**
 switcher in the top navbar (and **Linked Simulation** links in the sidebar) to
 jump between your college program and the view-only pro league. After the
-college season, **Watch pro draft** opens the pro draft; you can also skip it
-and go straight to re-sign. You play only your college team.
+college season, **Watch pro draft** opens the pro draft, where you can sim
+it one pick at a time. You can also skip it and go straight to re-sign. You
+play only your college team.
 
 ### Limitations
 
 - **Imported leagues** — Feeder auto-setup runs only on fresh league creation
   (`!importLid` in API). Importing a file does not wire up a linked pro league
   automatically.
-- **View-only pro league** — You can browse the pro league. Play, trades,
-  roster moves, settings, and god mode are rejected there. The college league
-  is where you control a team. You can watch the pro draft before college
-  re-sign, or skip and let it sim.
+- **View-only pro league** — You can browse the pro league and step the draft
+  one pick at a time. Play, trades, roster moves, settings, and god mode are
+  rejected there. The college league is where you control a team. You can watch
+  the pro draft before college re-sign, or skip and let it sim.
 - **Alumni board** — Available from the college league and sidebar quick links.
 
 Feeder code lives under [`src/worker/core/feeder/`](../src/worker/core/feeder/).
