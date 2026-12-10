@@ -15,6 +15,7 @@ import playThroughInjuriesFactor from "../../common/playThroughInjuriesFactor.ts
 import { COMPOSITE_WEIGHTS } from "../../common/constants.hockey.ts";
 import { getStartingAndBackupGoalies } from "../core/GameSim.hockey/getStartingAndBackupGoalies.ts";
 import { bySport } from "../../common/sportFunctions.ts";
+import { findPostseasonGameName } from "../../common/collegiatePostseason.ts";
 import { getProcessedGames } from "../util/getProcessedGames.ts";
 import { defineView, keepType, type ViewArgs } from "../util/defineView.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
@@ -192,6 +193,7 @@ export const getUpcoming = async ({
 		finals?: boolean;
 		forceWin?: number | "tie";
 		gid: number;
+		postseasonName?: string;
 		season: number;
 		teams: [ReturnType<typeof getTeam>, ReturnType<typeof getTeam>];
 	}[] = filteredSchedule.map(
@@ -200,6 +202,7 @@ export const getUpcoming = async ({
 				finals,
 				forceWin,
 				gid,
+				postseasonName: findPostseasonGameName(playoffSeries, homeTid, awayTid),
 				season: g.get("season"),
 				teams: [getTeam(homeTid, day), getTeam(awayTid, day)],
 			};

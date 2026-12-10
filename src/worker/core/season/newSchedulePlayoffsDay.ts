@@ -1,4 +1,7 @@
 import setSchedule from "./setSchedule.ts";
+import { finishSelectionShow } from "./bowlSelection.ts";
+import scheduleCfpDay from "./scheduleCfpDay.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, local, sim } from "../../util/index.ts";
 import type {
@@ -96,9 +99,28 @@ const getTeamsForOrderTeams = () => {
  * @return {Promise.boolean} Resolves to true if the playoffs are over. Otherwise, false.
  */
 const newSchedulePlayoffsDay = async (): Promise<boolean> => {
-	const playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
+	let playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
 	if (!playoffSeries) {
 		throw new Error("No playoff series");
+	}
+
+	if (
+		g.get("collegiateMode") &&
+		isSport("football") &&
+		playoffSeries.selection
+	) {
+		if (!playoffSeries.selection.done) {
+			await finishSelectionShow();
+			const reloaded = await idb.cache.playoffSeries.get(g.get("season"));
+			if (!reloaded) {
+				throw new Error("No playoff series");
+			}
+			playoffSeries = reloaded;
+		}
+		const scheduled = await scheduleCfpDay(playoffSeries);
+		if (scheduled) {
+			return false;
+		}
 	}
 
 	const playIns = playoffSeries.playIns;

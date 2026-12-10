@@ -5,7 +5,9 @@ import type {
 	PlayoffSeriesTeam,
 	PlayInTournament,
 	ByConf,
+	BowlSelectionState,
 } from "../../../common/types.ts";
+import buildCollegiateFootballPostseason from "./genCollegiateFootballPostseason.ts";
 import genPlayoffSeeds from "./genPlayoffSeeds.ts";
 import { getPlayoffsByConf } from "./getPlayoffsByConf.ts";
 import validatePlayoffSettings from "./validatePlayoffSettings.ts";
@@ -23,6 +25,11 @@ import {
 	getP4Cids,
 } from "../../../common/collegiateLeagueSetup.ts";
 import { team } from "../index.ts";
+
+const PLAYOFF_SEASON_ATTRS = [
+	...ORDER_TEAMS_SEASON_ATTRS,
+	"confChampion",
+] as const;
 
 type MyTeam = TeamFiltered<
 	["tid"],
@@ -450,10 +457,11 @@ const genPlayoffSeries = async (): Promise<{
 	tidPlayoffs: number[];
 	bowls?: any[];
 	extraSeries?: PlayoffSeries["series"];
+	selection?: BowlSelectionState;
 }> => {
 	const teams = await team.getFormattedAll({
-		attrs: ["tid"],
-		seasonAttrs: ORDER_TEAMS_SEASON_ATTRS,
+		attrs: ["tid", "region", "collegiateTier"],
+		seasonAttrs: PLAYOFF_SEASON_ATTRS,
 		stats: ORDER_TEAMS_STATS,
 		season: g.get("season"),
 		showNoStats: true,
@@ -471,6 +479,41 @@ const genPlayoffSeries = async (): Promise<{
 		const userIsFcs = userTeam ? isFcs(userTeam) : false;
 
 		const numRounds = g.get("numGamesPlayoffSeries", "current").length;
+
+		if (isSport("football")) {
+			const football = await buildCollegiateFootballPostseason(
+				teams.filter(isFbs),
+				teams,
+			);
+			if (userIsFcs) {
+				const series = await genFcsPlayoffs(
+					teams.filter(isFcs),
+					teams,
+					numRounds,
+				);
+				return {
+					byConf: false,
+					series,
+					tidPlayIn: [],
+					tidPlayoffs: getTidPlayoffs(series),
+					bowls: football.bowls,
+					extraSeries: football.series,
+					selection: football.selection,
+				};
+			}
+			const extraSeries = collegiateIncludeFcs
+				? await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds)
+				: undefined;
+			return {
+				byConf: false,
+				series: football.series,
+				tidPlayIn: [],
+				tidPlayoffs: football.tidPlayoffs,
+				bowls: football.bowls,
+				extraSeries,
+				selection: football.selection,
+			};
+		}
 
 		const BOWL_NAMES = [
 			"Rose Bowl",
@@ -571,7 +614,7 @@ const genPlayoffSeries = async (): Promise<{
 			// Extra bracket: FCS Playoffs
 			const extraSeries = collegiateIncludeFcs
 				? await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds)
-				: [];
+				: undefined;
 
 			const fbsPlayoffTids = [
 				...playoffRes.tidPlayoffs,

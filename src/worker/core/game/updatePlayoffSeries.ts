@@ -9,6 +9,7 @@ import {
 } from "../season/playoffBracket.ts";
 import getWinner from "../../../common/getWinner.ts";
 import formatScoreWithShootout from "../../../common/formatScoreWithShootout.ts";
+import { BOWL_WIN_HYPE } from "../../../common/collegiateBowls2026.ts";
 
 const updatePlayoffSeries = async (
 	results: GameResults,
@@ -118,27 +119,50 @@ const updatePlayoffSeries = async (
 				loserWon = series.away.won;
 			}
 
-			if (g.get("collegiateMode") && (series as any).name) {
-				(series as any).done = true;
-				(series as any).homeScore = series.home.pts;
-				(series as any).awayScore = series.away.pts;
+			const seriesName =
+				"name" in series && typeof series.name === "string"
+					? series.name
+					: undefined;
+			const bowl = playoffSeries.bowls?.find(
+				(matchup) =>
+					matchup.home.tid === series.home.tid &&
+					matchup.away.tid === series.away.tid,
+			);
+			if (bowl) {
+				bowl.done = true;
+				bowl.homeScore = series.home.pts;
+				bowl.awayScore = series.away.pts;
+				const winnerSeason = await idb.cache.teamSeasons.indexGet(
+					"teamSeasonsBySeasonTid",
+					[g.get("season"), winnerTid],
+				);
+				if (winnerSeason) {
+					winnerSeason.bowlWon = true;
+					winnerSeason.hype = helpers.bound(
+						winnerSeason.hype + BOWL_WIN_HYPE,
+						0,
+						1,
+					);
+					await idb.cache.teamSeasons.put(winnerSeason);
+				}
 			}
 
 			const playoffsByConf = await season.getPlayoffsByConf(g.get("season"));
 			const numPlayoffRounds = g.get("numGamesPlayoffSeries", "current").length;
-			let currentRoundText = helpers.playoffRoundName(
-				playoffSeries.currentRound,
-				numPlayoffRounds,
-				playoffsByConf,
-			);
-			if (g.get("collegiateMode") && (series as any).name) {
-				currentRoundText = (series as any).name;
-			}
+			const currentRoundText =
+				seriesName ??
+				helpers.playoffRoundName(
+					playoffSeries.currentRound,
+					numPlayoffRounds,
+					playoffsByConf,
+				);
 
-			// Not needed, because individual game event in writeGameStats will cover this round
+			// Named bowls and playoff games stay in the news feed. The last two
+			// rounds already did, because writeGameStats covers them too.
 			const saveToDb =
-				playoffSeries.currentRound >= 0 &&
-				playoffSeries.currentRound >= numPlayoffRounds - 2;
+				seriesName !== undefined ||
+				(playoffSeries.currentRound >= 0 &&
+					playoffSeries.currentRound >= numPlayoffRounds - 2);
 
 			const showPts =
 				winnerPts !== undefined &&

@@ -414,6 +414,8 @@ export type Game = {
 	};
 	neutralSite?: boolean;
 	note?: string;
+	/** Display-only label for a bowl or playoff round. Not stored. */
+	postseasonName?: string;
 	noteBool?: 1; // Keep in sync with note - for indexing
 	numGamesToWinSeries?: number;
 	numPeriods?: number; // Optional only for legacy, otherwise it's the number of periods in the game, defined at the start
@@ -2193,6 +2195,7 @@ export type PlayoffSeriesTeamAugmented = PlayoffSeriesTeam & {
 	abbrev: string;
 	colors: [string, string, string];
 	region: string;
+	name?: string;
 	regularSeason: NonNullable<PlayoffSeriesTeam["regularSeason"]>;
 };
 
@@ -2210,6 +2213,7 @@ export type PlayInTournament =
 export type ByConf = number | false;
 
 export type BowlMatchup = {
+	bowlId?: string;
 	name: string;
 	home: PlayoffSeriesTeam;
 	away: PlayoffSeriesTeam;
@@ -2217,6 +2221,34 @@ export type BowlMatchup = {
 	awayScore?: number;
 	done?: boolean;
 	gids?: number[];
+	city?: string;
+	dateLabel?: string;
+	postseasonOrder?: number;
+	payout?: number;
+	tieIn?: string;
+	neutralSite?: boolean;
+	celebration?: boolean;
+};
+
+export type BowlSelectionState = {
+	cursor: number;
+	loggedThrough: number;
+	done: boolean;
+	payoutsApplied: boolean;
+	paidQuarterfinal: boolean;
+	paidSemifinal: boolean;
+	paidChampionship: boolean;
+	quarterfinalBySeed: [string, string, string, string];
+	semifinalForSeed1: string;
+	semifinalOther: string;
+	awaitingSeed?: 1 | 2 | 3;
+	seeds: {
+		seed: number;
+		tid: number;
+		cid: number;
+		autoBid: "p4" | "g6" | "atLarge";
+	}[];
+	leftOutTids: number[];
 };
 
 export type PlayoffSeries = {
@@ -2227,6 +2259,11 @@ export type PlayoffSeries = {
 		home: PlayoffSeriesTeam;
 		away?: PlayoffSeriesTeam;
 		gids?: number[];
+		name?: string;
+		city?: string;
+		dateLabel?: string;
+		postseasonOrder?: number;
+		neutralSite?: boolean;
 	}[][];
 
 	// undefined means no play-in tournament
@@ -2236,7 +2273,13 @@ export type PlayoffSeries = {
 		home: PlayoffSeriesTeam;
 		away?: PlayoffSeriesTeam;
 		gids?: number[];
+		name?: string;
+		city?: string;
+		dateLabel?: string;
+		postseasonOrder?: number;
+		neutralSite?: boolean;
 	}[][];
+	selection?: BowlSelectionState;
 };
 
 export type ContractInfo = {
@@ -2553,6 +2596,11 @@ export type TeamSeasonWithoutKey = {
 	streak: number;
 	playoffRoundsWon: number;
 	// -1: didn't make playoffs. 0: lost in first round. ... N: won championship
+	/** Sponsored bowl name for a team that was not in the playoff. */
+	bowlName?: string;
+	bowlWon?: boolean;
+	/** Won its conference championship game. Power conferences have no game. */
+	confChampion?: boolean;
 	hype: number;
 	pop: number;
 	stadiumCapacity: number;

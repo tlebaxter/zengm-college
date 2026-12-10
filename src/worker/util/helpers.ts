@@ -19,6 +19,7 @@ import hasTies from "../core/season/hasTies.ts";
 import { roundContract as roundContractRaw } from "../../common/roundContract.ts";
 import { timeBetweenGames } from "../../common/timeBetweenGames.ts";
 import type { LeagueUrlParts } from "../../ui/router/types.ts";
+import { isSport } from "../../common/sportFunctions.ts";
 
 const getAugmentTeam = async (season: number) => {
 	const teamSeasons = await idb.merged.teamSeasons.getAll({ season });
@@ -34,12 +35,14 @@ const getAugmentTeam = async (season: number) => {
 			? {
 					abbrev: teamSeason.abbrev,
 					region: teamSeason.region,
+					name: teamSeason.name,
 					imgURL: teamSeason.imgURL,
 					imgURLSmall: teamSeason.imgURLSmall,
 				}
 			: {
 					abbrev: t?.abbrev ?? "",
 					region: t?.region ?? "",
+					name: t?.name,
 					imgURL: t?.imgURL,
 					imgURLSmall: t?.imgURLSmall || team.imgURLSmall,
 				};
@@ -455,12 +458,37 @@ const roundsWonText = ({
 	numPlayoffRounds,
 	playoffsByConf,
 	showMissedPlayoffs,
+	bowlName,
+	bowlWon,
 }: {
 	playoffRoundsWon: number;
 	numPlayoffRounds: number;
 	playoffsByConf: ByConf;
 	showMissedPlayoffs?: boolean;
+	bowlName?: string;
+	bowlWon?: boolean;
 }) => {
+	const collegiateFootball =
+		isSport("football") && g.get("collegiateMode") === true;
+
+	if (collegiateFootball && playoffRoundsWon < 0 && bowlName) {
+		return bowlWon ? `won the ${bowlName}` : bowlName;
+	}
+
+	if (collegiateFootball && playoffRoundsWon >= 0) {
+		if (playoffRoundsWon >= numPlayoffRounds) {
+			return "national champions";
+		}
+		const labels = [
+			"made the CFP",
+			"CFP second round",
+			"CFP quarterfinal",
+			"CFP semifinal",
+			"CFP national championship",
+		];
+		return labels[playoffRoundsWon] ?? "made the CFP";
+	}
+
 	if (playoffRoundsWon >= 0) {
 		if (playoffRoundsWon === numPlayoffRounds) {
 			return "league champs";

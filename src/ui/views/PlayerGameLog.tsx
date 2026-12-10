@@ -290,10 +290,15 @@ const PlayerGameLog = ({
 							])}
 						>
 							{game.result}
+							{game.postseasonName ? (
+								<span className="d-block small text-body-secondary">
+									{game.postseasonName}
+								</span>
+							) : null}
 						</a>
 					),
 					sortValue: game.diff,
-					searchValue: game.result,
+					searchValue: `${game.result} ${game.postseasonName ?? ""}`,
 				},
 				helpers.formatRecord(game),
 				{

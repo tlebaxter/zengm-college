@@ -7,6 +7,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { range } from "../../common/utils.ts";
 import { PlayoffMatchup } from "../components/PlayoffMatchup.tsx";
+import BowlSelectionShow from "../components/BowlSelectionShow.tsx";
+import { BowlLogo } from "../components/BowlLogo.tsx";
+import { COLLEGIATE_LOGO_MAP } from "../../common/collegeTeamLogos.ts";
 import { useLocal } from "../util/local.ts";
 import { IVY_LEAGUE_CID } from "../../common/collegeDefaultData.ts";
 import { FCS_CONF_CIDS } from "../../common/collegiateLeagueSetup.ts";
@@ -27,10 +30,8 @@ const Playoffs = ({
 	extraSeries,
 	teamsToEdit,
 	bowls,
-}: View<"playoffs"> & {
-	bowls?: any[];
-	extraSeries?: View<"playoffs">["series"];
-}) => {
+	selectionShow,
+}: View<"playoffs">) => {
 	useTitleBar({
 		title: "Playoffs",
 		jumpTo: true,
@@ -165,9 +166,28 @@ const Playoffs = ({
 		(numGames) => numGames !== numGamesPlayoffSeries[0],
 	);
 
+	const showCfpRounds = currentDisplaySeries.some((round) =>
+		round.some((game) => game.name !== undefined),
+	);
+	const roundTitles = [
+		"First round",
+		"Second round",
+		"Quarterfinals",
+		"Semifinals",
+		"National championship",
+	];
+
+	if (selectionShow && !selectionShow.done) {
+		return (
+			<div style={{ maxWidth }}>
+				<BowlSelectionShow show={selectionShow} />
+			</div>
+		);
+	}
+
 	return (
 		<div style={{ maxWidth }}>
-			{collegiateMode && extraSeries && (
+			{collegiateMode && extraSeries?.some((round) => round.length > 0) ? (
 				<>
 					<style
 						dangerouslySetInnerHTML={{
@@ -245,7 +265,7 @@ const Playoffs = ({
 						</button>
 					</div>
 				</>
-			)}
+			) : null}
 
 			{!finalMatchups ? (
 				<p>
@@ -288,67 +308,103 @@ const Playoffs = ({
 				</h2>
 			) : null}
 
-			<ResponsiveTableWrapper
-				className={showFooter ? "mb-1" : "mb-3"}
-				style={{ minHeight: minTableHeight, overflowY: "clip" }}
-			>
-				<table className="table-sm w-100" ref={tableRef}>
-					<tbody>
-						{matchups.map((row, i) => (
-							<tr key={i}>
-								{row.map((m, j) => {
-									if (j + 1 > maxNumCols) {
-										// eslint-disable-next-line react-hooks/immutability -- https://github.com/react/react/issues/31569
-										maxNumCols = j + 1;
-									}
-									const finals =
-										m.matchup[0] === numGamesPlayoffSeries.length - 1;
-
-									return (
-										<td key={j} rowSpan={m.rowspan} style={tdStyle}>
-											<PlayoffMatchup
-												bannerForWinner={finals}
-												numGamesToWinSeries={numGamesToWinSeries[m.matchup[0]]}
-												season={season}
-												series={
-													currentDisplaySeries[m.matchup[0]]![m.matchup[1]]
-												}
-												userTid={userTid}
-												editing={editingInfo}
-											/>
-										</td>
-									);
-								})}
-							</tr>
-						))}
-					</tbody>
-					{showFooter ? (
-						<tfoot>
-							<tr className="text-center text-body-secondary">
-								{numGamesPlayoffSeriesReflected.map((numGames, i) => {
-									let text = null;
-									if (numGames !== undefined) {
-										text = `Best of ${numGames}`;
-									}
-
-									// Div wrapper is needed if you have a play-in tournament and one playoff round
-									return (
-										<td key={i}>
-											<div
-												style={
-													numRoundsWithPlayIn === 1.5 ? tdStyle : undefined
-												}
-											>
-												{text}
+			{showCfpRounds ? (
+				<div className="mb-4">
+					{currentDisplaySeries.map((round, roundIndex) =>
+						round.length === 0 ? null : (
+							<div key={roundIndex} className="mb-3">
+								<h3 className="h5">{roundTitles[roundIndex] ?? "Playoff"}</h3>
+								<div className="d-flex flex-wrap gap-3">
+									{round.map((game, gameIndex) => (
+										<div key={gameIndex} style={{ minWidth: 260 }}>
+											<div className="small text-body-secondary d-flex align-items-center gap-1">
+												<BowlLogo name={game.name} size={18} />
+												<span>
+													{game.name}
+													{game.city ? ` · ${game.city}` : ""}
+													{game.dateLabel ? ` · ${game.dateLabel}` : ""}
+												</span>
 											</div>
-										</td>
-									);
-								})}
-							</tr>
-						</tfoot>
-					) : null}
-				</table>
-			</ResponsiveTableWrapper>
+											<PlayoffMatchup
+												numGamesToWinSeries={
+													numGamesToWinSeries[roundIndex] ?? 1
+												}
+												season={season}
+												series={game}
+												userTid={userTid}
+											/>
+										</div>
+									))}
+								</div>
+							</div>
+						),
+					)}
+				</div>
+			) : (
+				<ResponsiveTableWrapper
+					className={showFooter ? "mb-1" : "mb-3"}
+					style={{ minHeight: minTableHeight, overflowY: "clip" }}
+				>
+					<table className="table-sm w-100" ref={tableRef}>
+						<tbody>
+							{matchups.map((row, i) => (
+								<tr key={i}>
+									{row.map((m, j) => {
+										if (j + 1 > maxNumCols) {
+											// eslint-disable-next-line react-hooks/immutability -- https://github.com/react/react/issues/31569
+											maxNumCols = j + 1;
+										}
+										const finals =
+											m.matchup[0] === numGamesPlayoffSeries.length - 1;
+
+										return (
+											<td key={j} rowSpan={m.rowspan} style={tdStyle}>
+												<PlayoffMatchup
+													bannerForWinner={finals}
+													numGamesToWinSeries={
+														numGamesToWinSeries[m.matchup[0]]
+													}
+													season={season}
+													series={
+														currentDisplaySeries[m.matchup[0]]![m.matchup[1]]
+													}
+													userTid={userTid}
+													editing={editingInfo}
+												/>
+											</td>
+										);
+									})}
+								</tr>
+							))}
+						</tbody>
+						{showFooter ? (
+							<tfoot>
+								<tr className="text-center text-body-secondary">
+									{numGamesPlayoffSeriesReflected.map((numGames, i) => {
+										let text = null;
+										if (numGames !== undefined) {
+											text = `Best of ${numGames}`;
+										}
+
+										// Div wrapper is needed if you have a play-in tournament and one playoff round
+										return (
+											<td key={i}>
+												<div
+													style={
+														numRoundsWithPlayIn === 1.5 ? tdStyle : undefined
+													}
+												>
+													{text}
+												</div>
+											</td>
+										);
+									})}
+								</tr>
+							</tfoot>
+						) : null}
+					</table>
+				</ResponsiveTableWrapper>
+			)}
 
 			{playoffsByConf === 4 ? (
 				<h2 className="d-none d-sm-block mb-3">
@@ -482,14 +538,30 @@ const Playoffs = ({
 					</h2>
 					<div className="bowl-grid">
 						{bowls.map((bowl, idx) => {
-							const homeWinner = bowl.done && bowl.homeScore > bowl.awayScore;
-							const awayWinner = bowl.done && bowl.awayScore > bowl.homeScore;
+							const homeWinner =
+								bowl.done === true &&
+								(bowl.homeScore ?? 0) > (bowl.awayScore ?? 0);
+							const awayWinner =
+								bowl.done === true &&
+								(bowl.awayScore ?? 0) > (bowl.homeScore ?? 0);
 
-							const formatRecord = (team: any) => {
+							const formatRecord = (team: {
+								regularSeason?: {
+									won: number;
+									lost: number;
+									tied?: number;
+								};
+							}) => {
 								if (!team.regularSeason) return "";
 								const { won, lost, tied } = team.regularSeason;
 								return `${won}-${lost}${tied ? `-${tied}` : ""}`;
 							};
+							const teamLogo = (team: {
+								imgURLSmall?: string;
+								region?: string;
+							}) =>
+								team.imgURLSmall ||
+								(team.region ? COLLEGIATE_LOGO_MAP[team.region] : undefined);
 
 							return (
 								<div
@@ -498,17 +570,41 @@ const Playoffs = ({
 								>
 									<div>
 										<div className="d-flex justify-content-between align-items-center mb-3">
-											<span
-												style={{
-													fontSize: "0.8rem",
-													fontWeight: 700,
-													opacity: 0.6,
-													letterSpacing: "0.05em",
-													textTransform: "uppercase",
-												}}
-											>
-												{bowl.name}
-											</span>
+											<div className="d-flex align-items-center gap-2">
+												<BowlLogo
+													bowlId={bowl.bowlId}
+													name={bowl.name}
+													size={40}
+												/>
+												<div>
+													<span
+														style={{
+															fontSize: "0.8rem",
+															fontWeight: 700,
+															opacity: 0.6,
+															letterSpacing: "0.05em",
+															textTransform: "uppercase",
+														}}
+													>
+														{bowl.name}
+													</span>
+													<div className="small fw-normal">
+														{[bowl.city, bowl.dateLabel]
+															.filter(Boolean)
+															.join(" · ")}
+														{bowl.tieIn ? <div>{bowl.tieIn}</div> : null}
+														{typeof bowl.payout === "number" ? (
+															<div>
+																{helpers.formatCurrency(
+																	bowl.payout / 1000,
+																	"M",
+																)}{" "}
+																per team
+															</div>
+														) : null}
+													</div>
+												</div>
+											</div>
 											{bowl.done ? (
 												<span
 													className="badge bg-success"
@@ -529,9 +625,9 @@ const Playoffs = ({
 										{/* Away Team */}
 										<div className="d-flex align-items-center justify-content-between mb-2">
 											<div className="d-flex align-items-center">
-												{bowl.away.imgURLSmall && (
+												{teamLogo(bowl.away) ? (
 													<img
-														src={bowl.away.imgURLSmall}
+														src={teamLogo(bowl.away)}
 														alt={bowl.away.region}
 														style={{
 															width: 28,
@@ -540,7 +636,7 @@ const Playoffs = ({
 															objectFit: "contain",
 														}}
 													/>
-												)}
+												) : null}
 												<div>
 													<span style={{ fontWeight: awayWinner ? 800 : 500 }}>
 														{bowl.away.region} {bowl.away.name}
@@ -569,9 +665,9 @@ const Playoffs = ({
 										{/* Home Team */}
 										<div className="d-flex align-items-center justify-content-between">
 											<div className="d-flex align-items-center">
-												{bowl.home.imgURLSmall && (
+												{teamLogo(bowl.home) ? (
 													<img
-														src={bowl.home.imgURLSmall}
+														src={teamLogo(bowl.home)}
 														alt={bowl.home.region}
 														style={{
 															width: 28,
@@ -580,7 +676,7 @@ const Playoffs = ({
 															objectFit: "contain",
 														}}
 													/>
-												)}
+												) : null}
 												<div>
 													<span style={{ fontWeight: homeWinner ? 800 : 500 }}>
 														{bowl.home.region} {bowl.home.name}

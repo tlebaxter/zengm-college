@@ -118,7 +118,7 @@ const LeagueDashboard = ({
 								</span>
 								<br />
 								<span style={{ fontSize: "1.5rem" }}>
-									{playoffRoundsWon < 0 ? (
+									{playoffRoundsWon < 0 && !roundsWonText ? (
 										<span>
 											{helpers.ordinal(rank)} in{" "}
 											{conferenceName ??

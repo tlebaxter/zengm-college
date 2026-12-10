@@ -107,3 +107,39 @@ export const isCollegiatePostseasonComplete = (
 
 	return true;
 };
+
+const sameMatchup = (
+	home: { tid: number },
+	away: { tid: number } | undefined,
+	tid0: number,
+	tid1: number,
+) =>
+	away !== undefined &&
+	((home.tid === tid0 && away.tid === tid1) ||
+		(home.tid === tid1 && away.tid === tid0));
+
+export const findPostseasonGameName = (
+	playoffSeries: PlayoffSeries | undefined,
+	tid0: number,
+	tid1: number,
+) => {
+	if (!playoffSeries) {
+		return undefined;
+	}
+	for (const bowl of playoffSeries.bowls ?? []) {
+		if (sameMatchup(bowl.home, bowl.away, tid0, tid1)) {
+			return bowl.name;
+		}
+	}
+	for (const round of [
+		...playoffSeries.series,
+		...(playoffSeries.extraSeries ?? []),
+	]) {
+		for (const game of round) {
+			if (game.name && sameMatchup(game.home, game.away, tid0, tid1)) {
+				return game.name;
+			}
+		}
+	}
+	return undefined;
+};

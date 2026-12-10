@@ -158,6 +158,11 @@ const Schedule = ({
 
 							return (
 								<Fragment key={game.gid}>
+									{game.postseasonName ? (
+										<div className="small text-body-secondary mb-1">
+											{game.postseasonName}
+										</div>
+									) : null}
 									<ScoreBox
 										game={{
 											// Leave out forceTie, since ScoreBox wants the value for finished games

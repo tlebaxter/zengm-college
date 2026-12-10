@@ -1,8 +1,10 @@
 import { season, team } from "../core/index.ts";
 import { InvalidPlayoffSettingsError } from "../core/season/genPlayoffSeries.ts";
+import { getSelectionShow } from "../core/season/bowlSelection.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
-import type { PlayoffSeries } from "../../common/types.ts";
+import { PHASE } from "../../common/constants.ts";
+import type { BowlMatchup, PlayoffSeries } from "../../common/types.ts";
 import { defineView } from "../util/defineView.ts";
 import {
 	ORDER_TEAMS_SEASON_ATTRS,
@@ -44,6 +46,28 @@ export default defineView({
 				playoffsByConf: number | false;
 				season: number;
 				series: Awaited<ReturnType<typeof helpers.augmentSeries>>;
+				extraSeries?: Awaited<ReturnType<typeof helpers.augmentSeries>>;
+				bowls?: {
+					bowlId?: string;
+					name: string;
+					city?: string;
+					dateLabel?: string;
+					tieIn?: string;
+					payout?: number;
+					done?: boolean;
+					homeScore?: number;
+					awayScore?: number;
+					celebration?: boolean;
+					home: Awaited<
+						ReturnType<typeof helpers.augmentSeries>
+					>[number][number]["home"];
+					away: NonNullable<
+						Awaited<
+							ReturnType<typeof helpers.augmentSeries>
+						>[number][number]["away"]
+					>;
+				}[];
+				selectionShow?: Awaited<ReturnType<typeof getSelectionShow>>;
 				teamsToEdit: TeamToEdit[];
 		  }
 		| { errorMessage: string }
@@ -58,13 +82,28 @@ export default defineView({
 			let finalMatchups = false;
 			let series: PlayoffSeries["series"];
 			let playIns: PlayoffSeries["playIns"];
+			let bowlsSource: BowlMatchup[] | undefined;
+			let extraSource: PlayoffSeries["extraSeries"];
+			let selectionShow:
+				| Awaited<ReturnType<typeof getSelectionShow>>
+				| undefined;
 
 			const playoffSeries = await idb.merged.playoffSeries.get(inputs.season);
 
 			if (playoffSeries) {
 				series = playoffSeries.series;
 				playIns = playoffSeries.playIns;
+				bowlsSource = playoffSeries.bowls;
+				extraSource = playoffSeries.extraSeries;
 				finalMatchups = true;
+				if (
+					playoffSeries.selection &&
+					!playoffSeries.selection.done &&
+					inputs.season === g.get("season") &&
+					g.get("phase") === PHASE.PLAYOFFS
+				) {
+					selectionShow = await getSelectionShow(playoffSeries);
+				}
 			} else {
 				let result;
 				try {
@@ -79,9 +118,33 @@ export default defineView({
 				}
 				series = result.series;
 				playIns = result.playIns;
+				bowlsSource = result.bowls;
+				extraSource = result.extraSeries;
 			}
 
 			const series2 = await helpers.augmentSeries(series, inputs.season);
+			const extraSeries = extraSource
+				? await helpers.augmentSeries(extraSource, inputs.season)
+				: undefined;
+			const augmentedBowls = bowlsSource
+				? await helpers.augmentSeries(
+						[bowlsSource.map((bowl) => ({ home: bowl.home, away: bowl.away }))],
+						inputs.season,
+					)
+				: undefined;
+			const bowls = bowlsSource?.flatMap((bowl, index) => {
+				const augmented = augmentedBowls?.[0]?.[index];
+				if (!augmented?.away) {
+					return [];
+				}
+				return [
+					{
+						...bowl,
+						home: augmented.home,
+						away: augmented.away,
+					},
+				];
+			});
 			const playIns2 = playIns
 				? await helpers.augmentPlayIns(playIns, inputs.season)
 				: undefined;
@@ -215,6 +278,9 @@ export default defineView({
 				playoffsByConf,
 				season: inputs.season,
 				series: series2,
+				extraSeries,
+				bowls,
+				selectionShow,
 				teamsToEdit,
 			};
 		}

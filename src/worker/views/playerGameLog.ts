@@ -14,6 +14,7 @@ import {
 	ALL_STAR_GAME_ABBREV,
 	isAllStarTid,
 } from "../../common/specialGames.ts";
+import { findPostseasonGameName } from "../../common/collegiatePostseason.ts";
 
 const processInputs = (params: RouteParams<"playerGameLog">) => {
 	return {
@@ -89,6 +90,7 @@ export default defineView({
 			let showDecisionColumn = false;
 
 			const gameLog = [];
+			const playoffSeries = await idb.merged.playoffSeries.get(season);
 			for (const game of games) {
 				let row = game.teams[0].players.find((p) => p.pid === pid);
 				let t0: 0 | 1 = 0;
@@ -223,6 +225,13 @@ export default defineView({
 					result: `${result} ${formatScoreWithShootout(game.teams[t0], game.teams[t1])}${overtimes}`,
 					diff: game.teams[t0].pts - game.teams[t1].pts,
 					playoffs: game.playoffs,
+					postseasonName: game.playoffs
+						? findPostseasonGameName(
+								playoffSeries,
+								game.teams[0].tid,
+								game.teams[1].tid,
+							)
+						: undefined,
 					stats: gameStats,
 					injury: row.injury,
 					...record,

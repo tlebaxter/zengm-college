@@ -1,0 +1,503 @@
+import { assert, describe, test } from "vitest";
+import {
+	CFP_FIRST_ROUND_DATE,
+	CELEBRATION_BOWL,
+	FBS_BOWLS_2026,
+	PAC12_LEGACY_REGIONS,
+	getCfpRotation,
+	postseasonOrder,
+} from "./collegiateBowls2026.ts";
+import {
+	FIRST_ROUND_PAIRS,
+	SECOND_ROUND_HOME_SEEDS,
+	applyCfpUserPick,
+	assignCelebrationBowl,
+	assignCfpBowlPaths,
+	assignCollegiateBowls,
+	buildCfpField,
+	buildFirstRound,
+	buildQuarterfinals,
+	buildSecondRound,
+	buildSelectionCards,
+	choosePostseasonDay,
+	type AssignableBowlTeam,
+	type CfpCandidate,
+	type CfpSeed,
+} from "./collegiateCfp.ts";
+import type { BowlDefinition } from "./collegiateBowls2026.ts";
+
+const candidate = (
+	overrides: Partial<CfpCandidate> & Pick<CfpCandidate, "tid" | "conference">,
+): CfpCandidate => ({
+	cid: 0,
+	region: overrides.conference,
+	won: 10,
+	lost: 2,
+	tied: 0,
+	rank: overrides.tid,
+	confChampion: false,
+	lat: 0,
+	lon: 0,
+	...overrides,
+});
+
+const bowlTeam = (
+	overrides: Partial<AssignableBowlTeam> &
+		Pick<AssignableBowlTeam, "tid" | "conference" | "region">,
+): AssignableBowlTeam => ({
+	cid: overrides.tid,
+	won: 8,
+	lost: 4,
+	tied: 0,
+	rank: overrides.tid,
+	tier: "P4",
+	...overrides,
+});
+
+describe("2026-27 bowl catalog", () => {
+	test("lists 36 non-playoff FBS bowls and keeps the New Year's Six as playoff sites", () => {
+		assert.strictEqual(FBS_BOWLS_2026.length, 36);
+		const names = FBS_BOWLS_2026.map((definition) => definition.name).join(" ");
+		for (const playoffName of [
+			"Rose Bowl",
+			"Sugar Bowl",
+			"Orange Bowl",
+			"Cotton Bowl",
+			"Fiesta Bowl",
+			"Peach Bowl",
+		]) {
+			assert.strictEqual(names.includes(playoffName), false);
+		}
+		assert.strictEqual(PAC12_LEGACY_REGIONS.length, 10);
+		assert.strictEqual(
+			FBS_BOWLS_2026.find((definition) => definition.id === "alamo")?.payout,
+			8250,
+		);
+	});
+
+	test("plays the first round after the Celebration Bowl and before December 15", () => {
+		assert.ok(
+			postseasonOrder(CELEBRATION_BOWL.month, CELEBRATION_BOWL.day) <
+				CFP_FIRST_ROUND_DATE.order,
+		);
+		assert.ok(CFP_FIRST_ROUND_DATE.order < postseasonOrder(12, 15));
+	});
+});
+
+describe("CFP rotation", () => {
+	test("uses the 2027-28 quarterfinal bowls, then a different set the next season", () => {
+		const thisSeason = getCfpRotation(2027).quarterfinals.map(
+			(site) => site.id,
+		);
+		const nextSeason = getCfpRotation(2028).quarterfinals.map(
+			(site) => site.id,
+		);
+		assert.deepEqual(thisSeason, ["sugar", "fiesta", "peach", "rose"]);
+		assert.notDeepEqual(nextSeason, thisSeason);
+		assert.deepEqual(
+			getCfpRotation(2033).quarterfinals.map((site) => site.id),
+			thisSeason,
+		);
+	});
+});
+
+describe("24-team field", () => {
+	const teams = [
+		candidate({ tid: 1, conference: "SEC", region: "Georgia", rank: 0 }),
+		candidate({ tid: 2, conference: "SEC", region: "Alabama", rank: 3 }),
+		candidate({ tid: 3, conference: "Big Ten", region: "Ohio State", rank: 1 }),
+		candidate({ tid: 4, conference: "ACC", region: "Clemson", rank: 4 }),
+		candidate({ tid: 5, conference: "Big 12", region: "Texas Tech", rank: 6 }),
+		candidate({
+			tid: 6,
+			conference: "MAC",
+			region: "Toledo",
+			rank: 2,
+			confChampion: false,
+		}),
+		candidate({
+			tid: 7,
+			conference: "American",
+			region: "Tulane",
+			rank: 20,
+			confChampion: true,
+		}),
+		candidate({
+			tid: 8,
+			conference: "FBS Independents",
+			region: "Notre Dame",
+			rank: 8,
+		}),
+		candidate({
+			tid: 9,
+			conference: "FBS Independents",
+			region: "Notre Dame",
+			rank: 40,
+		}),
+		...Array.from({ length: 20 }, (_, index) =>
+			candidate({
+				tid: 100 + index,
+				conference: "Sun Belt",
+				region: `Sun Belt ${index}`,
+				rank: 10 + index,
+			}),
+		),
+	];
+
+	test("takes power champions from the regular-season leader and fills 24 teams", () => {
+		const field = buildCfpField(teams);
+		assert.strictEqual(field.length, 24);
+		const georgia = field.find((team) => team.tid === 1);
+		assert.strictEqual(georgia?.autoBid, "p4");
+		assert.strictEqual(georgia?.seed, 1);
+		assert.strictEqual(
+			field.find((team) => team.tid === 2)?.autoBid,
+			"atLarge",
+		);
+	});
+
+	test("gives the Group of Six bid to the highest-ranked team, champion or not", () => {
+		const field = buildCfpField(teams);
+		assert.strictEqual(field.find((team) => team.tid === 6)?.autoBid, "g6");
+		assert.strictEqual(
+			field.find((team) => team.tid === 7)?.autoBid,
+			"atLarge",
+		);
+	});
+
+	test("lets Notre Dame in only by rank", () => {
+		const field = buildCfpField(teams);
+		const rankedIn = field.find((team) => team.tid === 8);
+		assert.strictEqual(rankedIn?.autoBid, "atLarge");
+		assert.strictEqual(
+			field.some((team) => team.tid === 9),
+			false,
+		);
+	});
+});
+
+describe("fixed bracket", () => {
+	const field: CfpSeed[] = Array.from({ length: 24 }, (_, index) => ({
+		tid: index + 1,
+		cid: 0,
+		region: `Team ${index + 1}`,
+		conference: "SEC",
+		won: 12,
+		lost: 0,
+		tied: 0,
+		seed: index + 1,
+		autoBid: "atLarge",
+		lat: 0,
+		lon: 0,
+	}));
+
+	test("pairs 9 vs 24 and sends the 16/17 winner to the No. 1 seed", () => {
+		const firstRound = buildFirstRound(field);
+		assert.deepEqual(
+			firstRound.map((game) => [game.home.seed, game.away.seed]),
+			FIRST_ROUND_PAIRS.map((pair) => [...pair]),
+		);
+		const winners = firstRound.map((game) => game.away);
+		const secondRound = buildSecondRound(field, winners);
+		assert.deepEqual(
+			secondRound.map((game) => game.home.seed),
+			[...SECOND_ROUND_HOME_SEEDS],
+		);
+		assert.strictEqual(secondRound[0]?.home.seed, 1);
+		assert.strictEqual(secondRound[0]?.away.seed, 17);
+		assert.strictEqual(secondRound[0]?.neutralSite, false);
+		assert.strictEqual(firstRound[1]?.home.seed, 9);
+		assert.strictEqual(firstRound[1]?.away.seed, 24);
+	});
+});
+
+describe("bowl path picks", () => {
+	const newOrleans = { lat: 29.9511, lon: -90.0812 };
+	const field: CfpSeed[] = [1, 2, 3, 4].map((seed) => ({
+		tid: seed,
+		cid: 0,
+		region: `Seed ${seed}`,
+		conference: "SEC",
+		won: 12,
+		lost: 0,
+		tied: 0,
+		seed,
+		autoBid: "atLarge" as const,
+		...newOrleans,
+	}));
+
+	test("does not let the No. 2 seed take the bowl the No. 1 seed already took", () => {
+		const paths = assignCfpBowlPaths(field, 2027);
+		assert.strictEqual(paths.quarterfinalBySeed[0], "sugar");
+		assert.notStrictEqual(paths.quarterfinalBySeed[1], "sugar");
+		assert.strictEqual(paths.awaitingSeed, undefined);
+		assert.ok(paths.quarterfinalBySeed.every((id) => id !== ""));
+	});
+
+	test("assigns the No. 4 seed the last quarterfinal with no choice", () => {
+		const paths = assignCfpBowlPaths(field, 2027, 4);
+		assert.strictEqual(paths.awaitingSeed, undefined);
+		assert.ok(paths.quarterfinalBySeed[3] !== "");
+		const chosen = new Set(paths.quarterfinalBySeed);
+		assert.strictEqual(chosen.size, 4);
+	});
+
+	test("stops when the user is on the clock and then keeps that bowl from later seeds", () => {
+		const waiting = assignCfpBowlPaths(field, 2027, 1);
+		assert.strictEqual(waiting.awaitingSeed, 1);
+		assert.strictEqual(waiting.quarterfinalBySeed[0], "");
+		const picked = applyCfpUserPick(field, 2027, waiting, {
+			seed: 1,
+			quarterfinalId: "rose",
+			semifinalId: "cotton",
+		});
+		assert.strictEqual(picked.quarterfinalBySeed[0], "rose");
+		assert.strictEqual(picked.semifinalForSeed1, "cotton");
+		assert.notStrictEqual(picked.semifinalOther, "cotton");
+		assert.strictEqual(
+			picked.quarterfinalBySeed.slice(1).includes("rose"),
+			false,
+		);
+	});
+});
+
+describe("bowl assignment", () => {
+	const bowls: BowlDefinition[] = [
+		{
+			id: "big-ten-bowl",
+			name: "Big Ten Bowl",
+			city: "Orlando",
+			month: 1,
+			day: 2,
+			dateLabel: "Jan 2",
+			payout: 8000,
+			tieIn: "SEC vs Big Ten",
+			sides: [
+				{ primary: [{ conferences: ["SEC"] }] },
+				{ primary: [{ conferences: ["Big Ten"] }] },
+			],
+		},
+		{
+			id: "legacy-bowl",
+			name: "Legacy Bowl",
+			city: "San Antonio",
+			month: 12,
+			day: 29,
+			dateLabel: "Dec 29",
+			payout: 2000,
+			tieIn: "Big 12 vs Pac-12 Legacy",
+			sides: [
+				{ primary: [{ conferences: ["Big 12"] }] },
+				{ primary: [{ legacy: true }] },
+			],
+		},
+	];
+
+	test("holds Pac-12 Legacy teams out of a primary conference slot while a legacy bowl is open", () => {
+		const result = assignCollegiateBowls({
+			season: 2027,
+			playoffTids: new Set(),
+			bowls,
+			teams: [
+				bowlTeam({
+					tid: 1,
+					conference: "Big Ten",
+					region: "Oregon",
+					rank: 0,
+				}),
+				bowlTeam({
+					tid: 2,
+					conference: "Big Ten",
+					region: "Wisconsin",
+					rank: 1,
+				}),
+				bowlTeam({ tid: 3, conference: "SEC", region: "Georgia", rank: 2 }),
+				bowlTeam({
+					tid: 4,
+					conference: "Big 12",
+					region: "Kansas State",
+					rank: 3,
+				}),
+			],
+		});
+		const bigTen = result.bowls.find((game) => game.id === "big-ten-bowl");
+		const legacy = result.bowls.find((game) => game.id === "legacy-bowl");
+		assert.strictEqual(bigTen?.awayTid, 2);
+		assert.strictEqual(legacy?.awayTid, 1);
+	});
+
+	test("keeps playoff teams out of bowls", () => {
+		const result = assignCollegiateBowls({
+			season: 2027,
+			playoffTids: new Set([1]),
+			bowls: [bowls[0]!],
+			teams: [
+				bowlTeam({ tid: 1, conference: "Big Ten", region: "Oregon", rank: 0 }),
+				bowlTeam({
+					tid: 2,
+					conference: "Big Ten",
+					region: "Wisconsin",
+					rank: 1,
+				}),
+				bowlTeam({ tid: 3, conference: "SEC", region: "Georgia", rank: 2 }),
+			],
+		});
+		assert.strictEqual(result.bowls[0]?.awayTid, 2);
+		assert.strictEqual(
+			result.bowls.some((game) => game.homeTid === 1 || game.awayTid === 1),
+			false,
+		);
+	});
+
+	test("uses a 5-win team only when a slot would otherwise be empty", () => {
+		const oneBowl = [bowls[0]!];
+		const withSixWin = assignCollegiateBowls({
+			season: 2027,
+			playoffTids: new Set(),
+			bowls: oneBowl,
+			teams: [
+				bowlTeam({
+					tid: 1,
+					conference: "SEC",
+					region: "Georgia",
+					won: 6,
+					rank: 1,
+				}),
+				bowlTeam({
+					tid: 2,
+					conference: "MAC",
+					region: "Toledo",
+					won: 9,
+					rank: 0,
+					tier: "G6",
+				}),
+				bowlTeam({
+					tid: 3,
+					conference: "Big Ten",
+					region: "Wisconsin",
+					won: 5,
+					rank: 2,
+				}),
+			],
+		});
+		assert.deepEqual(
+			[withSixWin.bowls[0]?.homeTid, withSixWin.bowls[0]?.awayTid].sort(),
+			[1, 2],
+		);
+
+		const onlyFiveWins = assignCollegiateBowls({
+			season: 2027,
+			playoffTids: new Set(),
+			bowls: oneBowl,
+			teams: [
+				bowlTeam({
+					tid: 3,
+					conference: "Big Ten",
+					region: "Wisconsin",
+					won: 5,
+					rank: 0,
+				}),
+				bowlTeam({
+					tid: 4,
+					conference: "SEC",
+					region: "Georgia",
+					won: 5,
+					rank: 1,
+				}),
+			],
+		});
+		assert.strictEqual(onlyFiveWins.bowls.length, 1);
+		assert.deepEqual(
+			[onlyFiveWins.bowls[0]?.homeTid, onlyFiveWins.bowls[0]?.awayTid].sort(),
+			[3, 4],
+		);
+	});
+
+	test("pairs the top MEAC team with the top SWAC team", () => {
+		const celebration = assignCelebrationBowl([
+			bowlTeam({
+				tid: 1,
+				conference: "MEAC",
+				region: "Howard",
+				rank: 1,
+				tier: "FCS",
+			}),
+			bowlTeam({
+				tid: 2,
+				conference: "MEAC",
+				region: "Norfolk State",
+				rank: 4,
+				tier: "FCS",
+			}),
+			bowlTeam({
+				tid: 3,
+				conference: "SWAC",
+				region: "Jackson State",
+				rank: 0,
+				tier: "FCS",
+			}),
+		]);
+		assert.strictEqual(celebration?.homeTid, 1);
+		assert.strictEqual(celebration?.awayTid, 3);
+		assert.strictEqual(celebration?.postseasonOrder, postseasonOrder(12, 12));
+	});
+});
+
+describe("selection order and dates", () => {
+	test("reveals seed 24 before seed 1", () => {
+		const cards = buildSelectionCards({
+			seedCount: 24,
+			bowlCount: 2,
+			hasLeftOut: true,
+		});
+		assert.deepEqual(cards[0], { kind: "seed", seed: 24 });
+		assert.deepEqual(cards[23], { kind: "seed", seed: 1 });
+		assert.deepEqual(cards[24], { kind: "path", seed: 1 });
+	});
+
+	test("plays December 15 bowls before the second round and does not jump to the championship", () => {
+		const beforeSecondRound = choosePostseasonDay({
+			currentRoundComplete: true,
+			isLastRound: false,
+			nextRoundOrder: postseasonOrder(12, 18),
+			pendingOrders: [postseasonOrder(12, 15)],
+		});
+		assert.deepEqual(beforeSecondRound, {
+			action: "schedule",
+			order: postseasonOrder(12, 15),
+		});
+
+		const firstRound = choosePostseasonDay({
+			currentRoundComplete: false,
+			isLastRound: false,
+			nextRoundOrder: postseasonOrder(12, 18),
+			pendingOrders: [CFP_FIRST_ROUND_DATE.order, postseasonOrder(12, 15)],
+		});
+		assert.deepEqual(firstRound, {
+			action: "schedule",
+			order: CFP_FIRST_ROUND_DATE.order,
+		});
+	});
+});
+
+describe("quarterfinal sites follow the paths", () => {
+	test("puts the No. 1 seed's bowl on the 1-vs-8 side", () => {
+		const winners = SECOND_ROUND_HOME_SEEDS.map((seed) => ({
+			tid: seed,
+			cid: 0,
+			seed,
+		}));
+		const games = buildQuarterfinals(
+			2027,
+			{
+				quarterfinalBySeed: ["sugar", "fiesta", "peach", "rose"],
+				semifinalForSeed1: "orange",
+				semifinalOther: "cotton",
+			},
+			winners,
+		);
+		assert.strictEqual(games[0]?.name, "Allstate Sugar Bowl");
+		assert.strictEqual(games[0]?.neutralSite, true);
+		assert.strictEqual(games[3]?.name, "Vrbo Fiesta Bowl");
+	});
+});

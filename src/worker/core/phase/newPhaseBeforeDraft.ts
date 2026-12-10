@@ -385,7 +385,8 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 		let currentSeasonSuccessPoints = winp * 10;
 
 		const madePostseason =
-			ts.playoffRoundsWon >= 0 && (ts.won >= 6 || ts.playoffRoundsWon > 0);
+			Boolean(ts.bowlName) ||
+			(ts.playoffRoundsWon >= 0 && (ts.won >= 6 || ts.playoffRoundsWon > 0));
 		if (madePostseason) {
 			currentSeasonSuccessPoints += 5;
 		}

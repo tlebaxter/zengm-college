@@ -140,6 +140,11 @@ const GamesList = ({
 									<a href={url} data-no-scroll-reset>
 										{gm.neutralSite || home ? "" : "@"}
 										{oppAbbrev}
+										{gamesList.postseasonNames[gm.gid] ? (
+											<span className="d-block small text-body-secondary">
+												{gamesList.postseasonNames[gm.gid]}
+											</span>
+										) : null}
 									</a>
 								</td>
 								<td className={clsx("game-log-cell")}>
@@ -218,16 +223,21 @@ const GameLog = ({
 					<div className="row">
 						<div className="col-md-10">
 							{boxScore.gid >= 0 ? (
-								<BoxScoreWrapper
-									boxScore={boxScore}
-									currentGidInList={currentGidInList}
-									nextGid={nextGid}
-									prevGid={prevGid}
-									showNextPrev
-									sportState={undefined}
-									tid={tid}
-									Row={StatsRow}
-								/>
+								<>
+									{"postseasonName" in boxScore && boxScore.postseasonName ? (
+										<h2 className="h4 mb-2">{boxScore.postseasonName}</h2>
+									) : null}
+									<BoxScoreWrapper
+										boxScore={boxScore}
+										currentGidInList={currentGidInList}
+										nextGid={nextGid}
+										prevGid={prevGid}
+										showNextPrev
+										sportState={undefined}
+										tid={tid}
+										Row={StatsRow}
+									/>
+								</>
 							) : (
 								<p>Select a game from the menu to view a box score.</p>
 							)}
