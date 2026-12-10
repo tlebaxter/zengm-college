@@ -4,7 +4,16 @@ import {
 	getCollegiateMarketAsk,
 	getCollegiateNilContractLengthMultiplier,
 	getCollegiateNilRetentionMultiplier,
+	isCollegiateNilChartBaseSubstantial,
 } from "./collegiateNilAsk.ts";
+
+describe("isCollegiateNilChartBaseSubstantial", () => {
+	test("stays a walk-on until the role-player anchor", () => {
+		assert.strictEqual(isCollegiateNilChartBaseSubstantial(32), false);
+		assert.strictEqual(isCollegiateNilChartBaseSubstantial(44), false);
+		assert.strictEqual(isCollegiateNilChartBaseSubstantial(45), true);
+	});
+});
 
 describe("getCollegiateMarketAsk", () => {
 	test("pays a small positive ask below the P4 role-player band", () => {

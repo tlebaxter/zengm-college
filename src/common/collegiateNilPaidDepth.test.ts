@@ -2,6 +2,7 @@ import { assert, describe, test } from "vitest";
 import {
 	getCollegiateNilPaidSlotCount,
 	getCollegiateNilTinyPoolPaidLimit,
+	getCollegiateSchoolPaidSlotCount,
 	isCollegiateNilProspect,
 } from "./collegiateNilPaidDepth.ts";
 
@@ -29,6 +30,52 @@ describe("getCollegiateNilPaidSlotCount", () => {
 		assert.strictEqual(getCollegiateNilPaidSlotCount("OL", 5000), 5);
 		assert.strictEqual(getCollegiateNilPaidSlotCount("QB", 1000), 1);
 		assert.strictEqual(getCollegiateNilPaidSlotCount("WR", 10000), 5);
+	});
+});
+
+describe("getCollegiateSchoolPaidSlotCount", () => {
+	test("a Power 4 school pays at least one spot past the two-deep", () => {
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("WR", 10000, "P4", false),
+			7,
+		);
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("WR", 40000, "P4", false),
+			10,
+		);
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("K", 1000, "P4", false),
+			1,
+		);
+	});
+
+	test("a high Group of 6 school pays past the two-deep, a spot short of Power 4", () => {
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("WR", 10000, "G6", true),
+			7,
+		);
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("WR", 40000, "G6", true),
+			9,
+		);
+	});
+
+	test("the rest of the Group of 6 and FCS stop at the two-deep", () => {
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("WR", 40000, "G6", false),
+			6,
+		);
+		const mid = getCollegiateSchoolPaidSlotCount("WR", 10000, "G6", false);
+		assert(mid > 3);
+		assert(mid <= 6);
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("QB", 1000, "FCS", false),
+			1,
+		);
+		assert.strictEqual(
+			getCollegiateSchoolPaidSlotCount("QB", 40000, "FCS", false),
+			2,
+		);
 	});
 });
 
