@@ -39,7 +39,7 @@ const ELIGIBILITY_REMAINING_BY_CLASS: Record<CollegiateClass, number> = {
 	So: 3,
 	Jr: 2,
 	Sr: 1,
-	Grad: 0,
+	Grad: 1,
 };
 
 type CollegiateEligibilityFields = {
@@ -246,7 +246,9 @@ export const getCollegiateEligibilityInfo = (
 			: enrolledAtClassYear
 				? classes[Math.min(yearInSchool, classes.length - 1)]!
 				: classes[Math.min(classIndex, classes.length - 1)]!;
-	const eligibilityRemaining = ELIGIBILITY_REMAINING_BY_CLASS[collegiateClass];
+	const eligibilityRemaining = outOfEligibility
+		? 0
+		: ELIGIBILITY_REMAINING_BY_CLASS[collegiateClass];
 
 	return {
 		clockExpired,
