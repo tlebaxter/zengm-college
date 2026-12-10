@@ -78,7 +78,7 @@ const PlayMenu = ({
 		return null;
 	}
 
-	if (feederViewOnly) {
+	if (feederViewOnly && options.length === 0) {
 		return (
 			<span className="navbar-text small text-body-secondary px-2">
 				View only

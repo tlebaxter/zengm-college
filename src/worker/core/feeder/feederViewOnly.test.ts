@@ -1,4 +1,5 @@
 import { assert, test } from "vitest";
+import { PHASE } from "../../../common/constants.ts";
 import { resetG } from "../../../test/helpers.ts";
 import { g, local } from "../../util/index.ts";
 import {
@@ -30,6 +31,8 @@ test("a linked pro league can be viewed but not played or edited", () => {
 	assert.equal(feederViewOnlyAllowsApi("playMenu", "week"), false);
 	assert.equal(feederViewOnlyAllowsApi("playMenu", "onePick"), false);
 	assert.equal(feederViewOnlyAllowsApi("playMenu", "untilEnd"), false);
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "untilYourNextPick"), false);
+	assert.equal(feederViewOnlyAllowsApi("actions", "untilPick"), false);
 	assert.equal(
 		feederViewOnlyAllowsApi("playMenu", "returnToCollegeResign"),
 		true,
@@ -51,6 +54,24 @@ test("a linked pro league can be viewed but not played or edited", () => {
 	assert.equal(feederViewOnlyAllowsApi("main", "getLeagueName"), true);
 	assert.equal(feederViewOnlyAllowsApi("main", "beforeView"), true);
 	assert.equal(feederViewOnlyAllowsApi("main", "runBeforeLeague"), true);
+});
+
+test("a linked pro draft can be watched one pick at a time", () => {
+	resetG();
+	g.setWithoutSavingToDB("feederViewOnly", true);
+	g.setWithoutSavingToDB("phase", PHASE.DRAFT);
+
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "onePick"), true);
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "untilEnd"), true);
+	assert.equal(feederViewOnlyAllowsApi("actions", "untilPick"), true);
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "untilYourNextPick"), false);
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "week"), false);
+	assert.equal(feederViewOnlyAllowsApi("main", "draftUser"), false);
+
+	g.setWithoutSavingToDB("phase", PHASE.PRESEASON);
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "onePick"), false);
+	assert.equal(feederViewOnlyAllowsApi("playMenu", "untilEnd"), false);
+	assert.equal(feederViewOnlyAllowsApi("actions", "untilPick"), false);
 });
 
 test("a college page refresh waits until the pro database is closed", async () => {

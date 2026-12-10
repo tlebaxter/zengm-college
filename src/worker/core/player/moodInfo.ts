@@ -24,6 +24,7 @@ import {
 	getMoodPortalSchools,
 	getMoodTeam,
 } from "./moodContext.ts";
+import { getCollegiateWalkOnDecision } from "./collegiateWalkOn.ts";
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	const negotiations = await getMoodNegotiations();
@@ -120,6 +121,17 @@ const moodInfo = async (
 	let contractAmount = overrides.contractAmount ?? contract.amount;
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
+	let oneYearWalkOn = false;
+	if (g.get("collegiateMode") && __SPORT === "football") {
+		const decision = await getCollegiateWalkOnDecision(p, tid);
+		oneYearWalkOn = decision.oneYearWalkOn;
+		// A demand saved while he was buried is not what a school that would
+		// play him has to pay. The chart is that price.
+		if (!oneYearWalkOn && contractAmount <= 0 && decision.chartAsk > 0) {
+			contractAmount = decision.chartAsk;
+		}
+	}
+
 	if (g.get("collegiateMode") && contractAmount > 0) {
 		const school = await getMoodTeam(tid);
 		if (school) {
@@ -166,6 +178,10 @@ const moodInfo = async (
 			contractAmount,
 			staying,
 		);
+	}
+
+	if (oneYearWalkOn) {
+		contractAmount = 0;
 	}
 
 	// Up to 50% penalty for bad mood, except if this is a rookie contract

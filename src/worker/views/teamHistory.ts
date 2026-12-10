@@ -3,14 +3,19 @@ import { g, helpers } from "../util/index.ts";
 import type { TeamSeason, Player } from "../../common/types.ts";
 import { defineView } from "../util/defineView.ts";
 import { getBestPos } from "../core/player/checkJerseyNumberRetirement.ts";
-import { bySport } from "../../common/sportFunctions.ts";
+import { bySport, isSport } from "../../common/sportFunctions.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
-import { groupByUnique } from "../../common/utils.ts";
+import { groupByUnique, last } from "../../common/utils.ts";
 import { getPlayoffsByConfBySeason } from "./frivolitiesTeamSeasons.ts";
 import { DEFAULT_TEAM_COLORS } from "../../common/constants.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateTeam } from "../util/processInputs.ts";
 import { player } from "../core/index.ts";
+import {
+	careerCountingLine,
+	type ProAlumniRow,
+} from "../../common/proAlumni.ts";
+import runOnLeague from "../util/runOnLeague.ts";
 
 const processInputs = (params: RouteParams<"teamHistory">) => {
 	const tid = validateTeam(params.team);
@@ -241,6 +246,76 @@ export const getHistoryPlayerProcessor = (
 	};
 };
 
+const loadProAlumniRows = async (
+	sources: {
+		collegeStatLine: string;
+		name: string;
+		pick: number;
+		pid: number;
+		proLid: number;
+		proPid: number;
+		round: number;
+	}[],
+): Promise<ProAlumniRow[]> => {
+	if (sources.length === 0) {
+		return [];
+	}
+
+	const proLid = sources[0]!.proLid;
+	const proByCollegePid = await runOnLeague(proLid, async () => {
+		const rows = new Map<
+			number,
+			Pick<
+				ProAlumniRow,
+				"proOvr" | "proPid" | "proStatLine" | "proTeam" | "round" | "pick"
+			>
+		>();
+		for (const source of sources) {
+			const cached = await idb.cache.players.get(source.proPid);
+			const proPlayer =
+				cached ?? (await idb.league.get("players", source.proPid));
+			if (!proPlayer) {
+				continue;
+			}
+			const ratings = last(proPlayer.ratings);
+			const tid = proPlayer.tid >= 0 ? proPlayer.tid : undefined;
+			const abbrev =
+				tid === undefined ? "FA" : g.get("teamInfoCache")[tid]?.abbrev;
+			rows.set(source.pid, {
+				pick: proPlayer.draft.round > 0 ? proPlayer.draft.pick : source.pick,
+				proOvr: ratings?.ovr,
+				proPid: proPlayer.pid,
+				proStatLine: careerCountingLine(proPlayer.stats),
+				proTeam: abbrev ?? "FA",
+				round: proPlayer.draft.round > 0 ? proPlayer.draft.round : 0,
+			});
+		}
+		return rows;
+	});
+
+	return sources
+		.map((source) => {
+			const pro = proByCollegePid.get(source.pid);
+			return {
+				collegeStatLine: source.collegeStatLine,
+				name: source.name,
+				pick: pro?.pick ?? source.pick,
+				pid: source.pid,
+				proLid: source.proLid,
+				proOvr: pro?.proOvr,
+				proPid: pro?.proPid ?? source.proPid,
+				proStatLine: pro?.proStatLine ?? "",
+				proTeam: pro?.proTeam ?? "FA",
+				round: pro?.round ?? source.round,
+			};
+		})
+		.sort((a, b) => {
+			const roundA = a.round > 0 ? a.round : 99;
+			const roundB = b.round > 0 ? b.round : 99;
+			return roundA - roundB || a.pick - b.pick || a.name.localeCompare(b.name);
+		});
+};
+
 export default defineView({
 	id: "teamHistory",
 	processInputs,
@@ -355,6 +430,21 @@ export default defineView({
 				false,
 			);
 
+			const linkedProLid = g.get("feederProLid");
+			const showProAlumni =
+				g.get("collegiateMode") &&
+				isSport("football") &&
+				linkedProLid !== undefined;
+			const proAlumniSources: {
+				collegeStatLine: string;
+				name: string;
+				pick: number;
+				pid: number;
+				proLid: number;
+				proPid: number;
+				round: number;
+			}[] = [];
+
 			// Same as players, but only counting stats from userSeasons
 			const userPlayers: (NonNullable<ReturnType<typeof processPlayer>> & {
 				retirableJerseyNumbers: Record<string, number[]>;
@@ -366,6 +456,25 @@ export default defineView({
 						{ statsTid: inputs.tid },
 						{
 							map: (pRaw) => {
+								const proPid = pRaw.feederCareer?.pid;
+								const proLid = pRaw.feederCareer?.lid;
+								if (
+									showProAlumni &&
+									linkedProLid !== undefined &&
+									proPid !== undefined &&
+									proLid === linkedProLid
+								) {
+									proAlumniSources.push({
+										collegeStatLine: careerCountingLine(pRaw.stats),
+										name: `${pRaw.firstName} ${pRaw.lastName}`,
+										pick: pRaw.feederProSummary?.pick ?? 0,
+										pid: pRaw.pid,
+										proLid,
+										proPid,
+										round: pRaw.feederProSummary?.round ?? 0,
+									});
+								}
+
 								// Only stats for this team. This makes a new object, so the player in the cache is not changed.
 								const stats = pRaw.stats.filter(
 									(row) => row.tid === inputs.tid,
@@ -438,9 +547,15 @@ export default defineView({
 				};
 			});
 
+			const proAlumni = showProAlumni
+				? await loadProAlumniRows(proAlumniSources)
+				: [];
+
 			return {
 				...teamHistory,
 				players,
+				proAlumni,
+				showProAlumni,
 				stats: historyStats,
 				tid: inputs.tid,
 				retiredJerseyNumbers: retiredJerseyNumbers2,

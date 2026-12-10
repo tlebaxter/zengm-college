@@ -39,6 +39,7 @@ import {
 	isCollegiateOutOfEligibility,
 } from "../player/graduateIneligibleCollegiatePlayer.ts";
 import { autoPlayStopsAt } from "../league/autoPlay.ts";
+import { collegiateFameLeavesForPlayingTime } from "../player/collegiateWalkOn.ts";
 
 export const FREE_AGENCY_DAYS = 30;
 
@@ -277,6 +278,32 @@ const newPhaseResignPlayers = async (
 
 		const draftPick = isDraftPickResign(p);
 
+		if (
+			g.get("collegiateMode") &&
+			__SPORT === "football" &&
+			(await collegiateFameLeavesForPlayingTime(p))
+		) {
+			const chart = player.genContract(p, false);
+			const clampedExp = clampCollegiateContractExp(
+				p,
+				getCollegiatePreferredContractExp(season, PHASE.RESIGN_PLAYERS),
+				season,
+				PHASE.RESIGN_PLAYERS,
+				chart.amount,
+			);
+			p.contractDemand = {
+				amount: chart.amount,
+				exp: clampedExp ?? chart.exp,
+			};
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
+			await idb.cache.players.put(p);
+			continue;
+		}
+
 		if (draftPick && !g.get("draftPickAutoContract")) {
 			contractDemand.amount /= 2;
 
@@ -300,43 +327,6 @@ const newPhaseResignPlayers = async (
 			!g.get("spectator")
 		) {
 			const tid = p.tid;
-
-			if (g.get("collegiateMode")) {
-				const stayMood = await player.moodInfo(p, tid, {
-					contractAmount: contractDemand.amount,
-				});
-				if (stayMood.willing && stayMood.contractAmount === 0) {
-					const contract = {
-						amount: 0,
-						exp: getCollegiatePreferredContractExp(
-							season,
-							PHASE.RESIGN_PLAYERS,
-						),
-					};
-					const clampedExp = clampCollegiateContractExp(
-						p,
-						contract.exp,
-						season,
-						PHASE.RESIGN_PLAYERS,
-						contract.amount,
-					);
-					if (clampedExp !== undefined) {
-						contract.exp = clampedExp;
-						await player.sign(p, tid, contract, PHASE.RESIGN_PLAYERS);
-						const positionInfo = positionInfoByTid.get(tid);
-						const pos = last(p.ratings).pos;
-						if (positionInfo !== undefined && positionInfo[pos] !== undefined) {
-							positionInfo[pos].count -= 1;
-							if (p.value > positionInfo[pos].maxValue) {
-								positionInfo[pos].maxValue = p.value;
-							}
-						}
-						await idb.cache.players.put(p);
-						continue;
-					}
-				}
-			}
-
 			await player.addToFreeAgents(
 				p,
 				numPlayersTradedAwayNormalized,
@@ -579,12 +569,24 @@ const newPhaseResignPlayers = async (
 		await draft.genPlayers(g.get("season") + 3);
 	}
 
-	// Delete any old undrafted players that still somehow exist
+	// Delete any old undrafted players that still somehow exist. College exports
+	// who were not drafted stay in the league as free agents so their pro profile
+	// remains linked.
 	const toRemove = [];
 	for (const p of draftProspects) {
-		if (p.draft.year <= g.get("season")) {
-			toRemove.push(p.pid);
+		if (p.draft.year > g.get("season")) {
+			continue;
 		}
+		if (p.crossLeagueKey) {
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
+			await idb.cache.players.put(p);
+			continue;
+		}
+		toRemove.push(p.pid);
 	}
 	await player.remove(toRemove);
 

@@ -346,7 +346,14 @@ test("a star costs an FCS school more until the Power 4 school cannot take him",
 	p.proximityWeight = 0;
 	p.moodTraits = [];
 	p.contractDemand!.amount = 4000;
-	p.ratings.at(-1)!.ovr = 75;
+	const starRatings = p.ratings.at(-1)!;
+	starRatings.ovr = 75;
+	starRatings.pot = 75;
+	if (starRatings.ovrs) {
+		for (const pos of Object.keys(starRatings.ovrs)) {
+			starRatings.ovrs[pos] = 75;
+		}
+	}
 	p.highSchoolClassYear = g.get("season");
 	p.draft.year = p.highSchoolClassYear;
 	p.stats = [];
@@ -374,9 +381,23 @@ test("a star costs an FCS school more until the Power 4 school cannot take him",
 	assert.strictEqual(p4Ask.contractAmount, 4000);
 
 	for (let i = 0; i < 5; i++) {
-		await idb.cache.players.add(
-			player.generate(p4.tid, 20, g.get("season"), true, DEFAULT_LEVEL),
+		const filler = player.generate(
+			p4.tid,
+			20,
+			g.get("season"),
+			true,
+			DEFAULT_LEVEL,
 		);
+		const ratings = filler.ratings.at(-1)!;
+		ratings.pos = "K";
+		ratings.ovr = 1;
+		ratings.pot = 1;
+		if (ratings.ovrs) {
+			for (const pos of Object.keys(ratings.ovrs)) {
+				ratings.ovrs[pos] = 1;
+			}
+		}
+		await idb.cache.players.add(filler);
 	}
 	const fcsFull = await player.moodInfo(star, fcs.tid);
 	const p4Full = await player.moodInfo(star, p4.tid);

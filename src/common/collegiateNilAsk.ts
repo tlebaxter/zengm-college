@@ -30,6 +30,14 @@ export type CollegiateMarketAskInput = {
 	retention?: boolean;
 };
 
+const ROLE_PLAYER_ANCHOR = OVR_ANCHORS[1]!;
+
+// Inside the spots a school pays for, a one-year ask stays a walk-on until the
+// chart's base amount, before position multipliers, reaches the role-player anchor.
+export const isCollegiateNilChartBaseSubstantial = (ovr: number) => {
+	return interpolateOvrAmount(ovr) >= ROLE_PLAYER_ANCHOR.amount;
+};
+
 const interpolateOvrAmount = (ovr: number) => {
 	const first = OVR_ANCHORS[0]!;
 	const lastAnchor = OVR_ANCHORS.at(-1)!;
