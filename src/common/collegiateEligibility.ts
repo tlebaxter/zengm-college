@@ -175,6 +175,22 @@ const wasEnrolledAtClassYear = (
 	return hasRosterSeason(p, classYear);
 };
 
+// A signing-class recruit who never rostered in the class year starts college
+// the next season. The portal year stays HS and does not spend a clock year.
+const getCollegeClockStart = (
+	p: CollegiateEligibilityInput,
+	season: number,
+) => {
+	const classYear = getClassYear(p);
+	if (
+		p.highSchoolClassYear !== undefined &&
+		!wasEnrolledAtClassYear(p, season)
+	) {
+		return classYear + 1;
+	}
+	return classYear;
+};
+
 export const isCollegiateHsRecruit = (
 	p: CollegiateEligibilityInput,
 	season: number,
@@ -198,14 +214,14 @@ export const getCollegiateEligibilityInfo = (
 	season: number,
 	phase?: Phase,
 ) => {
-	const classYear = getClassYear(p);
+	const clockStart = getCollegeClockStart(p, season);
 	const currentGamesPlayed = getCollegiateGamesPlayed(
 		getCollegiateStatsRows(p.stats),
 		season,
 	);
 	const playedCurrent =
 		currentGamesPlayed >= COLLEGIATE_SEASON_GAMES_PLAYED_THRESHOLD;
-	const completedYears = Math.max(0, season - classYear);
+	const completedYears = Math.max(0, season - clockStart);
 	const seasonIsOver = phase !== undefined && phase > PHASE.PLAYOFFS;
 	const burnCurrentSit =
 		!playedCurrent && seasonIsOver && hasRosterSeason(p, season);
@@ -213,12 +229,12 @@ export const getCollegiateEligibilityInfo = (
 		getResolvedCollegiateSeasonsUsed(p, season),
 		completedYears + (playedCurrent || burnCurrentSit ? 1 : 0),
 	);
-	const seasonsSinceDraft = season - classYear;
+	const seasonsSinceDraft = Math.max(0, season - clockStart);
 	const consumeCompletedClockYear =
 		(phase === undefined ||
 			(!isCollegiateInSeasonPhase(phase) &&
 				!isCollegiatePostRolloverPhase(phase))) &&
-		season > classYear &&
+		season > clockStart &&
 		!isCollegiateHsRecruit(p, season);
 	const effectiveClockYears =
 		seasonsSinceDraft + (consumeCompletedClockYear ? 1 : 0);
@@ -237,13 +253,15 @@ export const getCollegiateEligibilityInfo = (
 		(seasonsUsed >= COLLEGIATE_ELIGIBILITY_SEASONS || clockExpired);
 	const classes: readonly CollegiateClass[] = ["Fr", "So", "Jr", "Sr", "Grad"];
 	const classIndex = seasonsUsed > 0 ? seasonsUsed - 1 : 0;
-	const yearInSchool = Math.max(0, season - classYear);
+	const yearInSchool = Math.max(0, season - clockStart);
 	const enrolledAtClassYear = wasEnrolledAtClassYear(p, season);
+	const classFollowsCollegeStart =
+		enrolledAtClassYear || p.highSchoolClassYear !== undefined;
 	const collegiateClass = outOfEligibility
 		? "Grad"
 		: !enrolledAtClassYear && isCollegiateHsRecruit(p, season)
 			? "HS"
-			: enrolledAtClassYear
+			: classFollowsCollegeStart
 				? classes[Math.min(yearInSchool, classes.length - 1)]!
 				: classes[Math.min(classIndex, classes.length - 1)]!;
 	const eligibilityRemaining = outOfEligibility
