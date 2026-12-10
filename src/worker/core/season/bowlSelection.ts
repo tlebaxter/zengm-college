@@ -14,6 +14,8 @@ import {
 	type SelectionCardRef,
 } from "../../../common/collegiateCfp.ts";
 import { COLLEGIATE_GEO_MAP } from "../../../common/collegeTeamGeo.ts";
+import { COLLEGIATE_LOGO_MAP } from "../../../common/collegeTeamLogos.ts";
+import { COLLEGIATE_CONFERENCE_LOGOS } from "../../../common/collegeNameAliases.ts";
 import type {
 	BowlSelectionState,
 	Conditions,
@@ -421,6 +423,99 @@ export type SelectionShowCard = {
 	userTeam: boolean;
 };
 
+export type SelectionShowTeam = {
+	tid: number;
+	seed: number;
+	region: string;
+	name: string;
+	imgURL?: string;
+	color: string;
+	won: number;
+	lost: number;
+	tied: number;
+	conference: string;
+	conferenceLogo?: string;
+	userTeam: boolean;
+};
+
+export type SelectionShowSite = {
+	bowlId: string;
+	name: string;
+	city: string;
+	dateLabel: string;
+};
+
+export type SelectionShowStep =
+	| { kind: "seed"; team: SelectionShowTeam }
+	| ({ kind: "path"; seed: 1 | 2 | 3 | 4 } & SelectionShowSite & {
+				semifinal?: SelectionShowSite;
+				otherSemifinal?: SelectionShowSite;
+			})
+	| {
+			kind: "bowl";
+			bowlId?: string;
+			name: string;
+			city?: string;
+			dateLabel?: string;
+			home: SelectionShowTeam;
+			away: SelectionShowTeam;
+			userTeam: boolean;
+	  }
+	| { kind: "leftOut"; teams: SelectionShowTeam[] };
+
+const selectionTeam = async (
+	tid: number,
+	seed: number,
+	userTid: number,
+): Promise<SelectionShowTeam> => {
+	const info = g.get("teamInfoCache")[tid];
+	const teamSeason = await idb.cache.teamSeasons.indexGet(
+		"teamSeasonsBySeasonTid",
+		[g.get("season"), tid],
+	);
+	const region = teamSeason?.region || info?.region || `Team ${tid}`;
+	const conference =
+		g.get("confs").find((conf) => conf.cid === teamSeason?.cid)?.name ?? "";
+	const imgURL =
+		teamSeason?.imgURLSmall ||
+		teamSeason?.imgURL ||
+		info?.imgURLSmall ||
+		info?.imgURL ||
+		COLLEGIATE_LOGO_MAP[region];
+	const conferenceLogo = COLLEGIATE_CONFERENCE_LOGOS[conference];
+	return {
+		tid,
+		seed,
+		region,
+		name: teamSeason?.name || info?.name || "",
+		color: teamSeason?.colors?.[0] ?? "#0C2340",
+		won: teamSeason?.won ?? 0,
+		lost: teamSeason?.lost ?? 0,
+		tied: teamSeason?.tied ?? 0,
+		conference,
+		userTeam: tid === userTid,
+		...(imgURL ? { imgURL } : {}),
+		...(conferenceLogo ? { conferenceLogo } : {}),
+	};
+};
+
+const siteOf = (
+	season: number,
+	id: string,
+	round: "quarterfinal" | "semifinal",
+): SelectionShowSite | undefined => {
+	const site = cfpSiteById(season, id, round);
+	if (!site) {
+		return undefined;
+	}
+	return {
+		bowlId: site.id,
+		name: site.name,
+		city: site.city,
+		dateLabel: site.dateLabel,
+	};
+};
+
 export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 	const selection = playoffSeries.selection;
 	if (!selection) {
@@ -428,7 +523,9 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 	}
 	const cards = selectionCards(playoffSeries, selection);
 	const userTid = g.get("userTid");
+	const season = g.get("season");
 	const revealed: SelectionShowCard[] = [];
+	const steps: SelectionShowStep[] = [];
 	for (const card of cards.slice(0, selection.cursor)) {
 		const described = await describeCard(card, selection, playoffSeries);
 		const userTeam = cardInvolvesUser(card, selection, playoffSeries, userTid);
@@ -454,6 +551,59 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 				userTeam,
 			});
 		}
+		if (card.kind === "seed") {
+			const seed = selection.seeds.find((team) => team.seed === card.seed);
+			if (seed) {
+				steps.push({
+					kind: "seed",
+					team: await selectionTeam(seed.tid, seed.seed, userTid),
+				});
+			}
+		} else if (card.kind === "path") {
+			const quarterfinal = siteOf(
+				season,
+				selection.quarterfinalBySeed[card.seed - 1] ?? "",
+				"quarterfinal",
+			);
+			if (quarterfinal) {
+				const semifinal =
+					card.seed === 1
+						? siteOf(season, selection.semifinalForSeed1, "semifinal")
+						: undefined;
+				const otherSemifinal =
+					card.seed === 1
+						? siteOf(season, selection.semifinalOther, "semifinal")
+						: undefined;
+				steps.push({
+					kind: "path",
+					seed: card.seed,
+					...quarterfinal,
+					...(semifinal ? { semifinal } : {}),
+					...(otherSemifinal ? { otherSemifinal } : {}),
+				});
+			}
+		} else if (card.kind === "bowl") {
+			const bowl = playoffSeries.bowls?.[card.bowlIndex];
+			if (bowl) {
+				steps.push({
+					kind: "bowl",
+					...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
+					name: bowl.name,
+					...(bowl.city ? { city: bowl.city } : {}),
+					...(bowl.dateLabel ? { dateLabel: bowl.dateLabel } : {}),
+					home: await selectionTeam(bowl.home.tid, bowl.home.seed, userTid),
+					away: await selectionTeam(bowl.away.tid, bowl.away.seed, userTid),
+					userTeam,
+				});
+			}
+		} else {
+			steps.push({
+				kind: "leftOut",
+				teams: await Promise.all(
+					selection.leftOutTids.map((tid) => selectionTeam(tid, 0, userTid)),
+				),
+			});
+		}
 	}
 	const rotation = getCfpRotation(g.get("season"));
 	const taken = new Set(selection.quarterfinalBySeed.filter((id) => id !== ""));
@@ -463,6 +613,11 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 		awaitingPick: waiting,
 		awaitingSeed: waiting ? selection.awaitingSeed : undefined,
 		revealed,
+		steps,
+		championship: {
+			city: rotation.championship.city,
+			dateLabel: rotation.championship.dateLabel,
+		},
 		quarterfinalOptions: waiting
 			? rotation.quarterfinals
 					.filter((site) => !taken.has(site.id))

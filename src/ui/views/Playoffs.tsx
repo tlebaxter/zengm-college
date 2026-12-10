@@ -8,6 +8,8 @@ import clsx from "clsx";
 import { range } from "../../common/utils.ts";
 import { PlayoffMatchup } from "../components/PlayoffMatchup.tsx";
 import BowlSelectionShow from "../components/BowlSelectionShow.tsx";
+import { BowlLogo } from "../components/BowlLogo.tsx";
+import { COLLEGIATE_LOGO_MAP } from "../../common/collegeTeamLogos.ts";
 import { useLocal } from "../util/local.ts";
 import { IVY_LEAGUE_CID } from "../../common/collegeDefaultData.ts";
 import { FCS_CONF_CIDS } from "../../common/collegiateLeagueSetup.ts";
@@ -315,10 +317,13 @@ const Playoffs = ({
 								<div className="d-flex flex-wrap gap-3">
 									{round.map((game, gameIndex) => (
 										<div key={gameIndex} style={{ minWidth: 260 }}>
-											<div className="small text-body-secondary">
-												{game.name}
-												{game.city ? ` · ${game.city}` : ""}
-												{game.dateLabel ? ` · ${game.dateLabel}` : ""}
+											<div className="small text-body-secondary d-flex align-items-center gap-1">
+												<BowlLogo name={game.name} size={18} />
+												<span>
+													{game.name}
+													{game.city ? ` · ${game.city}` : ""}
+													{game.dateLabel ? ` · ${game.dateLabel}` : ""}
+												</span>
 											</div>
 											<PlayoffMatchup
 												numGamesToWinSeries={
@@ -540,11 +545,23 @@ const Playoffs = ({
 								bowl.done === true &&
 								(bowl.awayScore ?? 0) > (bowl.homeScore ?? 0);
 
-							const formatRecord = (team: any) => {
+							const formatRecord = (team: {
+								regularSeason?: {
+									won: number;
+									lost: number;
+									tied?: number;
+								};
+							}) => {
 								if (!team.regularSeason) return "";
 								const { won, lost, tied } = team.regularSeason;
 								return `${won}-${lost}${tied ? `-${tied}` : ""}`;
 							};
+							const teamLogo = (team: {
+								imgURLSmall?: string;
+								region?: string;
+							}) =>
+								team.imgURLSmall ||
+								(team.region ? COLLEGIATE_LOGO_MAP[team.region] : undefined);
 
 							return (
 								<div
@@ -553,29 +570,39 @@ const Playoffs = ({
 								>
 									<div>
 										<div className="d-flex justify-content-between align-items-center mb-3">
-											<div>
-												<span
-													style={{
-														fontSize: "0.8rem",
-														fontWeight: 700,
-														opacity: 0.6,
-														letterSpacing: "0.05em",
-														textTransform: "uppercase",
-													}}
-												>
-													{bowl.name}
-												</span>
-												<div className="small fw-normal">
-													{[bowl.city, bowl.dateLabel]
-														.filter(Boolean)
-														.join(" · ")}
-													{bowl.tieIn ? <div>{bowl.tieIn}</div> : null}
-													{typeof bowl.payout === "number" ? (
-														<div>
-															{helpers.formatCurrency(bowl.payout / 1000, "M")}{" "}
-															per team
-														</div>
-													) : null}
+											<div className="d-flex align-items-center gap-2">
+												<BowlLogo
+													bowlId={bowl.bowlId}
+													name={bowl.name}
+													size={40}
+												/>
+												<div>
+													<span
+														style={{
+															fontSize: "0.8rem",
+															fontWeight: 700,
+															opacity: 0.6,
+															letterSpacing: "0.05em",
+															textTransform: "uppercase",
+														}}
+													>
+														{bowl.name}
+													</span>
+													<div className="small fw-normal">
+														{[bowl.city, bowl.dateLabel]
+															.filter(Boolean)
+															.join(" · ")}
+														{bowl.tieIn ? <div>{bowl.tieIn}</div> : null}
+														{typeof bowl.payout === "number" ? (
+															<div>
+																{helpers.formatCurrency(
+																	bowl.payout / 1000,
+																	"M",
+																)}{" "}
+																per team
+															</div>
+														) : null}
+													</div>
 												</div>
 											</div>
 											{bowl.done ? (
@@ -598,9 +625,9 @@ const Playoffs = ({
 										{/* Away Team */}
 										<div className="d-flex align-items-center justify-content-between mb-2">
 											<div className="d-flex align-items-center">
-												{bowl.away.imgURLSmall && (
+												{teamLogo(bowl.away) ? (
 													<img
-														src={bowl.away.imgURLSmall}
+														src={teamLogo(bowl.away)}
 														alt={bowl.away.region}
 														style={{
 															width: 28,
@@ -609,7 +636,7 @@ const Playoffs = ({
 															objectFit: "contain",
 														}}
 													/>
-												)}
+												) : null}
 												<div>
 													<span style={{ fontWeight: awayWinner ? 800 : 500 }}>
 														{bowl.away.region} {bowl.away.name}
@@ -638,9 +665,9 @@ const Playoffs = ({
 										{/* Home Team */}
 										<div className="d-flex align-items-center justify-content-between">
 											<div className="d-flex align-items-center">
-												{bowl.home.imgURLSmall && (
+												{teamLogo(bowl.home) ? (
 													<img
-														src={bowl.home.imgURLSmall}
+														src={teamLogo(bowl.home)}
 														alt={bowl.home.region}
 														style={{
 															width: 28,
@@ -649,7 +676,7 @@ const Playoffs = ({
 															objectFit: "contain",
 														}}
 													/>
-												)}
+												) : null}
 												<div>
 													<span style={{ fontWeight: homeWinner ? 800 : 500 }}>
 														{bowl.home.region} {bowl.home.name}

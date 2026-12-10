@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { View } from "../../common/types.ts";
 import { toWorker } from "../util/toWorker.ts";
+import { BowlLogo } from "./BowlLogo.tsx";
+import CfpRevealBoard from "./CfpRevealBoard.tsx";
 
 type Show = NonNullable<View<"playoffs">["selectionShow"]>;
 
@@ -45,9 +47,8 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 		<div className="mb-4">
 			<h2 className="mb-2">Selection Day</h2>
 			<p>
-				Playoff seeds are revealed from No. 24 to No. 1. The top four seeds then
-				take their bowl paths, and the other bowls follow from the highest
-				payout down.
+				Teams appear on the bracket from No. 24 to No. 1. The top four seeds
+				then take their bowl paths, and the other bowls follow.
 			</p>
 			<div className="d-flex gap-2 mb-3">
 				<button
@@ -90,7 +91,7 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 						</h3>
 						<div className="mb-2">
 							{show.quarterfinalOptions.map((option) => (
-								<label className="d-block" key={option.id}>
+								<label className="d-flex align-items-center" key={option.id}>
 									<input
 										type="radio"
 										name="quarterfinal"
@@ -100,7 +101,10 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 											setQuarterfinalId(option.id);
 										}}
 									/>
-									{option.name}, {option.city}, {option.dateLabel}
+									<BowlLogo bowlId={option.id} size={28} />
+									<span className="ms-2">
+										{option.name}, {option.city}, {option.dateLabel}
+									</span>
 								</label>
 							))}
 						</div>
@@ -108,7 +112,7 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 							<div className="mb-2">
 								<div className="fw-bold mb-1">Semifinal</div>
 								{show.semifinalOptions.map((option) => (
-									<label className="d-block" key={option.id}>
+									<label className="d-flex align-items-center" key={option.id}>
 										<input
 											type="radio"
 											name="semifinal"
@@ -118,7 +122,10 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 												setSemifinalId(option.id);
 											}}
 										/>
-										{option.name}, {option.city}, {option.dateLabel}
+										<BowlLogo bowlId={option.id} size={28} />
+										<span className="ms-2">
+											{option.name}, {option.city}, {option.dateLabel}
+										</span>
 									</label>
 								))}
 							</div>
@@ -129,24 +136,7 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 					</div>
 				</div>
 			) : null}
-			<div className="d-flex flex-column gap-2">
-				{show.revealed.map((card, index) => (
-					<div
-						className="card"
-						key={`${card.title}-${index}`}
-						style={
-							card.userTeam
-								? { borderColor: "var(--bs-primary)", borderWidth: 2 }
-								: undefined
-						}
-					>
-						<div className="card-body py-2">
-							<div className="fw-bold">{card.title}</div>
-							<div dangerouslySetInnerHTML={{ __html: card.body }} />
-						</div>
-					</div>
-				))}
-			</div>
+			<CfpRevealBoard show={show} />
 		</div>
 	);
 };

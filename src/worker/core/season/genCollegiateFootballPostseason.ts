@@ -66,6 +66,7 @@ const toMatchup = (game: BracketGame) => ({
 
 const toBowl = (
 	bowl: {
+		id: string;
 		name: string;
 		city: string;
 		dateLabel: string;
@@ -81,6 +82,7 @@ const toBowl = (
 	homeSeed: number,
 	awaySeed: number,
 ): BowlMatchup => ({
+	bowlId: bowl.id,
 	name: bowl.name,
 	city: bowl.city,
 	dateLabel: bowl.dateLabel,

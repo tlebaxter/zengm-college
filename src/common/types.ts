@@ -2213,6 +2213,7 @@ export type PlayInTournament =
 export type ByConf = number | false;
 
 export type BowlMatchup = {
+	bowlId?: string;
 	name: string;
 	home: PlayoffSeriesTeam;
 	away: PlayoffSeriesTeam;

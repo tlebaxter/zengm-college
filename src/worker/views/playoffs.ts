@@ -48,6 +48,7 @@ export default defineView({
 				series: Awaited<ReturnType<typeof helpers.augmentSeries>>;
 				extraSeries?: Awaited<ReturnType<typeof helpers.augmentSeries>>;
 				bowls?: {
+					bowlId?: string;
 					name: string;
 					city?: string;
 					dateLabel?: string;
