@@ -1,6 +1,10 @@
 import { assert, test } from "vitest";
 import { PHASE } from "../../../../common/constants.ts";
-import { getCollegiatePortalMaxContractExp } from "../../../../common/collegiateEligibility.ts";
+import {
+	getCollegiateEligibilityInfo,
+	getCollegiatePortalContractBlockReason,
+	getCollegiatePortalMaxContractExp,
+} from "../../../../common/collegiateEligibility.ts";
 import { resetG } from "../../../../test/helpers.ts";
 import { g } from "../../../util/index.ts";
 import {
@@ -46,4 +50,36 @@ test("fills every roster and leaves a portal", async () => {
 				) !== undefined,
 		),
 	);
+	const blocked = portal.flatMap((p) => {
+		const reason = getCollegiatePortalContractBlockReason(
+			p,
+			p.contractDemand?.exp ?? g.get("season"),
+			g.get("season"),
+			g.get("phase"),
+			p.contractDemand?.amount ?? 0,
+		);
+		if (!reason) {
+			return [];
+		}
+		const info = getCollegiateEligibilityInfo(
+			p,
+			g.get("season"),
+			g.get("phase"),
+		);
+		return [
+			{
+				class: info.collegiateClass,
+				exp: p.contractDemand?.exp,
+				amount: p.contractDemand?.amount,
+				preLeague: p.collegiatePreLeagueSeasonsUsed,
+				classYear: p.highSchoolClassYear,
+				reason,
+				remaining: info.eligibilityRemaining,
+				out: info.outOfEligibility,
+				used: info.seasonsUsed,
+				clock: info.clockExpired,
+			},
+		];
+	});
+	assert.deepStrictEqual(blocked, []);
 });

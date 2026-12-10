@@ -60,6 +60,14 @@ export const buildIndexHtml = async ({
 				? await genModulepreloads(modulepreloadPaths)
 				: "",
 		},
+		...(!watch
+			? [
+					{
+						searchValue: "DEV_WORKER_VERSION",
+						replaceValue: "",
+					},
+				]
+			: []),
 		...(watch
 			? [
 					{
