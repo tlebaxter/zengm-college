@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import os from "node:os";
@@ -84,8 +85,42 @@ const sendFile = (res: http.ServerResponse, filename: string) => {
 const showStatic = (url: string, res: http.ServerResponse) => {
 	sendFile(res, url.slice(1));
 };
-const showIndex = (res: http.ServerResponse) => {
-	sendFile(res, "index.html");
+
+const readDevWorkerVersion = async () => {
+	try {
+		const workerStat = await stat(path.resolve(BUILD_DIR, "gen/worker.js"));
+		return String(Math.round(workerStat.mtimeMs));
+	} catch {
+		return "";
+	}
+};
+
+const showIndex = async (res: http.ServerResponse) => {
+	const filePath = path.resolve(BUILD_DIR, "index.html");
+	let html: string;
+	try {
+		html = await readFile(filePath, "utf8");
+	} catch (error) {
+		const code =
+			error instanceof Error && "code" in error ? error.code : undefined;
+		if (code === "ENOENT" || code === "EISDIR") {
+			res.writeHead(404, {
+				"Content-Type": "text/plain",
+			});
+			res.end("404 Not Found");
+			return;
+		}
+
+		throw error;
+	}
+
+	const version = await readDevWorkerVersion();
+	html = html.replaceAll("DEV_WORKER_VERSION", version);
+	res.writeHead(200, {
+		"Content-Type": "text/html; charset=utf-8",
+		"Cache-Control": "no-cache",
+	});
+	res.end(html);
 };
 
 // https://stackoverflow.com/a/15075395/786644
@@ -186,7 +221,7 @@ export const startServer = async ({
 		if (PREFIXES_STATIC.some((prefix) => pathname.startsWith(prefix))) {
 			showStatic(pathname, res);
 		} else {
-			showIndex(res);
+			await showIndex(res);
 		}
 	});
 

@@ -1,10 +1,13 @@
 import Bugsnag from "@bugsnag/browser";
 import { PWBHost } from "promise-worker-bi";
 
-const workerPath =
-	__NODE_ENV === "production"
-		? `/gen/worker-${window.bbgmVersion}.js`
-		: "/gen/worker.js";
+import { getWorkerScriptPath } from "./workerScriptPath.ts";
+
+const workerPath = getWorkerScriptPath(
+	__NODE_ENV,
+	window.bbgmVersion,
+	window.devWorkerVersion,
+);
 const worker = window.useSharedWorker
 	? new SharedWorker(workerPath, { type: "module" })
 	: new Worker(workerPath, { type: "module" });
