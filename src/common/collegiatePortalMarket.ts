@@ -96,6 +96,7 @@ export const getCollegiateLevelOffer = ({
 	fittingBidder,
 	maxContract,
 	staying = false,
+	walkOn = false,
 }: {
 	decayedAsk: number;
 	chartAsk: number;
@@ -104,6 +105,7 @@ export const getCollegiateLevelOffer = ({
 	fittingBidder: boolean;
 	maxContract: number;
 	staying?: boolean;
+	walkOn?: boolean;
 }) => {
 	let offer = decayedAsk;
 	const fits =
@@ -112,6 +114,8 @@ export const getCollegiateLevelOffer = ({
 	if (!staying && bucket !== undefined && !fits && fittingBidder) {
 		const gap = ovr - COLLEGIATE_ROSTER_THRESHOLDS[bucket].allTimeGreat;
 		offer = decayedAsk + getCollegiateDropDownAddOn(gap, chartAsk);
+	} else if (walkOn) {
+		offer = 0;
 	} else if (fits && bucket === "highP4") {
 		offer = decayedAsk * HIGH_P4_ASK_DISCOUNT;
 	}

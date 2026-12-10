@@ -17,6 +17,25 @@ const sumStat = (stats: readonly StatRow[], key: string) => {
 	return total;
 };
 
+export const proCareerStats = <T extends { season: number }>(
+	stats: readonly T[],
+	draftYear: number,
+) => stats.filter((row) => row.season > draftYear);
+
+export const hasPlayedProGame = (
+	stats: readonly { gp?: number; playoffs?: boolean | "combined" }[],
+) => stats.some((row) => !row.playoffs && (row.gp ?? 0) > 0);
+
+export const isProAlum = (
+	tid: number,
+	stats: readonly {
+		gp?: number;
+		playoffs?: boolean | "combined";
+		season: number;
+	}[],
+	draftYear: number,
+) => tid >= 0 || hasPlayedProGame(proCareerStats(stats, draftYear));
+
 export const careerCountingLine = (stats: readonly StatRow[]) => {
 	const parts: string[] = [];
 	const add = (key: string, label: string) => {

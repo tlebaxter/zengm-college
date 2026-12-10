@@ -67,6 +67,7 @@ export const collegiateOfferForSchool = (
 	schools: readonly CollegiateMarketSchool[],
 	decayedAsk: number,
 	staying = false,
+	walkOn = false,
 ) => {
 	const maxContract = g.get("maxContract");
 	const ovr = getCollegiatePlayerOvr(p);
@@ -96,6 +97,7 @@ export const collegiateOfferForSchool = (
 			fittingBidder,
 			maxContract,
 			staying,
+			walkOn,
 		}),
 	);
 };

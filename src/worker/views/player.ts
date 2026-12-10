@@ -28,6 +28,7 @@ import { getTeamColors } from "../util/getTeamColors.ts";
 import { getTeamInfoBySeason } from "../util/getTeamInfoBySeason.ts";
 import { processPlayersHallOfFame } from "../util/processPlayersHallOfFame.ts";
 import getCollegeRosterUrl from "../util/getCollegeRosterUrl.ts";
+import { proCareerStats } from "../../common/proAlumni.ts";
 import { getGroupPrefix } from "../core/awards/prefixes.ts";
 import type { LeagueUrlParts } from "../../ui/router/types.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
@@ -78,8 +79,12 @@ export const getPlayer = async <
 	seasonRange?: SeasonRange,
 ) => {
 	const stats = getPlayerProfileStats();
+	const forProfile =
+		!g.get("collegiateMode") && pRaw.feederCareer
+			? { ...pRaw, stats: proCareerStats(pRaw.stats, pRaw.draft.year) }
+			: pRaw;
 
-	const p = await player.format(pRaw, {
+	const p = await player.format(forProfile, {
 		attrs: [
 			"pid",
 			"name",

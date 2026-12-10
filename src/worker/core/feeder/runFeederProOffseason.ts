@@ -160,7 +160,7 @@ const importPendingExport = async ({
 	await importDraftClassPlayers({
 		collegeLid,
 		draftYear: season,
-		keepStats: true,
+		keepStats: false,
 		players: exportRow.players,
 		topOffClass: true,
 		uploadedSeason: season,

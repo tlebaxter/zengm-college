@@ -14,6 +14,10 @@ import { generateContractOptions } from "../contractNegotiation/generateContract
 import { idb } from "../../db/index.ts";
 import { last } from "../../../common/utils.ts";
 import { collegiateShouldEnterPortal } from "./collegiateWalkOn.ts";
+import {
+	getCollegiateLevelOffer,
+	getCollegiatePlayerChartAsk,
+} from "../../../common/collegiatePortalMarket.ts";
 
 const SCHOOLS = [
 	{ region: "South Dakota", tier: "FCS" },
@@ -149,6 +153,72 @@ test("a buried receiver walks on, and the same ratings ask where the school woul
 	assert.strictEqual(fcsAsk.contractAmount, 0);
 	assert(p4Ask.contractAmount > 0);
 	assert.strictEqual(youngAtPowerFour.contractAmount, 0);
+});
+
+test("a portal quarterback above an FCS school keeps the drop-down ask while a Power 4 school can pay", async () => {
+	const teams = prepareLeague(2);
+	g.setWithoutSavingToDB("phase", PHASE.FREE_AGENCY);
+	const starters = [80, 78].map((ovr) => {
+		const quarterback = makeReceiver(0, ovr, ["L"]);
+		last(quarterback.ratings).pos = "QB";
+		return quarterback;
+	});
+	const star = makeReceiver(PLAYER.FREE_AGENT, 75, ["L"]);
+	star.born = { year: star.born.year, loc: "Nowhere" };
+	star.proximityWeight = 0;
+	star.moodTraits = [];
+	star.contractDemand = { amount: 4000, exp: g.get("season") + 1 };
+	const starRatings = last(star.ratings);
+	starRatings.pos = "QB";
+	await resetCache({
+		players: [...starters, star],
+		teams,
+		teamSeasons: seasonRows(teams, 40000),
+	});
+
+	const portalStar = (
+		await idb.cache.players.indexGetAll("playersByTid", PLAYER.FREE_AGENT)
+	)[0];
+	if (!portalStar) {
+		throw new Error("Expected the portal quarterback");
+	}
+
+	const chartAsk = getCollegiatePlayerChartAsk(
+		portalStar,
+		g.get("season"),
+		g.get("phase"),
+		g.get("maxContract"),
+	);
+	const fcsAsk = await player.moodInfo(portalStar, 0);
+	assert.strictEqual(
+		fcsAsk.contractAmount,
+		Math.round(
+			getCollegiateLevelOffer({
+				decayedAsk: 4000,
+				chartAsk,
+				bucket: "midFCS",
+				ovr: 75,
+				fittingBidder: true,
+				maxContract: g.get("maxContract"),
+				walkOn: true,
+			}),
+		),
+	);
+	assert.ok(fcsAsk.contractAmount > 0);
+
+	const paidSeason = g.get("season") + 1;
+	const powerFourSeason = await idb.cache.teamSeasons.indexGet(
+		"teamSeasonsByTidSeason",
+		[1, paidSeason],
+	);
+	if (!powerFourSeason) {
+		throw new Error("Expected the Power 4 season row");
+	}
+	powerFourSeason.nilPoolLimit = 0;
+	await idb.cache.teamSeasons.put(powerFourSeason);
+
+	const fcsBroke = await player.moodInfo(portalStar, 0);
+	assert.strictEqual(fcsBroke.contractAmount, 0);
 });
 
 test("AI schools pay through the slots their tier pays for", async () => {

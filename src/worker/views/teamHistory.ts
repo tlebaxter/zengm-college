@@ -13,6 +13,8 @@ import { validateTeam } from "../util/processInputs.ts";
 import { player } from "../core/index.ts";
 import {
 	careerCountingLine,
+	isProAlum,
+	proCareerStats,
 	type ProAlumniRow,
 } from "../../common/proAlumni.ts";
 import runOnLeague from "../util/runOnLeague.ts";
@@ -277,6 +279,20 @@ const loadProAlumniRows = async (
 			if (!proPlayer) {
 				continue;
 			}
+			const draftYear = proPlayer.draft.year;
+			const kept = proCareerStats(proPlayer.stats, draftYear);
+			if (kept.length !== proPlayer.stats.length) {
+				proPlayer.stats = kept;
+				proPlayer.statsTids = [...new Set(kept.map((row) => row.tid))];
+				if (cached) {
+					await idb.cache.players.put(proPlayer);
+				} else {
+					await idb.league.put("players", proPlayer);
+				}
+			}
+			if (!isProAlum(proPlayer.tid, proPlayer.stats, draftYear)) {
+				continue;
+			}
 			const ratings = last(proPlayer.ratings);
 			const tid = proPlayer.tid >= 0 ? proPlayer.tid : undefined;
 			const abbrev =
@@ -293,27 +309,30 @@ const loadProAlumniRows = async (
 		return rows;
 	});
 
-	return sources
-		.map((source) => {
-			const pro = proByCollegePid.get(source.pid);
-			return {
-				collegeStatLine: source.collegeStatLine,
-				name: source.name,
-				pick: pro?.pick ?? source.pick,
-				pid: source.pid,
-				proLid: source.proLid,
-				proOvr: pro?.proOvr,
-				proPid: pro?.proPid ?? source.proPid,
-				proStatLine: pro?.proStatLine ?? "",
-				proTeam: pro?.proTeam ?? "FA",
-				round: pro?.round ?? source.round,
-			};
-		})
-		.sort((a, b) => {
-			const roundA = a.round > 0 ? a.round : 99;
-			const roundB = b.round > 0 ? b.round : 99;
-			return roundA - roundB || a.pick - b.pick || a.name.localeCompare(b.name);
+	const rows: ProAlumniRow[] = [];
+	for (const source of sources) {
+		const pro = proByCollegePid.get(source.pid);
+		if (!pro) {
+			continue;
+		}
+		rows.push({
+			collegeStatLine: source.collegeStatLine,
+			name: source.name,
+			pick: pro.pick,
+			pid: source.pid,
+			proLid: source.proLid,
+			proOvr: pro.proOvr,
+			proPid: pro.proPid,
+			proStatLine: pro.proStatLine,
+			proTeam: pro.proTeam,
+			round: pro.round,
 		});
+	}
+	return rows.sort((a, b) => {
+		const roundA = a.round > 0 ? a.round : 99;
+		const roundB = b.round > 0 ? b.round : 99;
+		return roundA - roundB || a.pick - b.pick || a.name.localeCompare(b.name);
+	});
 };
 
 export default defineView({
@@ -476,7 +495,12 @@ export default defineView({
 								}
 
 								// Only stats for this team. This makes a new object, so the player in the cache is not changed.
-								const stats = pRaw.stats.filter(
+								// College rows copied onto a pro player share a tid with a pro team. Drop them before the games-played check.
+								const careerStats =
+									!g.get("collegiateMode") && pRaw.feederCareer
+										? proCareerStats(pRaw.stats, pRaw.draft.year)
+										: pRaw.stats;
+								const stats = careerStats.filter(
 									(row) => row.tid === inputs.tid,
 								);
 

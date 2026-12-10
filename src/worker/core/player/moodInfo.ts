@@ -177,11 +177,8 @@ const moodInfo = async (
 			schools,
 			contractAmount,
 			staying,
+			oneYearWalkOn,
 		);
-	}
-
-	if (oneYearWalkOn) {
-		contractAmount = 0;
 	}
 
 	// Up to 50% penalty for bad mood, except if this is a rookie contract

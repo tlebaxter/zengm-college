@@ -7,7 +7,7 @@ import {
 
 const ProAlumni = ({ proAlumni }: { proAlumni: ProAlumniRow[] }) => {
 	if (proAlumni.length === 0) {
-		return <p>No players from this school have entered the pro league yet.</p>;
+		return <p>None</p>;
 	}
 
 	return (

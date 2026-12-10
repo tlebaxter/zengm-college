@@ -129,6 +129,61 @@ describe("getCollegiateLevelOffer", () => {
 		);
 	});
 
+	test("a walk-on keeps the drop-down premium while a bidder remains", () => {
+		assert.strictEqual(
+			getCollegiateLevelOffer({
+				decayedAsk,
+				chartAsk,
+				bucket: "highFCS",
+				ovr: 75,
+				fittingBidder: true,
+				maxContract,
+				walkOn: true,
+			}),
+			decayedAsk + chartAsk,
+		);
+	});
+
+	test("a walk-on is free once no fitting school can take him", () => {
+		assert.strictEqual(
+			getCollegiateLevelOffer({
+				decayedAsk,
+				chartAsk,
+				bucket: "highFCS",
+				ovr: 75,
+				fittingBidder: false,
+				maxContract,
+				walkOn: true,
+			}),
+			0,
+		);
+		assert.strictEqual(
+			getCollegiateLevelOffer({
+				decayedAsk,
+				chartAsk,
+				bucket: "highFCS",
+				ovr: 61,
+				fittingBidder: true,
+				maxContract,
+				walkOn: true,
+			}),
+			0,
+		);
+		assert.strictEqual(
+			getCollegiateLevelOffer({
+				decayedAsk,
+				chartAsk,
+				bucket: "highFCS",
+				ovr: 75,
+				fittingBidder: true,
+				maxContract,
+				staying: true,
+				walkOn: true,
+			}),
+			0,
+		);
+	});
+
 	test("caps the offer at the max contract", () => {
 		assert.strictEqual(
 			getCollegiateLevelOffer({
