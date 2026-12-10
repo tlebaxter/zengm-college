@@ -174,7 +174,7 @@ describe("getCollegiateEligibilityInfo", () => {
 
 		assert.strictEqual(info.seasonsUsed, 4);
 		assert.strictEqual(info.outOfEligibility, false);
-		assert.strictEqual(info.eligibilityRemaining, 0);
+		assert.strictEqual(info.eligibilityRemaining, 1);
 		assert.strictEqual(info.collegiateClass, "Grad");
 	});
 
@@ -210,7 +210,7 @@ describe("getCollegiateEligibilityInfo", () => {
 			PHASE.REGULAR_SEASON,
 		);
 		assert.strictEqual(inSeason.outOfEligibility, false);
-		assert.strictEqual(inSeason.eligibilityRemaining, 0);
+		assert.strictEqual(inSeason.eligibilityRemaining, 1);
 		assert.strictEqual(inSeason.collegiateClass, "Grad");
 
 		const playoffs = getCollegiateEligibilityInfo(p, 2024, PHASE.PLAYOFFS);
@@ -265,7 +265,7 @@ describe("getCollegiateEligibilityInfo", () => {
 			PHASE.REGULAR_SEASON,
 		);
 		assert.strictEqual(info2026InSeason.seasonsUsed, 4);
-		assert.strictEqual(info2026InSeason.eligibilityRemaining, 0);
+		assert.strictEqual(info2026InSeason.eligibilityRemaining, 1);
 		assert.strictEqual(info2026InSeason.outOfEligibility, false);
 		assert.strictEqual(info2026InSeason.collegiateClass, "Grad");
 
@@ -515,7 +515,46 @@ describe("getCollegiateEligibilityInfo", () => {
 
 		const info = getCollegiateEligibilityInfo(p, 2024, PHASE.PRESEASON);
 		assert.strictEqual(info.seasonsUsed, 4);
-		assert.strictEqual(info.eligibilityRemaining, 0);
+		assert.strictEqual(info.eligibilityRemaining, 1);
+		assert.strictEqual(info.collegiateClass, "Grad");
+	});
+
+	test("gives a pre-league grad one signable season", () => {
+		const p = {
+			...makePlayer([], 2022),
+			collegiatePreLeagueSeasonsUsed: 4,
+		};
+
+		const info = getCollegiateEligibilityInfo(p, 2026, PHASE.PRESEASON);
+		assert.strictEqual(info.seasonsUsed, 4);
+		assert.strictEqual(info.outOfEligibility, false);
+		assert.strictEqual(info.eligibilityRemaining, 1);
+		assert.strictEqual(info.collegiateClass, "Grad");
+		assert.strictEqual(
+			getCollegiatePortalMaxContractExp(p, 2026, PHASE.PRESEASON),
+			2026,
+		);
+
+		const playedFifthYear = {
+			...makePlayer([{ gp: 1, season: 2026 }], 2022),
+			collegiatePreLeagueSeasonsUsed: 4,
+		};
+		assert.strictEqual(
+			getCollegiatePortalMaxContractExp(
+				playedFifthYear,
+				2026,
+				PHASE.FREE_AGENCY,
+			),
+			undefined,
+		);
+
+		const clockExpired = getCollegiateEligibilityInfo(p, 2027, PHASE.PRESEASON);
+		assert.strictEqual(clockExpired.outOfEligibility, true);
+		assert.strictEqual(clockExpired.eligibilityRemaining, 0);
+		assert.strictEqual(
+			getCollegiatePortalMaxContractExp(p, 2027, PHASE.PRESEASON),
+			undefined,
+		);
 	});
 
 	test("still counts stub rows that have games but no minutes", () => {
@@ -603,7 +642,7 @@ describe("syncCollegiateEligibilityFields", () => {
 		syncCollegiateEligibilityFields(p, 2024, PHASE.REGULAR_SEASON);
 
 		assert.strictEqual(p.collegiateSeasonsUsed, 5);
-		assert.strictEqual(p.collegiateEligibilityRemaining, 0);
+		assert.strictEqual(p.collegiateEligibilityRemaining, 1);
 		assert.strictEqual(p.collegiateClass, "Grad");
 	});
 });

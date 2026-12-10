@@ -332,3 +332,81 @@ test("pro draft spectator screen shows college and highlights the user's school"
 	}
 	assert.ok(container.textContent?.includes(`Players from ${USER_COLLEGE}`));
 });
+
+test("pro draft with no user team shows sim one pick and hides your-team controls", () => {
+	setProSpectator();
+	local.setState({ userTids: [] });
+	const undrafted = [
+		draftProspect({ college: USER_COLLEGE, pid: 11, rank: 1 }),
+		draftProspect({ college: OTHER_COLLEGE, pid: 12, rank: 2 }),
+	];
+	const lions = undrafted[0]!;
+	const drafted: View<"draft">["drafted"] = [
+		{
+			...lions,
+			draft: {
+				...lions.draft,
+				dpid: 1,
+				originalTid: 0,
+				pick: 1,
+				round: 1,
+				tid: 0,
+			},
+			pid: 21,
+			prevAbbrev: undefined,
+			prevTid: undefined,
+		},
+		{
+			draft: {
+				dpid: 2,
+				originalTid: 0,
+				pick: 2,
+				round: 1,
+				tid: 0,
+			},
+			pid: -1,
+		} as View<"draft">["drafted"][number],
+	];
+
+	mount(
+		createElement(Draft, {
+			challengeNoDraftPicks: false,
+			drafted,
+			expansionDraftFilteredTeamsMessage: undefined,
+			fantasyDraft: false,
+			stats: [],
+			teamsByTid: { 0: { ...team, abbrev: "ATL", tid: 0 } },
+			undrafted,
+			userNextPickYear: 2027,
+			userPlayers: [],
+		}),
+	);
+
+	assert.ok(container);
+	assert.ok(container.textContent?.includes("Sim one pick"));
+	assert.ok(container.textContent?.includes("To end of draft"));
+	assert.equal(container.textContent?.includes("To your next pick"), false);
+	assert.equal(container.textContent?.includes("You're up"), false);
+	assert.ok(
+		container.textContent?.includes(
+			"You don't control a pro team. Sim one pick at a time",
+		),
+	);
+
+	const tables = [...container.querySelectorAll("table")];
+	assert.equal(tables.length, 2);
+	for (const table of tables) {
+		const collegeIndex = collegeColumnIndex(table);
+		const lionsRows = [...table.querySelectorAll("tbody tr")].filter((row) =>
+			row.textContent?.includes(USER_COLLEGE),
+		);
+		assert.ok(lionsRows.length > 0);
+		assert.ok(
+			lionsRows.every(
+				(row) =>
+					row.classList.contains("table-info") &&
+					row.children[collegeIndex]?.textContent === USER_COLLEGE,
+			),
+		);
+	}
+});

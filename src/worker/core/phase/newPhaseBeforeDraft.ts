@@ -45,7 +45,12 @@ import {
 	getCollegiateWalkOnDecision,
 } from "../player/collegiateWalkOn.ts";
 import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
+import {
+	buildCollegiateDraftSlots,
+	setCollegiateDraftSlots,
+} from "../player/collegiateDraftClass.ts";
 import {
 	exportGraduatedFeederPlayers,
 	graduateIneligibleCollegiatePlayer,
@@ -595,150 +600,162 @@ const newPhaseBeforeDraft = async (
 		const feederDraftPlayers: Player[] = [];
 		const feederEnabled = hasLinkedProAttributes();
 
+		if (g.get("collegiateMode") && isSport("football")) {
+			setCollegiateDraftSlots(
+				buildCollegiateDraftSlots(players, allTeams, g.get("season")),
+			);
+		}
+
 		const playersToSave = [];
-		for (const p of players) {
-			let update = false;
+		try {
+			for (const p of players) {
+				let update = false;
 
-			let isCollegePlayer = false;
-			if (g.get("collegiateMode") && p.tid >= 0) {
-				const t2 = allTeams.find((team) => team.tid === p.tid);
-				if (t2 && t2.collegiateTier !== undefined) {
-					isCollegePlayer = true;
+				let isCollegePlayer = false;
+				if (g.get("collegiateMode") && p.tid >= 0) {
+					const t2 = allTeams.find((team) => team.tid === p.tid);
+					if (t2 && t2.collegiateTier !== undefined) {
+						isCollegePlayer = true;
+					}
 				}
-			}
 
-			if (isCollegePlayer) {
-				update = true;
-			}
+				if (isCollegePlayer) {
+					update = true;
+				}
 
-			if (!repeatSeasonType) {
-				if (await player.shouldRetire(p)) {
-					if (g.get("collegiateMode")) {
-						const result = await graduateIneligibleCollegiatePlayer(
-							p,
-							conditions,
-						);
-						if (result.collegeTid !== undefined) {
-							const retiredPlayers = retiredPlayersByTeam.getOrInsert(
-								result.collegeTid,
-								[],
+				if (!repeatSeasonType) {
+					if (await player.shouldRetire(p)) {
+						if (g.get("collegiateMode")) {
+							const result = await graduateIneligibleCollegiatePlayer(
+								p,
+								conditions,
 							);
-							retiredPlayers.push(p);
+							if (result.collegeTid !== undefined) {
+								const retiredPlayers = retiredPlayersByTeam.getOrInsert(
+									result.collegeTid,
+									[],
+								);
+								retiredPlayers.push(p);
+							}
+							if (result.feederPlayer) {
+								feederDraftPlayers.push(result.feederPlayer);
+							}
+							update = true;
+						} else {
+							if (p.tid >= 0) {
+								const retiredPlayers = retiredPlayersByTeam.getOrInsert(
+									p.tid,
+									[],
+								);
+								retiredPlayers.push(p);
+							}
+							await player.retire(p, conditions);
+							update = true;
 						}
-						if (result.feederPlayer) {
-							feederDraftPlayers.push(result.feederPlayer);
-						}
+					} else if (p.tid === PLAYER.FREE_AGENT) {
+						p.yearsFreeAgent += 1;
 						update = true;
-					} else {
-						if (p.tid >= 0) {
-							const retiredPlayers = retiredPlayersByTeam.getOrInsert(
-								p.tid,
-								[],
-							);
-							retiredPlayers.push(p);
-						}
-						await player.retire(p, conditions);
+					} else if (p.tid >= 0 && p.yearsFreeAgent > 0) {
+						p.yearsFreeAgent = 0;
 						update = true;
 					}
-				} else if (p.tid === PLAYER.FREE_AGENT) {
-					p.yearsFreeAgent += 1;
-					update = true;
-				} else if (p.tid >= 0 && p.yearsFreeAgent > 0) {
-					p.yearsFreeAgent = 0;
-					update = true;
+
+					if (isCollegePlayer && p.tid >= 0) {
+						const currentStats = p.stats.find(
+							(row) => row.season === g.get("season") && !row.playoffs,
+						);
+						const eligibilityInfo = syncCollegiateEligibilityFields(
+							p,
+							g.get("season"),
+						);
+						const mood = await player.moodInfo(p, p.tid);
+						const lowPlayingTime =
+							currentStats !== undefined && (currentStats.gp ?? 0) < 3;
+						const isGradTransfer =
+							eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
+						const walkOnDecision =
+							__SPORT === "football"
+								? await getCollegiateWalkOnDecision(p, p.tid)
+								: undefined;
+						const buried =
+							walkOnDecision !== undefined &&
+							(walkOnDecision.oneYearWalkOn || walkOnDecision.outsideTwoDeep);
+						const fame =
+							buried && g.get("playerMoodTraits") && p.moodTraits.includes("F");
+
+						const academyPortalBlocked =
+							getServiceAcademyOutgoingPortalBlockReason(
+								p,
+								allTeams.find((team) => team.tid === p.tid)?.region,
+								g.get("season"),
+								g.get("phase"),
+							) !== undefined;
+
+						if (
+							!academyPortalBlocked &&
+							!eligibilityInfo.outOfEligibility &&
+							collegiateShouldEnterPortal({
+								buried,
+								fame,
+								gradTransfer: isGradTransfer && Math.random() < 0.7,
+								lowPlayingTime,
+								probWilling: mood.probWilling,
+							})
+						) {
+							setCollegiatePortalFromTid(p);
+							p.tid = PLAYER.FREE_AGENT;
+							const amount =
+								__SPORT === "football"
+									? player.genContract(p, false).amount
+									: 0;
+							const clampedExp = clampCollegiateContractExp(
+								p,
+								g.get("season") + 1,
+								g.get("season"),
+								g.get("phase"),
+								amount,
+							);
+							p.contractDemand = {
+								amount,
+								exp: clampedExp ?? g.get("season") + 1,
+							};
+							update = true;
+
+							logEvent(
+								{
+									type: "playerMovement",
+									text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${p.lastName}</a> has entered the Transfer Portal${isGradTransfer ? " as a Graduate Transfer" : ""}.`,
+									showNotification: p.tid === g.get("userTid"),
+									pids: [p.pid],
+									tids: [p.tid],
+								},
+								conditions,
+							);
+						}
+					}
 				}
 
-				if (isCollegePlayer && p.tid >= 0) {
-					const currentStats = p.stats.find(
-						(row) => row.season === g.get("season") && !row.playoffs,
-					);
-					const eligibilityInfo = syncCollegiateEligibilityFields(
-						p,
-						g.get("season"),
-					);
-					const mood = await player.moodInfo(p, p.tid);
-					const lowPlayingTime =
-						currentStats !== undefined && (currentStats.gp ?? 0) < 3;
-					const isGradTransfer =
-						eligibilityInfo.seasonsUsed === 4 && p.stats.length >= 4;
-					const walkOnDecision =
-						__SPORT === "football"
-							? await getCollegiateWalkOnDecision(p, p.tid)
-							: undefined;
-					const buried =
-						walkOnDecision !== undefined &&
-						(walkOnDecision.oneYearWalkOn || walkOnDecision.outsideTwoDeep);
-					const fame =
-						buried && g.get("playerMoodTraits") && p.moodTraits.includes("F");
-
-					const academyPortalBlocked =
-						getServiceAcademyOutgoingPortalBlockReason(
-							p,
-							allTeams.find((team) => team.tid === p.tid)?.region,
-							g.get("season"),
-							g.get("phase"),
-						) !== undefined;
-
-					if (
-						!academyPortalBlocked &&
-						!eligibilityInfo.outOfEligibility &&
-						collegiateShouldEnterPortal({
-							buried,
-							fame,
-							gradTransfer: isGradTransfer && Math.random() < 0.7,
-							lowPlayingTime,
-							probWilling: mood.probWilling,
-						})
-					) {
-						setCollegiatePortalFromTid(p);
-						p.tid = PLAYER.FREE_AGENT;
-						const amount =
-							__SPORT === "football" ? player.genContract(p, false).amount : 0;
-						const clampedExp = clampCollegiateContractExp(
-							p,
-							g.get("season") + 1,
-							g.get("season"),
-							g.get("phase"),
-							amount,
-						);
-						p.contractDemand = {
-							amount,
-							exp: clampedExp ?? g.get("season") + 1,
+				// Heal injures - this happens for repeatSeasonType === "players" too!
+				if (p.injury.gamesRemaining > 0 || p.injury.type !== "Healthy") {
+					const numGames = defaultGameAttributes.numGames[0].value;
+					if (p.injury.gamesRemaining <= numGames) {
+						p.injury = {
+							type: "Healthy",
+							gamesRemaining: 0,
 						};
-						update = true;
-
-						logEvent(
-							{
-								type: "playerMovement",
-								text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${p.lastName}</a> has entered the Transfer Portal${isGradTransfer ? " as a Graduate Transfer" : ""}.`,
-								showNotification: p.tid === g.get("userTid"),
-								pids: [p.pid],
-								tids: [p.tid],
-							},
-							conditions,
-						);
+					} else {
+						p.injury.gamesRemaining -= numGames;
 					}
-				}
-			}
 
-			// Heal injures - this happens for repeatSeasonType === "players" too!
-			if (p.injury.gamesRemaining > 0 || p.injury.type !== "Healthy") {
-				const numGames = defaultGameAttributes.numGames[0].value;
-				if (p.injury.gamesRemaining <= numGames) {
-					p.injury = {
-						type: "Healthy",
-						gamesRemaining: 0,
-					};
-				} else {
-					p.injury.gamesRemaining -= numGames;
+					update = true;
 				}
 
-				update = true;
+				if (update) {
+					playersToSave.push(p);
+				}
 			}
-
-			if (update) {
-				playersToSave.push(p);
-			}
+		} finally {
+			setCollegiateDraftSlots(undefined);
 		}
 		await idb.cache.players.putAll(playersToSave);
 

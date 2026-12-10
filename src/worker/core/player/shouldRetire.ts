@@ -8,13 +8,13 @@ import { idb } from "../../db/index.ts";
 import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import { gauss } from "../../../common/random.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
+import { getCollegiateMarketAsk } from "../../../common/collegiateNilAsk.ts";
 import {
-	getCollegiateDraftStock,
-	getLastCollegeTid,
-	shouldDeclareEarly,
-	translateCollegeToPro,
-	type CollegiateTier,
+	collegiateDeclareRandom,
+	proFootballRookieDeal,
+	shouldDeclareForMoney,
 } from "../../../common/collegeToProRatings.ts";
+import { getCollegiateDraftSlot } from "./collegiateDraftClass.ts";
 
 const checkForceRetireSeasons = (p: Player) => {
 	// No zero-game seasons before league was created, since we have no stats then
@@ -114,30 +114,38 @@ const shouldRetire = async (p: Player): Promise<boolean> => {
 			return true; // Graduate / Out of eligibility
 		}
 
-		if (p.tid >= 0) {
-			if (
-				eligibilityInfo.collegiateClass === "HS" ||
-				eligibilityInfo.collegiateClass === "Fr"
-			) {
+		if (
+			eligibilityInfo.collegiateClass === "HS" ||
+			eligibilityInfo.collegiateClass === "Fr" ||
+			eligibilityInfo.collegiateClass === "So"
+		) {
+			return false;
+		}
+
+		if (
+			isSport("football") &&
+			(eligibilityInfo.collegiateClass === "Jr" ||
+				eligibilityInfo.collegiateClass === "Sr") &&
+			(p.tid >= 0 || p.tid === PLAYER.FREE_AGENT)
+		) {
+			const pick = getCollegiateDraftSlot(p.pid);
+			if (pick === undefined) {
 				return false;
 			}
+			const campus = last(p.ratings);
+			const nilAsk = getCollegiateMarketAsk({
+				eligibilityRemaining: eligibilityInfo.eligibilityRemaining,
+				ovr: campus.ovr,
+				pos: campus.pos,
+			});
+			return shouldDeclareForMoney(
+				proFootballRookieDeal(pick),
+				nilAsk,
+				collegiateDeclareRandom(p.pid, season),
+			);
+		}
 
-			if (isSport("football")) {
-				const lastTid = getLastCollegeTid(p.stats, p.tid);
-				let tier: CollegiateTier | undefined;
-				if (lastTid !== undefined) {
-					const t = await idb.cache.teams.get(lastTid);
-					tier = t?.collegiateTier;
-				}
-				const { proOvr, proPot } = translateCollegeToPro(p, {
-					season,
-					tier,
-				});
-				const stock =
-					getCollegiateDraftStock(proOvr, proPot, age) + gauss(0, 3);
-				return shouldDeclareEarly(stock);
-			}
-
+		if (p.tid >= 0) {
 			// Underclassman early declaration check
 			const { ovr } = last(p.ratings);
 			const pot = 1.1 * p.value;

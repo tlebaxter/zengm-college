@@ -1,5 +1,8 @@
 import { PLAYER } from "../../../common/constants.ts";
-import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
+import {
+	clampCollegiateContractExp,
+	getCollegiatePortalMaxContractExp,
+} from "../../../common/collegiateEligibility.ts";
 import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { setCollegiatePortalFromTid } from "../../../common/collegiateTransferFrom.ts";
 import { getCurrentContract } from "../../../common/contracts.ts";
@@ -34,7 +37,14 @@ const addToFreeAgents = async (
 	releasedByTid: number | undefined | "noContractToEnd",
 ) => {
 	if (g.get("collegiateMode")) {
-		if (isCollegiateOutOfEligibility(p, g.get("season"), g.get("phase"))) {
+		const season = g.get("season");
+		const phase = g.get("phase");
+		// A Grad still inside the clock has one signable season and stays. Anyone
+		// with no contract year left graduates instead of entering the portal.
+		if (
+			isCollegiateOutOfEligibility(p, season, phase) ||
+			getCollegiatePortalMaxContractExp(p, season, phase) === undefined
+		) {
 			if (typeof p.pid === "number") {
 				await graduateAndExportIneligibleCollegiatePlayer(p as Player);
 			} else {

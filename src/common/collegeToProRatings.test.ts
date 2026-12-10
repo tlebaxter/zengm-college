@@ -1,9 +1,11 @@
 import { assert, test } from "vitest";
 import {
+	PRO_FOOTBALL_DRAFT_PICKS,
 	compressCampusOvr,
-	getCollegiateDraftStock,
+	declareProbability,
 	getProductionScore,
-	shouldDeclareEarly,
+	proFootballRookieDeal,
+	projectCollegiateDraftSlots,
 	translateCollegeToPro,
 } from "./collegeToProRatings.ts";
 
@@ -11,13 +13,13 @@ const ratings = (overrides: Record<string, number | string> = {}) => ({
 	ovr: 90,
 	pot: 92,
 	pos: "QB",
-	hgt: 70,
-	spd: 50,
-	stre: 50,
+	hgt: 60,
+	spd: 60,
+	stre: 60,
 	endu: 60,
-	thv: 85,
-	thp: 80,
-	tha: 85,
+	thv: 80,
+	thp: 60,
+	tha: 80,
 	...overrides,
 });
 
@@ -27,93 +29,189 @@ test("campus 90 compresses well below NFL 90", () => {
 	assert.ok(compressed > 60);
 });
 
-test("P4 90 is a better pro prospect than G6 90", () => {
+test("no production keeps a campus 90 well under 55", () => {
+	const translated = translateCollegeToPro(
+		{
+			born: { year: 2004 },
+			collegiateClass: "Sr",
+			pid: 1,
+			proCeiling: 80,
+			ratings: [ratings()],
+		},
+		{ season: 2025, tier: "P4" },
+	);
+	assert.ok(translated.proOvr < 55);
+});
+
+test("a peak season and a high ceiling raise the grade without reaching 90", () => {
 	const player = {
 		born: { year: 2004 },
+		collegiateClass: "Sr" as const,
+		pid: 1,
+		proCeiling: 82,
+		ratings: [ratings()],
+	};
+	const bare = translateCollegeToPro(player, { season: 2025, tier: "P4" });
+	const produced = translateCollegeToPro(
+		{
+			...player,
+			stats: [{ season: 2025, gp: 12, pssTD: 40, pssYds: 4500 }],
+		},
+		{ season: 2025, tier: "P4" },
+	);
+	assert.ok(produced.proOvr > bare.proOvr + 10);
+	assert.ok(produced.proOvr < 90);
+	assert.ok((produced.ratings.tha as number) > (bare.ratings.tha as number));
+});
+
+test("the same pid and season always get the same luck", () => {
+	const player = {
+		born: { year: 2004 },
+		collegiateClass: "Jr" as const,
+		pid: 7,
 		proCeiling: 78,
 		ratings: [ratings()],
 		stats: [{ season: 2025, gp: 12, pssTD: 30, pssYds: 3500 }],
 	};
-	const p4 = translateCollegeToPro(player, { season: 2025, tier: "P4" });
-	const g6 = translateCollegeToPro(player, { season: 2025, tier: "G6" });
-	assert.ok(p4.proOvr > g6.proOvr);
-	assert.ok(p4.proOvr < 90);
+	const first = translateCollegeToPro(player, { season: 2025, tier: "P4" });
+	const second = translateCollegeToPro(player, { season: 2025, tier: "P4" });
+	assert.equal(first.proOvr, second.proOvr);
+	assert.equal(first.ratings.tha, second.ratings.tha);
 });
 
-test("trait-loud EDGE keeps more than a compiler QB", () => {
-	const edge = translateCollegeToPro(
-		{
-			born: { year: 2004 },
-			proCeiling: 82,
-			ratings: [
-				ratings({
-					pos: "DL",
-					ovr: 88,
-					hgt: 85,
-					spd: 80,
-					stre: 85,
-					prs: 70,
-				}),
-			],
-			stats: [{ season: 2025, gp: 12, defSk: 10, defTck: 40 }],
-		},
-		{ season: 2025, tier: "P4" },
-	);
-	const compiler = translateCollegeToPro(
-		{
-			born: { year: 2003 },
-			proCeiling: 62,
-			ratings: [
-				ratings({
-					pos: "QB",
-					ovr: 88,
-					hgt: 55,
-					spd: 40,
-					stre: 45,
-					thp: 55,
-					thv: 90,
-					tha: 88,
-				}),
-			],
-			stats: [{ season: 2025, gp: 12, pssTD: 40, pssYds: 4500 }],
-		},
-		{ season: 2025, tier: "G6" },
-	);
-	assert.ok(edge.proOvr > compiler.proOvr);
-});
-
-test("Heisman is a bonus, not a new ceiling", () => {
-	const base = {
-		born: { year: 2004 },
-		proCeiling: 70,
-		ratings: [ratings({ ovr: 92, pos: "RB", spd: 80 })],
-		stats: [{ season: 2025, gp: 12, rusYds: 1800, rusTD: 20 }],
-	};
-	const without = translateCollegeToPro(base, { season: 2025, tier: "G6" });
-	const withAward = translateCollegeToPro(
-		{
-			...base,
-			awards: [{ type: "Heisman" }],
-		},
-		{ season: 2025, tier: "G6" },
-	);
-	assert.ok(withAward.proOvr > without.proOvr);
-	assert.ok(withAward.proOvr - without.proOvr <= 6);
-	assert.ok(withAward.proPot <= 76);
-});
-
-test("G6 production scores lower than the same box score in the P4", () => {
+test("P4 production scores higher than the same box score in the G6", () => {
 	const stats = [{ season: 2025, gp: 12, rusYds: 1800, rusTD: 20 }];
 	const p4 = getProductionScore("RB", stats, "P4");
 	const g6 = getProductionScore("RB", stats, "G6");
 	assert.ok(p4 > g6);
 });
 
-test("declare helpers use the pro grade", () => {
-	assert.ok(getCollegiateDraftStock(72, 80, 21) >= 70);
-	assert.ok(shouldDeclareEarly(75, () => 0));
-	assert.equal(
-		shouldDeclareEarly(50, () => 0),
-		false,
+test("ordinary seasons stay under the best year", () => {
+	const season = { gp: 12, rusYds: 700, rusTD: 4 };
+	const oneYear = getProductionScore("RB", [{ ...season, season: 2025 }], "P4");
+	const career = getProductionScore(
+		"RB",
+		[
+			{ ...season, season: 2023 },
+			{ ...season, season: 2024 },
+			{ ...season, season: 2025 },
+		],
+		"P4",
 	);
+	assert.ok(career > oneYear);
+	assert.ok(career <= oneYear / 0.75 + 1e-6);
+});
+
+test("a career of peak seasons outscores one peak year", () => {
+	const season = { gp: 12, rusYds: 1800, rusTD: 20 };
+	const oneYear = getProductionScore("RB", [{ ...season, season: 2025 }], "P4");
+	const career = getProductionScore(
+		"RB",
+		[
+			{ ...season, season: 2023 },
+			{ ...season, season: 2024 },
+			{ ...season, season: 2025 },
+		],
+		"P4",
+	);
+	assert.ok(career > oneYear);
+	assert.ok(career <= 100);
+});
+
+test("a down recent year scores below a player whose best year is the current one", () => {
+	const peak = { gp: 12, rusYds: 1800, rusTD: 20 };
+	const quiet = { gp: 8, rusYds: 200, rusTD: 1 };
+	const peakedNow = getProductionScore(
+		"RB",
+		[
+			{ ...quiet, season: 2024 },
+			{ ...peak, season: 2025 },
+		],
+		"P4",
+	);
+	const peakedEarlier = getProductionScore(
+		"RB",
+		[
+			{ ...peak, season: 2024 },
+			{ ...quiet, season: 2025 },
+		],
+		"P4",
+	);
+	assert.ok(peakedNow > peakedEarlier);
+});
+
+test("Heisman adds to the production grade", () => {
+	const base = {
+		born: { year: 2004 },
+		collegiateClass: "Sr" as const,
+		pid: 3,
+		proCeiling: 80,
+		ratings: [ratings({ ovr: 88, pos: "RB", spd: 70 })],
+		stats: [{ season: 2025, gp: 12, rusYds: 1800, rusTD: 20 }],
+	};
+	const without = translateCollegeToPro(base, { season: 2025, tier: "P4" });
+	const withAward = translateCollegeToPro(
+		{ ...base, awards: [{ type: "Heisman" }] },
+		{ season: 2025, tier: "P4" },
+	);
+	assert.ok(withAward.proOvr > without.proOvr);
+	assert.ok(withAward.proOvr < 90);
+});
+
+test("a first-round deal usually beats NIL and a minimum deal does not", () => {
+	assert.ok(declareProbability(proFootballRookieDeal(1), 6000) >= 0.9);
+	assert.equal(declareProbability(proFootballRookieDeal(200), 9000), 0);
+	assert.equal(declareProbability(0, 100), 0);
+});
+
+test("the same grade is a top pick in a short class and undrafted behind a full class", () => {
+	const prospect = {
+		mustLeave: false,
+		nilAsk: 1000,
+		pid: 500,
+		stock: 70,
+	};
+	const shortClass = projectCollegiateDraftSlots([prospect]);
+	assert.equal(shortClass[0]!.pick, 1);
+
+	const fullClass = projectCollegiateDraftSlots([
+		...Array.from({ length: PRO_FOOTBALL_DRAFT_PICKS }, (_, index) => ({
+			mustLeave: true,
+			nilAsk: 0,
+			pid: index + 1,
+			stock: 90,
+		})),
+		prospect,
+	]);
+	const buried = fullClass.find((row) => row.pid === 500);
+	assert.ok(buried);
+	assert.ok(buried.pick > PRO_FOOTBALL_DRAFT_PICKS);
+	assert.equal(proFootballRookieDeal(buried.pick), 0);
+});
+
+test("two juniors can project different picks when other declarants are uncertain", () => {
+	const crowd = Array.from({ length: 12 }, (_, index) => ({
+		mustLeave: false,
+		nilAsk: 100,
+		pid: index + 1,
+		stock: 85,
+	}));
+	const first = projectCollegiateDraftSlots([
+		...crowd,
+		{ mustLeave: false, nilAsk: 1000, pid: 500, stock: 40 },
+		{ mustLeave: false, nilAsk: 1000, pid: 900, stock: 40 },
+	]);
+	const again = projectCollegiateDraftSlots([
+		...crowd,
+		{ mustLeave: false, nilAsk: 1000, pid: 500, stock: 40 },
+		{ mustLeave: false, nilAsk: 1000, pid: 900, stock: 40 },
+	]);
+	assert.deepEqual(
+		first.map((row) => row.pick),
+		again.map((row) => row.pick),
+	);
+	const a = first.find((row) => row.pid === 500);
+	const b = first.find((row) => row.pid === 900);
+	assert.ok(a && b);
+	assert.notEqual(a.pick, b.pick);
 });

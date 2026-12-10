@@ -569,12 +569,24 @@ const newPhaseResignPlayers = async (
 		await draft.genPlayers(g.get("season") + 3);
 	}
 
-	// Delete any old undrafted players that still somehow exist
+	// Delete any old undrafted players that still somehow exist. College exports
+	// who were not drafted stay in the league as free agents so their pro profile
+	// remains linked.
 	const toRemove = [];
 	for (const p of draftProspects) {
-		if (p.draft.year <= g.get("season")) {
-			toRemove.push(p.pid);
+		if (p.draft.year > g.get("season")) {
+			continue;
 		}
+		if (p.crossLeagueKey) {
+			await player.addToFreeAgents(
+				p,
+				numPlayersTradedAwayNormalized,
+				"noContractToEnd",
+			);
+			await idb.cache.players.put(p);
+			continue;
+		}
+		toRemove.push(p.pid);
 	}
 	await player.remove(toRemove);
 

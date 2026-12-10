@@ -199,11 +199,18 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 	assert.equal(g.get("lid"), proLid);
 	assert.equal(g.get("feederViewOnly"), true);
 	assert.equal(g.get("spectator"), true);
+	assert.equal(g.get("userTid"), 0);
+	assert.deepEqual(g.get("userTids"), []);
 	assert.equal(g.get("collegiateMode"), false);
 	assert.equal(g.get("phase"), PHASE.PRESEASON);
 	assert.equal(feederViewOnlyAllowsApi("playMenu", "week"), false);
 	assert.equal(feederViewOnlyAllowsApi("main", "releasePlayer"), false);
 	assert.equal(feederViewOnlyAllowsApi("main", "getLeagues"), true);
+
+	await league.setGameAttributes({ userTids: [0] });
+	await league.loadGameAttributes({ skipUI: true });
+	assert.equal(g.get("userTid"), 0);
+	assert.deepEqual(g.get("userTids"), []);
 
 	await league.close();
 	const { beforeLeague } = await import("../../util/beforeView.ts");
@@ -337,6 +344,10 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 	const roster = await idb.cache.players.indexGetAll("playersByTid", 0);
 	const prospect = roster[0];
 	assert.ok(prospect);
+	// Generated draft filler uses the same placeholder names. A unique name is
+	// the only way to find this player on the pro draft board.
+	prospect.firstName = "Ada";
+	prospect.lastName = "FeederProspect";
 	const userTeam = g.get("teamInfoCache")[g.get("userTid")];
 	assert.ok(userTeam);
 	const userCollege = `${userTeam.region} ${userTeam.name}`;

@@ -3,22 +3,18 @@ import { useAction } from "../../util/useAction.ts";
 import { confirm } from "../../util/confirm.tsx";
 
 export const DraftButtons = ({
-	feederViewOnly,
+	hasUserTeam,
 	spectator,
 	userRemaining,
 	usersTurn,
 }: {
-	feederViewOnly?: boolean;
+	hasUserTeam: boolean;
 	spectator: boolean;
 	userRemaining: boolean;
 	usersTurn: boolean;
 }) => {
 	// This doesn't capture everything, since things can be triggered from outside of this component, but it's something
 	const { busy: running, run } = useAction();
-
-	if (feederViewOnly) {
-		return null;
-	}
 
 	return (
 		<div className="btn-group">
@@ -29,15 +25,17 @@ export const DraftButtons = ({
 			>
 				Sim one pick
 			</button>
-			<button
-				className="btn btn-light-bordered"
-				disabled={(usersTurn && !spectator) || !userRemaining || running}
-				onClick={() =>
-					run(() => toWorker("playMenu", "untilYourNextPick", undefined))
-				}
-			>
-				To your next pick
-			</button>
+			{hasUserTeam ? (
+				<button
+					className="btn btn-light-bordered"
+					disabled={(usersTurn && !spectator) || !userRemaining || running}
+					onClick={() =>
+						run(() => toWorker("playMenu", "untilYourNextPick", undefined))
+					}
+				>
+					To your next pick
+				</button>
+			) : null}
 			<button
 				className="btn btn-light-bordered"
 				disabled={running}
