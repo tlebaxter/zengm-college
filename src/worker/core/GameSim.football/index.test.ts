@@ -83,6 +83,18 @@ test("can initialize a game from loaded teams after resolving depth chart pids",
 	assert.strictEqual(await idb.cache.schedule.get(gid), undefined);
 });
 
+test("sim inputs and results can be cloned onto a sim worker", async () => {
+	const loaded = await loadTeams([0, 1], {});
+	structuredClone([loaded[0], loaded[1]]);
+
+	const game = await initGameSim();
+	const result = game.run();
+	const cloned = structuredClone(result);
+	assert.strictEqual(cloned.gid, 0);
+	assert.strictEqual(cloned.team.length, 2);
+	assert.strictEqual(typeof cloned.team[0].stat.pts, "number");
+});
+
 test("kick a field goal when down 2 at the end of the game and there is little time left", async () => {
 	const game = await initGameSim();
 
