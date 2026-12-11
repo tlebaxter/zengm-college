@@ -1,6 +1,5 @@
 import {
 	BOWL_BID_HYPE,
-	CFP_FIELD_PAYOUT,
 	getCfpRotation,
 	type CfpBowlId,
 } from "../../../common/collegiateBowls2026.ts";
@@ -133,18 +132,17 @@ const describeCard = async (
 		}
 		const record = await recordText(seed.tid);
 		const bid = autoBidText(seed.autoBid);
-		const payout = money(CFP_FIELD_PAYOUT);
 		const opponent = firstRoundOpponentSeed(card.seed);
 		const opponentTeam = opponent
 			? selection.seeds.find((team) => team.seed === opponent.opponentSeed)
 			: undefined;
 		let text: string;
 		if (!opponent || !opponentTeam) {
-			text = `${teamLink(seed.tid)}${record} is the No. ${card.seed} seed with ${bid}. They have a first-round bye and will host the second round on campus. The bid pays ${payout}.`;
+			text = `${teamLink(seed.tid)}${record} is the No. ${card.seed} seed with ${bid}. They have a first-round bye and will host the second round on campus.`;
 		} else if (opponent.hosts) {
-			text = `${teamLink(seed.tid)}${record} is the No. ${card.seed} seed with ${bid} and will host ${teamLink(opponentTeam.tid)} in the first round on campus. The bid pays ${payout}.`;
+			text = `${teamLink(seed.tid)}${record} is the No. ${card.seed} seed with ${bid} and will host ${teamLink(opponentTeam.tid)} in the first round on campus.`;
 		} else {
-			text = `${teamLink(seed.tid)}${record} is the No. ${card.seed} seed with ${bid} and will play at No. ${opponent.opponentSeed} ${teamLink(opponentTeam.tid)} in the first round. The bid pays ${payout}.`;
+			text = `${teamLink(seed.tid)}${record} is the No. ${card.seed} seed with ${bid} and will play at No. ${opponent.opponentSeed} ${teamLink(opponentTeam.tid)} in the first round.`;
 		}
 		return { text, tids: [seed.tid] };
 	}
@@ -245,7 +243,7 @@ export const addPostseasonRevenue = async (tid: number, amount: number) => {
 		return;
 	}
 	teamSeason.cash += amount;
-	teamSeason.revenues.nationalTv += amount;
+	teamSeason.revenues.bowl = (teamSeason.revenues.bowl ?? 0) + amount;
 	await idb.cache.teamSeasons.put(teamSeason);
 };
 
@@ -253,9 +251,6 @@ const applySelectionPayouts = async (playoffSeries: PlayoffSeries) => {
 	const selection = playoffSeries.selection;
 	if (!selection || selection.payoutsApplied) {
 		return;
-	}
-	for (const seed of selection.seeds) {
-		await addPostseasonRevenue(seed.tid, CFP_FIELD_PAYOUT);
 	}
 	for (const bowl of playoffSeries.bowls ?? []) {
 		if (bowl.payout === undefined) {
@@ -270,7 +265,7 @@ const applySelectionPayouts = async (playoffSeries: PlayoffSeries) => {
 				continue;
 			}
 			teamSeason.cash += bowl.payout;
-			teamSeason.revenues.nationalTv += bowl.payout;
+			teamSeason.revenues.bowl = (teamSeason.revenues.bowl ?? 0) + bowl.payout;
 			if (!teamSeason.bowlName) {
 				teamSeason.bowlName = bowl.name;
 				teamSeason.hype = helpers.bound(teamSeason.hype + BOWL_BID_HYPE, 0, 1);

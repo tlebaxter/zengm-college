@@ -1,4 +1,5 @@
 import { COLLEGIATE_CONFS } from "./collegeDefaultData.ts";
+import { getCollegeMarket } from "./collegeMarkets.ts";
 import type { Conf, Div, Team } from "./types.ts";
 
 export const FCS_CONF_CIDS = COLLEGIATE_CONFS.filter(
@@ -6,6 +7,9 @@ export const FCS_CONF_CIDS = COLLEGIATE_CONFS.filter(
 ).map((c) => c.cid);
 
 type TeamWithCollegiateTier = {
+	region?: string;
+	pop?: number;
+	stadiumCapacity?: number;
 	collegiateTier?: Team["collegiateTier"];
 	disabled?: boolean;
 };
@@ -68,11 +72,21 @@ export const applyCollegiateFcsToTeams = <T extends TeamWithCollegiateTier>(
 	includeFcs: boolean,
 ): (T & { disabled?: boolean })[] => {
 	return teams.map((t) => {
-		if (!isFcsTeam(t)) {
-			return t;
+		const market =
+			t.region === undefined ? undefined : getCollegeMarket(t.region);
+		const withMarket =
+			market === undefined
+				? t
+				: {
+						...t,
+						pop: market.metro,
+						stadiumCapacity: market.stadium,
+					};
+		if (!isFcsTeam(withMarket)) {
+			return withMarket;
 		}
 		return {
-			...t,
+			...withMarket,
 			disabled: !includeFcs,
 		};
 	});

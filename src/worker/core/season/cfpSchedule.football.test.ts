@@ -1,6 +1,5 @@
 import { assert, beforeAll, beforeEach, describe, test } from "vitest";
 import { PHASE } from "../../../common/constants.ts";
-import { CFP_FIELD_PAYOUT } from "../../../common/collegiateBowls2026.ts";
 import type { PlayoffSeries } from "../../../common/types.ts";
 import { mockIDBLeague, resetCache, resetG } from "../../../test/helpers.ts";
 import { idb } from "../../db/index.ts";
@@ -145,6 +144,7 @@ const cashOf = async (tid: number) => {
 	return {
 		cash: teamSeason?.cash,
 		nationalTv: teamSeason?.revenues.nationalTv,
+		bowl: teamSeason?.revenues.bowl,
 		hype: teamSeason?.hype,
 		bowlName: teamSeason?.bowlName,
 	};
@@ -180,6 +180,7 @@ describe("2027 CFP schedule and selection payouts", () => {
 		assert.deepStrictEqual(await cashOf(0), {
 			cash: 0,
 			nationalTv: 0,
+			bowl: undefined,
 			hype: 0.5,
 			bowlName: undefined,
 		});
@@ -204,28 +205,32 @@ describe("2027 CFP schedule and selection payouts", () => {
 		);
 
 		assert.deepStrictEqual(await cashOf(0), {
-			cash: CFP_FIELD_PAYOUT,
-			nationalTv: CFP_FIELD_PAYOUT,
+			cash: 0,
+			nationalTv: 0,
+			bowl: undefined,
 			hype: 0.5,
 			bowlName: undefined,
 		});
 		assert.deepStrictEqual(await cashOf(24), {
 			cash: bowlPayout,
-			nationalTv: bowlPayout,
+			nationalTv: 0,
+			bowl: bowlPayout,
 			hype: 0.52,
 			bowlName: "ReliaQuest Bowl",
 		});
 
 		await newSchedulePlayoffsDay();
 		assert.deepStrictEqual(await cashOf(0), {
-			cash: CFP_FIELD_PAYOUT,
-			nationalTv: CFP_FIELD_PAYOUT,
+			cash: 0,
+			nationalTv: 0,
+			bowl: undefined,
 			hype: 0.5,
 			bowlName: undefined,
 		});
 		assert.deepStrictEqual(await cashOf(24), {
 			cash: bowlPayout,
-			nationalTv: bowlPayout,
+			nationalTv: 0,
+			bowl: bowlPayout,
 			hype: 0.52,
 			bowlName: "ReliaQuest Bowl",
 		});

@@ -25,6 +25,7 @@ import { updateColaAfterPlayoffs } from "../draft/cola.ts";
 import { last } from "../../../common/utils.ts";
 import { randInt, shuffle, truncGauss } from "../../../common/random.ts";
 import { genMessage } from "./genMessage.ts";
+import { reconcileCollegiateSubsidy } from "../finances/collegiateLedger.ts";
 import { driftCollegiatePrestige } from "../../../common/collegiatePrestige.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { env } from "../../util/env.ts";
@@ -774,6 +775,9 @@ const newPhaseBeforeDraft = async (
 
 		await team.updateStrategies();
 		await achievement.check("afterAwards", conditions);
+		if (g.get("collegiateMode")) {
+			await reconcileCollegiateSubsidy(g.get("season"));
+		}
 		const response = await season.updateOwnerMood();
 		if (response) {
 			await genMessage(response.deltas, response.cappedDeltas);

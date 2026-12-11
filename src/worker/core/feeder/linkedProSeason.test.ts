@@ -271,7 +271,6 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 		(row) => gamesOnRow(row) === 1 && row.tid !== g.get("userTid"),
 	);
 	assert.ok(collegePlayers.length > 0);
-	const collegeTv = expectedNationalTvPerGame();
 	for (const row of collegePlayers) {
 		assert.ok(row.revenues.ticket >= 0);
 		assert.ok(Number.isFinite(row.cash));
@@ -280,10 +279,23 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 			Math.abs(row.expenses.salary - salary) < 0.01,
 			`college salary ${row.expenses.salary} expected ${salary}`,
 		);
-		assert.ok(
-			Math.abs(row.revenues.nationalTv - collegeTv) / collegeTv < 0.05,
-			`college national TV ${row.revenues.nationalTv} expected ${collegeTv}`,
-		);
+		if (__SPORT === "football") {
+			assert.ok(
+				(row.revenues.nationalTv ?? 0) < 1,
+				`college national TV ${row.revenues.nationalTv} should not use the pro check`,
+			);
+			assert.ok(
+				(row.revenues.conferenceTv ?? 0) > 0,
+				`college conference media ${row.revenues.conferenceTv}`,
+			);
+		} else {
+			assert.ok(
+				Math.abs(row.revenues.nationalTv - expectedNationalTvPerGame()) /
+					expectedNationalTvPerGame() <
+					0.05,
+				`college national TV ${row.revenues.nationalTv}`,
+			);
+		}
 	}
 	if (__SPORT === "football") {
 		assert.ok(collegePlayers.some((row) => row.expenses.salary > 0));
@@ -331,7 +343,7 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 			`pro national TV ${nationalTv} expected ${proFinance.tv}`,
 		);
 	}
-	assert.ok(proFinance.tv > collegeTv * 2);
+	assert.ok(proFinance.tv > expectedNationalTvPerGame() * 2);
 
 	assert.equal(g.get("lid"), collegeLid);
 	assert.equal(g.get("salaryCap"), 15000);

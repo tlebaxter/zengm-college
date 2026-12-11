@@ -35,6 +35,10 @@ import {
 import { getServiceAcademyOutgoingPortalBlockReason } from "../../../common/collegiateServiceAcademy.ts";
 import { finishFeederProOffseason } from "../feeder/runFeederProOffseason.ts";
 import {
+	ensureCollegiateDeals,
+	setCpuNilBudgets,
+} from "../finances/collegiateLedger.ts";
+import {
 	graduateAndExportIneligibleCollegiatePlayer,
 	isCollegiateOutOfEligibility,
 } from "../player/graduateIneligibleCollegiatePlayer.ts";
@@ -46,6 +50,11 @@ export const FREE_AGENCY_DAYS = 30;
 const newPhaseResignPlayers = async (
 	conditions: Conditions,
 ): Promise<PhaseReturn> => {
+	if (g.get("collegiateMode")) {
+		await ensureCollegiateDeals(g.get("season") + 1);
+		await setCpuNilBudgets(g.get("season") + 1);
+	}
+
 	// In case some weird situation results in games still in the schedule, clear them
 	await idb.cache.schedule.clear();
 

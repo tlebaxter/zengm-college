@@ -5,6 +5,15 @@ import {
 	DEFAULT_TEAM_COLORS,
 } from "../../../common/constants.ts";
 import finances from "../finances/index.ts";
+import {
+	defaultSliderLevel,
+	type CollegiateTier,
+} from "../../../common/collegiateFinance.ts";
+import {
+	getTeamNilPoolBase,
+	computeNilPoolLimit,
+} from "../../../common/collegiateNilPool.ts";
+import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
 import genRandomJersey from "./genRandomJersey.ts";
 import isValidJersey from "./isValidJersey.ts";
 
@@ -19,13 +28,35 @@ import isValidJersey from "./isValidJersey.ts";
 const generate = (tm: any): Team => {
 	const strategy = Object.hasOwn(tm, "strategy") ? tm.strategy : "rebuilding";
 
-	const budget = tm.budget ?? {
-		coaching: finances.defaultBudgetLevel(tm.popRank),
-		facilities: finances.defaultBudgetLevel(tm.popRank),
-		health: finances.defaultBudgetLevel(tm.popRank),
-		scouting: finances.defaultBudgetLevel(tm.popRank),
-		ticketPrice: helpers.defaultTicketPrice(tm.popRank),
-	};
+	const collegiateTier = tm.collegiateTier as CollegiateTier | undefined;
+	const budget =
+		tm.budget ??
+		(collegiateTier
+			? {
+					coaching: defaultSliderLevel(collegiateTier, "coaching"),
+					facilities: defaultSliderLevel(collegiateTier, "facilities"),
+					health: defaultSliderLevel(collegiateTier, "health"),
+					scouting: defaultSliderLevel(collegiateTier, "scouting"),
+					ticketPrice: helpers.defaultTicketPrice(tm.popRank),
+					nil: isServiceAcademy(tm.region)
+						? 0
+						: computeNilPoolLimit({
+								nilPoolBase: getTeamNilPoolBase({
+									region: tm.region,
+									collegiateTier,
+								}),
+								prestige: 50,
+								alumniWealth: 50,
+								boosterStrength: 0,
+							}),
+				}
+			: {
+					coaching: finances.defaultBudgetLevel(tm.popRank),
+					facilities: finances.defaultBudgetLevel(tm.popRank),
+					health: finances.defaultBudgetLevel(tm.popRank),
+					scouting: finances.defaultBudgetLevel(tm.popRank),
+					ticketPrice: helpers.defaultTicketPrice(tm.popRank),
+				});
 
 	const jersey = isValidJersey(tm.jersey) ? tm.jersey : genRandomJersey();
 

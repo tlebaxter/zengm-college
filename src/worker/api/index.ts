@@ -22,6 +22,7 @@ import {
 } from "../../common/constants.ts";
 import { canReleasePlayers } from "../../common/transactionPhases.ts";
 import { isGoldActive } from "../../common/isGoldActive.ts";
+import { expandStadium as expandCollegiateStadium } from "../core/finances/collegiateLedger.ts";
 import actions from "./actions.ts";
 import * as awardSettings from "./awardSettings.ts";
 import leagueFileUpload, {
@@ -4309,6 +4310,7 @@ const updateBudget = async ({
 		health: number;
 		scouting: number;
 		ticketPrice: number;
+		nil?: number;
 	};
 	adjustForInflation: boolean;
 	autoTicketPrice: boolean;
@@ -4321,9 +4323,10 @@ const updateBudget = async ({
 	}
 
 	for (const key of helpers.keys(budgetLevels)) {
+		const value = budgetLevels[key];
 		// Check for NaN before updating
-		if (!Number.isNaN(budgetLevels[key])) {
-			t.budget[key] = budgetLevels[key];
+		if (typeof value === "number" && !Number.isNaN(value)) {
+			t.budget[key] = value;
 		}
 	}
 
@@ -4335,6 +4338,11 @@ const updateBudget = async ({
 	t.autoTicketPrice = autoTicketPrice;
 
 	await idb.cache.teams.put(t);
+	await toUI("realtimeUpdate", [["teamFinances"]]);
+};
+
+const expandStadium = async ({ seats }: { seats: number }) => {
+	await expandCollegiateStadium(seats);
 	await toUI("realtimeUpdate", [["teamFinances"]]);
 };
 
@@ -5895,6 +5903,7 @@ const api = {
 		onLiveSimOver,
 		updateAwards,
 		updateBudget,
+		expandStadium,
 		updateConfsDivs,
 		updateDefaultSettingsOverrides,
 		updateGameAttributes,

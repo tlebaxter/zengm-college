@@ -37,6 +37,8 @@ import { env } from "../../util/env.ts";
 import { graduateIneligibleCollegiateFreeAgents } from "../player/graduateIneligibleCollegiatePlayer.ts";
 import { getTeamInfoCache } from "../team/getTeamInfoCache.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
+import { maybeExpandStadiums } from "../finances/collegiateLedger.ts";
+import { defaultSliderLevel } from "../../../common/collegiateFinance.ts";
 import { getMetaAttribute } from "../../db/metaAttributes.ts";
 import {
 	addContract,
@@ -319,6 +321,7 @@ const newPhasePreseason = async (
 
 	if (g.get("collegiateMode")) {
 		await enforceNilPoolHardCap(newSeason);
+		await maybeExpandStadiums(newSeason);
 	}
 
 	const activeTeams = teams.filter((t) => !t.disabled);
@@ -336,7 +339,9 @@ const newPhasePreseason = async (
 				"health",
 				"facilities",
 			] as const) {
-				if (Math.random() < 0.5) {
+				if (g.get("collegiateMode") && t.collegiateTier) {
+					t.budget[key] = defaultSliderLevel(t.collegiateTier, key);
+				} else if (Math.random() < 0.5) {
 					t.budget[key] = finances.defaultBudgetLevel(popRank);
 				}
 			}

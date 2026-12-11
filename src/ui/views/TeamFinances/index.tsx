@@ -37,6 +37,7 @@ import { gradientStyleFactory } from "../../util/gradientStyleFactory.ts";
 import { BarGraph } from "./BarGraph.tsx";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
+import { sliderAnnualCost } from "../../../common/collegiateFinance.ts";
 import { formatDecimal } from "../../../common/formatDecimal.ts";
 
 const paddingLeft85 = { paddingLeft: 85 };
@@ -144,12 +145,13 @@ const BudgetEffect = ({ type, level }: { type: BudgetKey; level: number }) => {
 const FinancesForm = ({
 	autoTicketPrice,
 	gameSimInProgress,
+	nilSummary,
 	otherTeamTicketPrices,
 	t,
 	tid,
 }: Pick<
 	View<"teamFinances">,
-	"autoTicketPrice" | "otherTeamTicketPrices" | "t" | "tid"
+	"autoTicketPrice" | "nilSummary" | "otherTeamTicketPrices" | "t" | "tid"
 > & {
 	gameSimInProgress: boolean;
 }) => {
@@ -180,6 +182,11 @@ const FinancesForm = ({
 		health: String(t.budget.health),
 		scouting: String(t.budget.scouting),
 		ticketPrice: formatTicketPrice(t.budget.ticketPrice),
+		nil: String(
+			t.budget.nil !== undefined
+				? t.budget.nil / 1000
+				: (nilSummary?.funding ?? 0),
+		),
 		adjustForInflation: t.adjustForInflation,
 		autoTicketPrice: t.autoTicketPrice,
 	});
@@ -193,11 +200,16 @@ const FinancesForm = ({
 				health: String(t.budget.health),
 				scouting: String(t.budget.scouting),
 				ticketPrice: formatTicketPrice(t.budget.ticketPrice),
+				nil: String(
+					t.budget.nil !== undefined
+						? t.budget.nil / 1000
+						: (nilSummary?.funding ?? 0),
+				),
 				adjustForInflation: t.adjustForInflation,
 				autoTicketPrice: t.autoTicketPrice,
 			}));
 		}
-	}, [dirty, t]);
+	}, [dirty, nilSummary?.funding, t]);
 
 	const setStateValue = <Name extends Exclude<keyof typeof state, "saving">>(
 		name: Name,
@@ -256,6 +268,9 @@ const FinancesForm = ({
 				0,
 				Infinity,
 			),
+			nil: collegiateMode
+				? Math.max(0, helpers.localeParseFloat(state.nil) * 1000)
+				: undefined,
 		};
 
 		await toWorker("main", "updateBudget", {
@@ -426,7 +441,13 @@ const FinancesForm = ({
 										{Number.isNaN(levelInt)
 											? "???"
 											: helpers.formatCurrency(
-													levelToAmount(levelInt, salaryCap) / 1000,
+													(collegiateMode && nilSummary
+														? sliderAnnualCost(
+																nilSummary.tier,
+																levelInt,
+																expenseCategory.key,
+															)
+														: levelToAmount(levelInt, salaryCap)) / 1000,
 													"M",
 												)}
 									</div>
@@ -564,6 +585,75 @@ const FinancesForm = ({
 					</HelpPopover>
 				</div>
 			</div>
+			{collegiateMode ? (
+				<>
+					<h2 className="mt-4">NIL budget</h2>
+					<p>
+						Donors fund{" "}
+						<b>{helpers.formatCurrency(nilSummary?.funding ?? 0, "M")}</b>. This
+						budget is the only signing limit. Spending above the donor funding
+						comes out of operating cash. Unused donor money does not become
+						cash.
+					</p>
+					<CurrencyInputGroup displayUnit="M">
+						<input
+							type="text"
+							className="form-control"
+							aria-label="NIL budget"
+							disabled={formDisabled}
+							onChange={handleChange("nil")}
+							value={state.nil}
+							inputMode="decimal"
+						/>
+					</CurrencyInputGroup>
+					{nilSummary ? (
+						<ul className="mt-2 mb-0">
+							<li>
+								Payroll {helpers.formatCurrency(nilSummary.payroll, "M")} ·
+								coverage {helpers.formatCurrency(nilSummary.coverage, "M")}
+							</li>
+							<li>
+								Break-even NIL budget{" "}
+								{helpers.formatCurrency(nilSummary.breakEven, "M")}
+							</li>
+							<li>
+								Projected profit at this budget{" "}
+								{helpers.formatCurrency(nilSummary.projectedProfit, "M")} · cash{" "}
+								{helpers.formatCurrency(nilSummary.cash, "M")}
+							</li>
+						</ul>
+					) : null}
+					{tid === userTid && !spectator ? (
+						<div className="mt-3">
+							<h2>Stadium</h2>
+							<p>
+								{helpers.numberWithCommas(nilSummary?.stadiumCapacity ?? 0)}{" "}
+								seats
+								{nilSummary && nilSummary.stadiumDebt > 0
+									? ` · debt ${helpers.formatCurrency(nilSummary.stadiumDebt, "M")}`
+									: ""}
+								. New seats cost about $15,000 each. Cash is used first and the
+								rest is a 20-year note.
+							</p>
+							<button
+								className="btn btn-secondary"
+								type="button"
+								disabled={formDisabled}
+								onClick={async () => {
+									const raw = window.prompt("Seats to add", "5000");
+									const seats = raw === null ? Number.NaN : Number(raw);
+									if (!Number.isFinite(seats) || seats < 1000) {
+										return;
+									}
+									await toWorker("main", "expandStadium", { seats });
+								}}
+							>
+								Expand stadium
+							</button>
+						</div>
+					) : null}
+				</>
+			) : null}
 			{tid === userTid && !spectator ? (
 				<div className="mt-4" style={paddingLeft85}>
 					<button
@@ -614,7 +704,7 @@ const PayrollInfo = ({
 			<p>
 				The current roster NIL payroll (
 				<b>{helpers.formatCurrency(payroll, "M")}</b>) is{" "}
-				{availableNil >= 0 ? "below" : "above"} the booster NIL pool (
+				{availableNil >= 0 ? "below" : "above"} the NIL budget (
 				<b>{helpers.formatCurrency(nilPoolLimit, "M")}</b>). Available NIL
 				space:{" "}
 				<span className={availableNil < 0 ? "text-danger" : undefined}>
@@ -622,9 +712,9 @@ const PayrollInfo = ({
 				</span>
 				.{" "}
 				<HelpPopover title="Booster NIL Pool">
-					Each school's NIL pool is set before the season from its Sideline
-					baseline, program prestige, decade-long alumni donor base, and
-					prior-season booster momentum.
+					Donor funding comes from the Sideline baseline, prestige, alumni
+					wealth, and booster momentum. The budget on this page is the signing
+					limit and can sit above or below that funding.
 				</HelpPopover>
 			</p>
 		);
@@ -761,6 +851,7 @@ const TeamFinances = ({
 	maxStadiumCapacity,
 	minPayrollAmount,
 	nilPoolLimit,
+	nilSummary,
 	otherTeamTicketPrices,
 	payroll,
 	salariesSeasons,
@@ -874,7 +965,7 @@ const TeamFinances = ({
 		{
 			data:
 				collegiateMode && nilPoolLimit !== undefined
-					? ["", "Available NIL Space", ""].concat(
+					? ["", "NIL Budget Room", ""].concat(
 							// @ts-expect-error
 							contractTotals.map((amount) =>
 								highlightZeroNegative(nilPoolLimit - amount),
@@ -995,22 +1086,44 @@ const TeamFinances = ({
 						<div id="bar-graph-revenue" className="bar-graph-large">
 							<BarGraph
 								data={barData}
-								y={[
-									"revenuesNationalTv",
-									"revenuesLocalTv",
-									"revenuesTicket",
-									"revenuesSponsor",
-									"revenuesMerch",
-									"revenuesLuxuryTaxShare",
-								]}
+								y={
+									collegiateMode
+										? [
+												"revenuesConferenceTv",
+												"revenuesCfp",
+												"revenuesTicket",
+												"revenuesDonations",
+												"revenuesNilFunding",
+												"revenuesSubsidy",
+												"revenuesFederal",
+												"revenuesSponsor",
+												"revenuesMerch",
+												"revenuesBowl",
+											]
+										: [
+												"revenuesNationalTv",
+												"revenuesLocalTv",
+												"revenuesTicket",
+												"revenuesSponsor",
+												"revenuesMerch",
+												"revenuesLuxuryTaxShare",
+											]
+								}
 								tooltip={(row, y) => {
 									const text = {
 										revenuesNationalTv: "national TV revenue",
 										revenuesLocalTv: "local TV revenue",
+										revenuesConferenceTv: "conference media revenue",
+										revenuesCfp: "CFP share",
 										revenuesTicket: "ticket revenue",
 										revenuesSponsor: "corporate sponsorship revenue",
 										revenuesMerch: "merchandising revenue",
 										revenuesLuxuryTaxShare: "luxury tax share revenue",
+										revenuesDonations: "donations",
+										revenuesNilFunding: "donor NIL funding",
+										revenuesSubsidy: "institutional subsidy",
+										revenuesFederal: "federal support",
+										revenuesBowl: "bowl payout",
 									};
 
 									return `${row.season} ${text[y]}: ${helpers.formatCurrency(
@@ -1027,18 +1140,34 @@ const TeamFinances = ({
 						<div id="bar-graph-expenses" className="bar-graph-large">
 							<BarGraph
 								data={barData}
-								y={[
-									"expensesSalary",
-									"expensesScouting",
-									"expensesCoaching",
-									"expensesHealth",
-									"expensesFacilities",
-									"expensesMinTax",
-									"expensesLuxuryTax",
-								]}
+								y={
+									collegiateMode
+										? [
+												"expensesSalary",
+												"expensesScouting",
+												"expensesCoaching",
+												"expensesHealth",
+												"expensesFacilities",
+												"expensesScholarships",
+												"expensesOtherSports",
+												"expensesDebtService",
+												"expensesNilUnused",
+											]
+										: [
+												"expensesSalary",
+												"expensesScouting",
+												"expensesCoaching",
+												"expensesHealth",
+												"expensesFacilities",
+												"expensesMinTax",
+												"expensesLuxuryTax",
+											]
+								}
 								tooltip={(row, y) => {
 									const text = {
-										expensesSalary: "player salaries",
+										expensesSalary: collegiateMode
+											? "player NIL"
+											: "player salaries",
 										expensesScouting: collegiateMode
 											? "recruiting"
 											: "scouting",
@@ -1047,6 +1176,10 @@ const TeamFinances = ({
 										expensesFacilities: "facilities",
 										expensesMinTax: "minimum payroll tax",
 										expensesLuxuryTax: "luxury tax",
+										expensesScholarships: "scholarships",
+										expensesOtherSports: "rest of department",
+										expensesDebtService: "debt service",
+										expensesNilUnused: "unused donor NIL",
 									};
 
 									return `${row.season} ${text[y]}: ${helpers.formatCurrency(
@@ -1082,6 +1215,7 @@ const TeamFinances = ({
 							key={tid}
 							autoTicketPrice={autoTicketPrice}
 							gameSimInProgress={gameSimInProgress}
+							nilSummary={nilSummary}
 							otherTeamTicketPrices={otherTeamTicketPrices}
 							t={t}
 							tid={tid}

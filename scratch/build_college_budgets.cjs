@@ -1,8 +1,9 @@
 const fs = require("fs");
 
 // 1. Load ZenGM collegiate default data to get all team region names
+const root = require("path").join(__dirname, "..");
 const fileContent = fs.readFileSync(
-	"/home/trevan/Documents/personal_projects/zengm/src/common/collegeDefaultData.ts",
+	require("path").join(root, "src/common/collegeDefaultData.ts"),
 	"utf8",
 );
 
@@ -26,7 +27,7 @@ console.log(`Found ${zengmTeams.length} ZenGM teams.`);
 // 2. Load sideline JSON
 const jsonData = JSON.parse(
 	fs.readFileSync(
-		"/home/trevan/Documents/personal_projects/zengm/sideline-nil-rankings.json",
+		require("path").join(root, "sideline-nil-rankings.json"),
 		"utf8",
 	),
 );
@@ -74,13 +75,6 @@ const getMatchedSchool = (t) => {
 	const normRegion = normalize(t.region);
 	if (sidelineMap.has(normRegion)) {
 		return sidelineMap.get(normRegion);
-	}
-
-	// Check fuzzy match
-	for (const [key, s] of sidelineMap.entries()) {
-		if (key.includes(normRegion) || normRegion.includes(key)) {
-			return s;
-		}
 	}
 
 	return null;
@@ -206,7 +200,7 @@ for (const [region, budget] of Object.entries(budgetMap)) {
 fileData += `};\n`;
 
 fs.writeFileSync(
-	"/home/trevan/Documents/personal_projects/zengm/src/common/collegeBudgets.ts",
+	require("path").join(root, "src/common/collegeBudgets.ts"),
 	fileData,
 	"utf8",
 );

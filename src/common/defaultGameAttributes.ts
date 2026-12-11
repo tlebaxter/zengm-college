@@ -489,6 +489,8 @@ export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 	phase: 0,
 	collegiateMode: false,
 	collegiateIncludeFcs: true,
+	collegiateMediaDeals: undefined,
+	collegiateCfpDeal: undefined,
 	feederEnabled: false,
 	feederProLid: undefined,
 	feederViewOnly: false,

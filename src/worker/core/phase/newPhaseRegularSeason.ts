@@ -17,6 +17,7 @@ import {
 } from "../../../common/constants.ts";
 import { getMetaAttribute, putMetaAttribute } from "../../db/metaAttributes.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
+import { postCollegiateAnnual } from "../finances/collegiateLedger.ts";
 
 class GameHasYourTeamCache {
 	cache: Record<number, boolean> = {};
@@ -144,6 +145,10 @@ const deleteOldBoxScores = async () => {
 const newPhaseRegularSeason = async (
 	conditions: Conditions,
 ): Promise<PhaseReturn> => {
+	if (g.get("collegiateMode")) {
+		await postCollegiateAnnual(g.get("season"));
+	}
+
 	const teams = await team.getFormattedAll({
 		attrs: ["tid", "region"],
 		seasonAttrs: ["cid", "did", "abbrev"],
