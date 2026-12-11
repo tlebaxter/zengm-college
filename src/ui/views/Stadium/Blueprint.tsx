@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
 	BLUEPRINT_HEIGHT,
 	BLUEPRINT_WIDTH,
@@ -5,6 +6,13 @@ import {
 	type Blueprint,
 	type BlueprintSector,
 } from "../../../common/stadium/blueprint.ts";
+
+export type SheetCamera = {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+};
 
 const channel = (hex: string, index: number) => {
 	const body = hex.trim().replace("#", "");
@@ -127,11 +135,15 @@ const Endzone = ({
 const SectorShape = ({
 	sector,
 	selected,
+	preview,
 	onZone,
+	onHover,
 }: {
 	sector: BlueprintSector;
 	selected: boolean;
+	preview: boolean;
 	onZone: ((zoneId: string) => void) | null;
+	onHover: (zoneId: string | null) => void;
 }) => {
 	const clickable = sector.zoneId !== null && onZone !== null;
 	return (
@@ -145,10 +157,22 @@ const SectorShape = ({
 				d={sector.d}
 				fill={sector.fill}
 				fillRule={sector.evenOdd ? "evenodd" : "nonzero"}
-				stroke={selected ? "#111827" : sector.stroke}
-				strokeWidth={selected ? 3 : sector.fill === "none" ? 1.25 : 1}
-				strokeDasharray={sector.dashed ? "7 5" : undefined}
+				stroke={selected ? "#111827" : preview ? "#0f172a" : sector.stroke}
+				strokeWidth={
+					selected ? 3 : preview ? 2.25 : sector.fill === "none" ? 1.25 : 1
+				}
+				strokeDasharray={
+					preview && !selected ? "6 4" : sector.dashed ? "7 5" : undefined
+				}
 				style={{ cursor: clickable ? "pointer" : "default" }}
+				onMouseEnter={() => {
+					if (sector.zoneId) {
+						onHover(sector.zoneId);
+					}
+				}}
+				onMouseLeave={() => {
+					onHover(null);
+				}}
 				onClick={() => {
 					if (clickable && sector.zoneId && onZone) {
 						onZone(sector.zoneId);
@@ -239,29 +263,125 @@ const SectorLabel = ({
 	if (!sector.label || sector.kind === "lane" || sector.kind === "concourse") {
 		return null;
 	}
-	const [title, detail] = sector.label.split(" (");
+	const parts = sector.label.split(" (");
+	const title = parts[0] ?? sector.label;
+	const detail = parts[1];
 	const longSide = Math.max(sector.bounds.w, sector.bounds.h);
+	const fontSize = longSide < 80 ? 9 : 12;
+	const lines = [title];
+	if (detail) {
+		lines.push(`(${detail}`);
+	}
+	if (sector.count) {
+		lines.push(sector.count);
+	}
+	const plated =
+		sector.kind !== "bench" && sector.kind !== "field" && longSide >= 48;
+	const plateW =
+		lines.reduce((widest, line) => Math.max(widest, line.length), 0) *
+			fontSize *
+			0.62 +
+		14;
+	const lineGap = fontSize + 2;
+	const plateH = lines.length * lineGap + 8;
 	return (
-		<text
-			x={sector.lx}
-			y={sector.ly}
-			textAnchor="middle"
-			dominantBaseline="middle"
-			fill={sector.ink === "dark" ? "#1f2937" : "#f8fafc"}
-			fontSize={longSide < 80 ? 9 : 12}
-			fontWeight={700}
+		<g
 			transform={`rotate(${sector.rotate} ${sector.lx} ${sector.ly})`}
 			pointerEvents="none"
 		>
-			<tspan x={sector.lx} dy={detail ? -6 : 0}>
-				{title}
-			</tspan>
-			{detail ? (
-				<tspan x={sector.lx} dy={12}>
-					{`(${detail}`}
-				</tspan>
+			{plated ? (
+				<rect
+					x={sector.lx - plateW / 2}
+					y={sector.ly - plateH / 2}
+					width={plateW}
+					height={plateH}
+					rx={3}
+					fill="#0f172a"
+					fillOpacity={0.62}
+				/>
 			) : null}
-		</text>
+			<text
+				x={sector.lx}
+				y={sector.ly}
+				textAnchor="middle"
+				dominantBaseline="middle"
+				fill={plated || sector.ink === "white" ? "#f8fafc" : "#1f2937"}
+				fontSize={fontSize}
+				fontWeight={700}
+			>
+				{lines.map((line, index) => (
+					<tspan
+						key={`${line}-${index}`}
+						x={sector.lx}
+						dy={index === 0 ? -((lines.length - 1) * lineGap) / 2 : lineGap}
+					>
+						{line}
+					</tspan>
+				))}
+			</text>
+		</g>
+	);
+};
+
+const SheetFrame = ({
+	title,
+	capacityLabel,
+}: {
+	title: string;
+	capacityLabel: string;
+}) => {
+	return (
+		<g pointerEvents="none">
+			<rect
+				x={16}
+				y={16}
+				width={BLUEPRINT_WIDTH - 32}
+				height={BLUEPRINT_HEIGHT - 32}
+				fill="none"
+				stroke="#1e3a4c"
+				strokeWidth={1.4}
+			/>
+			<rect
+				x={22}
+				y={22}
+				width={BLUEPRINT_WIDTH - 44}
+				height={BLUEPRINT_HEIGHT - 44}
+				fill="none"
+				stroke="#1e3a4c"
+				strokeWidth={0.4}
+			/>
+			<path
+				d="M16 44 V16 H44 M956 16 H984 V44 M16 776 V804 H44 M984 776 V804 H956"
+				fill="none"
+				stroke="#1e3a4c"
+				strokeWidth={1.4}
+			/>
+			<rect
+				x={28}
+				y={748}
+				width={280}
+				height={54}
+				fill="#f8fafc"
+				stroke="#1e3a4c"
+			/>
+			<text
+				x={40}
+				y={770}
+				fill="#0f172a"
+				fontSize={11}
+				fontWeight={700}
+				letterSpacing="0.04em"
+			>
+				{title.toUpperCase()}
+			</text>
+			<text x={40} y={788} fill="#334155" fontSize={11}>
+				{capacityLabel}
+			</text>
+			<polygon points="274,778 280,792 268,792" fill="#1d4ed8" />
+			<text x={286} y={790} fill="#1e3a4c" fontSize={10} fontWeight={700}>
+				N
+			</text>
+		</g>
 	);
 };
 
@@ -273,7 +393,12 @@ export const BlueprintSvg = ({
 	logoURL,
 	grid,
 	selectedId,
+	previewIds,
+	camera,
+	capacityLabel,
 	onZone,
+	onHover,
+	onPan,
 }: {
 	plan: Blueprint;
 	region: string;
@@ -282,26 +407,65 @@ export const BlueprintSvg = ({
 	logoURL: string | null;
 	grid: boolean;
 	selectedId: string | null;
+	previewIds: readonly string[];
+	camera: SheetCamera;
+	capacityLabel: string;
 	onZone: ((zoneId: string) => void) | null;
+	onHover: (zoneId: string | null) => void;
+	onPan: (dx: number, dy: number) => void;
 }) => {
+	const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 	return (
 		<svg
-			viewBox={`0 0 ${BLUEPRINT_WIDTH} ${BLUEPRINT_HEIGHT}`}
+			viewBox={`${camera.x} ${camera.y} ${camera.w} ${camera.h}`}
 			className="w-100"
 			role="img"
 			aria-label={plan.title}
+			style={{ cursor: "grab", touchAction: "none", userSelect: "none" }}
+			onPointerDown={(event) => {
+				const target = event.target;
+				if (target instanceof SVGElement && target.tagName === "path") {
+					return;
+				}
+				drag.current = {
+					id: event.pointerId,
+					x: event.clientX,
+					y: event.clientY,
+				};
+				event.currentTarget.setPointerCapture(event.pointerId);
+			}}
+			onPointerMove={(event) => {
+				const active = drag.current;
+				if (!active || active.id !== event.pointerId) {
+					return;
+				}
+				const rect = event.currentTarget.getBoundingClientRect();
+				if (rect.width === 0 || rect.height === 0) {
+					return;
+				}
+				const dx = ((event.clientX - active.x) / rect.width) * camera.w;
+				const dy = ((event.clientY - active.y) / rect.height) * camera.h;
+				active.x = event.clientX;
+				active.y = event.clientY;
+				if (dx !== 0 || dy !== 0) {
+					onPan(dx, dy);
+				}
+			}}
+			onPointerUp={() => {
+				drag.current = null;
+			}}
 		>
 			<defs>
 				<pattern
 					id="stadium-grid"
-					width="24"
-					height="24"
+					width="20"
+					height="20"
 					patternUnits="userSpaceOnUse"
 				>
 					<path
-						d="M 24 0 L 0 0 0 24"
+						d="M 20 0 L 0 0 0 20"
 						fill="none"
-						stroke="#c5d7e2"
+						stroke="#d5e3ec"
 						strokeWidth="1"
 					/>
 				</pattern>
@@ -319,7 +483,9 @@ export const BlueprintSvg = ({
 					key={sector.key}
 					sector={sector}
 					selected={sector.zoneId !== null && sector.zoneId === selectedId}
+					preview={sector.zoneId !== null && previewIds.includes(sector.zoneId)}
 					onZone={onZone}
+					onHover={onHover}
 				/>
 			))}
 			{plan.sectors.map((sector) => (
@@ -332,6 +498,7 @@ export const BlueprintSvg = ({
 					logoURL={logoURL}
 				/>
 			))}
+			<SheetFrame title={plan.title} capacityLabel={capacityLabel} />
 		</svg>
 	);
 };
@@ -446,6 +613,7 @@ export const SiteSvg = ({
 					</g>
 				);
 			})}
+			<SheetFrame title="Site plan" capacityLabel="Parcels and orientation" />
 		</svg>
 	);
 };

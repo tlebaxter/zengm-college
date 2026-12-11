@@ -23,6 +23,7 @@ export const TRACK_BLUE = "#3b82f6";
 export const TRACK_BRICK = "#d04a3a";
 export const APRON = "#e6d3a3";
 export const FIELD_GREEN = "#2f9a4a";
+export const GENERAL_SLATE = "#607086";
 
 const TITLES: Record<string, string> = {
 	"William & Mary": "Zable Stadium (William & Mary)",
@@ -73,6 +74,7 @@ export type BlueprintSector = {
 	ink: "white" | "dark";
 	rows: "horizontal" | "vertical" | "none";
 	bounds: { x: number; y: number; w: number; h: number };
+	count: string;
 };
 
 export type LegendEntry = {
@@ -229,10 +231,22 @@ const standName = (zone: BlueprintZone) => {
 	return "BENCH SEATING";
 };
 
-type DraftSector = Omit<BlueprintSector, "key"> & { key?: string };
+type DraftSector = Omit<BlueprintSector, "key" | "count"> & {
+	key?: string;
+	count?: string;
+};
+
+const compactSeats = (seats: number) => {
+	if (seats < 1000) {
+		return String(seats);
+	}
+	const thousands = Math.round(seats / 100) / 10;
+	return `${Number.isInteger(thousands) ? String(thousands) : thousands.toFixed(1)}k`;
+};
 
 const sector = (partial: DraftSector, sectors: BlueprintSector[]) => {
 	sectors.push({
+		count: "",
 		...partial,
 		key: partial.key ?? `${partial.kind}-${partial.side}-${sectors.length}`,
 	});
@@ -399,9 +413,19 @@ const paintZone = (
 	dashed = false,
 ) => {
 	const fill = zoneFill(zone);
+	const span = Math.max(bounds.w, bounds.h);
+	const count =
+		(zone.kind === "stand" ||
+			zone.kind === "tower" ||
+			zone.kind === "partyDeck") &&
+		zone.seats > 0 &&
+		span >= 90
+			? compactSeats(zone.seats)
+			: "";
 	sector(
 		{
 			zoneId: zone.id,
+			count,
 			kind: zone.kind,
 			side: zone.side,
 			layer: zone.layer,
@@ -604,7 +628,7 @@ const layoutRing = (
 					zone,
 					path,
 					boundsOf(minX, minY, maxX - minX, maxY - minY),
-					`${standName(zone)} (${side.toUpperCase()} ${zone.layer.toUpperCase()})`,
+					standName(zone),
 					side === "west" ? -90 : side === "east" ? 90 : 0,
 					side === "north" || side === "south" ? "vertical" : "horizontal",
 					overhang,
@@ -852,8 +876,8 @@ const layoutRing = (
 			"none",
 		);
 	}
-	addVideo(sectors, 440, 8, "NORTH VIDEO");
-	addVideo(sectors, 440, BLUEPRINT_HEIGHT - 30, "SOUTH VIDEO");
+	addVideo(sectors, 440, 28, "NORTH VIDEO");
+	addVideo(sectors, 700, BLUEPRINT_HEIGHT - 52, "SOUTH VIDEO");
 };
 
 const overhangOuter = (zones: BlueprintZone[]) =>
@@ -906,9 +930,9 @@ const layoutTrack = (
 			evenOdd: true,
 			d: `${capsule(outer.x, outer.y, outer.w, outer.h)} ${capsule(inner.x, inner.y, inner.w, inner.h)}`,
 			label: "TRACK",
-			lx: outer.x + outer.w + 28,
+			lx: outer.x + 16,
 			ly: outer.y + outer.h / 2,
-			rotate: 90,
+			rotate: -90,
 			ink: "white",
 			rows: "none",
 			bounds: boundsOf(outer.x, outer.y, outer.w, outer.h),
@@ -952,9 +976,9 @@ const layoutTrack = (
 	const radius = inner.w / 2;
 	const northD = `M ${inner.x} ${inner.y + radius} A ${radius} ${radius} 0 0 1 ${inner.x + inner.w} ${inner.y + radius} Z`;
 	const southD = `M ${inner.x + inner.w} ${inner.y + inner.h - radius} A ${radius} ${radius} 0 0 1 ${inner.x} ${inner.y + inner.h - radius} Z`;
-	for (const [d, y, h] of [
-		[northD, inner.y, radius],
-		[southD, inner.y + inner.h - radius, radius],
+	for (const [d, y, h, labelY] of [
+		[northD, inner.y, radius, inner.y + 22],
+		[southD, inner.y + inner.h - radius, radius, inner.y + inner.h - 22],
 	] as const) {
 		sector(
 			{
@@ -973,7 +997,7 @@ const layoutTrack = (
 				d,
 				label: "D-ZONE",
 				lx: inner.x + inner.w / 2,
-				ly: y + h / 2,
+				ly: labelY,
 				rotate: 0,
 				ink: "dark",
 				rows: "none",
@@ -1007,7 +1031,7 @@ const layoutTrack = (
 					zone,
 					rect(x, straightTop, w, straightH),
 					boundsOf(x, straightTop, w, straightH),
-					`${standName(zone)} (${side.toUpperCase()} ${zone.layer.toUpperCase()})`,
+					standName(zone),
 					side === "west" ? -90 : 90,
 					"horizontal",
 					zone.overhang,
@@ -1043,7 +1067,7 @@ const layoutTrack = (
 				zone,
 				roundRect({ x, y: box.y, w: w - 4, h: box.h, r: 18 }),
 				boundsOf(x, box.y, w - 4, box.h),
-				`${standName(zone)} (${side.toUpperCase()})`,
+				standName(zone),
 				0,
 				"vertical",
 			);

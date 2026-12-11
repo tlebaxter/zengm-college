@@ -152,11 +152,12 @@ export const updateStadium = async (raw: unknown) => {
 		if (typeof raw.zoneId !== "string" || typeof raw.price !== "number") {
 			throw new Error("A zone price needs a zone and a number");
 		}
+		const undo = pushUndo(stadium);
 		const result = setZonePrice(stadium, raw.zoneId, raw.price);
 		if (!result.ok) {
 			throw new Error(result.error);
 		}
-		cancelDrive(team);
+		stadium.undo = undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "revenueMax") {
 		if (typeof raw.zoneId !== "string") {
@@ -172,11 +173,12 @@ export const updateStadium = async (raw: unknown) => {
 		const price = revenueMaxPrice(zone.seats, (asked) =>
 			chairDemand(base, asked),
 		);
+		const undo = pushUndo(stadium);
 		const result = setZonePrice(stadium, raw.zoneId, price);
 		if (!result.ok) {
 			throw new Error(result.error);
 		}
-		cancelDrive(team);
+		stadium.undo = undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "tailgate") {
 		if (typeof raw.zoneId !== "string") {

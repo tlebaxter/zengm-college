@@ -9,7 +9,13 @@ import { visitorFill } from "./gameday.ts";
 import { synthesizeStadium } from "./synthesize.ts";
 import { isCollegeFootballStadiumLeague } from "./gate.ts";
 import { BENCH_ORANGE, STUDENT_ORANGE, layoutBlueprint } from "./blueprint.ts";
-import { fillSide, pushUndo, undoDraft } from "./brush.ts";
+import {
+	fillSide,
+	paintTargets,
+	pushUndo,
+	setZonePrice,
+	undoDraft,
+} from "./brush.ts";
 import type { Stadium } from "./types.ts";
 
 const isLeague = (sport: string, collegiateMode: boolean) =>
@@ -352,6 +358,28 @@ describe("blueprint silhouettes", () => {
 		const centerX = complex.bounds.x + complex.bounds.w / 2;
 		assert.ok(centerX > track.bounds.x + track.bounds.w - 20);
 		assert.ok(truist.legend.some((entry) => entry.id === "track"));
+		const eastStand = truist.sectors.find(
+			(sector) => sector.kind === "stand" && sector.side === "east",
+		);
+		assert.ok(eastStand);
+		const trackLabelOnEast =
+			track.lx >= eastStand.bounds.x &&
+			track.lx <= eastStand.bounds.x + eastStand.bounds.w &&
+			track.ly >= eastStand.bounds.y &&
+			track.ly <= eastStand.bounds.y + eastStand.bounds.h;
+		assert.strictEqual(trackLabelOnEast, false);
+		const field = truist.sectors.find((sector) => sector.kind === "field");
+		assert.ok(field);
+		for (const apron of truist.sectors.filter(
+			(sector) => sector.label === "D-ZONE",
+		)) {
+			const onField =
+				apron.lx >= field.bounds.x &&
+				apron.lx <= field.bounds.x + field.bounds.w &&
+				apron.ly >= field.bounds.y &&
+				apron.ly <= field.bounds.y + field.bounds.h;
+			assert.strictEqual(onField, false);
+		}
 	});
 
 	test("a berm does not sit on top of a stand on the same end", () => {
@@ -416,6 +444,15 @@ describe("blueprint silhouettes", () => {
 		assert.strictEqual(general.fill, BENCH_ORANGE);
 		assert.notStrictEqual(student.fill, general.fill);
 	});
+
+	test("a wide stand carries a compact seat count", () => {
+		const plan = draw("Michigan", 107601);
+		const counted = plan.sectors.filter(
+			(sector) => sector.kind === "stand" && sector.count !== "",
+		);
+		assert.ok(counted.length > 0);
+		assert.match(counted[0]?.count ?? "", /^\d+(\.\d)?k$/);
+	});
 });
 
 describe("fill and undo", () => {
@@ -450,6 +487,74 @@ describe("fill and undo", () => {
 			(zone) => zone.kind === "stand" && zone.side === "east",
 		);
 		assert.ok(again.some((zone) => zone.designation !== "student"));
+	});
+
+	test("a side fill previews every stand it would paint", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const east = stadium.zones.filter(
+			(zone) => zone.kind === "stand" && zone.side === "east",
+		);
+		const first = east[0];
+		assert.ok(first);
+		const before = stadium.zones.map((zone) => zone.designation);
+		const preview = paintTargets(stadium, "student", first.id, 2026, true);
+		assert.strictEqual(preview.ok, true);
+		if (!preview.ok) {
+			return;
+		}
+		assert.deepStrictEqual(
+			preview.zoneIds.slice().sort(),
+			east.map((zone) => zone.id).sort(),
+		);
+		assert.deepStrictEqual(
+			stadium.zones.map((zone) => zone.designation),
+			before,
+		);
+	});
+
+	test("a premium stand refuses a student designation", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const club = stadium.zones.find((zone) => zone.product === "club");
+		assert.ok(club);
+		const preview = paintTargets(stadium, "student", club.id, 2026, false);
+		assert.strictEqual(preview.ok, false);
+		if (preview.ok) {
+			return;
+		}
+		assert.match(preview.error, /Premium/);
+	});
+
+	test("a price change restores from the undo snapshot", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const zone = stadium.zones.find((item) => item.kind === "stand");
+		assert.ok(zone);
+		const before = zone.price;
+		stadium.undo = pushUndo(stadium);
+		const priced = setZonePrice(stadium, zone.id, before + 10);
+		assert.strictEqual(priced.ok, true);
+		if (!priced.ok) {
+			return;
+		}
+		stadium.draft = priced.draft;
+		const restored = undoDraft(stadium);
+		assert.strictEqual(restored.ok, true);
+		if (!restored.ok) {
+			return;
+		}
+		const again = restored.draft.zones.find((item) => item.id === zone.id);
+		assert.strictEqual(again?.price, before);
 	});
 });
 

@@ -337,6 +337,77 @@ export const isPaintTool = (value: string): value is PaintTool => {
 	return PAINT_TOOLS.some((tool) => tool === value);
 };
 
+const emptySite = (): Stadium["site"] => ({
+	parcelId: "",
+	orientation: 0,
+	campusLat: 0,
+	campusLon: 0,
+	parcels: [],
+});
+
+export const previewStadium = (
+	zones: readonly StadiumZone[],
+	track: boolean,
+): Stadium => ({
+	track,
+	builtSeason: 0,
+	zones: [...zones],
+	site: emptySite(),
+	debt: null,
+	project: null,
+	drive: null,
+	draft: null,
+	cohorts: [],
+	distressSeasons: 0,
+	concessionTier: "standard",
+	concessionInHouse: true,
+	parkingPrice: 0,
+	upkeep: "full",
+	fatigueUntilSeason: 0,
+	studentAttendanceTotal: 0,
+	studentGames: 0,
+});
+
+export const paintTargets = (
+	stadium: Stadium,
+	tool: PaintTool,
+	zoneId: string,
+	season: number,
+	fill: boolean,
+) => {
+	if (!fill) {
+		const result = applyBrush(stadium, tool, zoneId, season);
+		if (!result.ok) {
+			return result;
+		}
+		return { ok: true as const, zoneIds: [zoneId] };
+	}
+	const source = draftOf(stadium);
+	const zone = source.zones.find((item) => item.id === zoneId);
+	if (!zone || zone.kind !== "stand") {
+		return refuse("Fill a stand.");
+	}
+	const stands = source.zones.filter(
+		(item) => item.kind === "stand" && item.side === zone.side,
+	);
+	const working = clone(stadium);
+	const zoneIds: string[] = [];
+	let error = "That side has nothing to paint.";
+	for (const stand of stands) {
+		const result = applyBrush(working, tool, stand.id, season);
+		if (result.ok) {
+			working.draft = result.draft;
+			zoneIds.push(stand.id);
+		} else {
+			error = result.error;
+		}
+	}
+	if (zoneIds.length === 0) {
+		return refuse(error);
+	}
+	return { ok: true as const, zoneIds };
+};
+
 const UNDO_LIMIT = 15;
 
 export const pushUndo = (stadium: Stadium): StadiumDraft[] => {
