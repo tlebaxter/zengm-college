@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { dropdownOptions } from "../../hooks/useDropdownOptions.tsx";
 import { arrayMove } from "@dnd-kit/sortable";
-import { PHASE, PLAYER, WEBSITE_ROOT } from "../../../common/constants.ts";
+import { PLAYER, WEBSITE_ROOT } from "../../../common/constants.ts";
 import { DataTable } from "../../components/DataTable/index.tsx";
 import { MoreLinks } from "../../components/MoreLinks.tsx";
 import useTitleBar from "../../hooks/useTitleBar.tsx";
@@ -11,7 +11,6 @@ import { toWorker } from "../../util/toWorker.ts";
 import { getCols } from "../../../common/getCols.ts";
 import { useLocal } from "../../util/local.ts";
 import PlayingTime, { ptModifiers } from "./PlayingTime.tsx";
-import PositionSelect from "./PositionSelect.tsx";
 import TopStuff from "./TopStuff.tsx";
 import type { Phase, View } from "../../../common/types.ts";
 import { wrappedContract } from "../../components/contract.tsx";
@@ -152,12 +151,6 @@ const Roster = ({
 	const profit = t.seasonAttrs !== undefined ? t.seasonAttrs.profit : 0;
 
 	const showMood = season === currentSeason;
-	const canChangePosition =
-		collegiateMode &&
-		phase === PHASE.PRESEASON &&
-		!spectator &&
-		season === currentSeason &&
-		tid === userTid;
 	const showTradeActions =
 		!collegiateMode && (showTradeFor || showTradingBlock);
 
@@ -324,22 +317,7 @@ const Roster = ({
 					awards: p.awards,
 					neverShowCountry: true,
 				}),
-				canChangePosition
-					? {
-							value: (
-								<PositionSelect
-									ovrByPos={p.ratings.ovrs}
-									pid={p.pid}
-									pos={p.ratings.pos}
-									showOvrs={showRatings}
-									tid={p.tid}
-									userTid={userTid}
-								/>
-							),
-							searchValue: p.ratings.pos,
-							sortValue: p.ratings.pos,
-						}
-					: p.ratings.pos,
+				p.ratings.pos,
 				collegiateMode ? helpers.getCollegiateClass(p, season) : p.age,
 				...(collegiateMode
 					? [

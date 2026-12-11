@@ -1,5 +1,6 @@
 import { assert, test } from "vitest";
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
+import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { last } from "../../../common/utils.ts";
 import { resetG } from "../../../test/helpers.ts";
@@ -85,6 +86,62 @@ test("buried playing time drops pot more than ovr", async () => {
 	await develop(p, 1, false, DEFAULT_LEVEL);
 	assert.ok(last(p.ratings).pot < potBefore);
 	assert.ok(last(p.ratings).ovr >= ovrBefore - 6);
+});
+
+test("a locked position is the one college development uses", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.PRESEASON);
+
+	const p = makePlayer("WR", { archetype: "boom" });
+	const season = g.get("season");
+	p.highSchoolClassYear = season;
+	p.stats = [{ season, tid: 0, gp: 0 }] as unknown as PlayerStats[];
+	p.pos = "OL";
+	const ratings = last(p.ratings);
+	if (!("elu" in ratings) || typeof ratings.elu !== "number") {
+		throw new Error("Football ratings are missing elu.");
+	}
+	ratings.elu = 40;
+
+	const collegiateClass = getCollegiateEligibilityInfo(
+		{
+			draft: { year: p.highSchoolClassYear },
+			highSchoolClassYear: p.highSchoolClassYear,
+			collegiateSeasonsUsed: p.collegiateSeasonsUsed,
+			stats: p.stats,
+		},
+		ratings.season,
+		PHASE.PRESEASON,
+	).collegiateClass;
+	assert.equal(collegiateClass, "Fr");
+
+	const random = Math.random;
+	Math.random = () => 0;
+	try {
+		await develop(p, 1, false, DEFAULT_LEVEL);
+	} finally {
+		Math.random = random;
+	}
+
+	assert.equal(ratings.pos, "OL");
+	assert.equal(ratings.elu, 40);
+});
+
+test("develop(0) keeps component ratings when a position is locked", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+
+	const p = makePlayer("WR");
+	const ratings = last(p.ratings);
+	ratings.stre = 30;
+	ratings.spd = 64;
+	p.pos = "CB";
+	await develop(p, 0, false, DEFAULT_LEVEL);
+
+	assert.equal(ratings.pos, "CB");
+	assert.equal(ratings.stre, 30);
+	assert.equal(ratings.spd, 64);
 });
 
 test("develop(0) keeps scouting pot instead of potEstimator", async () => {

@@ -79,7 +79,7 @@ export const getTeammateJerseyNumbers = async (
 };
 
 // Retired numbers belonging to pidsAllowed are not included, so they can still be worn
-export const getRetiredJerseyNumbers = async (
+const getRetiredJerseyNumbers = async (
 	tid: number,
 	pidsAllowed: number[] = [],
 ) => {

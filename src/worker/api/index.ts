@@ -54,9 +54,8 @@ import {
 } from "../core/player/genJerseyNumber.ts";
 import {
 	getCollegePositionChangeError,
-	reassignJerseyForPosition,
-	setListedPosition,
-} from "../core/player/setPosition.ts";
+	isListedPosition,
+} from "../../common/collegePositionChange.ts";
 import { idb } from "../db/index.ts";
 import { getActiveSeasonSelector } from "../db/merged/players.ts";
 import {
@@ -4694,42 +4693,6 @@ const updatePlayersWatch = async ({
 	]);
 };
 
-const changePlayerPosition = async ({
-	pid,
-	pos,
-}: {
-	pid: number;
-	pos: string;
-}) => {
-	const p = await idb.cache.players.get(pid);
-	if (!p) {
-		throw new Error("Invalid player.");
-	}
-
-	const message = getCollegePositionChangeError({
-		collegiateMode: g.get("collegiateMode"),
-		phase: g.get("phase"),
-		playerTid: p.tid,
-		spectator: g.get("spectator"),
-		userTid: g.get("userTid"),
-	});
-	if (message !== undefined) {
-		throw new Error(message);
-	}
-
-	setListedPosition(p, pos);
-	await reassignJerseyForPosition(p);
-	await player.updateValues(p);
-	await idb.cache.players.put(p);
-
-	const t = await idb.cache.teams.get(p.tid);
-	if (t?.keepRosterSorted) {
-		await team.rosterAutoSort(p.tid);
-	}
-
-	await toUI("realtimeUpdate", [["playerMovement"]]);
-};
-
 const updatePlayingTime = async ({
 	pid,
 	ptModifier,
@@ -5272,6 +5235,27 @@ const upsertCustomizedPlayer = async (
 	// Contracts can't be edited directly in the UI, so use the current ones, which might have changed since the UI got them (like payments from games played)
 	const prevPlayer =
 		p.pid !== undefined ? await idb.merged.players.get(p.pid) : undefined;
+	if (!g.get("godMode") && prevPlayer && p.pos !== prevPlayer.pos) {
+		if (prevPlayer.tid !== PLAYER.RETIRED) {
+			const message = getCollegePositionChangeError({
+				collegiateMode: g.get("collegiateMode"),
+				phase: g.get("phase"),
+				playerTid: prevPlayer.tid,
+				spectator: g.get("spectator"),
+				userTid: g.get("userTid"),
+			});
+			if (message !== undefined) {
+				throw new Error(message);
+			}
+		}
+		if (p.pos !== undefined && !isListedPosition(p.pos)) {
+			throw new Error(`Invalid position "${p.pos}".`);
+		}
+	}
+	// The edit form shows fuzzed ratings when God Mode is off. Those inputs are disabled, so keep the stored ratings and let position handling below recompute overall.
+	if (!g.get("godMode") && prevPlayer) {
+		p.ratings = helpers.deepCopy(prevPlayer.ratings);
+	}
 	p.contracts = prevPlayer ? helpers.deepCopy(prevPlayer.contracts) : [];
 	applyCustomizedContract(p, originalTid, contractInput, contractSeasons);
 	updateOwedByTids(p);
@@ -5780,7 +5764,6 @@ const api = {
 		autoSortRoster,
 		beforeView,
 		cancelContractNegotiation,
-		changePlayerPosition,
 		checkAccount: checkAccount2,
 		checkParticipationAchievement,
 		clearInjuries,
