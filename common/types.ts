@@ -2,6 +2,8 @@
 
 import * as z from "zod";
 
+export const collegiateSubdivisionSchema = z.enum(["fbs", "fcs"]);
+
 const awardPlayerSchema = z.object({
 	pid: z.number(),
 	tid: z.number(),
@@ -61,6 +63,9 @@ const awardInfoCommonSchema = z.object({
 		"overall",
 		"defense",
 		"blocking",
+		"kicking",
+		"punting",
+		"returns",
 		// hockey
 		"overall",
 		"defense",
@@ -211,6 +216,7 @@ const playerAwardBuiltInBaseSchema = z.object({
 			}),
 		])
 		.optional(),
+	subdivision: collegiateSubdivisionSchema.optional(),
 });
 
 const playerAwardBuiltInSchema = z.union([
@@ -221,6 +227,7 @@ const playerAwardBuiltInSchema = z.union([
 const playerAwardSimpleSchema = z.object({
 	season: z.number(),
 	type: z.string(),
+	subdivision: collegiateSubdivisionSchema.optional(),
 });
 
 export const playerAwardSchema = z.union([
@@ -232,11 +239,20 @@ export type PlayerAwardBuiltIn = z.infer<typeof playerAwardBuiltInSchema>;
 export type PlayerAwardSimple = z.infer<typeof playerAwardSimpleSchema>;
 export type PlayerAward = z.infer<typeof playerAwardSchema>;
 
-const awardSchema = z.union([awardInfoIndividualSchema, awardInfoTeamSchema]);
+const subdivisionField = {
+	subdivision: collegiateSubdivisionSchema.optional(),
+};
+
+const awardSchema = z.union([
+	awardInfoIndividualSchema.extend(subdivisionField),
+	awardInfoTeamSchema.extend(subdivisionField),
+]);
 
 export const awardsSchema = z.object({
 	season: z.number(),
 	bestRecord: z.number(), // tid
+	// Best record inside FCS when national honors are split. Absent for older seasons and FBS-only leagues.
+	bestRecordFcs: z.number().optional(),
 
 	bestRecordConfs: z.record(z.number(), z.number()), // <cid, tid>
 	bestRecordDivs: z.record(z.number(), z.number()), // <did, tid>

@@ -25,6 +25,12 @@ import {
 } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
 import { player } from "../core/index.ts";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../common/collegiateSubdivision.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
 
 export const validatePlayerStatType = (
 	statType: string | undefined,
@@ -187,6 +193,16 @@ export default defineView({
 				return rows;
 			};
 
+			const subdivisionByTid = await loadSubdivisionByTid();
+			const subdivisionOf = (
+				tid: number | undefined,
+			): CollegiateSubdivision | undefined => {
+				if (!subdivisionByTid || tid === undefined) {
+					return undefined;
+				}
+				return tidInSubdivision(tid, "fcs", subdivisionByTid) ? "fcs" : "fbs";
+			};
+
 			// Normalize to one row per player (or per player season, for "all") with a single stats row, regardless of inputs.season
 			let rows;
 			if (typeof inputs.season === "number") {
@@ -211,6 +227,7 @@ export default defineView({
 							...pRest,
 							pos: ratings.pos,
 							skills: ratings.skills,
+							subdivision: subdivisionOf(p.stats.tid),
 						},
 					];
 				});
@@ -243,42 +260,67 @@ export default defineView({
 								pos: ratings.pos,
 								skills: ratings.skills,
 								stats,
+								subdivision: subdivisionOf(stats.tid),
 							};
 						});
 					});
 				} else {
 					rows = await readRows((pRaw) => {
-						const p = formatPlayer(pRaw);
-						if (!p) {
-							return [];
+						const careerRows = (
+							raw: Player,
+							subdivision: CollegiateSubdivision | undefined,
+						) => {
+							const p = formatPlayer(raw);
+							if (!p) {
+								return [];
+							}
+
+							const {
+								careerStats,
+								careerStatsPlayoffs,
+								careerStatsCombined,
+								ratings,
+								stats: allStats,
+								...pRest
+							} = p;
+							const stats =
+								inputs.playoffs === "playoffs"
+									? careerStatsPlayoffs
+									: inputs.playoffs === "combined"
+										? careerStatsCombined
+										: careerStats;
+							if (!stats) {
+								return [];
+							}
+
+							return [
+								{
+									...pRest,
+									pos: getBestPos({ ratings, stats: allStats }, tid),
+									skills: undefined,
+									stats,
+									subdivision,
+								},
+							];
+						};
+
+						if (!subdivisionByTid) {
+							return careerRows(pRaw, undefined);
 						}
 
-						const {
-							careerStats,
-							careerStatsPlayoffs,
-							careerStatsCombined,
-							ratings,
-							stats: allStats,
-							...pRest
-						} = p;
-						const stats =
-							inputs.playoffs === "playoffs"
-								? careerStatsPlayoffs
-								: inputs.playoffs === "combined"
-									? careerStatsCombined
-									: careerStats;
-						if (!stats) {
-							return [];
+						const careerBySubdivision = [];
+						for (const subdivision of ["fbs", "fcs"] as const) {
+							const stats = pRaw.stats.filter((row) =>
+								tidInSubdivision(row.tid, subdivision, subdivisionByTid),
+							);
+							if (stats.length === 0) {
+								continue;
+							}
+							careerBySubdivision.push(
+								...careerRows({ ...pRaw, stats }, subdivision),
+							);
 						}
-
-						return [
-							{
-								...pRest,
-								pos: getBestPos({ ratings, stats: allStats }, tid),
-								skills: undefined,
-								stats,
-							},
-						];
+						return careerBySubdivision;
 					});
 				}
 			}
@@ -328,6 +370,7 @@ export default defineView({
 				playoffs: inputs.playoffs,
 				stats,
 				superCols,
+				userSubdivision: subdivisionForUser(subdivisionByTid),
 			};
 		}
 	},

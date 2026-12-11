@@ -4,6 +4,10 @@ import { groupByUnique } from "../../common/utils.ts";
 import { defineView } from "../util/defineView.ts";
 import { validateSeasonOnly } from "../util/processInputs.ts";
 import { team } from "../core/index.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
 
 export default defineView({
 	id: "awardRaces",
@@ -25,12 +29,15 @@ export default defineView({
 				season: inputs.season,
 			});
 
+			const subdivisionByTid = await loadSubdivisionByTid();
+
 			return {
 				awardCandidates,
 				confs: g.get("confs", inputs.season),
 				divs: g.get("divs", inputs.season),
 				season: inputs.season,
 				teams: groupByUnique(teams, "tid"),
+				userSubdivision: subdivisionForUser(subdivisionByTid),
 			};
 		}
 	},

@@ -276,6 +276,47 @@ Honor teams use college naming (e.g. All-American, All-Freshman) via
 [`src/common/awardDisplayNames.ts`](../src/common/awardDisplayNames.ts). History
 views show All-Conference teams in collegiate mode.
 
+When the sport is football and FCS is included, power rankings, league leaders,
+player and team stat leaderboards, All-American teams, league-leader awards,
+Finals MVP, best record, and the championship are separate for FBS and FCS.
+FBS is every team that is not FCS. All-conference awards stay with their
+conference.
+
+The Heisman Trophy is one award. An FBS or FCS player can win it. It uses the
+outstanding-player score, so any position can win it. The Outland Trophy is
+also one award, for the best blocker, and either subdivision can win it.
+
+FCS has its own three national player awards. The Walter Payton Award uses the
+offensive score. The Buck Buchanan Award uses the defensive score. The Jerry
+Rice Award uses the outstanding-player score and is limited to freshmen, so a
+freshman on offense or defense can win it. FCS does not also give the freshman
+offensive and defensive awards. FBS keeps Offensive Player of the Year, the
+Bronko Nagurski Trophy, and the two freshman awards. The Maxwell Award is not
+used for the offensive award, because that trophy is a player-of-the-year
+honor, the same job as the Heisman.
+
+Every conference gets a first and second All-Conference team, plus an
+All-Conference Freshman team. The roster and score match All-American and
+All-Freshman. A conference is already FBS or FCS, so its team is not copied
+for the other subdivision. Award races show an FBS conference on the FBS tab
+and an FCS conference on the FCS tab.
+
+Each subdivision also awards the main position and specialist honors. FBS uses
+the Davey O'Brien (quarterback), Doak Walker (running back), Fred Biletnikoff
+(wide receiver), John Mackey (tight end), Dick Butkus (linebacker), Jim Thorpe
+(cornerback or safety), Lou Groza (placekicker), Ray Guy (punter), and Jet
+(kick or punt returner) awards, plus Defensive Lineman of the Year. FCS scores
+the same jobs only against FCS players. FCS has no separate trophy for those
+jobs, so the names describe them, such as Placekicker of the Year. A kicker,
+punter, or listed position scores only that award. The Jet Award and the FCS
+return award go to whoever produces the most return yards and return
+touchdowns, at any position.
+
+A league that does not include FCS, and every other sport, keeps one combined
+list. Seasons saved before the split still show one combined award set;
+rankings and leaders are recomputed from stats, so those split for old seasons
+too.
+
 There is **no** user-facing custom-award editor in this fork; that remains under
 College priorities in the TODO.
 

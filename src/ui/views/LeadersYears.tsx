@@ -11,6 +11,10 @@ import { range } from "../../common/utils.ts";
 import { PlayerNameLabels } from "../components/PlayerNameLabels.tsx";
 import { getCol } from "../../common/getCol.ts";
 import { wrappedLink } from "../components/wrappedLink.tsx";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
 export const formatStatsDropdown = (stats: string[]) =>
 	stats.map((stat) => {
@@ -25,10 +29,12 @@ export const formatStatsDropdown = (stats: string[]) =>
 
 const LeadersYears = ({
 	allLeaders,
+	allLeadersBySubdivision,
 	playoffs,
 	stat,
 	stats,
 	statType,
+	userSubdivision,
 }: View<"leadersYears">) => {
 	useTitleBar({
 		title: "Yearly Leaders",
@@ -71,8 +77,17 @@ const LeadersYears = ({
 	];
 
 	const totals = statType === "totals";
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	const shownLeaders =
+		subdivisionEnabled && subdivision && allLeadersBySubdivision
+			? allLeadersBySubdivision[subdivision]
+			: allLeaders;
 
-	const rows: DataTableRow<"player">[] = allLeaders.map(
+	const rows: DataTableRow<"player">[] = shownLeaders.map(
 		({ season, leaders, linkSeason }) => {
 			return {
 				key: season,
@@ -126,6 +141,9 @@ const LeadersYears = ({
 				statType={statType}
 			/>
 			<LeadersTopText includeHighlight noHighlightActive />
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
 
 			{rows.length === 0 ? (
 				<p>No data yet.</p>

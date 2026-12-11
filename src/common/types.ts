@@ -2922,8 +2922,7 @@ export type HeadToHead = {
 	>;
 };
 
-export type SeasonLeaders = {
-	season: number;
+export type SeasonLeaderBucket = {
 	age: number;
 	regularSeason: Record<string, unknown>;
 	playoffs: Record<string, unknown>;
@@ -2932,6 +2931,13 @@ export type SeasonLeaders = {
 
 	// Optional because we can't compute this for real players leagues without scanning the whole history (slow, tedious) and probably nobody cares
 	ratingsFuzz?: Record<string, unknown>;
+};
+
+export type SeasonLeaders = SeasonLeaderBucket & {
+	season: number;
+	// Present when collegiate football keeps FBS and FCS leaders separate.
+	fbs?: SeasonLeaderBucket;
+	fcs?: SeasonLeaderBucket;
 };
 
 export type SavedTrade = {

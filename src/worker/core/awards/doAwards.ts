@@ -14,6 +14,9 @@ import {
 } from "../../util/orderTeams.ts";
 import { leaderAwardCategories } from "../../../common/awards.ts";
 import { team } from "../index.ts";
+import type { CollegiateSubdivision } from "../../../common/collegiateSubdivision.ts";
+import { loadSubdivisionByTid } from "../../util/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../../common/collegiateSubdivision.ts";
 
 const teamAwards = async (
 	teamsUnsorted: TeamFiltered<
@@ -22,13 +25,35 @@ const teamAwards = async (
 		typeof ORDER_TEAMS_STATS,
 		number
 	>[],
+	subdivisionByTid: ReadonlyMap<number, CollegiateSubdivision> | undefined,
 ) => {
-	const teams = await orderTeams(teamsUnsorted, teamsUnsorted);
-	if (!teams[0]) {
+	const bestTid = async (subset: typeof teamsUnsorted) => {
+		if (subset.length === 0) {
+			return undefined;
+		}
+		const ordered = await orderTeams(subset, teamsUnsorted);
+		return ordered[0]?.tid;
+	};
+
+	const fbsTeams = subdivisionByTid
+		? teamsUnsorted.filter((row) =>
+				tidInSubdivision(row.tid, "fbs", subdivisionByTid),
+			)
+		: teamsUnsorted;
+	const bestRecord =
+		(await bestTid(fbsTeams)) ?? (await bestTid(teamsUnsorted));
+	if (bestRecord === undefined) {
 		throw new Error("No teams found");
 	}
+	const bestRecordFcs = subdivisionByTid
+		? await bestTid(
+				teamsUnsorted.filter((row) =>
+					tidInSubdivision(row.tid, "fcs", subdivisionByTid),
+				),
+			)
+		: undefined;
 
-	const bestRecord = teams[0].tid;
+	const teams = await orderTeams(teamsUnsorted, teamsUnsorted);
 
 	const bestRecordConfs: Record<number, number> = {};
 	for (const conf of g.get("confs", "current")) {
@@ -56,6 +81,7 @@ const teamAwards = async (
 
 	return {
 		bestRecord,
+		...(bestRecordFcs !== undefined ? { bestRecordFcs } : {}),
 		bestRecordConfs,
 		bestRecordDivs,
 	};
@@ -73,7 +99,8 @@ export const doAwards = async (conditions: Conditions) => {
 		season,
 		showNoStats: true,
 	});
-	const bestRecords = await teamAwards(teams);
+	const subdivisionByTid = await loadSubdivisionByTid();
+	const bestRecords = await teamAwards(teams, subdivisionByTid);
 
 	const { players, realizedAwards } = await processAwards({
 		awards: g.get("awards"),
@@ -87,9 +114,30 @@ export const doAwards = async (conditions: Conditions) => {
 	});
 	const flatRealizedAwards = realizedAwards.flat();
 
+	const leagueLeaderAwards = subdivisionByTid
+		? (
+				await Promise.all(
+					(["fbs", "fcs"] as const).map(async (subdivision) => {
+						const subset = players.filter((player) =>
+							tidInSubdivision(
+								player.currentStats.regularSeason?.tid ?? player.tid,
+								subdivision,
+								subdivisionByTid,
+							),
+						);
+						const rows = await getLeagueLeaderAwards(subset, season);
+						return rows.map((row) => ({
+							...row,
+							award: { ...row.award, subdivision },
+						}));
+					}),
+				)
+			).flat()
+		: await getLeagueLeaderAwards(players, season);
+
 	const awardsByPlayer = [
 		...getAwardsByPlayer(flatRealizedAwards, players),
-		...(await getLeagueLeaderAwards(players, season)),
+		...leagueLeaderAwards,
 	];
 
 	await updatePlayerAwards({

@@ -129,7 +129,24 @@ const HistoryAll = ({ awards, seasons }: View<"historyAll">) => {
 			seasonLink = s.season;
 		}
 
-		const champEl = formatTeam(s.champ, s.season, userTid);
+		const champEl = s.champExtra
+			? {
+					value: (
+						<div>
+							<div>{formatTeam(s.champ, s.season, userTid)?.value}</div>
+							<div className="mt-1">
+								{formatTeam(s.champExtra, s.season, userTid)?.value}
+							</div>
+						</div>
+					),
+					searchValue: [s.champ, s.champExtra]
+						.map((t) => (t && !t.missing ? `${t.region} ${t.name}` : ""))
+						.join(" "),
+					sortValue: s.champ?.missing
+						? s.champ.region
+						: `${s.champ?.region ?? ""} ${s.champ && !s.champ.missing ? s.champ.name : ""}`,
+				}
+			: formatTeam(s.champ, s.season, userTid);
 
 		const runnerUpEl = formatTeam(s.runnerUp, s.season, userTid);
 

@@ -20,6 +20,8 @@ import {
 import { PHASE } from "../../common/constants.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validatePlayoffs, validateSeason } from "../util/processInputs.ts";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
+import { loadSubdivisionByTid } from "../util/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"powerRankings">) => {
 	return {
@@ -232,17 +234,47 @@ export const addPowerRankingsStuffToTeams = async <
 		};
 	});
 
-	otherToRanks(teamsWithRankings);
+	const subdivisionByTid = await loadSubdivisionByTid();
+	const teamsWithSubdivision = teamsWithRankings.map((team) => ({
+		...team,
+		subdivision: subdivisionByTid
+			? (subdivisionByTid.get(team.tid) ?? ("fbs" as const))
+			: undefined,
+	}));
 
-	teamsWithRankings.sort(
-		(a, b) => b.powerRankings.score - a.powerRankings.score,
-	);
+	assignPowerRankingRanks(teamsWithSubdivision, subdivisionByTid !== undefined);
 
-	for (const [i, t] of teamsWithRankings.entries()) {
-		t.powerRankings.rank = i + 1;
+	return teamsWithSubdivision;
+};
+
+export const assignPowerRankingRanks = <
+	T extends {
+		subdivision?: CollegiateSubdivision;
+		powerRankings: {
+			score: number;
+			rank: number;
+			other: Record<string, number>;
+			otherCurrent: Record<string, number>;
+		};
+	},
+>(
+	teams: T[],
+	split: boolean,
+) => {
+	const groups = split
+		? [
+				teams.filter((team) => team.subdivision !== "fcs"),
+				teams.filter((team) => team.subdivision === "fcs"),
+			]
+		: [teams];
+
+	for (const group of groups) {
+		otherToRanks(group);
+		group.sort((a, b) => b.powerRankings.score - a.powerRankings.score);
+		for (const [i, team] of group.entries()) {
+			team.powerRankings.rank = i + 1;
+		}
 	}
-
-	return teamsWithRankings;
 };
 
 type Args = ViewArgs<typeof processInputs>;

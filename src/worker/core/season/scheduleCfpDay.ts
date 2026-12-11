@@ -333,6 +333,10 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 			);
 		}
 		await creditSeriesWinners(current, currentRound + 1);
+		const extraRound = playoffSeries.extraSeries?.[currentRound];
+		if (extraRound && roundComplete(extraRound)) {
+			await creditSeriesWinners(extraRound, currentRound + 1);
+		}
 		await payAdvancement(playoffSeries, currentRound + 1, games);
 		fbs[currentRound + 1] = games.map(toStored);
 		if (fcs && playoffSeries.fcsSelection) {
