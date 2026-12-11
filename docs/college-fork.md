@@ -295,6 +295,12 @@ Bronko Nagurski Trophy, and the two freshman awards. The Maxwell Award is not
 used for the offensive award, because that trophy is a player-of-the-year
 honor, the same job as the Heisman.
 
+Every conference gets a first and second All-Conference team, plus an
+All-Conference Freshman team. The roster and score match All-American and
+All-Freshman. A conference is already FBS or FCS, so its team is not copied
+for the other subdivision. Award races show an FBS conference on the FBS tab
+and an FCS conference on the FCS tab.
+
 Each subdivision also awards the main position and specialist honors. FBS uses
 the Davey O'Brien (quarterback), Doak Walker (running back), Fred Biletnikoff
 (wide receiver), John Mackey (tight end), Dick Butkus (linebacker), Jim Thorpe

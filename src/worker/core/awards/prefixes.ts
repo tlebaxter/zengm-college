@@ -28,7 +28,7 @@ export const getGroupPrefix = (
 			const confs = g.get("confs", season);
 			const conf = confs.find((conf) => conf.cid === group.cid);
 			if (conf) {
-				return conf.abbrev ?? getInitials(conf.name);
+				return conf.abbrev ?? conf.name;
 			}
 		} else if (group.type === "div") {
 			const divs = g.get("divs", season);

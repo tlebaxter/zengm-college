@@ -29,7 +29,10 @@ import {
 } from "./getPlayers.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import helpers from "../../util/helpers.ts";
-import { awardsForSubdivision } from "../../../common/collegiateFootballAwards.ts";
+import {
+	awardsForSubdivision,
+	withAllConferenceAwards,
+} from "../../../common/collegiateFootballAwards.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import g from "../../util/g.ts";
 import { idb } from "../../db/index.ts";
@@ -514,28 +517,22 @@ export const processAwards = async ({
 	includeExtraSeries?: boolean;
 	subdivisionPass?: boolean;
 }): Promise<AwardPassResult> => {
+	const leagueAwards =
+		!subdivisionPass &&
+		__SPORT === "football" &&
+		g.get("collegiateMode") === true
+			? withAllConferenceAwards(awards)
+			: awards;
+
 	if (!subdivisionPass && getHonorsSplit()) {
 		const subdivisionByTid = await loadSubdivisionByTid();
 		if (subdivisionByTid) {
-			const { national, grouped } = splitAwardDefinitions(awards);
+			const { national, grouped } = splitAwardDefinitions(leagueAwards);
 			const openToBoth = national.filter(footballAwardOpenToBothSubdivisions);
 			const perSubdivision = national.filter(
 				(award) => !footballAwardOpenToBothSubdivisions(award),
 			);
 			const parts: AwardPassResult[] = [];
-			if (grouped.length > 0) {
-				parts.push(
-					await processAwards({
-						awards: grouped,
-						extraStatRanges,
-						extraStats,
-						numPlayersPerIndividualAward,
-						season,
-						statOverridesByMatchup,
-						subdivisionPass: true,
-					}),
-				);
-			}
 			if (openToBoth.length > 0) {
 				const open = await processAwards({
 					awards: openToBoth,
@@ -588,6 +585,19 @@ export const processAwards = async ({
 					),
 				});
 			}
+			if (grouped.length > 0) {
+				parts.push(
+					await processAwards({
+						awards: grouped,
+						extraStatRanges,
+						extraStats,
+						numPlayersPerIndividualAward,
+						season,
+						statOverridesByMatchup,
+						subdivisionPass: true,
+					}),
+				);
+			}
 
 			const playersByPid = new Map<
 				number,
@@ -625,7 +635,7 @@ export const processAwards = async ({
 		g.get("collegiateMode") === true
 	) {
 		return processAwards({
-			awards: awardsForSubdivision(awards, "fbs"),
+			awards: awardsForSubdivision(leagueAwards, "fbs"),
 			extraStatRanges,
 			extraStats,
 			numPlayersPerIndividualAward,
@@ -801,7 +811,14 @@ export const processAwards = async ({
 					}
 				} else if (baseAward.group === "conf") {
 					const confs = g.get("confs", season);
-					expandedAwards = confs.map((conf) => {
+					const activeCids = new Set(
+						Object.values(teamInfos).map((info) => info.cid),
+					);
+					const activeConfs =
+						activeCids.size === 0
+							? confs
+							: confs.filter((conf) => activeCids.has(conf.cid));
+					expandedAwards = activeConfs.map((conf) => {
 						return {
 							...baseAward,
 							group: {

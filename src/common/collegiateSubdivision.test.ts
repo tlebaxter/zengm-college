@@ -3,6 +3,7 @@ import {
 	awardsForSubdivision,
 	fbsCollegiateAwards,
 	fcsPositionalAwards,
+	withAllConferenceAwards,
 } from "./collegiateFootballAwards.ts";
 import { fcsSpecificAwards } from "./defaultGameAttributes.ts";
 import {
@@ -205,6 +206,51 @@ test("FCS uses the Payton, Buchanan, and Rice awards instead of the FBS offense,
 	assert.equal(payton?.opoyFormula?.includes("pssYds"), true);
 	assert.equal(buchanan?.formula.includes("defSk"), true);
 	assert.equal(buchanan?.formula.includes("pssYds"), false);
+});
+
+test("each conference gets its own all-conference team from the all-league roster", () => {
+	const national = [
+		{
+			shortName: "ALL",
+			name: "All-League",
+			formula: "ps",
+			formulaByPos: { QB: "pssYds" },
+			showStats: "overall" as const,
+			numTeams: 2,
+		},
+		{
+			shortName: "ALR",
+			name: "All-Rookie",
+			formula: "ps",
+			showStats: "overall" as const,
+			numTeams: 1,
+			rookie: true as const,
+		},
+	];
+	const awards = withAllConferenceAwards(national);
+	const conference = awards.find((award) => award.shortName === "ALLCONF");
+	const freshman = awards.find((award) => award.shortName === "ALRCONF");
+	assert.equal(conference?.name, "All-Conference");
+	assert.equal(conference?.group, "conf");
+	assert.equal(conference?.numTeams, 2);
+	assert.equal(
+		conference && "formulaByPos" in conference
+			? conference.formulaByPos?.QB
+			: undefined,
+		"pssYds",
+	);
+	assert.equal(freshman?.name, "All-Conference Freshman");
+	assert.equal(freshman?.group, "conf");
+	assert.equal(
+		freshman && "rookie" in freshman ? freshman.rookie : undefined,
+		true,
+	);
+	assert.equal(
+		withAllConferenceAwards(awards).filter(
+			(award) => award.shortName === "ALLCONF",
+		).length,
+		1,
+	);
 });
 
 test("national awards are tagged once per subdivision and conference awards stay untagged", () => {

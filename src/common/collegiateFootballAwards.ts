@@ -170,3 +170,44 @@ export const awardsForSubdivision = (
 	const tail = belongs.filter((award) => isFinalsOrTeam(award));
 	return [...head, ...extras, ...tail];
 };
+
+const conferenceCopy = (
+	source: AwardSettings[number] | undefined,
+	shortName: string,
+	name: string,
+): AwardSettings[number] | undefined => {
+	if (source?.numTeams === undefined) {
+		return undefined;
+	}
+	const { group: _group, ...rest } = source;
+	return {
+		...rest,
+		shortName,
+		name,
+		group: "conf",
+	};
+};
+
+// One all-conference team per conference. The conference is already FBS or FCS,
+// so these are not split into a second copy.
+export const withAllConferenceAwards = (
+	awards: AwardSettings,
+): AwardSettings => {
+	const present = new Set(awards.map((award) => award.shortName));
+	const extras = [
+		conferenceCopy(
+			awards.find((award) => award.shortName === "ALL"),
+			"ALLCONF",
+			"All-Conference",
+		),
+		conferenceCopy(
+			awards.find((award) => award.shortName === "ALR"),
+			"ALRCONF",
+			"All-Conference Freshman",
+		),
+	].filter(
+		(award): award is AwardSettings[number] =>
+			award !== undefined && !present.has(award.shortName),
+	);
+	return extras.length === 0 ? awards : [...awards, ...extras];
+};
