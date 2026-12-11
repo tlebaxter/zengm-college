@@ -106,6 +106,9 @@ export const showStatsByType: Partial<
 		overall: ["keyStats"],
 		defense: ["keyStats"],
 		blocking: ["keyStats"],
+		kicking: ["kickingPts"],
+		punting: ["pntYdsPerAtt"],
+		returns: ["krYds", "prYds"],
 	},
 	hockey: {
 		overall: ["keyStats", "ps"],

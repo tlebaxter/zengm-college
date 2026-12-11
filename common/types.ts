@@ -63,6 +63,9 @@ const awardInfoCommonSchema = z.object({
 		"overall",
 		"defense",
 		"blocking",
+		"kicking",
+		"punting",
+		"returns",
 		// hockey
 		"overall",
 		"defense",

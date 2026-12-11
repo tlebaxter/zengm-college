@@ -1,8 +1,10 @@
 import { assert, test } from "vitest";
 import {
 	awardsForSubdivision,
-	fcsSpecificAwards,
-} from "./defaultGameAttributes.ts";
+	fbsCollegiateAwards,
+	fcsPositionalAwards,
+} from "./collegiateFootballAwards.ts";
+import { fcsSpecificAwards } from "./defaultGameAttributes.ts";
 import {
 	collegiateSplitAwardName,
 	footballAwardOpenToBothSubdivisions,
@@ -129,14 +131,67 @@ test("FCS uses the Payton, Buchanan, and Rice awards instead of the FBS offense,
 			numTeams: 2,
 		},
 	];
-	assert.deepStrictEqual(
-		awardsForSubdivision(national, "fbs").map((award) => award.shortName),
-		["OPOY", "DPOY", "OROY", "DROY", "FMVP", "ALL"],
+	const withSavedFcsAward = [
+		...national,
+		{
+			shortName: "PAYTON",
+			name: "Walter Payton Award",
+			formula: "0",
+			showStats: "overall" as const,
+		},
+		{
+			shortName: "GROZA",
+			name: "Lou Groza Award",
+			formula: "0",
+			showStats: "kicking" as const,
+		},
+	];
+	const fbs = awardsForSubdivision(withSavedFcsAward, "fbs").map(
+		(award) => award.shortName,
 	);
-	assert.deepStrictEqual(
-		awardsForSubdivision(national, "fcs").map((award) => award.shortName),
-		["PAYTON", "BUCHANAN", "RICE", "FMVP", "ALL"],
+	const fcs = awardsForSubdivision(withSavedFcsAward, "fcs").map(
+		(award) => award.shortName,
 	);
+	assert.deepStrictEqual(fbs.slice(0, 4), ["OPOY", "DPOY", "OROY", "DROY"]);
+	assert.equal(fbs.includes("PAYTON"), false);
+	assert.equal(fbs.includes("GROZA"), true);
+	assert.equal(fbs.includes("GUY"), true);
+	assert.equal(fbs.includes("JET"), true);
+	assert.equal(fbs.includes("OBRIEN"), true);
+	assert.equal(fbs.at(-2), "FMVP");
+	assert.equal(fbs.at(-1), "ALL");
+	assert.equal(fcs.includes("OPOY"), false);
+	assert.equal(fcs.includes("OROY"), false);
+	assert.equal(fcs.includes("GROZA"), false);
+	assert.equal(fcs.includes("PAYTON"), true);
+	assert.equal(fcs.includes("RICE"), true);
+	assert.equal(fcs.includes("KPOY"), true);
+	assert.equal(fcs.includes("PPOY"), true);
+	assert.equal(fcs.includes("RPOY"), true);
+	assert.equal(fcs.includes("QBPOY"), true);
+	assert.equal(fcs.at(-2), "FMVP");
+	assert.equal(fcs.at(-1), "ALL");
+	const groza = fbsCollegiateAwards.find(
+		(award) => award.shortName === "GROZA",
+	);
+	const guy = fbsCollegiateAwards.find((award) => award.shortName === "GUY");
+	const jet = fbsCollegiateAwards.find((award) => award.shortName === "JET");
+	const thorpe = fbsCollegiateAwards.find(
+		(award) => award.shortName === "THORPE",
+	);
+	const kicker = fcsPositionalAwards.find(
+		(award) => award.shortName === "KPOY",
+	);
+	assert.equal(groza?.formula, "0");
+	assert.equal(groza?.formulaByPos?.K?.includes("fg50"), true);
+	assert.equal(guy?.formulaByPos?.P?.includes("pntYds"), true);
+	assert.equal(jet?.formula.includes("krYds"), true);
+	assert.equal(jet?.formula.includes("prYds"), true);
+	assert.equal(jet?.formulaByPos, undefined);
+	assert.equal(thorpe?.formulaByPos?.CB !== undefined, true);
+	assert.equal(thorpe?.formulaByPos?.S !== undefined, true);
+	assert.equal(thorpe?.formulaByPos?.LB, undefined);
+	assert.equal(kicker?.name, "Placekicker of the Year");
 	const rice = fcsSpecificAwards.find((award) => award.shortName === "RICE");
 	const payton = fcsSpecificAwards.find(
 		(award) => award.shortName === "PAYTON",

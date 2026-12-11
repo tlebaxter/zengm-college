@@ -8,7 +8,6 @@ import { registerGlobal } from "./registerGlobal.ts";
 import { bySport } from "./sportFunctions.ts";
 import {
 	type AwardSettingIndividual,
-	type AwardSettings,
 	type AwardSettingTeam,
 	type GameAttributeKey,
 	type GameAttributesLeagueWithHistory,
@@ -498,23 +497,6 @@ export const nationalAwardSkippedForFcs = (award: {
 	award.name === "Offensive Rookie of the Year" ||
 	award.shortName === "DROY" ||
 	award.name === "Defensive Rookie of the Year";
-
-export const awardsForSubdivision = (
-	nationalAwards: AwardSettings,
-	subdivision: "fbs" | "fcs",
-): AwardSettings => {
-	if (subdivision === "fbs") {
-		return [...nationalAwards];
-	}
-	const present = new Set(nationalAwards.map((award) => award.shortName));
-	const extras = fcsSpecificAwards.filter(
-		(award) => !present.has(award.shortName),
-	);
-	return [
-		...extras,
-		...nationalAwards.filter((award) => !nationalAwardSkippedForFcs(award)),
-	];
-};
 
 export const defaultAwardsHockey = {
 	dfoy: {

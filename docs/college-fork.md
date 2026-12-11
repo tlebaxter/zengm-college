@@ -295,6 +295,17 @@ Bronko Nagurski Trophy, and the two freshman awards. The Maxwell Award is not
 used for the offensive award, because that trophy is a player-of-the-year
 honor, the same job as the Heisman.
 
+Each subdivision also awards the main position and specialist honors. FBS uses
+the Davey O'Brien (quarterback), Doak Walker (running back), Fred Biletnikoff
+(wide receiver), John Mackey (tight end), Dick Butkus (linebacker), Jim Thorpe
+(cornerback or safety), Lou Groza (placekicker), Ray Guy (punter), and Jet
+(kick or punt returner) awards, plus Defensive Lineman of the Year. FCS scores
+the same jobs only against FCS players. FCS has no separate trophy for those
+jobs, so the names describe them, such as Placekicker of the Year. A kicker,
+punter, or listed position scores only that award. The Jet Award and the FCS
+return award go to whoever produces the most return yards and return
+touchdowns, at any position.
+
 A league that does not include FCS, and every other sport, keeps one combined
 list. Seasons saved before the split still show one combined award set;
 rankings and leaders are recomputed from stats, so those split for old seasons

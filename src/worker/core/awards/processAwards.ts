@@ -29,10 +29,8 @@ import {
 } from "./getPlayers.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import helpers from "../../util/helpers.ts";
-import {
-	awardsForSubdivision,
-	defaultGameAttributes,
-} from "../../../common/defaultGameAttributes.ts";
+import { awardsForSubdivision } from "../../../common/collegiateFootballAwards.ts";
+import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import g from "../../util/g.ts";
 import { idb } from "../../db/index.ts";
 import { TEAM_AWARD_INFO } from "../../../common/constants.ts";
@@ -619,6 +617,24 @@ export const processAwards = async ({
 				realizedAwards,
 			};
 		}
+	}
+
+	if (
+		!subdivisionPass &&
+		__SPORT === "football" &&
+		g.get("collegiateMode") === true
+	) {
+		return processAwards({
+			awards: awardsForSubdivision(awards, "fbs"),
+			extraStatRanges,
+			extraStats,
+			numPlayersPerIndividualAward,
+			season,
+			statOverridesByMatchup,
+			allowedTids,
+			includeExtraSeries,
+			subdivisionPass: true,
+		});
 	}
 
 	const formulaEvaluators = new FormulaEvaluators(awards, extraStats);

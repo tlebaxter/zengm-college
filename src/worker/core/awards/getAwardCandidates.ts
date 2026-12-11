@@ -104,6 +104,9 @@ export const awardCandidateStats: Partial<
 		overall: ["keyStats", "av"],
 		defense: ["defTck", "defSk", "defPssDef", "defInt", "av"],
 		blocking: ["pbw", "pbwr", "rbw", "rbwr", "av"],
+		kicking: ["fg", "fga", "fgPct", "kickingPts"],
+		punting: ["pnt", "pntYdsPerAtt", "pntIn20"],
+		returns: ["kr", "krYds", "krTD", "pr", "prYds", "prTD"],
 	},
 	hockey: {
 		overall: ["keyStats", "ps"],
