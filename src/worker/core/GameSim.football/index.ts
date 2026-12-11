@@ -41,12 +41,21 @@ import {
 	shuffle,
 	truncGauss,
 } from "../../../common/random.ts";
+import {
+	adjustPassProb,
+	choosePostPlayTimeout,
+	chooseSnap,
+	neutralSnap,
+	type SituationalInput,
+	type SnapCall,
+	type SnapPlay,
+} from "./situational.ts";
 
 const teamNums: [TeamNum, TeamNum] = [0, 1];
 
 const FIELD_GOAL_DISTANCE_YARDS_ADDED_FROM_SCRIMMAGE = 17;
 
-const ESTIMATED_SECONDS_PER_KNEEL = 42;
+const ESTIMATED_SECONDS_PER_KNEEL = 39;
 const ESTIMATED_SECONDS_PER_KNEEL_TIMEOUT = 2;
 const YARDS_NEEDED_TO_KNEEL = 3;
 
@@ -166,6 +175,9 @@ class GameSim extends GameSimBase {
 	numPeriods: number;
 
 	isClockRunning = false;
+
+	/** Decision for the snap currently being played. Cleared at the start of getPlayType. */
+	snapForPlay: SnapCall | undefined;
 
 	o: TeamNum;
 
@@ -737,7 +749,8 @@ class GameSim extends GameSimBase {
 		numTimeouts: number;
 	}) {
 		let clockStopsRemaining =
-			numTimeouts + (this.clock > TWO_MINUTE_WARNING_TIME ? 1 : 0);
+			numTimeouts +
+			(!this.collegeFootball() && this.clock > TWO_MINUTE_WARNING_TIME ? 1 : 0);
 		let timeRemaining = this.clock;
 		const output = [];
 		for (let down = nextDown; down <= lastDown; down += 1) {
@@ -854,17 +867,135 @@ class GameSim extends GameSimBase {
 		return 0.1;
 	}
 
-	hurryUp() {
-		const ptsDown = this.team[this.d].stat.pts - this.team[this.o].stat.pts;
-		const quarter = this.team[0].stat.ptsQtrs.length;
-		return (
-			((this.kickoffAfterEndOfPeriod(quarter) && this.scrimmage >= 50) ||
-				(quarter === this.numPeriods && ptsDown >= 0)) &&
-			this.clock <= 2
-		);
+	opponentCanKneelOut(ptsDown: number, quarter: number) {
+		if (quarter !== this.numPeriods || ptsDown <= 0) {
+			return false;
+		}
+
+		const timeRemainingAfterKneels = this.getTimeRemainingAfterKneels({
+			nextDown: 1,
+			lastDown: NUM_DOWNS - 1,
+			numTimeouts: this.timeouts[this.o],
+		});
+
+		return timeRemainingAfterKneels.at(-1)! < 0.5;
 	}
 
-	getPlayType() {
+	firstDownLetsOffenseKneel(ptsDown: number, quarter: number) {
+		if (quarter !== this.numPeriods || ptsDown >= 0) {
+			return false;
+		}
+
+		const opponentUsesTimeouts = -ptsDown < BLOWOUT_POINTS;
+		const numKneels = this.getNumKneelsToRunOutClock({
+			nextDown: 1,
+			numTimeouts: opponentUsesTimeouts ? this.timeouts[this.d] : 0,
+		});
+		if (numKneels === undefined) {
+			return false;
+		}
+
+		const scrimmageAfterFirstDown = Math.min(
+			99,
+			this.scrimmage + Math.max(this.toGo, 1),
+		);
+		return scrimmageAfterFirstDown > YARDS_NEEDED_TO_KNEEL * numKneels;
+	}
+
+	situationalInput(passTendency: number): SituationalInput {
+		const ptsDown = this.team[this.d].stat.pts - this.team[this.o].stat.pts;
+		const quarter = this.team[0].stat.ptsQtrs.length;
+		const punter = this.team[this.o].depth.P.find((p) => !p.injured);
+
+		return {
+			ptsDown,
+			clock: this.clock,
+			quarter,
+			numPeriods: this.numPeriods,
+			down: this.down,
+			toGo: this.toGo,
+			scrimmage: this.scrimmage,
+			offTimeouts: this.timeouts[this.o],
+			defTimeouts: this.timeouts[this.d],
+			isClockRunning: this.isClockRunning,
+			halfEnding: this.kickoffAfterEndOfPeriod(quarter),
+			college: this.collegeFootball(),
+			overtimeState: this.overtimeState,
+			overtimeType: this.overtimeType,
+			fgProb: this.probMadeFieldGoal(),
+			punterPower: punter?.compositeRating.puntingPower ?? 0.7,
+			passTendency: Math.max(0, Math.min(1, passTendency)),
+			aggressiveness: this.team[this.o].fourthDownAggressiveness ?? 0,
+			fourthDownFactor: g.get("fourthDownFactor"),
+			opponentCanKneelOut: this.opponentCanKneelOut(ptsDown, quarter),
+			firstDownLetsOffenseKneel: this.firstDownLetsOffenseKneel(
+				ptsDown,
+				quarter,
+			),
+		};
+	}
+
+	/** Leading team can kneel the clock out, or would kneel except there isn't enough room. */
+	kneelPlan() {
+		const ptsDown = this.team[this.d].stat.pts - this.team[this.o].stat.pts;
+		const quarter = this.team[0].stat.ptsQtrs.length;
+		if (
+			isNcaaOtState(this.overtimeState) ||
+			quarter < this.numPeriods ||
+			ptsDown >= 0
+		) {
+			return { kneel: false, noRoom: false };
+		}
+
+		const opponentUsesTimeouts = -ptsDown < BLOWOUT_POINTS;
+		const numKneels = this.getNumKneelsToRunOutClock({
+			numTimeouts: opponentUsesTimeouts ? this.timeouts[this.d] : 0,
+		});
+		if (numKneels === undefined) {
+			return { kneel: false, noRoom: false };
+		}
+
+		if (this.scrimmage > YARDS_NEEDED_TO_KNEEL * numKneels) {
+			return { kneel: true, noRoom: false };
+		}
+
+		return { kneel: false, noRoom: true };
+	}
+
+	peekNextSnap(): SnapCall {
+		if (
+			this.awaitingKickoff !== undefined &&
+			!isNcaaOtState(this.overtimeState)
+		) {
+			return neutralSnap(
+				Math.random() < this.probOnside() ? "onsideKick" : "kickoff",
+			);
+		}
+
+		if (this.awaitingAfterTouchdown) {
+			return neutralSnap("extraPoint");
+		}
+
+		if (this.kneelPlan().kneel) {
+			return { ...neutralSnap("kneel"), tempo: "milk" };
+		}
+
+		return chooseSnap(this.situationalInput(0.5), Math.random);
+	}
+
+	playWentOutOfBounds(yds: number, kind: "run" | "pass") {
+		const snap = this.snapForPlay;
+		if (snap?.seekSideline && yds > 0) {
+			return Math.random() < 0.8;
+		}
+		if (snap?.tempo === "milk") {
+			return Math.random() < 0.04;
+		}
+		return Math.random() < (kind === "pass" ? 0.25 : 0.15);
+	}
+
+	getPlayType(): SnapPlay {
+		this.snapForPlay = undefined;
 		if (isNcaaOtTwoPointState(this.overtimeState)) {
 			return "twoPointConversion";
 		}
@@ -878,7 +1009,6 @@ class GameSim extends GameSimBase {
 
 		const ptsDown = this.team[this.d].stat.pts - this.team[this.o].stat.pts;
 		const quarter = this.team[0].stat.ptsQtrs.length;
-		const ncaaOt = isNcaaOtState(this.overtimeState);
 
 		if (this.awaitingAfterTouchdown) {
 			if (!g.get("twoPointConversions")) {
@@ -978,169 +1108,37 @@ class GameSim extends GameSimBase {
 			return Math.random() < 0.95 ? "extraPoint" : "twoPointConversion";
 		}
 
-		if (!ncaaOt && quarter >= this.numPeriods && ptsDown < 0) {
-			// Does it make sense to kneel? Depends on clock time and opponent timeouts, if they'd use them (see the timeout logic in simPlay)
-			const opponentUsesTimeouts = -ptsDown < BLOWOUT_POINTS;
-			const numKneels = this.getNumKneelsToRunOutClock({
-				numTimeouts: opponentUsesTimeouts ? this.timeouts[this.d] : 0,
-			});
-			if (numKneels !== undefined) {
-				// Make sure there's room to lose some yards on each kneel without a safety
-				if (this.scrimmage > YARDS_NEEDED_TO_KNEEL * numKneels) {
-					return "kneel";
-				} else {
-					// We don't have room to kneel, so probably just run
-					if (Math.random() < 0.9) {
-						return "run";
-					}
-				}
-			}
+		const kneel = this.kneelPlan();
+		if (kneel.kneel) {
+			this.snapForPlay = { ...neutralSnap("kneel"), tempo: "milk" };
+			return "kneel";
+		}
+		if (kneel.noRoom && Math.random() < 0.9) {
+			this.snapForPlay = { ...neutralSnap("run"), tempo: "milk" };
+			return "run";
 		}
 
-		// Don't kick a FG when we really need a touchdown! secondPossession check is for playoff overtime rules
-		const needTouchdown =
-			quarter >= this.numPeriods &&
-			ptsDown > 3 &&
-			(this.clock <= 2 ||
-				this.overtimeState === "secondPossession" ||
-				this.overtimeState === "ncaaSecondSeries");
-
-		let neverPunt = false;
-		if (quarter === this.numPeriods && ptsDown > 0) {
-			// Losing in 4th quarter, maybe don't punt if there's not much time left. Depends on how much time the other team can run off by kneeling until 4th down, after getting the ball on 1st down, with us using our timeouts
-			const timeRemainingAfterKneels = this.getTimeRemainingAfterKneels({
-				nextDown: 1,
-				lastDown: NUM_DOWNS - 1,
-				numTimeouts: this.timeouts[this.o],
-			});
-
-			// We want at least 30 seconds after getting the ball back
-			if (timeRemainingAfterKneels.at(-1)! < 0.5) {
-				neverPunt = true;
-			}
-		} else if ((quarter > this.numPeriods && ptsDown > 0) || ncaaOt) {
-			// Losing in overtime, never punt. NCAA OT series are untimed from the 25.
-			neverPunt = true;
+		const passProb = this.probPass();
+		const snap = chooseSnap(this.situationalInput(passProb), Math.random);
+		if (snap.play === "mix") {
+			snap.play =
+				Math.random() < adjustPassProb(passProb, snap) ? "pass" : "run";
 		}
-
-		// If there are under 10 seconds left in the half/overtime, maybe try a field goal
-		if (
-			!ncaaOt &&
-			this.clock <= 10 / 60 &&
-			this.kickoffAfterEndOfPeriod(quarter) &&
-			!needTouchdown &&
-			this.probMadeFieldGoal() >= 0.02
-		) {
-			return "fieldGoalLate";
-		}
-
-		// If a field goal will win it in overtime and odds of success are high, go for it
-		if (
-			quarter > this.numPeriods &&
-			(this.overtimeType === "suddenDeath" ||
-				this.overtimeState === "secondPossession" ||
-				this.overtimeState === "bothTeamsPossessed") &&
-			ptsDown < 3 &&
-			this.probMadeFieldGoal() >= 0.9
-		) {
-			return "fieldGoal";
-		}
-
-		if (this.down === 4) {
-			// Don't kick a FG when we really need a touchdown!
-			if (!needTouchdown) {
-				const probMadeFieldGoal = this.probMadeFieldGoal();
-
-				// If it's late in the 4th quarter, some scores heavily favor kicking a FG - the FG will take the lead, or when the FG will make the "number of scores" lead much better (like going from up 4 to up 7, or up 6 to up 9)
-				if (
-					probMadeFieldGoal >= 0.5 &&
-					quarter === this.numPeriods &&
-					this.clock <= 6 &&
-					((ptsDown >= 0 && ptsDown <= 2) || (ptsDown <= -4 && ptsDown >= -8))
-				) {
-					return "fieldGoal";
-				}
-
-				// If it's 4th and short, maybe go for it
-				let probGoForIt =
-					(() => {
-						// In overtime, if tied and a field goal would win, try it
-						if (
-							quarter > this.numPeriods &&
-							(this.overtimeType === "suddenDeath" ||
-								this.overtimeState !== "firstPossession") &&
-							ptsDown === 0 &&
-							probMadeFieldGoal >= 0.7
-						) {
-							return 0;
-						}
-						if (this.scrimmage < 40) {
-							return 0;
-						}
-						if (this.toGo <= 1) {
-							return 0.75;
-						}
-						if (this.toGo <= 2) {
-							return 0.5;
-						}
-						if (this.toGo <= 3) {
-							return 0.35;
-						}
-						if (this.toGo <= 4) {
-							return 0.2;
-						}
-						if (this.toGo <= 5) {
-							return 0.05;
-						}
-						if (this.toGo <= 7) {
-							return 0.01;
-						}
-						if (this.toGo <= 10) {
-							return 0.001;
-						}
-						return 0;
-					})() * g.get("fourthDownFactor");
-				if (probGoForIt > 0.99) {
-					probGoForIt = 0.99;
-				}
-
-				if (Math.random() > probGoForIt) {
-					// If it's a makeable field goal, take it
-					if (probMadeFieldGoal >= 0.7) {
-						return "fieldGoal";
-					}
-
-					// If it's a hard field goal, maybe take it
-					const probTryFieldGoal = helpers.bound(
-						(probMadeFieldGoal - 0.3) / 0.5,
-						0,
-						1,
-					);
-
-					if (Math.random() < probTryFieldGoal) {
-						return "fieldGoal";
-					}
-
-					// Default option - punt
-					if (!neverPunt) {
-						return "punt";
-					}
-				}
-			}
-		}
-
-		if (Math.random() < this.probPass()) {
-			return "pass";
-		}
-
-		return "run";
+		this.snapForPlay = snap;
+		return snap.play;
 	}
 
 	simPlay() {
 		// Reset before calling Play, so Play can set to true if necessary for the next play
 		this.playUntimedPossession = false;
 
+		const snapBefore = this.snapForPlay;
 		const playType = this.getPlayType();
+		const snap =
+			this.snapForPlay !== snapBefore && this.snapForPlay !== undefined
+				? this.snapForPlay
+				: neutralSnap(playType);
+		this.snapForPlay = snap;
 
 		// Set these before creating a new Play so they are updated in there too
 		if (playType === "extraPoint") {
@@ -1196,12 +1194,13 @@ class GameSim extends GameSimBase {
 			dt = this.doTwoPointConversion();
 		} else if (playType === "punt") {
 			dt = this.doPunt();
-		} else if (playType === "pass") {
+		} else if (playType === "pass" || playType === "hailMary") {
 			if (this.down === 4) {
 				this.playByPlay.logEvent({
 					type: "goingForItOn4th",
 					clock: this.clock,
 					t: this.o,
+					reason: snap.reason,
 				});
 			}
 			dt = this.doPass();
@@ -1211,9 +1210,12 @@ class GameSim extends GameSimBase {
 					type: "goingForItOn4th",
 					clock: this.clock,
 					t: this.o,
+					reason: snap.reason,
 				});
 			}
 			dt = this.doRun();
+		} else if (playType === "spike") {
+			dt = this.doSpike();
 		} else if (playType === "kneel") {
 			dt = this.doKneel();
 		} else {
@@ -1253,40 +1255,45 @@ class GameSim extends GameSimBase {
 			twoMinuteWarningHappening = true;
 		}
 
-		if (this.clock > 0 && !twoMinuteWarningHappening) {
-			// Timeouts - small chance at any time
-			if (Math.random() < 0.01) {
-				this.doTimeout(this.o, false);
-			} else if (Math.random() < 0.003) {
-				this.doTimeout(this.d, false);
+		const nextSnap = this.peekNextSnap();
+		let collegeChainReset = false;
+		if (
+			this.collegeFootball() &&
+			this.kickoffAfterEndOfPeriod(quarter) &&
+			this.clock <= 2 &&
+			this.clock > 0 &&
+			this.isClockRunning &&
+			this.down === 1 &&
+			playType !== "kickoff" &&
+			playType !== "onsideKick" &&
+			playType !== "extraPoint" &&
+			playType !== "twoPointConversion" &&
+			playType !== "kneel" &&
+			playType !== "punt"
+		) {
+			if (nextSnap.tempo === "scoreDrive") {
+				this.isClockRunning = false;
+			} else {
+				collegeChainReset = true;
 			}
+		}
 
-			// Timeouts - late in game when clock is running
-			if (this.kickoffAfterEndOfPeriod(quarter) && this.isClockRunning) {
-				const diff = this.team[this.o].stat.pts - this.team[this.d].stat.pts;
-
-				const finalPeriod = quarter >= this.numPeriods;
-				if (finalPeriod) {
-					// No point in the 4th quarter of a blowout
-					if (diff < BLOWOUT_POINTS) {
-						if (diff > 0) {
-							// If offense is winning, defense uses timeouts when near the end
-							if (this.clock < 2.5) {
-								this.doTimeout(this.d, true);
-							}
-						} else {
-							if (this.clock < 1.5) {
-								// If offense is losing or tied, offense uses timeouts when even nearer the end
-								this.doTimeout(this.o, true);
-							}
-						}
-					}
-				} else {
-					// Before halftime, less aggressive and don't care about score
-					if (this.clock < 1.5) {
-						this.doTimeout(this.o, true);
-					}
-				}
+		if (this.clock > 0 && !twoMinuteWarningHappening && this.isClockRunning) {
+			const timeout = choosePostPlayTimeout(
+				{
+					isClockRunning: this.isClockRunning,
+					clock: this.clock,
+					offTimeouts: this.timeouts[this.o],
+					defTimeouts: this.timeouts[this.d],
+					ptsDown: this.team[this.d].stat.pts - this.team[this.o].stat.pts,
+					halfEnding: this.kickoffAfterEndOfPeriod(quarter),
+				},
+				nextSnap,
+			);
+			if (timeout === "offense") {
+				this.doTimeout(this.o, true);
+			} else if (timeout === "defense") {
+				this.doTimeout(this.d, true);
 			}
 		}
 
@@ -1294,7 +1301,14 @@ class GameSim extends GameSimBase {
 		let dtClockRunning = 0;
 
 		if (this.isClockRunning) {
-			if (this.hurryUp()) {
+			if (collegeChainReset) {
+				dtClockRunning = randInt(3, 5) / 60;
+			} else if (nextSnap.play === "spike") {
+				dtClockRunning = randInt(4, 6) / 60;
+			} else if (
+				nextSnap.tempo === "scoreDrive" ||
+				nextSnap.tempo === "hurryUp"
+			) {
 				dtClockRunning = randInt(5, 13) / 60;
 
 				// Leave some time for a FG attempt!
@@ -1332,7 +1346,7 @@ class GameSim extends GameSimBase {
 			this.clock -= dtClockRunning;
 		}
 		this.updatePlayingTime(dt + dtClockRunning);
-		if (playType !== "kneel") {
+		if (playType !== "kneel" && playType !== "spike") {
 			this.injuries();
 		}
 
@@ -1772,6 +1786,7 @@ class GameSim extends GameSimBase {
 			type: "puntTeam",
 			clock: this.clock,
 			t: this.o,
+			reason: this.snapForPlay?.reason,
 		});
 
 		this.updatePlayersOnField("punt");
@@ -1999,6 +2014,7 @@ class GameSim extends GameSimBase {
 			names: [kicker.name],
 			t: this.o,
 			yds: distance,
+			reason: extraPoint ? undefined : this.snapForPlay?.reason,
 		});
 
 		if (!extraPoint) {
@@ -2488,6 +2504,7 @@ class GameSim extends GameSimBase {
 		}
 
 		const qb = this.getTopPlayerOnField(o, "QB");
+		const hailMary = this.snapForPlay?.play === "hailMary";
 		this.currentPlay.addEvent({
 			type: "dropback",
 			pbw,
@@ -2497,6 +2514,7 @@ class GameSim extends GameSimBase {
 			clock: this.clock,
 			names: [qb.name],
 			t: o,
+			hailMary,
 		});
 
 		let dt = randInt(2, 6);
@@ -2512,7 +2530,10 @@ class GameSim extends GameSimBase {
 			return this.doSack(qb, pbw);
 		}
 
-		if (this.probScramble(this.playersOnField[o].QB?.[0]) > Math.random()) {
+		if (
+			!hailMary &&
+			this.probScramble(this.playersOnField[o].QB?.[0]) > Math.random()
+		) {
 			return this.doRun(true);
 		}
 
@@ -2529,45 +2550,87 @@ class GameSim extends GameSimBase {
 				? target.compositeRating.gettingOpen
 				: 1;
 
-		let ydsRaw = Math.round(
-			truncGauss(
-				// Bound is so (in extreme contrived cases like 0 ovr teams) meanYds can't go too far above/below the truncGauss limits
-				helpers.bound(
-					rbFactor *
-						8.6 *
-						(this.team[o].compositeRating.passBlocking /
-							this.team[d].compositeRating.passRushing),
+		let ydsRaw: number;
+		if (hailMary) {
+			const maxReach = 55 + 10 * qb.compositeRating.passingDeep;
+			const distanceToGoal = Math.max(0, 100 - this.scrimmage);
+			ydsRaw = Math.round(
+				Math.min(distanceToGoal, maxReach) * g.get("passYdsFactor"),
+			);
+		} else if (this.snapForPlay?.depth === "short") {
+			ydsRaw = Math.round(randInt(5, 12) * g.get("passYdsFactor"));
+		} else {
+			ydsRaw = Math.round(
+				truncGauss(
+					// Bound is so (in extreme contrived cases like 0 ovr teams) meanYds can't go too far above/below the truncGauss limits
+					helpers.bound(
+						rbFactor *
+							8.6 *
+							(this.team[o].compositeRating.passBlocking /
+								this.team[d].compositeRating.passRushing),
+						-5,
+						100,
+					),
+					rbFactor * 7,
 					-5,
 					100,
 				),
-				rbFactor * 7,
-				-5,
-				100,
-			),
-		);
+			);
 
-		if (Math.random() < qb.compositeRating.passingDeep * 0.05) {
-			ydsRaw += randInt(0, 109);
+			if (Math.random() < qb.compositeRating.passingDeep * 0.05) {
+				ydsRaw += randInt(0, 109);
+			}
+
+			// Adjust for receiver speed
+			ydsRaw += Math.round((target.compositeRating.speed - 0.5) * 6);
+			if (Math.random() < target.compositeRating.speed * 0.025) {
+				ydsRaw += randInt(0, 109);
+			}
+
+			// Fewer TFL
+			if (ydsRaw < 0) {
+				ydsRaw += randInt(0, 5);
+			}
+
+			ydsRaw = Math.round(ydsRaw * g.get("passYdsFactor"));
+			if (this.snapForPlay?.twoDownTerritory) {
+				ydsRaw = Math.round(ydsRaw * 0.85);
+			}
 		}
-
-		// Adjust for receiver speed
-		ydsRaw += Math.round((target.compositeRating.speed - 0.5) * 6);
-		if (Math.random() < target.compositeRating.speed * 0.025) {
-			ydsRaw += randInt(0, 109);
-		}
-
-		// Fewer TFL
-		if (ydsRaw < 0) {
-			ydsRaw += randInt(0, 5);
-		}
-
-		ydsRaw = Math.round(ydsRaw * g.get("passYdsFactor"));
 
 		const yds = this.boundedYdsBallCarrier(ydsRaw);
 
 		const defender = this.pickPlayer(d, "passCoverage", undefined, 2);
-		const complete = Math.random() < this.probComplete(qb, target, defender);
-		const interception = Math.random() < this.probInt(qb, defender);
+		let complete: boolean;
+		let interception: boolean;
+		if (hailMary) {
+			const passingDeep = qb.compositeRating.passingDeep;
+			const maxReach = 55 + 10 * passingDeep;
+			const inRange = 100 - this.scrimmage <= maxReach;
+			const receiver =
+				0.5 * target.compositeRating.catching +
+				0.5 * target.compositeRating.speed;
+			const coverage = defender.compositeRating.passCoverage;
+			const completeProb = inRange
+				? helpers.bound(
+						0.08 + 0.07 * passingDeep + 0.04 * (receiver - coverage),
+						0.08,
+						0.15,
+					)
+				: 0.04;
+			const intProb = helpers.bound(
+				0.12 +
+					0.08 * (1 - passingDeep) +
+					0.04 * (coverage - qb.compositeRating.passingVision),
+				0.12,
+				0.2,
+			);
+			interception = Math.random() < intProb;
+			complete = !interception && Math.random() < completeProb;
+		} else {
+			complete = Math.random() < this.probComplete(qb, target, defender);
+			interception = Math.random() < this.probInt(qb, defender);
+		}
 
 		this.checkPenalties("pass", {
 			ballCarrier: target,
@@ -2587,11 +2650,16 @@ class GameSim extends GameSimBase {
 			dt += Math.abs(yds) / 20;
 
 			if (complete) {
+				const outOfBounds =
+					this.scrimmage + yds < 100 && this.scrimmage + yds > 0
+						? this.playWentOutOfBounds(yds, "pass")
+						: false;
 				const { td, safety } = this.currentPlay.addEvent({
 					type: "pssCmp",
 					qb,
 					target,
 					yds,
+					outOfBounds,
 				});
 
 				// Don't log here, because we need to log all the stats first, otherwise live box score will update slightly out of order
@@ -2604,6 +2672,8 @@ class GameSim extends GameSimBase {
 					td,
 					twoPointConversionTeam: this.twoPointConversionTeam,
 					yds,
+					hailMary,
+					outOfBounds,
 				};
 
 				// Fumble after catch... only if nothing else is going on, too complicated otherwise
@@ -2658,6 +2728,7 @@ class GameSim extends GameSimBase {
 					names: [qb.name, target.name],
 					t: o,
 					yds,
+					hailMary,
 				});
 			}
 		}
@@ -2799,11 +2870,16 @@ class GameSim extends GameSimBase {
 			playYds: yds,
 		});
 
+		const outOfBounds =
+			this.scrimmage + yds < 100 && this.scrimmage + yds > 0
+				? this.playWentOutOfBounds(yds, "run")
+				: false;
 		const { td, safety } = this.currentPlay.addEvent({
 			type: "rus",
 			p,
 			yds,
 			rbw,
+			outOfBounds,
 		});
 
 		if (td) {
@@ -2831,6 +2907,7 @@ class GameSim extends GameSimBase {
 			td,
 			twoPointConversionTeam: this.twoPointConversionTeam,
 			yds,
+			outOfBounds,
 		});
 
 		// Fumble after run... only if nothing else is going on, too complicated otherwise
@@ -2868,13 +2945,32 @@ class GameSim extends GameSimBase {
 			yds,
 		});
 
-		// At least ESTIMATED_SECONDS_PER_KNEEL, so if getPlayType decided to kneel to run out the clock, it will make the same decision next play
-		const dt = randInt(
-			ESTIMATED_SECONDS_PER_KNEEL,
-			ESTIMATED_SECONDS_PER_KNEEL + 1,
-		);
+		// The snap is short. Huddle runoff, unless the defense timeouts, burns the rest. ESTIMATED_SECONDS_PER_KNEEL is this snap plus the minimum huddle.
+		return 2;
+	}
 
-		return dt;
+	doSpike() {
+		const o = this.o;
+
+		this.updatePlayersOnField("pass");
+		const penInfo = this.checkPenalties("beforeSnap");
+		if (penInfo) {
+			return 0;
+		}
+
+		const qb = this.getTopPlayerOnField(o, "QB");
+		this.currentPlay.addEvent({
+			type: "spike",
+			qb,
+		});
+		this.playByPlay.logEvent({
+			type: "spike",
+			clock: this.clock,
+			names: [qb.name],
+			t: o,
+		});
+
+		return 2;
 	}
 
 	// Call this before actually advancing the ball, because different logic will apply if it's a spot foul or not

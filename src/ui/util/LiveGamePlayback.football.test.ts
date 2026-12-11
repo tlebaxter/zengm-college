@@ -176,3 +176,132 @@ describe("LiveGamePlaybackFootball penalty yards", () => {
 		assert.strictEqual(play.penaltyYards, -5);
 	});
 });
+
+describe("situational play log", () => {
+	const team = (abbrev: string) => ({
+		abbrev,
+		players: [],
+		pts: 0,
+		ptsQtrs: [],
+		timeouts: 3,
+	});
+
+	const run = (events: any[]) => {
+		const boxScore = {
+			quarter: "",
+			quarterShort: "",
+			numPeriods: 4,
+			possession: undefined,
+			teams: [team("AAA"), team("BBB")] as any,
+			time: "",
+			scoringSummary: [],
+		};
+		const playback = new LiveGamePlaybackFootball(boxScore, events);
+		while (!playback.done) {
+			playback.next();
+		}
+		return playback.sportState;
+	};
+
+	const clock = {
+		type: "clock",
+		awaitingKickoff: undefined,
+		awaitingAfterTouchdown: false,
+		clock: 1,
+		down: 2,
+		scrimmage: 40,
+		t: 0,
+		toGo: 10,
+	};
+
+	test("a spike counts as a play and says the quarterback stopped the clock", () => {
+		const state = run([
+			clock,
+			{ type: "spike", clock: 1, t: 0, names: ["Alex Quarterback"] },
+		]);
+		const play = state.plays.at(-1)!;
+		assert.strictEqual(play.countsTowardsNumPlays, true);
+		assert.strictEqual(
+			play.texts[0],
+			"Alex Quarterback spiked the ball to stop the clock",
+		);
+	});
+
+	test("a hail mary, a sideline step, and a fourth-down reason are readable", () => {
+		const state = run([
+			clock,
+			{
+				type: "dropback",
+				clock: 1,
+				t: 0,
+				names: ["Alex Quarterback"],
+				hailMary: true,
+			},
+			{
+				type: "passIncomplete",
+				clock: 1,
+				t: 0,
+				names: ["Alex Quarterback", "Riley Receiver"],
+				yds: 60,
+				hailMary: true,
+			},
+		]);
+		const heave = state.plays.at(-1)!;
+		assert.strictEqual(
+			heave.texts[0],
+			"Alex Quarterback drops back to throw a Hail Mary",
+		);
+		assert.strictEqual(
+			heave.texts[1],
+			"Hail Mary incomplete to Riley Receiver",
+		);
+
+		const bounded = run([
+			clock,
+			{
+				type: "handoff",
+				clock: 1,
+				t: 0,
+				names: ["Alex Quarterback", "Riley Runner"],
+			},
+			{
+				type: "run",
+				clock: 1,
+				t: 0,
+				names: ["Riley Runner"],
+				yds: 8,
+				td: false,
+				safety: false,
+				outOfBounds: true,
+			},
+		]);
+		assert.strictEqual(
+			bounded.plays.at(-1)!.texts.at(-1),
+			"Riley Runner rushed for 8 yards and stepped out of bounds",
+		);
+
+		const legacy = run([
+			clock,
+			{ type: "dropback", clock: 1, t: 0, names: ["Alex Quarterback"] },
+			{ type: "goingForItOn4th", clock: 1, t: 0 },
+		]);
+		assert.strictEqual(
+			legacy.plays.at(-1)!.texts[1],
+			"The offense stays on the field, they're going for it on 4th down!",
+		);
+
+		const reason = run([
+			clock,
+			{
+				type: "goingForItOn4th",
+				clock: 1,
+				t: 0,
+				reason: "fourthAndShort",
+			},
+		]);
+		assert.strictEqual(
+			reason.plays.at(-1)!.texts[0],
+			"Fourth and short. They stay on the field and run it.",
+		);
+	});
+});

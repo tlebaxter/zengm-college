@@ -649,6 +649,207 @@ test("college games do not trigger a two-minute warning", async () => {
 	g.setWithoutSavingToDB("collegiateMode", false);
 });
 
+test("a defensive timeout stops the clock before a kneel huddle", async () => {
+	const game = await initGameSim();
+	game.awaitingKickoff = undefined;
+	game.o = 0;
+	game.d = 1;
+	game.team[0].stat.pts = 3;
+	game.team[0].stat.ptsQtrs = [0, 0, 0, 3];
+	game.team[1].stat.pts = 0;
+	game.team[1].stat.ptsQtrs = [0, 0, 0, 0];
+	game.down = 1;
+	game.toGo = 10;
+	game.scrimmage = 50;
+	game.clock = 1;
+	game.timeouts = [0, 1];
+	game.twoMinuteWarningHappened = true;
+	game.probFumble = () => 0;
+	game.checkPenalties = () => false;
+
+	game.simPlay();
+
+	assert.strictEqual(game.timeouts[1], 0);
+	assert.strictEqual(game.isClockRunning, false);
+	assert(game.clock > 0.8, `clock: ${game.clock}`);
+});
+
+test("the offense spends its last timeout when a sideline play stays in bounds", async () => {
+	const game = await initGameSim();
+	game.awaitingKickoff = undefined;
+	game.o = 0;
+	game.d = 1;
+	game.team[0].stat.pts = 0;
+	game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+	game.team[1].stat.pts = 7;
+	game.team[1].stat.ptsQtrs = [0, 0, 0, 7];
+	game.down = 2;
+	game.toGo = 10;
+	game.scrimmage = 40;
+	game.clock = 0.4;
+	game.timeouts = [1, 0];
+	game.isClockRunning = true;
+	game.twoMinuteWarningHappened = true;
+	game.getPlayType = () => "pass";
+	game.doPass = () => {
+		const qb = game.team[0].depth.QB[0]!;
+		const target = game.team[0].depth.WR[0]!;
+		game.currentPlay.addEvent({
+			type: "dropback",
+			pbw: new Map(),
+		});
+		game.currentPlay.addEvent({
+			type: "pssCmp",
+			qb,
+			target,
+			yds: 6,
+			outOfBounds: false,
+		});
+		return 2;
+	};
+
+	game.simPlay();
+
+	assert.strictEqual(game.timeouts[0], 0);
+	assert.strictEqual(game.isClockRunning, false);
+	assert(game.clock > 0.3, `clock: ${game.clock}`);
+});
+
+test("a spike counts as a pass, stops the clock, and moves the chains one down", async () => {
+	const game = await initGameSim();
+	game.awaitingKickoff = undefined;
+	game.o = 0;
+	game.d = 1;
+	game.team[0].stat.pts = 0;
+	game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+	game.team[1].stat.pts = 7;
+	game.team[1].stat.ptsQtrs = [0, 0, 0, 7];
+	game.down = 2;
+	game.toGo = 10;
+	game.scrimmage = 45;
+	game.clock = 10 / 60;
+	game.timeouts = [0, 3];
+	game.isClockRunning = true;
+	game.twoMinuteWarningHappened = true;
+	game.probFumble = () => 0;
+	game.checkPenalties = () => false;
+
+	const qb = game.team[0].depth.QB.find((p) => !p.injured)!;
+	game.simPlay();
+
+	assert.strictEqual(qb.stat.pss, 1);
+	assert.strictEqual(
+		game.team[0].player.reduce((sum, p) => sum + p.stat.tgt, 0),
+		0,
+	);
+	assert.strictEqual(game.down, 3);
+	assert.strictEqual(game.isClockRunning, false);
+});
+
+test("a hail mary is a throw even when the quarterback always scrambles", async () => {
+	const game = await initGameSim();
+	game.awaitingKickoff = undefined;
+	game.o = 0;
+	game.d = 1;
+	game.team[0].stat.pts = 0;
+	game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+	game.team[1].stat.pts = 7;
+	game.team[1].stat.ptsQtrs = [0, 0, 0, 7];
+	game.down = 1;
+	game.toGo = 10;
+	game.scrimmage = 40;
+	game.clock = 5 / 60;
+	game.timeouts = [0, 3];
+	game.isClockRunning = true;
+	game.twoMinuteWarningHappened = true;
+	game.probScramble = () => 1;
+	game.probSack = () => 0;
+	game.probFumble = () => 0;
+	game.checkPenalties = () => false;
+	game.playByPlay.active = true;
+
+	const qb = game.team[0].depth.QB.find((p) => !p.injured)!;
+	game.simPlay();
+
+	assert(qb.stat.pss >= 1);
+	assert.strictEqual(qb.stat.rus, 0);
+	const dropback = game.playByPlay.playByPlay.find(
+		(event) => event.type === "dropback",
+	);
+	assert(dropback?.type === "dropback" && dropback.hailMary === true);
+});
+
+test("stepping out of bounds stops the clock", async () => {
+	const game = await initGameSim();
+	game.awaitingKickoff = undefined;
+	game.o = 0;
+	game.d = 1;
+	game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+	game.team[1].stat.ptsQtrs = [0, 0, 0, 0];
+	game.down = 1;
+	game.toGo = 10;
+	game.scrimmage = 40;
+	game.clock = 5;
+	game.getPlayType = () => "run";
+	game.doRun = () => {
+		game.currentPlay.addEvent({
+			type: "rus",
+			p: game.team[0].player[0]!,
+			yds: 4,
+			outOfBounds: true,
+		});
+		return 2;
+	};
+
+	game.simPlay();
+
+	assert.strictEqual(game.isClockRunning, false);
+});
+
+test("college first downs inside two minutes only burn the chain reset", async () => {
+	const runHalf = async (college: boolean) => {
+		g.setWithoutSavingToDB("collegiateMode", college);
+		try {
+			const game = await initGameSim();
+			game.awaitingKickoff = undefined;
+			game.o = 0;
+			game.d = 1;
+			game.team[0].stat.pts = 7;
+			game.team[0].stat.ptsQtrs = [0, 0, 0, 7];
+			game.team[1].stat.pts = 0;
+			game.team[1].stat.ptsQtrs = [0, 0, 0, 0];
+			game.down = 2;
+			game.toGo = 10;
+			game.scrimmage = 40;
+			game.clock = 1.5;
+			game.timeouts = [3, 0];
+			game.twoMinuteWarningHappened = true;
+			game.getPlayType = () => "run";
+			game.probFumble = () => 0;
+			game.checkPenalties = () => false;
+			game.doRun = () => {
+				game.currentPlay.addEvent({
+					type: "rus",
+					p: game.team[0].player[0]!,
+					yds: 15,
+					outOfBounds: false,
+				});
+				return 2;
+			};
+
+			game.simPlay();
+			return game.clock;
+		} finally {
+			g.setWithoutSavingToDB("collegiateMode", false);
+		}
+	};
+
+	const proClock = await runHalf(false);
+	const collegeClock = await runHalf(true);
+	assert(proClock < 1, `pro clock: ${proClock}`);
+	assert(collegeClock > 1.2, `college clock: ${collegeClock}`);
+});
+
 test("college OT 3 getPlayType is always a two-point conversion", async () => {
 	g.setWithoutSavingToDB("collegiateMode", true);
 	const game = await initGameSim();

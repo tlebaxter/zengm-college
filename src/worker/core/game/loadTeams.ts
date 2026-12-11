@@ -139,6 +139,7 @@ export const processTeam = async (
 		tid: number;
 		playThroughInjuries: [number, number];
 		depth?: unknown;
+		fourthDownAggressiveness?: -2 | -1 | 0 | 1 | 2;
 	},
 	teamSeason: {
 		won: number;
@@ -239,6 +240,11 @@ export const processTeam = async (
 		},
 		compositeRating,
 		depth: teamInput.depth,
+		...(__SPORT === "football"
+			? {
+					fourthDownAggressiveness: teamInput.fourthDownAggressiveness ?? 0,
+				}
+			: {}),
 	};
 
 	const playThroughInjuries = actualPlayThroughInjuries[playoffs ? 1 : 0];

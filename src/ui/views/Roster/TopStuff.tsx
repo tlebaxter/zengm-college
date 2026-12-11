@@ -5,6 +5,7 @@ import { helpers } from "../../util/helpers.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import InstructionsAndSortButtons from "./InstructionsAndSortButtons.tsx";
 import PlayThroughInjurySliders from "./PlayThroughInjuriesSliders.tsx";
+import FourthDownAggressivenessSlider from "./FourthDownAggressivenessSlider.tsx";
 import { type LocalStateUI, type View } from "../../../common/types.ts";
 import Note from "../Player/Note.tsx";
 import { RosterComposition } from "../../components/RosterComposition.tsx";
@@ -372,6 +373,9 @@ const TopStuff = ({
 							{showTradingBlock ? (
 								<div>
 									<PlayThroughInjurySliders key={tid} t={t} />
+									{__SPORT === "football" ? (
+										<FourthDownAggressivenessSlider t={t} />
+									) : null}
 								</div>
 							) : null}
 						</>

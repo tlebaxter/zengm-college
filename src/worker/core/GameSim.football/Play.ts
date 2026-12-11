@@ -111,6 +111,7 @@ type PlayEvent =
 			p: PlayerGameSim;
 			yds: number;
 			rbw?: Map<PlayerGameSim, { won: boolean }>;
+			outOfBounds?: boolean;
 	  }
 	| {
 			type: "rusTD";
@@ -120,6 +121,10 @@ type PlayEvent =
 			type: "kneel";
 			p: PlayerGameSim;
 			yds: number;
+	  }
+	| {
+			type: "spike";
+			qb: PlayerGameSim;
 	  }
 	| {
 			type: "sk";
@@ -142,6 +147,7 @@ type PlayEvent =
 			qb: PlayerGameSim;
 			target: PlayerGameSim;
 			yds: number;
+			outOfBounds?: boolean;
 	  }
 	| {
 			type: "pssInc";
@@ -604,6 +610,8 @@ class Play {
 					[state.o, event.p, "rusYds", event.yds],
 					[state.o, event.p, "rusLng", event.yds],
 				);
+			} else if (event.type === "spike") {
+				statChanges.push([state.o, event.qb, "pss"]);
 			} else if (event.type === "sk") {
 				statChanges.push(
 					[state.o, event.qb, "pssSk"],
@@ -839,12 +847,18 @@ class Play {
 		} else if (event.type === "rus") {
 			state.incrementDown();
 			state.scrimmage += event.yds;
-			state.isClockRunning = Math.random() < 0.85;
+			state.isClockRunning =
+				event.outOfBounds === undefined
+					? Math.random() < 0.85
+					: !event.outOfBounds;
 		} else if (event.type === "kneel") {
 			state.incrementDown();
 			state.scrimmage += event.yds;
 
-			// Set this to false, because we handle running the clock in dt in GameSim
+			// The snap itself is short. The huddle runoff is what burns the clock, unless the defense calls timeout. A 4th-down kneel becomes a turnover and stops the clock in checkDownAtEndOfPlay.
+			state.isClockRunning = true;
+		} else if (event.type === "spike") {
+			state.incrementDown();
 			state.isClockRunning = false;
 		} else if (event.type === "sk") {
 			state.scrimmage += event.yds;
@@ -853,7 +867,10 @@ class Play {
 			state.incrementDown();
 		} else if (event.type === "pssCmp") {
 			state.scrimmage += event.yds;
-			state.isClockRunning = Math.random() < 0.75;
+			state.isClockRunning =
+				event.outOfBounds === undefined
+					? Math.random() < 0.75
+					: !event.outOfBounds;
 		} else if (event.type === "pssInc") {
 			state.isClockRunning = false;
 		} else if (event.type === "int") {
