@@ -18,6 +18,9 @@ import {
 	assignCollegiateBowls,
 	bracketBoardOutcome,
 	buildCfpField,
+	chooseFcsCfpQualifier,
+	fcsClearsCfpGate,
+	insertFcsAtLarge,
 	buildFcsFirstRound,
 	buildFcsSecondRound,
 	buildFirstRound,
@@ -573,5 +576,116 @@ describe("quarterfinal sites follow the paths", () => {
 		assert.strictEqual(games[0]?.name, "Allstate Sugar Bowl");
 		assert.strictEqual(games[0]?.neutralSite, true);
 		assert.strictEqual(games[3]?.name, "Vrbo Fiesta Bowl");
+	});
+});
+
+const fcsBid = (
+	overrides: Partial<{
+		tid: number;
+		lost: number;
+		beatTop25Fbs: boolean;
+		powerScore: number;
+	}>,
+) => ({
+	tid: 50,
+	lost: 0,
+	beatTop25Fbs: true,
+	powerScore: 120,
+	...overrides,
+});
+
+describe("FCS longshot into the CFP", () => {
+	const cutoff = 100;
+
+	test("an undefeated team with no win over a top-25 FBS team stays out", () => {
+		assert.strictEqual(
+			fcsClearsCfpGate(
+				fcsBid({ beatTop25Fbs: false, powerScore: 200 }),
+				cutoff,
+			),
+			false,
+		);
+		assert.strictEqual(
+			chooseFcsCfpQualifier(
+				[fcsBid({ beatTop25Fbs: false, powerScore: 200 })],
+				cutoff,
+			),
+			undefined,
+		);
+	});
+
+	test("a signature win still misses when the rating is not ahead of the 24th FBS team", () => {
+		assert.strictEqual(
+			fcsClearsCfpGate(fcsBid({ powerScore: 99 }), cutoff),
+			false,
+		);
+		assert.strictEqual(
+			fcsClearsCfpGate(fcsBid({ powerScore: cutoff }), cutoff),
+			false,
+		);
+	});
+
+	test("the one team that clears every bar takes the last at-large seed", () => {
+		const qualifier = chooseFcsCfpQualifier(
+			[
+				fcsBid({ tid: 8, lost: 1, powerScore: 140 }),
+				fcsBid({ tid: 9, lost: 0, powerScore: 110 }),
+				fcsBid({ tid: 10, lost: 0, beatTop25Fbs: false, powerScore: 300 }),
+			],
+			cutoff,
+		);
+		assert.strictEqual(qualifier?.tid, 8);
+
+		const field: CfpSeed[] = Array.from({ length: 24 }, (_, index) => {
+			const seed = index + 1;
+			const autoBid =
+				seed <= 4 ? "p4" : seed === 5 ? "g6" : ("atLarge" as const);
+			return {
+				tid: seed,
+				cid: 0,
+				region: "East",
+				conference: "League",
+				won: 12,
+				lost: 0,
+				tied: 0,
+				seed,
+				autoBid,
+				lat: 0,
+				lon: 0,
+			};
+		});
+		const next = insertFcsAtLarge(field, {
+			tid: 8,
+			cid: 12,
+			region: "North Dakota",
+			conference: "Missouri Valley",
+			won: 12,
+			lost: 1,
+			tied: 0,
+			lat: 46,
+			lon: -97,
+		});
+		assert.strictEqual(next.length, 24);
+		assert.strictEqual(next.find((team) => team.tid === 1)?.seed, 1);
+		assert.strictEqual(next.find((team) => team.tid === 1)?.autoBid, "p4");
+		assert.strictEqual(next.find((team) => team.tid === 5)?.seed, 5);
+		assert.strictEqual(next.find((team) => team.tid === 5)?.autoBid, "g6");
+		assert.strictEqual(
+			next.some((team) => team.tid === 24),
+			false,
+		);
+		assert.deepEqual(next[23], {
+			tid: 8,
+			cid: 12,
+			region: "North Dakota",
+			conference: "Missouri Valley",
+			won: 12,
+			lost: 1,
+			tied: 0,
+			seed: 24,
+			autoBid: "atLarge",
+			lat: 46,
+			lon: -97,
+		});
 	});
 });
