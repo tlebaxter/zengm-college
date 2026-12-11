@@ -22,7 +22,6 @@ import {
 } from "../../common/constants.ts";
 import { canReleasePlayers } from "../../common/transactionPhases.ts";
 import { isGoldActive } from "../../common/isGoldActive.ts";
-import { expandStadium as expandCollegiateStadium } from "../core/finances/collegiateLedger.ts";
 import actions from "./actions.ts";
 import * as awardSettings from "./awardSettings.ts";
 import leagueFileUpload, {
@@ -73,6 +72,8 @@ import {
 	updatePhase,
 	logEvent,
 } from "../util/index.ts";
+// After util/index. Importing the ledger earlier starts worker helpers while the core barrel is still loading.
+import { expandStadium as expandCollegiateStadium } from "../core/finances/collegiateLedger.ts";
 import * as views from "../views/index.ts";
 import {
 	type Conditions,

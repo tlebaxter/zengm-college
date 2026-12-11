@@ -33,7 +33,6 @@ import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
-import { league } from "../index.ts";
 import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
 const roll = () => uniform(0, 0.999999);
@@ -170,10 +169,18 @@ export const ensureCollegiateDeals = async (season: number) => {
 			roll(),
 		);
 	}
-	await league.setGameAttributes({
-		collegiateMediaDeals: deals,
-		collegiateCfpDeal: cfp,
+	// These two keys are not history-wrapped and are not synced to the UI. Write them
+	// directly so this module does not import the core barrel during worker startup.
+	await idb.cache.gameAttributes.put({
+		key: "collegiateMediaDeals",
+		value: deals,
 	});
+	g.setWithoutSavingToDB("collegiateMediaDeals", deals);
+	await idb.cache.gameAttributes.put({
+		key: "collegiateCfpDeal",
+		value: cfp,
+	});
+	g.setWithoutSavingToDB("collegiateCfpDeal", cfp);
 };
 
 const moneyRow = (teamSeason: TeamSeason): LedgerSnapshot => ({
