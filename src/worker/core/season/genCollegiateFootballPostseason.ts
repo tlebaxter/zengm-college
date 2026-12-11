@@ -11,12 +11,23 @@ import {
 	type CfpCandidate,
 	type CfpPathAssignment,
 } from "../../../common/collegiateCfp.ts";
+import { getP4Cids } from "../../../common/collegiateLeagueSetup.ts";
+import {
+	beatWinningFbsTeam,
+	gamesForTeam,
+	isResumeTier,
+	rankCommittee,
+	recordWinPct,
+	type CommitteeTeam,
+	type ResumeTier,
+} from "../../../common/collegiateResume.ts";
 import type {
 	BowlMatchup,
 	BowlSelectionState,
 	PlayoffSeries,
 	PlayoffSeriesTeam,
 } from "../../../common/types.ts";
+import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import {
 	ORDER_TEAMS_SEASON_ATTRS,
@@ -31,6 +42,36 @@ type SourceTeam = TeamFiltered<
 	typeof ORDER_TEAMS_STATS,
 	number
 >;
+
+const unavailableQuarterbacks = async () => {
+	const players = await idb.cache.players.getAll();
+	const best = new Map<number, { ovr: number; gamesRemaining: number }>();
+	for (const player of players) {
+		if (player.tid < 0) {
+			continue;
+		}
+		const ratings = player.ratings.at(-1);
+		if (ratings?.pos !== "QB") {
+			continue;
+		}
+		const gamesRemaining = player.injury.gamesRemaining;
+		const current = best.get(player.tid);
+		if (
+			!current ||
+			ratings.ovr > current.ovr ||
+			(ratings.ovr === current.ovr && gamesRemaining < current.gamesRemaining)
+		) {
+			best.set(player.tid, { ovr: ratings.ovr, gamesRemaining });
+		}
+	}
+	const out = new Set<number>();
+	for (const [tid, quarterback] of best) {
+		if (quarterback.gamesRemaining >= 4) {
+			out.add(tid);
+		}
+	}
+	return out;
+};
 
 const conferenceByCid = () => {
 	const byCid = new Map<number, { name: string; tier: "P4" | "G6" | "FCS" }>();
@@ -115,8 +156,51 @@ const buildCollegiateFootballPostseason = async (
 	tidPlayoffs: number[];
 }> => {
 	const confs = conferenceByCid();
-	const ranked = await orderTeams(fbsTeams, allTeams);
-	const rankByTid = new Map(ranked.map((team, index) => [team.tid, index]));
+	const tierOf = (team: SourceTeam): ResumeTier => {
+		if (isResumeTier(team.collegiateTier)) {
+			return team.collegiateTier;
+		}
+		const conferenceTier = confs.get(team.seasonAttrs.cid)?.tier;
+		if (conferenceTier === "P4" || conferenceTier === "G6") {
+			return conferenceTier;
+		}
+		return "FCS";
+	};
+	const headToHead = await idb.merged.headToHeads.get(g.get("season"));
+	const winPctByTid = new Map(
+		allTeams.map((team) => [team.tid, recordWinPct(team.seasonAttrs)]),
+	);
+	const tierByTid = new Map(allTeams.map((team) => [team.tid, tierOf(team)]));
+	const lookup = (opponentTid: number) => ({
+		tier: tierByTid.get(opponentTid) ?? "FCS",
+		winPct: winPctByTid.get(opponentTid) ?? 0,
+	});
+	const quarterbacksOut = await unavailableQuarterbacks();
+	const committeeTeams: CommitteeTeam[] = allTeams.map((team) => ({
+		tid: team.tid,
+		games: headToHead
+			? gamesForTeam(team.tid, headToHead.regularSeason, lookup)
+			: [],
+		quarterbackUnavailable: quarterbacksOut.has(team.tid),
+	}));
+	const gamesByTid = new Map(
+		committeeTeams.map((team) => [team.tid, team.games]),
+	);
+	const committee = rankCommittee(committeeTeams);
+	const rankByTid = new Map(committee.map((team, index) => [team.tid, index]));
+	const powerChampionTids = new Set<number>();
+	const p4Cids = getP4Cids(g.get("confs"));
+	for (const cid of p4Cids) {
+		const confTeams = fbsTeams.filter((team) => team.seasonAttrs.cid === cid);
+		if (confTeams.length === 0) {
+			continue;
+		}
+		const standings = await orderTeams(confTeams, allTeams);
+		const leader = standings[0];
+		if (leader) {
+			powerChampionTids.add(leader.tid);
+		}
+	}
 	const candidates: CfpCandidate[] = [];
 	const bowlTeams: AssignableBowlTeam[] = [];
 
@@ -155,6 +239,33 @@ const buildCollegiateFootballPostseason = async (
 		});
 	}
 
+	for (const team of allTeams) {
+		if (confs.get(team.seasonAttrs.cid)?.tier !== "FCS") {
+			continue;
+		}
+		const games = gamesByTid.get(team.tid) ?? [];
+		if (!beatWinningFbsTeam(games)) {
+			continue;
+		}
+		const conf = confs.get(team.seasonAttrs.cid);
+		const region =
+			team.region || g.get("teamInfoCache")[team.tid]?.region || "";
+		const geo = COLLEGIATE_GEO_MAP[region];
+		candidates.push({
+			tid: team.tid,
+			cid: team.seasonAttrs.cid,
+			region,
+			conference: conf?.name ?? "",
+			won: team.seasonAttrs.won,
+			lost: team.seasonAttrs.lost,
+			tied: team.seasonAttrs.tied,
+			rank: rankByTid.get(team.tid) ?? allTeams.length,
+			confChampion: team.seasonAttrs.confChampion === true,
+			lat: geo?.lat ?? 0,
+			lon: geo?.lon ?? 0,
+		});
+	}
+
 	const fcsRanked = await orderTeams(
 		allTeams.filter((team) => {
 			const tier = confs.get(team.seasonAttrs.cid)?.tier;
@@ -179,7 +290,7 @@ const buildCollegiateFootballPostseason = async (
 		});
 	}
 
-	const field = buildCfpField(candidates);
+	const field = buildCfpField(candidates, powerChampionTids);
 	const playoffTids = new Set(field.map((team) => team.tid));
 	const userTid = g.get("userTid");
 	const userSeed = field.find((team) => team.tid === userTid)?.seed;
@@ -197,7 +308,9 @@ const buildCollegiateFootballPostseason = async (
 		season: g.get("season"),
 		playoffTids,
 	});
-	const celebration = assignCelebrationBowl(bowlTeams);
+	const celebration = assignCelebrationBowl(
+		bowlTeams.filter((team) => !playoffTids.has(team.tid)),
+	);
 	const bowls = assigned.bowls.map((bowl, index) =>
 		toBowl(bowl, index * 2 + 1, index * 2 + 2),
 	);

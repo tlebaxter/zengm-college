@@ -213,6 +213,7 @@ describe("newSchedulePlayoffsDay collegiate postseason", () => {
 			makePlayoffSeries({
 				bowls: [
 					{
+						bowlId: "rose",
 						name: "Rose Bowl",
 						home: makeTeam(2, 0),
 						away: makeTeam(3, 0),
@@ -227,6 +228,8 @@ describe("newSchedulePlayoffsDay collegiate postseason", () => {
 		assert.strictEqual(schedule.length, 1);
 		assert.strictEqual(schedule[0]?.homeTid, 2);
 		assert.strictEqual(schedule[0]?.awayTid, 3);
+		assert.strictEqual(schedule[0]?.neutralSite, true);
+		assert.strictEqual(schedule[0]?.bowlId, "rose");
 	});
 
 	test("schedules leftover extraSeries games after the CFP final and returns false", async () => {

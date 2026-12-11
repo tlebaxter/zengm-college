@@ -16,6 +16,10 @@ import {
 import { wrappedTeamLogoAndName } from "../components/TeamLogoAndName.tsx";
 import { bySport } from "../../common/sportFunctions.ts";
 import { useLocal } from "../util/local.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
 const Other = ({
 	actualShowHealthy,
@@ -76,6 +80,17 @@ const PowerRankings = ({
 		season: currentSeason,
 		userTid,
 	} = useLocal(["challengeNoRatings", "collegiateMode", "season", "userTid"]);
+
+	const userSubdivision = teams.find((t) => t.tid === userTid)?.subdivision;
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	const shownTeams =
+		subdivisionEnabled && subdivision
+			? teams.filter((t) => t.subdivision === subdivision)
+			: teams;
 
 	const [showHealthy, setShowHealthy] = useState(true);
 	const actualShowHealthy = showHealthy || currentSeason !== season;
@@ -190,7 +205,7 @@ const PowerRankings = ({
 		};
 	};
 
-	const rows = teams.map((t) => {
+	const rows = shownTeams.map((t) => {
 		const conf = confs.find((conf) => conf.cid === t.seasonAttrs.cid);
 		const div = divs.find((div) => div.did === t.seasonAttrs.did);
 
@@ -287,6 +302,10 @@ const PowerRankings = ({
 					some teams get higher or lower ratings.
 				</p>
 			) : null}
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
+			{shownTeams.length === 0 ? <p>No teams.</p> : null}
 
 			<DataTable
 				cols={cols}

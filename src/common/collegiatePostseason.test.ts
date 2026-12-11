@@ -1,5 +1,7 @@
 import { assert, describe, test } from "vitest";
 import {
+	getBracketChampionTid,
+	getCollegiateBracketChampionTids,
 	getCollegiateGameSides,
 	getCollegiatePlayoffLastRoundIndex,
 	isCollegiatePostseasonComplete,
@@ -193,6 +195,35 @@ describe("isCollegiatePostseasonComplete", () => {
 		assert.strictEqual(
 			isCollegiatePostseasonComplete(playoffSeries, [1]),
 			true,
+		);
+	});
+
+	test("names the winner of each finished bracket final", () => {
+		const fbs = makeBracket(1, 0);
+		const fcs = [
+			[
+				{
+					home: makeTeam(10, 0),
+					away: makeTeam(11, 1),
+				},
+			],
+		];
+
+		assert.strictEqual(getBracketChampionTid(fbs, [1]), 0);
+		assert.strictEqual(getBracketChampionTid(fcs, [1]), 11);
+		assert.deepStrictEqual(
+			getCollegiateBracketChampionTids(
+				{
+					series: fbs,
+					extraSeries: fcs,
+				},
+				[1],
+			),
+			[0, 11],
+		);
+		assert.strictEqual(
+			getBracketChampionTid(makeBracket(0, 0), [1]),
+			undefined,
 		);
 	});
 

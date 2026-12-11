@@ -1,4 +1,5 @@
 import { bowlMarkFor, type BowlGlyph } from "../../common/bowlMarks.ts";
+import { bowlLogoSrc } from "../../common/bowlLogos.ts";
 
 const Glyph = ({ kind }: { kind: BowlGlyph }) => {
 	switch (kind) {
@@ -179,6 +180,18 @@ export const BowlLogo = ({
 	name?: string;
 	size?: number;
 }) => {
+	const src = bowlLogoSrc(bowlId) ?? bowlLogoSrc(name);
+	if (src) {
+		return (
+			<img
+				src={src}
+				width={size}
+				height={size}
+				alt=""
+				style={{ flex: "0 0 auto", objectFit: "contain" }}
+			/>
+		);
+	}
 	const mark = bowlMarkFor(bowlId) ?? bowlMarkFor(name);
 	if (!mark) {
 		return null;

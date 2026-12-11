@@ -10,6 +10,10 @@ import type { DataTableRow } from "../components/DataTable/index.tsx";
 import { PlayerNameLabels } from "../components/PlayerNameLabels.tsx";
 import { TeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
 import { wrappedActionCell } from "../components/wrappedActionCell.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
 export const LeadersTopText = ({
 	includeHighlight,
@@ -56,10 +60,12 @@ export const LeadersTopText = ({
 
 const Leaders = ({
 	categories,
+	categoriesBySubdivision,
 	highlightActiveAndHOF,
 	playoffs,
 	season,
 	statType,
+	userSubdivision,
 }: View<"leaders">) => {
 	useTitleBar({
 		title: "League Leaders",
@@ -94,8 +100,17 @@ const Leaders = ({
 		season === "all" ? "col-12 col-md-6 col-xl-4" : "col-12 col-sm-6 col-lg-4";
 
 	const totals = statType === "totals" && __SPORT === "basketball";
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	const shownCategories =
+		subdivisionEnabled && subdivision && categoriesBySubdivision
+			? categoriesBySubdivision[subdivision]
+			: categories;
 
-	const noQualifiedLeaders = categories.every(
+	const noQualifiedLeaders = shownCategories.every(
 		(cat) => cat.leaders.length === 0,
 	);
 
@@ -109,12 +124,15 @@ const Leaders = ({
 				statType={statType}
 			/>
 			<LeadersTopText includeHighlight={highlightActiveAndHOF} />
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
 
 			{noQualifiedLeaders ? (
 				<p>No data yet.</p>
 			) : (
 				<div className="row" style={{ marginTop: -14 }}>
-					{categories.map((cat) => {
+					{shownCategories.map((cat) => {
 						const cols = getCols(["#", "Name", `stat:${cat.stat}`]);
 						const statCol = cols[2]!;
 						if (cat.titleOverride === statCol.desc) {

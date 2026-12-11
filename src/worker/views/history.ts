@@ -6,6 +6,7 @@ import type {
 	AwardInfoTeam,
 	AwardPlayer,
 } from "../../common/types.ts";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
 import { defineView } from "../util/defineView.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { processPlayersHallOfFame } from "../util/processPlayersHallOfFame.ts";
@@ -18,6 +19,9 @@ import type { RouteParams } from "../../ui/router/types.ts";
 import { getSeasonState, validateSeason } from "../util/processInputs.ts";
 import { isCurrentSeasonComplete } from "../../common/seasons.ts";
 import { player, team } from "../core/index.ts";
+import { getCollegiateBracketChampionTids } from "../../common/collegiatePostseason.ts";
+import { teamSubdivision } from "../../common/collegiateSubdivision.ts";
+import { getHonorsSplit } from "../util/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"history">) => {
 	let season = validateSeason(params.season);
@@ -63,7 +67,7 @@ export default defineView({
 			}
 
 			const teams = await team.getFormattedAll({
-				attrs: ["tid"],
+				attrs: ["tid", "collegiateTier"],
 				seasonAttrs: [
 					"playoffRoundsWon",
 					"abbrev",
@@ -163,6 +167,7 @@ export default defineView({
 			};
 
 			const individualAwards: (Omit<AwardInfoIndividual, "winner"> & {
+				subdivision?: CollegiateSubdivision;
 				winner: Awaited<ReturnType<typeof augmentPlayer>>;
 			})[] = [];
 			const individualAwardsPlayoffs: typeof individualAwards = [];
@@ -277,15 +282,38 @@ export default defineView({
 			retiredPlayers.sort((a, b) => (b.stat ?? 0) - (a.stat ?? 0));
 
 			// Get champs
-			const champ = teams.find(
-				(t) =>
-					t.seasonAttrs.playoffRoundsWon ===
-					g.get("numGamesPlayoffSeries", season).length,
+			const numGamesPlayoffSeries = g.get("numGamesPlayoffSeries", season);
+			let champ = teams.find(
+				(t) => t.seasonAttrs.playoffRoundsWon === numGamesPlayoffSeries.length,
 			);
+			let champFcs: typeof champ;
+			if (getHonorsSplit()) {
+				const playoffSeries = await idb.merged.playoffSeries.get(season);
+				const championTids = getCollegiateBracketChampionTids(
+					playoffSeries,
+					numGamesPlayoffSeries,
+				);
+				const champs = championTids
+					.map((tid) => teamsByTid[tid])
+					.filter((t) => t !== undefined);
+				if (champs.length > 0) {
+					champ = champs.find((t) => teamSubdivision(t) === "fbs");
+					champFcs = champs.find((t) => teamSubdivision(t) === "fcs");
+				}
+			}
+
+			const bestRecord = teamsByTid[awards.bestRecord];
+			const bestRecordFcs =
+				awards.bestRecordFcs !== undefined
+					? teamsByTid[awards.bestRecordFcs]
+					: undefined;
 
 			return {
 				awards: awardsAugmented,
+				bestRecord,
+				bestRecordFcs,
 				champ,
+				champFcs,
 				confs: g.get("confs", season),
 				invalidSeason: false as const,
 				retiredPlayers,

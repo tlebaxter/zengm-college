@@ -414,6 +414,8 @@ export type Game = {
 		sPts?: number;
 	};
 	neutralSite?: boolean;
+	/** Bowl whose logo is shown at midfield. Set for bowl games and CFP games at a bowl. */
+	bowlId?: string;
 	note?: string;
 	/** Display-only label for a bowl or playoff round. Not stored. */
 	postseasonName?: string;
@@ -2256,6 +2258,17 @@ export type BowlSelectionState = {
 	leftOutTids: number[];
 };
 
+export type FcsSelectionState = {
+	cursor: number;
+	loggedThrough: number;
+	done: boolean;
+	seeds: {
+		seed: number;
+		tid: number;
+		cid: number;
+	}[];
+};
+
 export type PlayoffSeries = {
 	byConf?: ByConf; // undefined is for upgraded leagues and real players leagues
 	currentRound: number;
@@ -2269,6 +2282,7 @@ export type PlayoffSeries = {
 		dateLabel?: string;
 		postseasonOrder?: number;
 		neutralSite?: boolean;
+		bowlId?: string;
 	}[][];
 
 	// undefined means no play-in tournament
@@ -2283,8 +2297,10 @@ export type PlayoffSeries = {
 		dateLabel?: string;
 		postseasonOrder?: number;
 		neutralSite?: boolean;
+		bowlId?: string;
 	}[][];
 	selection?: BowlSelectionState;
+	fcsSelection?: FcsSelectionState;
 };
 
 export type ContractInfo = {
@@ -2313,6 +2329,7 @@ export type ScheduleGameWithoutKey = {
 	forceWin?: number | "tie"; // either awayTid or homeTid, if defined
 	finals?: boolean; // Used for easily checking neutralSite "finals" setting
 	neutralSite?: boolean;
+	bowlId?: string;
 	day: number; // In the playoffs the values are kind of weird
 };
 
@@ -2926,8 +2943,7 @@ export type HeadToHead = {
 	>;
 };
 
-export type SeasonLeaders = {
-	season: number;
+export type SeasonLeaderBucket = {
 	age: number;
 	regularSeason: Record<string, unknown>;
 	playoffs: Record<string, unknown>;
@@ -2936,6 +2952,13 @@ export type SeasonLeaders = {
 
 	// Optional because we can't compute this for real players leagues without scanning the whole history (slow, tedious) and probably nobody cares
 	ratingsFuzz?: Record<string, unknown>;
+};
+
+export type SeasonLeaders = SeasonLeaderBucket & {
+	season: number;
+	// Present when collegiate football keeps FBS and FCS leaders separate.
+	fbs?: SeasonLeaderBucket;
+	fcs?: SeasonLeaderBucket;
 };
 
 export type SavedTrade = {

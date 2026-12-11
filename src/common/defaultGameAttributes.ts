@@ -303,6 +303,8 @@ export const defaultAwards = {
 		football: {
 			shortName: "MVP",
 			name: "Most Valuable Player",
+			// Heisman score: the outstanding player at any position. When FCS is
+			// included, FBS and FCS players compete for this one award.
 			formula:
 				"0.125*rusYds+6*rusTD-2*fmbLost + 0.0975*recYds+6*recTD + 1.1*(0.04*pssYds+4*pssTD-2.5*pssInt) + 2.25*(4*defSk+0.4*defTckLoss+0.2*defTckAst+0.4*defTckSolo+3*defFmbFrc+3*defFmbRec+6*defInt+2*defPssDef) + 6*(prTD+krTD) + 4*(pbw+rbw)/(0.1+pba+rba)*(pba+rba)^(1/2)",
 			formulaByPos: {
@@ -449,6 +451,52 @@ export const defaultAwardsFootball = {
 		showStats: "blocking",
 	} as AwardSettingIndividual,
 };
+
+// These exist only in an FCS pool. Payton and Buchanan take the place of the
+// FBS offensive and defensive awards. Rice is the outstanding freshman, on
+// either side of the ball, so FCS does not also hand out the two freshman awards.
+const jerryRiceFormula =
+	"0.125*rusYds+6*rusTD-2*fmbLost + 0.0975*recYds+6*recTD + 1.1*(0.04*pssYds+4*pssTD-2.5*pssInt) + 2.25*(4*defSk+0.4*defTckLoss+0.2*defTckAst+0.4*defTckSolo+3*defFmbFrc+3*defFmbRec+6*defInt+2*defPssDef) + 6*(prTD+krTD) + 4*(pbw+rbw)/(0.1+pba+rba)*(pba+rba)^(1/2)";
+
+export const fcsSpecificAwards: AwardSettingIndividual[] = [
+	{
+		shortName: "PAYTON",
+		name: "Walter Payton Award",
+		formula: defaultAwardsFootball.opoy.formula,
+		showStats: "overall",
+		opoyFormula: defaultAwardsFootball.opoy.opoyFormula,
+	},
+	{
+		shortName: "BUCHANAN",
+		name: "Buck Buchanan Award",
+		formula: defaultAwardsFootball.dpoy.formula,
+		showStats: "defense",
+	},
+	{
+		shortName: "RICE",
+		name: "Jerry Rice Award",
+		formula: jerryRiceFormula,
+		formulaByPos: {
+			QB: `0.5*(0.125*rusYds+6*rusTD-2*fmbLost) + 0.0975*recYds+6*recTD + 1.1*(0.04*pssYds+4*pssTD-2.5*pssInt) + 2.25*(4*defSk+0.4*defTckLoss+0.2*defTckAst+0.4*defTckSolo+3*defFmbFrc+3*defFmbRec+6*defInt+2*defPssDef) + 6*(prTD+krTD) + 4*(pbw+rbw)/(0.1+pba+rba)*(pba+rba)^(1/2)`,
+		},
+		showStats: "overall",
+		rookie: true,
+		actAs: "roy",
+	},
+];
+
+export const nationalAwardSkippedForFcs = (award: {
+	name: string;
+	shortName: string;
+}) =>
+	award.shortName === "OPOY" ||
+	award.name === "Offensive Player of the Year" ||
+	award.shortName === "DPOY" ||
+	award.name === "Defensive Player of the Year" ||
+	award.shortName === "OROY" ||
+	award.name === "Offensive Rookie of the Year" ||
+	award.shortName === "DROY" ||
+	award.name === "Defensive Rookie of the Year";
 
 export const defaultAwardsHockey = {
 	dfoy: {

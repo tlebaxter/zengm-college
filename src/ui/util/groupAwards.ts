@@ -35,7 +35,7 @@ const getName = (
 	award: Omit<PlayerAwardSimple, "season"> | PlayerAwardBuiltInWithPrefix,
 	short: boolean | undefined,
 ) => {
-	if (!short) {
+	if (!short || award.subdivision) {
 		return formatNameLong(award, false);
 	}
 
@@ -73,6 +73,10 @@ const getName = (
 		type = "OPOY";
 	} else if (type === "Maxwell Award") {
 		type = "Maxwell";
+	} else if (type === "Walter Payton Award") {
+		type = "Payton";
+	} else if (type === "Jerry Rice Award") {
+		type = "Rice";
 	} else if (type === "Protector of the Year") {
 		type = "POY";
 	} else if (type === "Outland Trophy") {
@@ -81,6 +85,26 @@ const getName = (
 		type = "DPOY";
 	} else if (type === "Bronko Nagurski Trophy") {
 		type = "Nagurski";
+	} else if (type === "Buck Buchanan Award") {
+		type = "Buchanan";
+	} else if (type === "Davey O'Brien Award") {
+		type = "O'Brien";
+	} else if (type === "Doak Walker Award") {
+		type = "Walker";
+	} else if (type === "Fred Biletnikoff Award") {
+		type = "Biletnikoff";
+	} else if (type === "John Mackey Award") {
+		type = "Mackey";
+	} else if (type === "Dick Butkus Award") {
+		type = "Butkus";
+	} else if (type === "Jim Thorpe Award") {
+		type = "Thorpe";
+	} else if (type === "Lou Groza Award") {
+		type = "Groza";
+	} else if (type === "Ray Guy Award") {
+		type = "Guy";
+	} else if (type === "Jet Award") {
+		type = "Jet";
 	} else if (type === "Naismith Defensive Player of the Year") {
 		type = "NDPOY";
 	} else if (type === "Defensive Forward of the Year") {

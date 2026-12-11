@@ -57,7 +57,15 @@ import {
 	graduateIneligibleCollegiatePlayer,
 	logCollegiateGraduationList,
 } from "../player/graduateIneligibleCollegiatePlayer.ts";
-import { getCollegiateChampionshipRounds } from "../../../common/collegiatePostseason.ts";
+import {
+	getCollegiateBracketChampionTids,
+	getCollegiateChampionshipRounds,
+} from "../../../common/collegiatePostseason.ts";
+import { championshipAwardTargets } from "../../../common/collegiateSubdivision.ts";
+import {
+	getHonorsSplit,
+	loadSubdivisionByTid,
+} from "../../util/collegiateSubdivision.ts";
 import { doAwards } from "../awards/doAwards.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
@@ -340,6 +348,17 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 	const awards = await idb.cache.awards.get(season);
 
 	const numPlayoffRounds = g.get("numGamesPlayoffSeries", "current").length;
+	const playoffSeries = getHonorsSplit()
+		? await idb.cache.playoffSeries.get(season)
+		: undefined;
+	const championTids = playoffSeries
+		? new Set(
+				getCollegiateBracketChampionTids(
+					playoffSeries,
+					g.get("numGamesPlayoffSeries", "current"),
+				),
+			)
+		: undefined;
 
 	for (const t of teams) {
 		if (t.collegiateTier === undefined) {
@@ -396,9 +415,12 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 			currentSeasonSuccessPoints += ts.playoffRoundsWon * 10;
 		}
 
-		const wonTitle =
-			ts.playoffRoundsWon >= g.get("numGamesPlayoffSeries", "current").length;
-		if (wonTitle && ts.playoffRoundsWon > 0) {
+		const wonTitle = championTids
+			? championTids.has(t.tid)
+			: ts.playoffRoundsWon >=
+					g.get("numGamesPlayoffSeries", "current").length &&
+				ts.playoffRoundsWon > 0;
+		if (wonTitle && (championTids !== undefined || ts.playoffRoundsWon > 0)) {
 			currentSeasonSuccessPoints += 25;
 		}
 
@@ -511,17 +533,32 @@ const newPhaseBeforeDraft = async (
 				g.get("numGamesPlayoffSeries", "current"),
 			)
 		: g.get("numGamesPlayoffSeries", "current").length;
-	const t = teams.find(
+	const playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
+	const subdivisionByTid = await loadSubdivisionByTid();
+	const fallback = teams.find(
 		(t2) => t2.seasonAttrs.playoffRoundsWon === numPlayoffRounds,
 	);
+	const champions = championshipAwardTargets({
+		split: subdivisionByTid !== undefined,
+		bracketWinnerTids: getCollegiateBracketChampionTids(
+			playoffSeries,
+			g.get("numGamesPlayoffSeries", "current"),
+		),
+		subdivisionOfTid: (tid) => subdivisionByTid?.get(tid) ?? "fbs",
+		fallbackTid: fallback?.tid,
+	});
 
-	if (t !== undefined) {
-		const players = await idb.cache.players.indexGetAll("playersByTid", t.tid);
+	for (const champion of champions) {
+		const players = await idb.cache.players.indexGetAll(
+			"playersByTid",
+			champion.tid,
+		);
 
 		for (const p of players) {
 			addAward(p, {
 				season: g.get("season"),
 				type: "Won Championship",
+				...(champion.subdivision ? { subdivision: champion.subdivision } : {}),
 			});
 		}
 		await idb.cache.players.putAll(players);
@@ -581,7 +618,10 @@ const newPhaseBeforeDraft = async (
 
 	await doThanosMode(conditions);
 
-	if (g.get("challengeSisyphusMode") && t?.tid === g.get("userTid")) {
+	const userWonChampionship = champions.some(
+		(champion) => champion.tid === g.get("userTid"),
+	);
+	if (g.get("challengeSisyphusMode") && userWonChampionship) {
 		await doSisyphusMode(conditions);
 	}
 

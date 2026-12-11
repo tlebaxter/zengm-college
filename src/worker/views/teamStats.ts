@@ -14,6 +14,11 @@ import {
 } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
 import { range } from "../../common/utils.ts";
+import { tidInSubdivision } from "../../common/collegiateSubdivision.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
 
 export const defaultTeamOpponent = bySport({
 	baseball: "batting",
@@ -341,8 +346,17 @@ export default defineView({
 				}
 			}
 
+			const subdivisionByTid = await loadSubdivisionByTid();
+			const teamsWithSubdivision = teams.map((t) => ({
+				...t,
+				subdivision: subdivisionByTid
+					? tidInSubdivision(t.tid, "fcs", subdivisionByTid)
+						? ("fcs" as const)
+						: ("fbs" as const)
+					: undefined,
+			}));
+
 			// Sort stats so we can determine what percentile our team is in.
-			const allStats: Record<string, number[]> = {};
 			let statTypes: string[] = seasonAttrs.slice();
 
 			for (const table of Object.values(TEAM_STATS_TABLES)) {
@@ -350,71 +364,106 @@ export default defineView({
 			}
 			statTypes = Array.from(new Set(statTypes));
 
-			for (const t of teams) {
-				for (const statType of statTypes) {
-					const value = Object.hasOwn(t.stats, statType)
-						? (t.stats as any)[statType]
-						: (t.seasonAttrs as any)[statType];
+			const summarize = (teamRows: typeof teamsWithSubdivision) => {
+				const allStats: Record<string, number[]> = {};
+				for (const t of teamRows) {
+					for (const statType of statTypes) {
+						const value = Object.hasOwn(t.stats, statType)
+							? (t.stats as any)[statType]
+							: (t.seasonAttrs as any)[statType];
 
-					if (value === undefined) {
-						continue;
-					}
-
-					// TEMP DISABLE WITH ESLINT 9 UPGRADE eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
-					if (!allStats[statType]) {
-						allStats[statType] = [value];
-					} else {
-						allStats[statType].push(value);
-					}
-				}
-			}
-
-			// Sort stat types. "Better" values are at the start of the arrays.
-			for (const [statType, allStatsOfType] of Object.entries(allStats)) {
-				allStatsOfType.sort((a, b) => {
-					// Sort lowest first.
-					if (lowerIsBetter.has(statType)) {
-						if (a < b) {
-							return -1;
+						if (value === undefined) {
+							continue;
 						}
 
-						if (a > b) {
+						// TEMP DISABLE WITH ESLINT 9 UPGRADE eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
+						if (!allStats[statType]) {
+							allStats[statType] = [value];
+						} else {
+							allStats[statType].push(value);
+						}
+					}
+				}
+
+				// Sort stat types. "Better" values are at the start of the arrays.
+				for (const [statType, allStatsOfType] of Object.entries(allStats)) {
+					allStatsOfType.sort((a, b) => {
+						// Sort lowest first.
+						if (lowerIsBetter.has(statType)) {
+							if (a < b) {
+								return -1;
+							}
+
+							if (a > b) {
+								return 1;
+							}
+
+							return 0;
+						}
+
+						// Sort highest first.
+						if (a < b) {
 							return 1;
 						}
 
+						if (a > b) {
+							return -1;
+						}
+
 						return 0;
-					}
+					});
+				}
 
-					// Sort highest first.
-					if (a < b) {
-						return 1;
-					}
+				const { row: averages } = averageTeamStats(
+					{ seasonAttrs, stats, teams: teamRows },
+					{
+						otl,
+						ties,
+					},
+				);
 
-					if (a > b) {
-						return -1;
-					}
+				return { allStats, averages };
+			};
 
-					return 0;
-				});
-			}
-
-			const { row: averages } = averageTeamStats(
-				{ seasonAttrs, stats, teams },
-				{
-					otl,
-					ties,
-				},
+			const userSubdivision = subdivisionForUser(subdivisionByTid);
+			const summary = summarize(
+				userSubdivision
+					? teamsWithSubdivision.filter(
+							(t) => t.subdivision === userSubdivision,
+						)
+					: teamsWithSubdivision,
 			);
+			const fbsSummary = subdivisionByTid
+				? summarize(teamsWithSubdivision.filter((t) => t.subdivision === "fbs"))
+				: undefined;
+			const fcsSummary = subdivisionByTid
+				? summarize(teamsWithSubdivision.filter((t) => t.subdivision === "fcs"))
+				: undefined;
 
 			return {
-				allStats,
-				averages,
+				allStats: summary.allStats,
+				averages: summary.averages,
+				allStatsBySubdivision:
+					fbsSummary && fcsSummary
+						? {
+								fbs: fbsSummary.allStats,
+								fcs: fcsSummary.allStats,
+							}
+						: undefined,
+				averagesBySubdivision:
+					fbsSummary && fcsSummary
+						? {
+								fbs: fbsSummary.averages,
+								fcs: fcsSummary.averages,
+							}
+						: undefined,
+				userSubdivision,
 				playoffs: inputs.playoffs,
 				season: inputs.season,
 				stats,
 				superCols: statsTable.superCols,
 				teamOpponent: inputs.teamOpponent,
-				teams,
+				teams: teamsWithSubdivision,
 				ties,
 				otl,
 				usePts,

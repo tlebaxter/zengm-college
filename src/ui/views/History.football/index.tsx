@@ -181,7 +181,16 @@ const History = (props: View<"history">) => {
 		);
 	}
 
-	const { awards, champ, confs, retiredPlayers, retiredStat } = props;
+	const {
+		awards,
+		bestRecord,
+		bestRecordFcs,
+		champ,
+		champFcs,
+		confs,
+		retiredPlayers,
+		retiredStat,
+	} = props;
 
 	const displayAwardName = (name: string) =>
 		collegiateMode ? getCollegiateAwardName(name.trim()) : name;
@@ -204,7 +213,10 @@ const History = (props: View<"history">) => {
 	const { teamAwards1, teamAwards2 } = splitTeamAwards(teamAwards);
 
 	const groupedIndividualAwardsPlayoffs = Object.values(
-		Object.groupBy(individualAwardsPlayoffs, (award) => award.shortName),
+		Object.groupBy(
+			individualAwardsPlayoffs,
+			(award) => `${award.subdivision ?? ""}:${award.shortName}`,
+		),
 	);
 
 	const bestRecordConfs = Array.from(awards.bestRecordConfs.entries());
@@ -217,7 +229,7 @@ const History = (props: View<"history">) => {
 				<div className="col-md-3 col-sm-4 col-12">
 					<div className="row">
 						<div className="col-sm-12 col-6">
-							<h2>League Champs</h2>
+							<h2>{champFcs ? "FBS Champion" : "League Champs"}</h2>
 							{champ ? (
 								<div>
 									<div className="mb-3">
@@ -277,7 +289,63 @@ const History = (props: View<"history">) => {
 							) : (
 								<div className="mb-3">{NO_WINNER}</div>
 							)}
+							{champFcs ? (
+								<>
+									<h2>FCS Champion</h2>
+									<div className="mb-3">
+										<span
+											className={
+												champFcs.tid === userTid ? "table-info" : undefined
+											}
+										>
+											<b>
+												<a
+													href={helpers.leagueUrl([
+														"roster",
+														`${champFcs.seasonAttrs.abbrev}_${champFcs.tid}`,
+														season,
+													])}
+												>
+													{champFcs.seasonAttrs.region}{" "}
+													{champFcs.seasonAttrs.name}
+												</a>
+											</b>
+										</span>
+									</div>
+								</>
+							) : null}
 							<h2>Best Record</h2>
+							{bestRecordFcs ? (
+								<>
+									{[
+										{ label: "FBS", team: bestRecord },
+										{ label: "FCS", team: bestRecordFcs },
+									].map(({ label, team: bestTeam }) =>
+										bestTeam ? (
+											<div key={label} className="mb-3">
+												<div>{label}</div>
+												<span
+													className={
+														bestTeam.tid === userTid ? "table-info" : undefined
+													}
+												>
+													<a
+														href={helpers.leagueUrl([
+															"roster",
+															`${bestTeam.seasonAttrs.abbrev}_${bestTeam.tid}`,
+															season,
+														])}
+													>
+														{bestTeam.seasonAttrs.region}{" "}
+														{bestTeam.seasonAttrs.name}
+													</a>{" "}
+													({helpers.formatRecord(bestTeam.seasonAttrs)})
+												</span>
+											</div>
+										) : null,
+									)}
+								</>
+							) : null}
 							{bestRecordConfs.map(([cid, t]) =>
 								t ? (
 									<div key={cid} className="mb-3">

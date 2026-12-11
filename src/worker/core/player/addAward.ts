@@ -2,7 +2,7 @@ import type { PlayerAward } from "../../../common/types.ts";
 
 const hashAward = (award: PlayerAward) => {
 	if (award.type !== undefined) {
-		return JSON.stringify([award.season, award.type]);
+		return JSON.stringify([award.season, award.type, award.subdivision]);
 	}
 
 	const group = award.group;
@@ -22,6 +22,7 @@ const hashAward = (award: PlayerAward) => {
 			award.rank,
 			groupPart,
 			award.actAs,
+			award.subdivision,
 		]);
 	}
 
@@ -33,6 +34,7 @@ const hashAward = (award: PlayerAward) => {
 		award.rank,
 		award.numTeams,
 		groupPart,
+		award.subdivision,
 	]);
 };
 

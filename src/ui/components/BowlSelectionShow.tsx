@@ -4,7 +4,9 @@ import { toWorker } from "../util/toWorker.ts";
 import { BowlLogo } from "./BowlLogo.tsx";
 import CfpRevealBoard from "./CfpRevealBoard.tsx";
 
-type Show = NonNullable<View<"playoffs">["selectionShow"]>;
+type Show =
+	| NonNullable<View<"playoffs">["selectionShow"]>
+	| NonNullable<View<"playoffs">["fcsSelectionShow"]>;
 
 const BowlSelectionShow = ({ show }: { show: Show }) => {
 	const [playing, setPlaying] = useState(false);
@@ -25,12 +27,20 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 			return;
 		}
 		const timer = window.setTimeout(() => {
-			void toWorker("actions", "advanceBowlSelection", undefined);
+			void toWorker("actions", "advanceBowlSelection", {
+				subdivision: show.subdivision,
+			});
 		}, 700);
 		return () => {
 			window.clearTimeout(timer);
 		};
-	}, [playing, show.awaitingPick, show.done, show.revealed.length]);
+	}, [
+		playing,
+		show.awaitingPick,
+		show.done,
+		show.revealed.length,
+		show.subdivision,
+	]);
 
 	const pick = () => {
 		if (!quarterfinalId) {
@@ -45,10 +55,11 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 
 	return (
 		<div className="mb-4">
-			<h2 className="mb-2">Selection Day</h2>
+			<h2 className="mb-2">{show.kicker}</h2>
 			<p>
-				Teams appear on the bracket from No. 24 to No. 1. The top four seeds
-				then take their bowl paths, and the other bowls follow.
+				{show.subdivision === "fcs"
+					? "Teams appear on the bracket from No. 24 to No. 1."
+					: "Teams appear on the bracket from No. 24 to No. 1. The top four seeds then take their bowl paths, and the other bowls follow."}
 			</p>
 			<div className="d-flex gap-2 mb-3">
 				<button
@@ -57,7 +68,9 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 					disabled={show.awaitingPick}
 					onClick={() => {
 						setPlaying(false);
-						void toWorker("actions", "advanceBowlSelection", undefined);
+						void toWorker("actions", "advanceBowlSelection", {
+							subdivision: show.subdivision,
+						});
 					}}
 				>
 					Next
@@ -77,7 +90,9 @@ const BowlSelectionShow = ({ show }: { show: Show }) => {
 					type="button"
 					onClick={() => {
 						setPlaying(false);
-						void toWorker("actions", "skipBowlSelection", undefined);
+						void toWorker("actions", "skipBowlSelection", {
+							subdivision: show.subdivision,
+						});
 					}}
 				>
 					Skip

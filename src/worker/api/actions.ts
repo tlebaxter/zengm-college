@@ -209,12 +209,38 @@ const simToGame = async (gid: number, conditions: Conditions) => {
 	await game.play(numDays, conditions);
 };
 
+const subdivisionFrom = (param: unknown): "fbs" | "fcs" => {
+	if (
+		typeof param === "object" &&
+		param !== null &&
+		"subdivision" in param &&
+		param.subdivision === "fcs"
+	) {
+		return "fcs";
+	}
+	return "fbs";
+};
+
+const revealsDone = async () => {
+	const playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
+	if (!playoffSeries) {
+		return true;
+	}
+	const fbsDone = !playoffSeries.selection || playoffSeries.selection.done;
+	const fcsDone =
+		!playoffSeries.fcsSelection || playoffSeries.fcsSelection.done;
+	return fbsDone && fcsDone;
+};
+
 const advanceBowlSelectionAction = async (
-	_param: unknown,
+	param: unknown,
 	conditions: Conditions,
 ) => {
-	const finished = await advanceBowlSelection(conditions);
-	if (finished) {
+	const finished = await advanceBowlSelection(
+		conditions,
+		subdivisionFrom(param),
+	);
+	if (finished && (await revealsDone())) {
 		await newSchedulePlayoffsDay();
 		await updatePlayMenu();
 		await toUI("realtimeUpdate", [["playoffs"]], conditions);
@@ -222,13 +248,15 @@ const advanceBowlSelectionAction = async (
 };
 
 const skipBowlSelectionAction = async (
-	_param: unknown,
+	param: unknown,
 	conditions: Conditions,
 ) => {
-	await skipBowlSelection(conditions);
-	await newSchedulePlayoffsDay();
-	await updatePlayMenu();
-	await toUI("realtimeUpdate", [["playoffs"]], conditions);
+	await skipBowlSelection(conditions, subdivisionFrom(param));
+	if (await revealsDone()) {
+		await newSchedulePlayoffsDay();
+		await updatePlayMenu();
+		await toUI("realtimeUpdate", [["playoffs"]], conditions);
+	}
 };
 
 const pickCfpBowlAction = async (

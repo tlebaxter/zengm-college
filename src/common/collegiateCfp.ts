@@ -4,7 +4,7 @@ import {
 	CFP_SECOND_ROUND_DATE,
 	FBS_BOWLS_2026,
 	bowlClaimsLegacy,
-	bowlPostseasonOrder,
+	BOWL_WEEK_ORDER,
 	closestCfpSite,
 	getCfpRotation,
 	isPac12LegacyRegion,
@@ -60,16 +60,20 @@ export type CfpSeed = {
 	lon: number;
 };
 
-export const buildCfpField = (teams: CfpCandidate[]): CfpSeed[] => {
+export const buildCfpField = (
+	teams: CfpCandidate[],
+	powerChampionTids: ReadonlySet<number>,
+): CfpSeed[] => {
 	const ranked = [...teams].sort((a, b) => a.rank - b.rank || a.tid - b.tid);
 	const chosen = new Set<number>();
 	const autoBid = new Map<number, CfpAutoBid>();
 
 	for (const conference of P4_CONFERENCES) {
 		const champ = ranked.find(
-			(team) => team.conference === conference && !chosen.has(team.tid),
+			(team) =>
+				team.conference === conference && powerChampionTids.has(team.tid),
 		);
-		if (champ) {
+		if (champ && !chosen.has(champ.tid)) {
 			chosen.add(champ.tid);
 			autoBid.set(champ.tid, "p4");
 		}
@@ -158,6 +162,7 @@ export type BracketGame = {
 	dateLabel: string;
 	postseasonOrder: number;
 	neutralSite: boolean;
+	bowlId?: string;
 };
 
 const teamBySeed = (field: CfpSeed[]) => {
@@ -403,6 +408,7 @@ export const buildQuarterfinals = (
 				dateLabel: site?.dateLabel ?? "TBD",
 				postseasonOrder: site?.order ?? CFP_SECOND_ROUND_DATE.order + 1,
 				neutralSite: true,
+				...(site ? { bowlId: site.id } : {}),
 			},
 		];
 	});
@@ -434,6 +440,7 @@ export const buildSemifinals = (
 				dateLabel: site?.dateLabel ?? "TBD",
 				postseasonOrder: site?.order ?? 1400,
 				neutralSite: true,
+				...(site ? { bowlId: site.id } : {}),
 			},
 		];
 	});
@@ -461,6 +468,147 @@ export const buildChampionship = (
 			neutralSite: true,
 		},
 	];
+};
+
+const campusRound = (games: BracketGame[], name: string): BracketGame[] =>
+	games.map((game) => ({
+		home: game.home,
+		away: game.away,
+		name,
+		dateLabel: game.dateLabel,
+		postseasonOrder: game.postseasonOrder,
+		neutralSite: false,
+	}));
+
+const fcsField = (teams: readonly { tid: number; cid: number }[]): CfpSeed[] =>
+	teams.slice(0, 24).map((team, index) => ({
+		tid: team.tid,
+		cid: team.cid,
+		region: "",
+		conference: "",
+		won: 0,
+		lost: 0,
+		tied: 0,
+		seed: index + 1,
+		autoBid: "atLarge",
+		lat: 0,
+		lon: 0,
+	}));
+
+/** FCS uses the CFP pairings and plays every round on campus. */
+export const buildFcsFirstRound = (
+	teams: readonly { tid: number; cid: number }[],
+): BracketGame[] =>
+	campusRound(buildFirstRound(fcsField(teams)), "FCS first round");
+
+export const buildFcsSecondRound = (
+	field: CfpSeed[],
+	firstRoundWinners: BracketTeam[],
+): BracketGame[] =>
+	campusRound(buildSecondRound(field, firstRoundWinners), "FCS second round");
+
+const campusKnockout = (
+	pairs: readonly (readonly [number, number])[],
+	winners: BracketTeam[],
+	name: string,
+	postseasonOrder: number,
+): BracketGame[] =>
+	pairs.flatMap(([firstIndex, secondIndex]) => {
+		const first = winners[firstIndex];
+		const second = winners[secondIndex];
+		if (!first || !second) {
+			return [];
+		}
+		const [home, away] = higherSeedHome(first, second);
+		return [
+			{
+				home,
+				away,
+				name,
+				dateLabel: "",
+				postseasonOrder,
+				neutralSite: false,
+			},
+		];
+	});
+
+export const buildFcsQuarterfinals = (
+	secondRoundWinners: BracketTeam[],
+): BracketGame[] =>
+	campusKnockout(
+		QUARTERFINAL_PAIRS,
+		secondRoundWinners,
+		"FCS quarterfinal",
+		CFP_SECOND_ROUND_DATE.order + 1,
+	);
+
+export const buildFcsSemifinals = (
+	quarterfinalWinners: BracketTeam[],
+): BracketGame[] =>
+	campusKnockout(SEMIFINAL_PAIRS, quarterfinalWinners, "FCS semifinal", 1400);
+
+export const buildFcsChampionship = (
+	semifinalWinners: BracketTeam[],
+): BracketGame[] => {
+	const first = semifinalWinners[0];
+	const second = semifinalWinners[1];
+	if (!first || !second) {
+		return [];
+	}
+	const [home, away] = higherSeedHome(first, second);
+	const site = { order: 1500 };
+	return [
+		{
+			home,
+			away,
+			name: "FCS championship",
+			dateLabel: "",
+			postseasonOrder: site.order,
+			neutralSite: false,
+		},
+	];
+};
+
+export const fcsSeedsFromTeams = (
+	teams: readonly { tid: number; cid: number }[],
+): CfpSeed[] => fcsField(teams);
+
+export type BracketBoardGame = {
+	home: { seed: number; tid: number; won: number };
+	away?: { seed: number; tid: number; won: number };
+};
+
+export const bracketBoardOutcome = (series: readonly BracketBoardGame[][]) => {
+	const eliminated = new Set<number>();
+	const roundWinners: { round: number; index: number; seed: number }[] = [];
+	let championSeed: number | undefined;
+	for (const [round, games] of series.entries()) {
+		for (const [index, game] of games.entries()) {
+			if (!game.away) {
+				continue;
+			}
+			const homeWon = game.home.won >= 1;
+			const awayWon = game.away.won >= 1;
+			if (!homeWon && !awayWon) {
+				continue;
+			}
+			const winner = homeWon ? game.home : game.away;
+			const loser = homeWon ? game.away : game.home;
+			eliminated.add(loser.seed);
+			roundWinners.push({ round, index, seed: winner.seed });
+			if (round === series.length - 1 && games.length === 1) {
+				championSeed = winner.seed;
+			}
+		}
+	}
+	if (championSeed !== undefined) {
+		eliminated.delete(championSeed);
+	}
+	return {
+		eliminatedSeeds: [...eliminated],
+		roundWinners,
+		championSeed,
+	};
 };
 
 export const earliestOrderForRound = (
@@ -709,7 +857,7 @@ export const assignCollegiateBowls = (input: {
 			name: definition.name,
 			city: definition.city,
 			dateLabel: definition.dateLabel,
-			postseasonOrder: bowlPostseasonOrder(definition),
+			postseasonOrder: BOWL_WEEK_ORDER,
 			payout: definition.payout,
 			tieIn: definition.tieIn,
 			homeTid: home.tid,
@@ -762,7 +910,7 @@ export const assignCollegiateBowls = (input: {
 			name: definition.name,
 			city: definition.city,
 			dateLabel: definition.dateLabel,
-			postseasonOrder: bowlPostseasonOrder(definition),
+			postseasonOrder: BOWL_WEEK_ORDER,
 			payout: definition.payout,
 			tieIn: definition.tieIn,
 			homeTid: pair.home.tid,
@@ -794,7 +942,7 @@ export const assignCelebrationBowl = (
 		name: CELEBRATION_BOWL.name,
 		city: CELEBRATION_BOWL.city,
 		dateLabel: CELEBRATION_BOWL.dateLabel,
-		postseasonOrder: bowlPostseasonOrder(CELEBRATION_BOWL),
+		postseasonOrder: BOWL_WEEK_ORDER,
 		payout: CELEBRATION_BOWL.payout,
 		tieIn: CELEBRATION_BOWL.tieIn,
 		homeTid: meac.tid,

@@ -1,6 +1,8 @@
 import { assert, describe, test } from "vitest";
 import {
+	BOWL_WEEK_ORDER,
 	CFP_FIRST_ROUND_DATE,
+	CFP_SECOND_ROUND_DATE,
 	CELEBRATION_BOWL,
 	FBS_BOWLS_2026,
 	PAC12_LEGACY_REGIONS,
@@ -14,17 +16,30 @@ import {
 	assignCelebrationBowl,
 	assignCfpBowlPaths,
 	assignCollegiateBowls,
+	bracketBoardOutcome,
 	buildCfpField,
+	buildFcsFirstRound,
+	buildFcsSecondRound,
 	buildFirstRound,
 	buildQuarterfinals,
 	buildSecondRound,
 	buildSelectionCards,
 	choosePostseasonDay,
+	fcsSeedsFromTeams,
 	type AssignableBowlTeam,
 	type CfpCandidate,
 	type CfpSeed,
 } from "./collegiateCfp.ts";
 import type { BowlDefinition } from "./collegiateBowls2026.ts";
+import {
+	beatWinningFbsTeam,
+	rankCommittee,
+	resumeScore,
+	type CommitteeTeam,
+	type ResumeGame,
+	type ResumeResult,
+	type ResumeTier,
+} from "./collegiateResume.ts";
 
 const candidate = (
 	overrides: Partial<CfpCandidate> & Pick<CfpCandidate, "tid" | "conference">,
@@ -102,6 +117,7 @@ describe("CFP rotation", () => {
 });
 
 describe("24-team field", () => {
+	const powerChampionTids = new Set([1, 3, 4, 5]);
 	const teams = [
 		candidate({ tid: 1, conference: "SEC", region: "Georgia", rank: 0 }),
 		candidate({ tid: 2, conference: "SEC", region: "Alabama", rank: 3 }),
@@ -145,7 +161,7 @@ describe("24-team field", () => {
 	];
 
 	test("takes power champions from the regular-season leader and fills 24 teams", () => {
-		const field = buildCfpField(teams);
+		const field = buildCfpField(teams, powerChampionTids);
 		assert.strictEqual(field.length, 24);
 		const georgia = field.find((team) => team.tid === 1);
 		assert.strictEqual(georgia?.autoBid, "p4");
@@ -157,7 +173,7 @@ describe("24-team field", () => {
 	});
 
 	test("gives the Group of Six bid to the highest-ranked team, champion or not", () => {
-		const field = buildCfpField(teams);
+		const field = buildCfpField(teams, powerChampionTids);
 		assert.strictEqual(field.find((team) => team.tid === 6)?.autoBid, "g6");
 		assert.strictEqual(
 			field.find((team) => team.tid === 7)?.autoBid,
@@ -166,11 +182,159 @@ describe("24-team field", () => {
 	});
 
 	test("lets Notre Dame in only by rank", () => {
-		const field = buildCfpField(teams);
+		const field = buildCfpField(teams, powerChampionTids);
 		const rankedIn = field.find((team) => team.tid === 8);
 		assert.strictEqual(rankedIn?.autoBid, "atLarge");
 		assert.strictEqual(
 			field.some((team) => team.tid === 9),
+			false,
+		);
+	});
+
+	test("gives the power bid to the standings champion when a teammate ranks higher", () => {
+		const field = buildCfpField(teams, new Set([2, 3, 4, 5]));
+		assert.strictEqual(field.find((team) => team.tid === 2)?.autoBid, "p4");
+		assert.strictEqual(
+			field.find((team) => team.tid === 1)?.autoBid,
+			"atLarge",
+		);
+		assert.strictEqual(field.find((team) => team.tid === 1)?.seed, 1);
+	});
+});
+
+const resumeGame = (
+	opponentTid: number,
+	opponentTier: ResumeTier,
+	opponentWinPct: number,
+	result: ResumeResult,
+): ResumeGame => ({
+	opponentTid,
+	opponentTier,
+	opponentWinPct,
+	result,
+	margin: 0,
+});
+
+const resumeSlate = (
+	count: number,
+	result: ResumeResult,
+	tier: ResumeTier,
+	winPct: number,
+	opponentTidStart: number,
+): ResumeGame[] =>
+	Array.from({ length: count }, (_, index) =>
+		resumeGame(opponentTidStart + index, tier, winPct, result),
+	);
+
+describe("FCS at-large", () => {
+	const fcsOnly = resumeSlate(12, "win", "FCS", 0.6, 1);
+	const beatLosingPower = [
+		...resumeSlate(11, "win", "FCS", 0.6, 1),
+		resumeGame(80, "P4", 0.4, "win"),
+	];
+	const beatWinningPower = [
+		...resumeSlate(11, "win", "FCS", 0.6, 1),
+		resumeGame(81, "P4", 0.75, "win"),
+	];
+	const eightAndFour = [
+		...resumeSlate(8, "win", "P4", 0.5, 400),
+		...resumeSlate(4, "loss", "P4", 0.5, 420),
+	];
+	const nineAndThree = [
+		...resumeSlate(9, "win", "P4", 0.5, 500),
+		...resumeSlate(3, "loss", "P4", 0.5, 520),
+	];
+
+	const committees: CommitteeTeam[] = [
+		{ tid: 1, games: resumeSlate(12, "win", "P4", 0.8, 1000) },
+		{ tid: 2, games: resumeSlate(12, "win", "P4", 0.8, 1100) },
+		{ tid: 3, games: resumeSlate(12, "win", "P4", 0.8, 1200) },
+		{ tid: 4, games: resumeSlate(12, "win", "P4", 0.8, 1300) },
+		...Array.from({ length: 17 }, (_, index) => ({
+			tid: 10 + index,
+			games: resumeSlate(12, "win", "P4", 0.7, 2000 + index * 20),
+		})),
+		{ tid: 30, games: resumeSlate(12, "win", "G6", 0.45, 3000) },
+		{ tid: 40, games: nineAndThree },
+		{ tid: 50, games: beatWinningPower },
+		{ tid: 51, games: fcsOnly },
+		{ tid: 52, games: beatLosingPower },
+		{ tid: 60, games: eightAndFour },
+	];
+
+	const conferenceOf = (tid: number) => {
+		if (tid === 1) {
+			return "SEC";
+		}
+		if (tid === 2) {
+			return "Big Ten";
+		}
+		if (tid === 3) {
+			return "ACC";
+		}
+		if (tid === 4) {
+			return "Big 12";
+		}
+		if (tid === 30) {
+			return "MAC";
+		}
+		if (tid === 50 || tid === 51 || tid === 52) {
+			return "Big Sky";
+		}
+		return "SEC";
+	};
+
+	const fieldFrom = (includeQualityFcs: boolean) => {
+		const ranked = rankCommittee(committees);
+		const rankByTid = new Map(ranked.map((row, index) => [row.tid, index]));
+		const selected = committees.filter((row) => {
+			if (row.tid === 51 || row.tid === 52) {
+				return false;
+			}
+			if (row.tid === 50) {
+				return includeQualityFcs && beatWinningFbsTeam(row.games);
+			}
+			return true;
+		});
+		return buildCfpField(
+			selected.map((row) =>
+				candidate({
+					tid: row.tid,
+					conference: conferenceOf(row.tid),
+					rank: rankByTid.get(row.tid) ?? 999,
+				}),
+			),
+			new Set([1, 2, 3, 4]),
+		);
+	};
+
+	test("an undefeated FCS team needs a win over a winning Power team to take the last spot", () => {
+		assert.ok(resumeScore(beatLosingPower) > resumeScore(eightAndFour));
+		assert.ok(resumeScore(nineAndThree) > resumeScore(beatWinningPower));
+		assert.ok(resumeScore(beatWinningPower) > resumeScore(eightAndFour));
+		assert.ok(resumeScore(eightAndFour) > resumeScore(fcsOnly));
+		assert.strictEqual(beatWinningFbsTeam(fcsOnly), false);
+		assert.strictEqual(beatWinningFbsTeam(beatLosingPower), false);
+
+		const withoutFcs = fieldFrom(false);
+		assert.strictEqual(withoutFcs.at(-1)?.tid, 60);
+		assert.strictEqual(
+			withoutFcs.some(
+				(team) => team.tid === 50 || team.tid === 51 || team.tid === 52,
+			),
+			false,
+		);
+
+		const withFcs = fieldFrom(true);
+		const fcs = withFcs.find((team) => team.tid === 50);
+		const power = withFcs.find((team) => team.tid === 40);
+		assert.strictEqual(fcs?.autoBid, "atLarge");
+		assert.strictEqual(withFcs.at(-1)?.tid, 50);
+		assert.ok(power && fcs && power.seed < fcs.seed);
+		assert.strictEqual(
+			withFcs.some(
+				(team) => team.tid === 60 || team.tid === 51 || team.tid === 52,
+			),
 			false,
 		);
 	});
@@ -439,7 +603,7 @@ describe("bowl assignment", () => {
 		]);
 		assert.strictEqual(celebration?.homeTid, 1);
 		assert.strictEqual(celebration?.awayTid, 3);
-		assert.strictEqual(celebration?.postseasonOrder, postseasonOrder(12, 12));
+		assert.strictEqual(celebration?.postseasonOrder, BOWL_WEEK_ORDER);
 	});
 });
 
@@ -455,28 +619,96 @@ describe("selection order and dates", () => {
 		assert.deepEqual(cards[24], { kind: "path", seed: 1 });
 	});
 
-	test("plays December 15 bowls before the second round and does not jump to the championship", () => {
+	test("plays the first and second rounds before the single bowl week", () => {
 		const beforeSecondRound = choosePostseasonDay({
 			currentRoundComplete: true,
 			isLastRound: false,
-			nextRoundOrder: postseasonOrder(12, 18),
-			pendingOrders: [postseasonOrder(12, 15)],
+			nextRoundOrder: CFP_SECOND_ROUND_DATE.order,
+			pendingOrders: [BOWL_WEEK_ORDER],
 		});
 		assert.deepEqual(beforeSecondRound, {
-			action: "schedule",
-			order: postseasonOrder(12, 15),
+			action: "advance",
+			order: CFP_SECOND_ROUND_DATE.order,
 		});
 
 		const firstRound = choosePostseasonDay({
 			currentRoundComplete: false,
 			isLastRound: false,
-			nextRoundOrder: postseasonOrder(12, 18),
-			pendingOrders: [CFP_FIRST_ROUND_DATE.order, postseasonOrder(12, 15)],
+			nextRoundOrder: CFP_SECOND_ROUND_DATE.order,
+			pendingOrders: [CFP_FIRST_ROUND_DATE.order, BOWL_WEEK_ORDER],
 		});
 		assert.deepEqual(firstRound, {
 			action: "schedule",
 			order: CFP_FIRST_ROUND_DATE.order,
 		});
+
+		const bowlWeek = choosePostseasonDay({
+			currentRoundComplete: true,
+			isLastRound: false,
+			nextRoundOrder: postseasonOrder(12, 30),
+			pendingOrders: [BOWL_WEEK_ORDER],
+		});
+		assert.deepEqual(bowlWeek, {
+			action: "schedule",
+			order: BOWL_WEEK_ORDER,
+		});
+		assert.ok(BOWL_WEEK_ORDER > CFP_SECOND_ROUND_DATE.order);
+		assert.ok(BOWL_WEEK_ORDER < postseasonOrder(12, 30));
+	});
+});
+
+describe("FCS bracket", () => {
+	test("uses the same pairings as the FBS playoff and stays on campus", () => {
+		const teams = Array.from({ length: 24 }, (_, index) => ({
+			tid: index + 1,
+			cid: 3,
+		}));
+		const first = buildFcsFirstRound(teams);
+		assert.deepEqual(
+			first.map((game) => [game.home.seed, game.away.seed]),
+			FIRST_ROUND_PAIRS.map((pair) => [pair[0], pair[1]]),
+		);
+		assert.ok(first.every((game) => game.neutralSite === false));
+		const second = buildFcsSecondRound(
+			fcsSeedsFromTeams(teams),
+			first.map((game) => game.away),
+		);
+		assert.deepEqual(
+			second.map((game) => [game.home.seed, game.away.seed]),
+			SECOND_ROUND_HOME_SEEDS.map((seed, index) => [
+				seed,
+				first[index]!.away.seed,
+			]),
+		);
+		assert.ok(second.every((game) => game.neutralSite === false));
+	});
+
+	test("keeps the champion on a finished bracket", () => {
+		const outcome = bracketBoardOutcome([
+			[
+				{
+					home: { seed: 16, tid: 16, won: 1 },
+					away: { seed: 17, tid: 17, won: 0 },
+				},
+			],
+			[],
+			[],
+			[],
+			[
+				{
+					home: { seed: 1, tid: 1, won: 1 },
+					away: { seed: 2, tid: 2, won: 0 },
+				},
+			],
+		]);
+		assert.strictEqual(outcome.championSeed, 1);
+		assert.deepEqual(outcome.roundWinners, [
+			{ round: 0, index: 0, seed: 16 },
+			{ round: 4, index: 0, seed: 1 },
+		]);
+		assert.ok(outcome.eliminatedSeeds.includes(17));
+		assert.ok(outcome.eliminatedSeeds.includes(2));
+		assert.ok(!outcome.eliminatedSeeds.includes(1));
 	});
 });
 

@@ -23,6 +23,7 @@ import type { getPlayers } from "./getPlayers.ts";
 import { groupByUnique } from "../../../common/utils.ts";
 import type { processAwards } from "./processAwards.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
+import { subdivisionLabel } from "../../../common/collegiateSubdivision.ts";
 
 type AwardByPlayer = {
 	pid: number;
@@ -53,7 +54,10 @@ const logEventAwardsByPlayer = ({
 
 	let score;
 	if (p.award.type?.includes("Leader")) {
-		text += `led the league in ${p.award.type
+		const area = p.award.subdivision
+			? subdivisionLabel(p.award.subdivision)
+			: "league";
+		text += `led the ${area} in ${p.award.type
 			.replace("League ", "")
 			.replace(" Leader", "")
 			.toLowerCase()}.`;
@@ -287,11 +291,12 @@ export const getAwardsByPlayer = (
 	for (const [index, award] of realizedAwards.entries()) {
 		const common: Pick<
 			PlayerAwardBuiltIn,
-			"group" | "index" | "name" | "shortName"
+			"group" | "index" | "name" | "shortName" | "subdivision"
 		> = {
 			name: award.name,
 			shortName: award.shortName,
 			index,
+			...(award.subdivision ? { subdivision: award.subdivision } : {}),
 		};
 
 		if (award.group && award.group.type !== "playoffSeries") {

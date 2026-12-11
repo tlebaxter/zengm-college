@@ -327,6 +327,9 @@ export const EditSettings = ({
 			{ key: "overall", text: "Overall" },
 			{ key: "defense", text: "Defense" },
 			{ key: "blocking", text: "Blocking" },
+			{ key: "kicking", text: "Kicking" },
+			{ key: "punting", text: "Punting" },
+			{ key: "returns", text: "Returns" },
 		],
 		hockey: [
 			{ key: "overall", text: "Overall" },

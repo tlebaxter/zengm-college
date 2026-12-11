@@ -24,6 +24,7 @@ import {
 import { OverlayTrigger, Popover } from "react-bootstrap";
 import type { PlayByPlayEventScore } from "../../worker/core/GameSim.football/PlayByPlayLogger.ts";
 import { range } from "../../common/utils.ts";
+import { bowlLogoSrc } from "../../common/bowlLogos.ts";
 import { formatClock } from "../../common/formatClock.ts";
 import { processPlayerStats } from "../util/processPlayerStats.ts";
 import {
@@ -55,6 +56,7 @@ type BoxScore = {
 	exhibition?: boolean;
 	shootout?: boolean;
 	neutralSite: boolean;
+	bowlId?: string;
 	won?: { name: string };
 };
 
@@ -443,16 +445,21 @@ const NUM_SECTIONS = 12;
 const DEFAULT_HEIGHT = 200;
 
 const FieldBackground = ({
+	bowlId,
 	neutralSite,
 	t,
 	t2,
 }: {
+	bowlId?: string;
 	neutralSite: boolean | undefined;
 	t: Team;
 	t2: Team;
 }) => {
+	const bowlLogo = bowlLogoSrc(bowlId);
 	let midfieldLogo;
-	if (neutralSite) {
+	if (bowlLogo) {
+		midfieldLogo = bowlLogo;
+	} else if (neutralSite) {
 		midfieldLogo = `https://zengm.com/files/logo-${__SPORT}.svg`;
 	} else {
 		midfieldLogo = t2.imgURLSmall ?? t2.imgURL;
@@ -837,6 +844,7 @@ const FieldAndDrive = ({
 					t={boxScore.teams[leftT]}
 					t2={boxScore.teams[rightT]}
 					neutralSite={boxScore.neutralSite}
+					bowlId={boxScore.bowlId}
 				/>
 				{!sportState.newPeriodText ? (
 					<>

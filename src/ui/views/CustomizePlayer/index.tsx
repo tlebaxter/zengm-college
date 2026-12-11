@@ -35,6 +35,7 @@ import { roundContract } from "../../../common/roundContract.ts";
 import { Face } from "./Face.tsx";
 import { CurrencyInputGroup } from "../../components/CurrencyInputGroup.tsx";
 import { realtimeUpdate } from "../../util/realtimeUpdate.ts";
+import { getCollegePositionChangeError } from "../../../common/collegePositionChange.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { useLocal } from "../../util/local.ts";
 import clsx from "clsx";
@@ -318,12 +319,22 @@ const useJerseyNumberConflictInfo = (
 };
 
 const CustomizePlayer = (props: View<"customizePlayer">) => {
-	const { collegiateMode, godMode, minContract, phase, season } = useLocal([
+	const {
+		collegiateMode,
+		godMode,
+		minContract,
+		phase,
+		season,
+		spectator,
+		userTid,
+	} = useLocal([
 		"collegiateMode",
 		"godMode",
 		"minContract",
 		"phase",
 		"season",
+		"spectator",
+		"userTid",
 	]);
 
 	const [state, setState] = useState(() => {
@@ -665,12 +676,27 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 		}
 	}
 
+	const playerTid = typeof p.tid === "number" ? p.tid : Number(p.tid);
+	const canChangePosition =
+		godMode ||
+		playerTid === PLAYER.RETIRED ||
+		getCollegePositionChangeError({
+			collegiateMode,
+			phase,
+			playerTid,
+			spectator,
+			userTid,
+		}) === undefined;
+
 	return (
 		<>
 			{!godMode ? (
 				<p className="alert alert-warning d-inline-block">
 					Enable <a href={helpers.leagueUrl(["god_mode"])}>God Mode</a> to edit
 					all of these fields.
+					{canChangePosition && p.tid !== PLAYER.RETIRED
+						? " You can change this player's position during the preseason."
+						: null}
 				</p>
 			) : null}
 
@@ -825,8 +851,8 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 											ratings change.
 										</p>
 										<p>
-											If you change this to manually specify a position, then
-											the player's position will never change in the future.
+											If you set a position, that stays the player's position,
+											and development uses that position.
 										</p>
 									</HelpPopover>
 								</label>
@@ -835,7 +861,7 @@ const CustomizePlayer = (props: View<"customizePlayer">) => {
 									id="customize-player-position"
 									onChange={handleChange.bind(null, "root", "pos")}
 									value={p.pos ?? "auto"}
-									disabled={!godMode && p.tid !== PLAYER.RETIRED}
+									disabled={!canChangePosition}
 								>
 									<option value="auto">
 										Auto{autoPos !== undefined ? ` (${autoPos})` : null}
