@@ -1,6 +1,7 @@
 import { WEBSITE_ROOT } from "../../../common/constants.ts";
 import type { Conditions } from "../../../common/types.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
+import type { OocContract } from "../../../common/oocScheduling.ts";
 import { getRealSchedule } from "./getRealSchedule.football.ts";
 import newScheduleGood from "./newScheduleGood.ts";
 import {
@@ -41,6 +42,7 @@ const addSpecialGames = (tids: [number, number][]) => {
  */
 export const genSchedule = (
 	teams: ScheduleTeam[],
+	locked: readonly OocContract[] = [],
 ): { tids: [number, number][]; warning?: string } => {
 	if (__SPORT === "football") {
 		// Already includes special games, placed between days
@@ -50,13 +52,17 @@ export const genSchedule = (
 		}
 	}
 
-	const { tids, warning } = newScheduleGood(teams);
+	const { tids, warning } = newScheduleGood(teams, undefined, locked);
 	addSpecialGames(tids);
 	return { tids, warning };
 };
 
-const newSchedule = (teams: ScheduleTeam[], conditions?: Conditions) => {
-	const { tids, warning } = genSchedule(teams);
+const newSchedule = (
+	teams: ScheduleTeam[],
+	conditions?: Conditions,
+	locked: readonly OocContract[] = [],
+) => {
+	const { tids, warning } = genSchedule(teams, locked);
 
 	if (warning !== undefined) {
 		// console.log(g.get("season"), warning);

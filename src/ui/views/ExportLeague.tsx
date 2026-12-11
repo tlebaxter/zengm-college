@@ -310,6 +310,7 @@ const getExportInfo = (
 			"playerFeats",
 			"allStars",
 			"scheduledEvents",
+			"oocContracts",
 			"seasonLeaders",
 			"savedTrades",
 			"savedTradingBlock",

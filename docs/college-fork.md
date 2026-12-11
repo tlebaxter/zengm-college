@@ -32,22 +32,15 @@ the linked pro league. The pro league cannot be played or edited.
 
 ### Do this next
 
-1. **User-scheduled out-of-conference games.** The user picks the non-conference
-   slate, including buy games both ways (a bigger school paying a smaller one to
-   visit, and a smaller school buying a game against a bigger opponent),
-   multi-year agreements, and buyouts that move money on each school's finances.
-   Today the rest of the non-conference slate is filled automatically. This is
-   the first item under College priorities in [TODO](../TODO#college-priorities).
-   Football notes in that file are a separate list.
-2. **Conference realignment.** Prestige, alumni wealth, and conference TV deals
+1. **Conference realignment.** Prestige, alumni wealth, and conference TV deals
    move schools between conferences. A program that rises can move up. A program
    that falls, or a conference whose TV deal no longer matches its members, can
    lose teams. Prestige has to drift off the real-program baseline first, so
    this follows the current roster and NIL work.
-3. **Real team and NIL data for basketball, hockey, and baseball.** The
+2. **Real team and NIL data for basketball, hockey, and baseball.** The
    collegiate toggle and labels exist. Football is the only sport with the real
    team and NIL database.
-4. **Custom awards editor.** Formula-based awards. The field list is under
+3. **Custom awards editor.** Formula-based awards. The field list is under
    College priorities in [TODO](../TODO#college-priorities). It does not block
    college football.
 
@@ -224,13 +217,26 @@ enough to play everyone once plays a round robin. Larger Group of Six and FCS
 leagues play eight conference games. The Sun Belt keeps its East/West schedule:
 six divisional games and two cross-division games. Permanent rivals stay on the
 slate every year, including the SEC's three annual opponents and the Big Ten's
-protected games. SEC and ACC schools also play enough Power Four or Notre Dame
-opponents to meet those leagues' non-conference standards. The rest of the
-non-conference slate is filled automatically. FBS independents are not given a
-fake conference game against each other.
+protected games. SEC, ACC, and Big 12 schools also play enough Power Four or Notre Dame
+opponents to meet those leagues' non-conference standards. Notre Dame plays
+five ACC schools. The annual cross-conference rivalries (Florida–Florida State,
+Georgia–Georgia Tech, Clemson–South Carolina, Kentucky–Louisville, Iowa–Iowa
+State, and Notre Dame–Navy) are already on the board. FBS independents are not
+given a fake conference game against each other.
 
-Buying games, multi-year out-of-conference contracts, and buyouts are not
-schedulable yet. See [Where things stand](#where-things-stand).
+Preseason for college football is the out-of-conference scheduling step.
+Conference games, the service-academy games, and signed contracts are locked.
+Open Saturdays can be filled with a home-and-home, a two-for-one, a single buy,
+or a neutral-site game, this year or up to eight years out. The other school
+can refuse: a Power Four school will not play at an FCS stadium, and it will
+not spend a road date in a year when it already has only four conference home
+games. Florida–Georgia and Oklahoma–Texas are neutral conference games and
+count as a campus home for neither school. A game at Hawaii adds a 13th
+regular-season game, which has to be a home game. Guarantees and buyouts post
+to the school's cash as their own revenue and expense lines. One win against a
+scholarship FCS school counts toward bowl eligibility. A second FCS win, or a
+win against a non-scholarship FCS school, does not. Locking the schedule fills
+whatever dates are still open.
 
 ### Postseason (football)
 

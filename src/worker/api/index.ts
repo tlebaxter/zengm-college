@@ -3471,6 +3471,35 @@ const regenerateSchedule = async (param: unknown, conditions: Conditions) => {
 	return formatScheduleForEditor(schedule, teams, []);
 };
 
+const signOocContract = async (
+	input: {
+		opponentTid: number;
+		kind: "homeAndHome" | "twoForOne" | "buy" | "neutral";
+		firstSeason: number;
+		userHomeFirst?: boolean;
+		designatedHomeTid?: number;
+		week?: number;
+	},
+	conditions: Conditions,
+) => {
+	const signed = await season.signOocContract(input);
+	await toUI("realtimeUpdate", [["playerMovement"]], conditions);
+	return signed;
+};
+
+const cancelOocContract = async (
+	input: {
+		contractId?: number;
+		seriesId?: string;
+		keepTid?: number;
+	},
+	conditions: Conditions,
+) => {
+	const cancelled = await season.cancelOoc(input);
+	await toUI("realtimeUpdate", [["playerMovement"]], conditions);
+	return cancelled;
+};
+
 const releasePlayer = async ({ pids }: { pids: number[] }) => {
 	if (pids.length === 0) {
 		return;
@@ -5849,6 +5878,8 @@ const api = {
 		realtimeUpdate,
 		regenerateDraftClass,
 		regenerateSchedule,
+		signOocContract,
+		cancelOocContract,
 		releasePlayer,
 		expandVote,
 		relocateVote,

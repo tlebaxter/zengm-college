@@ -47,9 +47,16 @@ const opponentsPreferNonConference = (
 	tid: number,
 	avoid: ReadonlySet<number>,
 	cidByTid: ReadonlyMap<number, number>,
+	protectedPairs: ReadonlySet<string> = new Set(),
 ) => {
 	return opponentsOf(games, tid)
-		.filter((opponent) => !avoid.has(opponent))
+		.filter(
+			(opponent) =>
+				!avoid.has(opponent) &&
+				!protectedPairs.has(
+					tid < opponent ? `${tid}-${opponent}` : `${opponent}-${tid}`,
+				),
+		)
 		.sort(
 			(left, right) =>
 				Number(sameConference(tid, left, cidByTid)) -
@@ -73,14 +80,27 @@ const forcePair = (
 	b: number,
 	homeIsA: boolean,
 	cidByTid: ReadonlyMap<number, number>,
+	protectedPairs: ReadonlySet<string> = new Set(),
 ) => {
 	if (hasMatchup(games, a, b)) {
 		return;
 	}
 
 	const avoid = new Set([a, b]);
-	const aOpponents = opponentsPreferNonConference(games, a, avoid, cidByTid);
-	const bOpponents = opponentsPreferNonConference(games, b, avoid, cidByTid);
+	const aOpponents = opponentsPreferNonConference(
+		games,
+		a,
+		avoid,
+		cidByTid,
+		protectedPairs,
+	);
+	const bOpponents = opponentsPreferNonConference(
+		games,
+		b,
+		avoid,
+		cidByTid,
+		protectedPairs,
+	);
 	for (const aOpponent of aOpponents) {
 		for (const bOpponent of bOpponents) {
 			if (
@@ -105,6 +125,7 @@ const reserveArmyNavy = (
 	navy: number,
 	airForce: number | undefined,
 	cidByTid: ReadonlyMap<number, number>,
+	protectedPairs: ReadonlySet<string> = new Set(),
 ) => {
 	if (hasMatchup(games, army, navy)) {
 		removeMatchup(games, army, navy);
@@ -120,12 +141,14 @@ const reserveArmyNavy = (
 		army,
 		avoid,
 		cidByTid,
+		protectedPairs,
 	);
 	const navyOpponents = opponentsPreferNonConference(
 		games,
 		navy,
 		avoid,
 		cidByTid,
+		protectedPairs,
 	);
 	for (const armyOpponent of armyOpponents) {
 		for (const navyOpponent of navyOpponents) {
@@ -149,6 +172,7 @@ export const applyServiceAcademyRegularSeason = (
 	tidRegion: Map<number, string>,
 	season: number,
 	cidByTid: ReadonlyMap<number, number> = new Map(),
+	protectedPairs: ReadonlySet<string> = new Set(),
 ) => {
 	const games = matchups.map(
 		(matchup) => [matchup[0], matchup[1]] as ScheduleMatchup,
@@ -170,13 +194,13 @@ export const applyServiceAcademyRegularSeason = (
 
 	const navyHome = season % 2 === 0;
 	if (army !== undefined && airForce !== undefined) {
-		forcePair(games, army, airForce, !navyHome, cidByTid);
+		forcePair(games, army, airForce, !navyHome, cidByTid, protectedPairs);
 	}
 	if (navy !== undefined && airForce !== undefined) {
-		forcePair(games, navy, airForce, navyHome, cidByTid);
+		forcePair(games, navy, airForce, navyHome, cidByTid, protectedPairs);
 	}
 	if (army !== undefined && navy !== undefined) {
-		reserveArmyNavy(games, army, navy, airForce, cidByTid);
+		reserveArmyNavy(games, army, navy, airForce, cidByTid, protectedPairs);
 	}
 	return games;
 };

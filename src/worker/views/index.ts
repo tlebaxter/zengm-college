@@ -91,6 +91,7 @@ export { default as rosterContinuity } from "./rosterContinuity.ts";
 export { default as savedTrades } from "./savedTrades.ts";
 export { default as schedule } from "./schedule.ts";
 export { default as scheduleEditor } from "./scheduleEditor.ts";
+export { default as oocScheduling } from "./oocScheduling.ts";
 export { default as scheduledEvents } from "./scheduledEvents.ts";
 export { default as seasonPreview } from "./seasonPreview.ts";
 export { default as settings } from "./settings.ts";

@@ -19,6 +19,36 @@ import getWinner from "../../../common/getWinner.ts";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
+import { pairKey } from "../../../common/oocScheduling.ts";
+import { applyGameGuarantee } from "../season/oocContracts.ts";
+
+const collegiateFillMultiplier = async (homeTid: number, awayTid: number) => {
+	if (!g.get("collegiateMode")) {
+		return 1;
+	}
+	const [home, away, contracts] = await Promise.all([
+		idb.cache.teams.get(homeTid),
+		idb.cache.teams.get(awayTid),
+		idb.cache.oocContracts.getAll(),
+	]);
+	const season = g.get("season");
+	const key = pairKey(homeTid, awayTid);
+	const rivalry = contracts.some(
+		(contract) =>
+			contract.rivalry === true &&
+			contract.cancelled !== true &&
+			contract.season === season &&
+			pairKey(contract.homeTid, contract.awayTid) === key,
+	);
+	let multiplier = rivalry ? 1.12 : 1;
+	if (away?.collegiateTier === "P4" && home?.collegiateTier !== "P4") {
+		multiplier *= 1.25;
+	}
+	if (home?.collegiateTier === "P4" && away?.collegiateTier === "FCS") {
+		multiplier *= 0.92;
+	}
+	return multiplier;
+};
 
 const writeTeamStats = async (results: GameResults) => {
 	const allStarGame = isAllStarGame(results.team[0].id, results.team[1].id);
@@ -206,6 +236,10 @@ const writeTeamStats = async (results: GameResults) => {
 				teamSeasons,
 				tid: teamSeason.tid,
 				adjustedTicketPrice,
+				fillMultiplier: await collegiateFillMultiplier(
+					results.team[0].id,
+					results.team[1].id,
+				),
 			});
 		}
 
@@ -311,6 +345,10 @@ const writeTeamStats = async (results: GameResults) => {
 		teamSeason.revenues.nationalTv += nationalTvRevenue;
 		teamSeason.revenues.localTv += localTvRevenue;
 		teamSeason.revenues.ticket += ticketRevenue;
+
+		if (collegiate && t1 === 0 && g.get("phase") !== PHASE.PLAYOFFS) {
+			await applyGameGuarantee(teamSeason, results.team[1].id, g.get("season"));
+		}
 
 		// Non-zero expenses only in playoffs
 		if (g.get("phase") !== PHASE.PLAYOFFS) {

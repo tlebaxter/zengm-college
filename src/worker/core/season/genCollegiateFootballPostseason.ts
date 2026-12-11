@@ -12,6 +12,7 @@ import {
 	type CfpPathAssignment,
 } from "../../../common/collegiateCfp.ts";
 import { getP4Cids } from "../../../common/collegiateLeagueSetup.ts";
+import { countableBowlWins } from "../../../common/oocScheduling.ts";
 import {
 	beatWinningFbsTeam,
 	gamesForTeam,
@@ -203,6 +204,26 @@ const buildCollegiateFootballPostseason = async (
 	}
 	const candidates: CfpCandidate[] = [];
 	const bowlTeams: AssignableBowlTeam[] = [];
+	const bowlWins = (tid: number, raw: number) => {
+		const games = gamesByTid.get(tid);
+		if (!games || games.length === 0) {
+			return raw;
+		}
+		return countableBowlWins(
+			games.map((game) => {
+				const opponent = allTeams.find((row) => row.tid === game.opponentTid);
+				return {
+					won: game.result === "win",
+					opponentTier: game.opponentTier,
+					opponentConference: opponent
+						? (confs.get(opponent.seasonAttrs.cid)?.name ?? "")
+						: "",
+					opponentAbbrev:
+						g.get("teamInfoCache")[game.opponentTid]?.abbrev ?? "",
+				};
+			}),
+		);
+	};
 
 	for (const team of fbsTeams) {
 		const conf = confs.get(team.seasonAttrs.cid);
@@ -231,7 +252,7 @@ const buildCollegiateFootballPostseason = async (
 			cid: team.seasonAttrs.cid,
 			region,
 			conference,
-			won: team.seasonAttrs.won,
+			won: bowlWins(team.tid, team.seasonAttrs.won),
 			lost: team.seasonAttrs.lost,
 			tied: team.seasonAttrs.tied,
 			rank: rankByTid.get(team.tid) ?? fbsTeams.length,
@@ -282,7 +303,7 @@ const buildCollegiateFootballPostseason = async (
 			cid: team.seasonAttrs.cid,
 			region,
 			conference: conf?.name ?? "",
-			won: team.seasonAttrs.won,
+			won: bowlWins(team.tid, team.seasonAttrs.won),
 			lost: team.seasonAttrs.lost,
 			tied: team.seasonAttrs.tied,
 			rank: index,

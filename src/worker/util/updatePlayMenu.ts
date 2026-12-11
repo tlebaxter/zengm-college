@@ -15,7 +15,7 @@ import * as sim from "./sim.ts";
 import { toUI } from "./toUI.ts";
 import type { Option } from "../../common/types.ts";
 import { idb } from "../db/index.ts";
-import { bySport } from "../../common/sportFunctions.ts";
+import { bySport, isSport } from "../../common/sportFunctions.ts";
 import { getExhibitionGameName } from "../../common/exhibitionGame.ts";
 import { hasLinkedProAttributes } from "../core/feeder/hasLinkedProLeague.ts";
 import {
@@ -145,7 +145,14 @@ const updatePlayMenu = async () => {
 			keyboardShortcut: "secondary",
 		},
 		untilRegularSeason: {
-			label: "Until regular season",
+			label:
+				g.get("collegiateMode") && isSport("football")
+					? "Lock schedule and start season"
+					: "Until regular season",
+		},
+		oocScheduling: {
+			url: helpers.leagueUrl(["ooc_scheduling"]),
+			label: "Out-of-conference scheduling",
 		},
 		contractNegotiationList: {
 			url: helpers.leagueUrl(["negotiation"]),
@@ -222,8 +229,10 @@ const updatePlayMenu = async () => {
 			keys.push("returnToCollegeResign");
 		}
 	} else if (g.get("phase") === PHASE.PRESEASON) {
-		// Preseason
-		keys = ["untilRegularSeason"];
+		keys =
+			g.get("collegiateMode") && isSport("football")
+				? ["oocScheduling", "untilRegularSeason"]
+				: ["untilRegularSeason"];
 	} else if (
 		g.get("phase") === PHASE.REGULAR_SEASON ||
 		g.get("phase") === PHASE.AFTER_TRADE_DEADLINE

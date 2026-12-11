@@ -2646,6 +2646,7 @@ export type TeamSeasonWithoutKey = {
 		subsidy?: number;
 		federal?: number;
 		bowl?: number;
+		guarantee?: number;
 	};
 	expenses: {
 		luxuryTax: number;
@@ -2659,6 +2660,7 @@ export type TeamSeasonWithoutKey = {
 		otherSports?: number;
 		debtService?: number;
 		nilUnused?: number;
+		guarantee?: number;
 	};
 	// These are cumsums per game, divide by gp for the average
 	expenseLevels: {
