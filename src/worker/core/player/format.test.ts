@@ -558,6 +558,111 @@ test("mergeStats totOnly when first row has >0 GP and second has 0 GP", async ()
 	assert.strictEqual(pf.stats.tid, 4);
 });
 
+test("mergeStats totAndTeams lists a zero-game team without a combined row", async () => {
+	const p2 = helpers.deepCopy(p);
+	const zeroRow = helpers.deepCopy(p2.stats[0]!);
+	zeroRow.tid = 20;
+	zeroRow.gp = 0;
+	zeroRow.fg = 0;
+	p2.stats.splice(1, 0, zeroRow);
+
+	const pf = await player.format(p2, {
+		stats: ["season", "gp", "tid"],
+		mergeStats: "totAndTeams",
+		statType: "totals",
+		careerStatsByTeam: true,
+	});
+
+	if (!pf) {
+		throw new Error("Missing player");
+	}
+
+	const season2012 = pf.stats.filter((row) => row.season === 2012);
+	assert.deepStrictEqual(
+		season2012.map((row) => row.tid),
+		[4, 20],
+	);
+	assert.strictEqual(
+		season2012.some((row) => row.tid === PLAYER.TOT),
+		false,
+	);
+	assert.strictEqual(season2012[1]!.gp, 0);
+
+	assert.deepStrictEqual(
+		pf.careerStatsByTeam.regularSeason.map(({ tid, numSeasons, stats }) => ({
+			tid,
+			numSeasons,
+			gp: stats.gp,
+		})),
+		[
+			{ tid: 4, numSeasons: 1, gp: 5 },
+			{ tid: 20, numSeasons: 1, gp: 0 },
+			{ tid: 0, numSeasons: 1, gp: 8 },
+		],
+	);
+});
+
+test("mergeStats totAndTeams still combines played teams when another team has no games", async () => {
+	const p2 = helpers.deepCopy(p);
+	const playedRow = helpers.deepCopy(p2.stats[0]!);
+	playedRow.tid = 20;
+	playedRow.gp = 3;
+	playedRow.fg = 30;
+	const zeroRow = helpers.deepCopy(p2.stats[0]!);
+	zeroRow.tid = 21;
+	zeroRow.gp = 0;
+	zeroRow.fg = 0;
+	p2.stats.splice(1, 0, zeroRow, playedRow);
+
+	const pf = await player.format(p2, {
+		stats: ["season", "gp", "tid"],
+		mergeStats: "totAndTeams",
+		statType: "totals",
+	});
+
+	if (!pf) {
+		throw new Error("Missing player");
+	}
+
+	const season2012 = pf.stats.filter((row) => row.season === 2012);
+	assert.deepStrictEqual(
+		season2012.map((row) => ({ tid: row.tid, gp: row.gp })),
+		[
+			{ tid: 4, gp: 5 },
+			{ tid: 21, gp: 0 },
+			{ tid: 20, gp: 3 },
+			{ tid: PLAYER.TOT, gp: 8 },
+		],
+	);
+});
+
+test("careerStatsByTeam skips collegiate stub rows", async () => {
+	g.setWithoutSavingToDB("collegiateMode", true);
+	try {
+		const p2 = helpers.deepCopy(p);
+		p2.stats.push({
+			season: 2014,
+			tid: 7,
+			gp: 4,
+			playoffs: false,
+		} as (typeof p2.stats)[number]);
+
+		const pf = await player.format(p2, {
+			stats: ["gp", "tid"],
+			statType: "totals",
+			careerStatsByTeam: true,
+		});
+
+		if (!pf) {
+			throw new Error("Missing player");
+		}
+
+		assert.ok(!pf.careerStatsByTeam.regularSeason.some((row) => row.tid === 7));
+	} finally {
+		g.setWithoutSavingToDB("collegiateMode", false);
+	}
+});
+
 test("careerStats works when player has no stats rows", async () => {
 	const p = {
 		pid: 0,

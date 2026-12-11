@@ -216,8 +216,8 @@ export const getHistoryPlayerProcessor = (
 			return;
 		}
 
-		// Not sure why this is necessary, but sometimes statsTids gets an entry but ratings doesn't
-		if ((pFormatted.careerStats.gp ?? 0) <= 0) {
+		// Sometimes statsTids gets an entry but there is no stats row. A roster year with no games still counts.
+		if (pFormatted.stats.length === 0) {
 			return;
 		}
 

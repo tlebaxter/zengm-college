@@ -121,7 +121,10 @@ export const StatsTable = ({
 		},
 	);
 
-	const hasRegularSeasonStats = hasStats(p.careerStats, onlyShowIf);
+	const hasRegularSeasonRosterRow =
+		onlyShowIf === undefined && p.stats.some((row) => row.playoffs === false);
+	const hasRegularSeasonStats =
+		hasStats(p.careerStats, onlyShowIf) || hasRegularSeasonRosterRow;
 	const hasPlayoffStats = hasStats(p.careerStatsPlayoffs, onlyShowIf);
 
 	// Show playoffs by default if that's all we have
