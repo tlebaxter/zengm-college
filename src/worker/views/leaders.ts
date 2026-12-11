@@ -23,6 +23,11 @@ import type { RouteParams } from "../../ui/router/types.ts";
 import { validateSeason } from "../util/processInputs.ts";
 import { validateSeasonType } from "../util/processInputs.ts";
 import { validateStatType } from "../util/processInputs.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../common/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"leaders">) => {
 	let season: "career" | "all" | number;
@@ -754,11 +759,20 @@ export default defineView({
 		) {
 			const { categories, stats } = getCategoriesAndStats();
 
-			const outputCategories = categories.map((category) => ({
-				titleOverride: category.titleOverride,
-				stat: category.stat,
-				leaders: [] as Leader[],
-			}));
+			const makeOutputCategories = () =>
+				categories.map((category) => ({
+					titleOverride: category.titleOverride,
+					stat: category.stat,
+					leaders: [] as Leader[],
+				}));
+			const outputCategories = makeOutputCategories();
+			const subdivisionByTid = await loadSubdivisionByTid();
+			const categoriesBySubdivision = subdivisionByTid
+				? {
+						fbs: makeOutputCategories(),
+						fcs: makeOutputCategories(),
+					}
+				: undefined;
 
 			// Load all gameslayedCache seasons ahead of time, so we don't make IndexedDB transaction auto commit if doing this dynamically in iterateAllPlayers
 			const gamesPlayedCache = new GamesPlayedCache();
@@ -894,17 +908,16 @@ export default defineView({
 				};
 			};
 
-			await iterateAllPlayersWithStats(inputs.season, (pRaw, season) => {
-				const info = getPlayerInfo(pRaw, season);
-				if (!info) {
-					return;
-				}
+			const recordLeaders = (
+				info: NonNullable<ReturnType<typeof getPlayerInfo>>,
+				targets: typeof outputCategories,
+				leaderSeason: number | "career",
+			) => {
 				const { p, playerStats, skills, getTeamAndPos } = info;
 
-				for (const [cat, outputCat] of Iterator.zip(
-					[categories, outputCategories],
-					{ mode: "strict" },
-				)) {
+				for (const [cat, outputCat] of Iterator.zip([categories, targets], {
+					mode: "strict",
+				})) {
 					const value = playerStats[cat.stat];
 					if (typeof value !== "number") {
 						// value should only be undefined in historical data before certain stats were tracked. Leader categories are all numeric stats
@@ -922,25 +935,28 @@ export default defineView({
 					}
 
 					const pass = playerMeetsCategoryRequirements({
-						career: season === "career",
+						career: leaderSeason === "career",
 						cat,
 						gamesPlayedCache,
 						requirementFactors,
 						p,
 						playerStats,
 						seasonType: inputs.playoffs,
-						season: season === "career" ? g.get("season") : season,
+						season: leaderSeason === "career" ? g.get("season") : leaderSeason,
 						statType: inputs.statType,
 					});
 
 					if (pass) {
 						// Players can appear multiple times if looking at all seasons
-						const key = inputs.season === "all" ? `${p.pid}|${season}` : p.pid;
+						const key =
+							inputs.season === "all" ? `${p.pid}|${leaderSeason}` : p.pid;
 
 						const { abbrev, pos, tid } = getTeamAndPos();
 
 						const userTid =
-							season !== "career" ? g.get("userTid", season) : g.get("userTid");
+							leaderSeason !== "career"
+								? g.get("userTid", leaderSeason)
+								: g.get("userTid");
 
 						const leader = {
 							abbrev,
@@ -954,8 +970,8 @@ export default defineView({
 							pos,
 							retiredYear: p.retiredYear,
 							season:
-								inputs.season === "all" && season !== "career"
-									? season
+								inputs.season === "all" && leaderSeason !== "career"
+									? leaderSeason
 									: undefined,
 							stat: value,
 							skills,
@@ -973,6 +989,49 @@ export default defineView({
 						}
 					}
 				}
+			};
+
+			await iterateAllPlayersWithStats(inputs.season, (pRaw, season) => {
+				if (!categoriesBySubdivision || !subdivisionByTid) {
+					const info = getPlayerInfo(pRaw, season);
+					if (info) {
+						recordLeaders(info, outputCategories, season);
+					}
+					return;
+				}
+
+				if (season === "career") {
+					for (const subdivision of ["fbs", "fcs"] as const) {
+						const stats = pRaw.stats.filter((row) =>
+							tidInSubdivision(row.tid, subdivision, subdivisionByTid),
+						);
+						if (stats.length === 0) {
+							continue;
+						}
+						const info = getPlayerInfo({ ...pRaw, stats }, "career");
+						if (info) {
+							recordLeaders(
+								info,
+								categoriesBySubdivision[subdivision],
+								"career",
+							);
+						}
+					}
+					return;
+				}
+
+				const info = getPlayerInfo(pRaw, season);
+				if (!info) {
+					return;
+				}
+				const subdivision = tidInSubdivision(
+					info.playerStats.tid,
+					"fcs",
+					subdivisionByTid,
+				)
+					? "fcs"
+					: "fbs";
+				recordLeaders(info, categoriesBySubdivision[subdivision], season);
 			});
 
 			const highlightActiveAndHOF =
@@ -980,8 +1039,21 @@ export default defineView({
 				inputs.season === "all" ||
 				inputs.season < g.get("season");
 
+			const userSubdivision = subdivisionForUser(subdivisionByTid);
+			const categoriesForPage =
+				categoriesBySubdivision && userSubdivision
+					? categoriesBySubdivision[userSubdivision]
+					: outputCategories;
+
 			return {
-				categories: leadersAddFirstNameShort(outputCategories),
+				categories: leadersAddFirstNameShort(categoriesForPage),
+				categoriesBySubdivision: categoriesBySubdivision
+					? {
+							fbs: leadersAddFirstNameShort(categoriesBySubdivision.fbs),
+							fcs: leadersAddFirstNameShort(categoriesBySubdivision.fcs),
+						}
+					: undefined,
+				userSubdivision,
 				highlightActiveAndHOF,
 				playoffs: inputs.playoffs,
 				season: inputs.season,

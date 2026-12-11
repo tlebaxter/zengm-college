@@ -13,20 +13,23 @@ import { gradientStyleFactory } from "../util/gradientStyleFactory.ts";
 import { prefixStatOpp } from "../util/prefixStatOpp.ts";
 import { wrappedPlusMinus } from "../components/PlusMinus.tsx";
 import { useLocal } from "../util/local.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
-const TeamStats = ({
-	allStats,
-	averages,
-	playoffs,
-	season,
-	stats,
-	superCols: superColsRaw,
-	teamOpponent,
-	teams,
-	ties,
-	otl,
-	usePts,
-}: View<"teamStats">) => {
+const TeamStats = (props: View<"teamStats">) => {
+	const {
+		playoffs,
+		season,
+		stats,
+		superCols: superColsRaw,
+		teamOpponent,
+		ties,
+		otl,
+		usePts,
+		userSubdivision,
+	} = props;
 	useTitleBar({
 		title: "Team Stats",
 		jumpTo: true,
@@ -55,6 +58,23 @@ const TeamStats = ({
 		},
 	});
 	const { userTid } = useLocal(["userTid"]);
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	const teams =
+		subdivisionEnabled && subdivision
+			? props.teams.filter((t) => t.subdivision === subdivision)
+			: props.teams;
+	const allStats =
+		subdivisionEnabled && subdivision && props.allStatsBySubdivision
+			? props.allStatsBySubdivision[subdivision]
+			: props.allStats;
+	const averages =
+		subdivisionEnabled && subdivision && props.averagesBySubdivision
+			? props.averagesBySubdivision[subdivision]
+			: props.averages;
 
 	const superCols = helpers.deepCopy(superColsRaw);
 
@@ -285,6 +305,10 @@ const TeamStats = ({
 				page="team_stats"
 				season={typeof season === "number" ? season : undefined}
 			/>
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
+			{teams.length === 0 ? <p>No teams.</p> : null}
 
 			<DataTable
 				cols={cols}

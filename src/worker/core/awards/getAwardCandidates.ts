@@ -13,6 +13,7 @@ import g from "../../util/g.ts";
 import type { StatOverridesByMatchup } from "./getPlayers.ts";
 import { hashPlayoffSeries } from "./hashPlayoffSeries.ts";
 import { processAwards } from "./processAwards.ts";
+import type { CollegiateSubdivision } from "../../../common/collegiateSubdivision.ts";
 
 const persistedAwardsToAwardSetting = (persistedAwards: Awards) => {
 	let statOverridesByMatchup: StatOverridesByMatchup | undefined;
@@ -57,6 +58,7 @@ const persistedAwardsToAwardSetting = (persistedAwards: Awards) => {
 					: group.type,
 		};
 		delete award.winner;
+		delete (award as { subdivision?: unknown }).subdivision;
 		awards.push(award);
 	}
 
@@ -175,6 +177,7 @@ export const getAwardCandidates = async (
 	) & {
 		players: ReturnType<typeof augmentPlayers>;
 		stats: string[];
+		subdivision?: CollegiateSubdivision;
 	};
 
 	const awardCandidates: Output[][] = realizedAwards.map((group) =>

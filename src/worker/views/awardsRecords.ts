@@ -11,6 +11,8 @@ import {
 } from "../../common/awards.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { player } from "../core/index.ts";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
+import { subdivisionLabel } from "../../common/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"awardsRecords">) => {
 	return {
@@ -82,38 +84,63 @@ type LocalPlayer = {
 	}[];
 };
 
+const parseAwardKey = (key: string) => {
+	const parts = key.split(DELIMITER);
+	let subdivision: CollegiateSubdivision | undefined;
+	const tail = parts.at(-1);
+	if (tail === "fbs" || tail === "fcs") {
+		subdivision = tail;
+		parts.pop();
+	}
+
+	let rank: number | undefined;
+	const maybeRank = Number.parseInt(parts.at(-1) ?? "");
+	if (parts.length > 1 && !Number.isNaN(maybeRank)) {
+		rank = maybeRank;
+		parts.pop();
+	}
+
+	return {
+		shortName: parts.join(DELIMITER),
+		rank,
+		subdivision,
+	};
+};
+
+const awardMatchesSubdivision = (
+	award: PlayerAward,
+	subdivision: CollegiateSubdivision | undefined,
+) =>
+	subdivision === undefined
+		? award.subdivision === undefined
+		: award.subdivision === subdivision;
+
 const getPlayerAwards = (p: LocalPlayer, key: string) => {
-	let filter: ((award: PlayerAward) => boolean) | undefined;
-	if (nonCustomAwards[key] !== undefined) {
-		filter = (award) => award.type === nonCustomAwards[key];
+	const parsed = parseAwardKey(key);
+	let filter: (award: PlayerAward) => boolean;
+	if (
+		nonCustomAwards[parsed.shortName] !== undefined &&
+		parsed.rank === undefined
+	) {
+		filter = (award) =>
+			award.type === nonCustomAwards[parsed.shortName] &&
+			awardMatchesSubdivision(award, parsed.subdivision);
+	} else if (parsed.rank !== undefined) {
+		// Return all players on the Nth team only
+		filter = (award) =>
+			award.type === undefined &&
+			award.shortName === parsed.shortName &&
+			award.numTeams !== undefined &&
+			award.rank === parsed.rank &&
+			awardMatchesSubdivision(award, parsed.subdivision);
 	} else {
-		// Must be a real custom award
-
-		// Look for a team number
-		const parts = key.split(DELIMITER);
-		if (parts.length > 0) {
-			const suffix = Number.parseInt(parts.at(-1)!);
-			if (!Number.isNaN(suffix)) {
-				const targetShortName = parts.slice(0, -1).join("");
-				const targetRank = suffix;
-
-				// Return all players on the Nth team only
-				filter = (award) =>
-					award.type === undefined &&
-					award.shortName === targetShortName &&
-					award.numTeams !== undefined &&
-					award.rank === targetRank;
-			}
-		}
-
-		if (!filter) {
-			// Return all players on all teams if numTeams, otherwise return only award winner
-			filter = (award) =>
-				award.type === undefined &&
-				award.shortName === key &&
-				(award.numTeams !== undefined ||
-					(award.numTeams === undefined && award.rank === 1));
-		}
+		// Return all players on all teams if numTeams, otherwise return only award winner
+		filter = (award) =>
+			award.type === undefined &&
+			award.shortName === parsed.shortName &&
+			awardMatchesSubdivision(award, parsed.subdivision) &&
+			(award.numTeams !== undefined ||
+				(award.numTeams === undefined && award.rank === 1));
 	}
 
 	const getTeam = (season: number) => {
@@ -161,6 +188,7 @@ type AwardType = {
 	maxNumTeams?: number;
 	name: string;
 	shortName: string;
+	subdivision?: CollegiateSubdivision;
 };
 
 // awardTypes is expensive to compute, so it's computed once when the page loads and then reused
@@ -184,16 +212,20 @@ export default defineView({
 
 			for (const row of awards) {
 				for (const award of row.awards) {
-					const info = seenAwardTypes.get(award.shortName);
+					const typeKey = award.subdivision
+						? `${award.shortName}${DELIMITER}${award.subdivision}`
+						: award.shortName;
+					const info = seenAwardTypes.get(typeKey);
 					if (!info) {
 						const newInfo: AwardType = {
 							name: award.name,
 							shortName: award.shortName,
+							subdivision: award.subdivision,
 						};
 						if (award.numTeams !== undefined) {
 							newInfo.maxNumTeams = award.numTeams;
 						}
-						seenAwardTypes.set(award.shortName, newInfo);
+						seenAwardTypes.set(typeKey, newInfo);
 						awardTypes.push(newInfo);
 					} else if (
 						award.numTeams !== undefined &&
@@ -247,33 +279,48 @@ export default defineView({
 
 			const awardsRecords = addFirstNameShort(playersAwards);
 
+			const awardOption = (row: AwardType, rank?: number): DropdownOption => {
+				const suffix = row.subdivision ? `${DELIMITER}${row.subdivision}` : "";
+				const key =
+					rank === undefined
+						? `${row.shortName}${suffix}`
+						: `${row.shortName}${DELIMITER}${rank}${suffix}`;
+				const label = formatPlayerAwardName({
+					name: row.name,
+					numTeams: rank === undefined ? undefined : row.maxNumTeams,
+					rank: rank ?? 1,
+					type: undefined,
+					subdivision: row.subdivision,
+				});
+				return { key, label };
+			};
+
+			const splitNonCustom: DropdownOption[] = awardTypes.some(
+				(row) => row.subdivision !== undefined,
+			)
+				? nonCustomAwardsList.flatMap((row) =>
+						(["fbs", "fcs"] as const).map((subdivision) => ({
+							key: `${row.key}${DELIMITER}${subdivision}`,
+							label: `${subdivisionLabel(subdivision)} ${row.label}`,
+						})),
+					)
+				: [];
+
 			const awardTypeOptions: DropdownOption[] = [
 				...awardTypes.flatMap((row) => {
 					if (row.maxNumTeams !== undefined && row.maxNumTeams > 1) {
 						return [
-							...range(1, row.maxNumTeams + 1).map((rank) => {
-								return {
-									key: `${row.shortName}${DELIMITER}${rank}`,
-									label: formatPlayerAwardName({
-										name: row.name,
-										numTeams: row.maxNumTeams,
-										rank,
-									}),
-								};
-							}),
-							{
-								key: row.shortName,
-								label: row.name,
-							},
+							...range(1, row.maxNumTeams + 1).map((rank) =>
+								awardOption(row, rank),
+							),
+							awardOption(row),
 						];
 					}
 
-					return {
-						key: row.shortName,
-						label: row.name,
-					};
+					return awardOption(row);
 				}),
 				...nonCustomAwardsList,
+				...splitNonCustom,
 			];
 
 			return {

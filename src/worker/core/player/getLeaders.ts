@@ -6,6 +6,8 @@ import player from "./index.ts";
 import getSeasonLeaders, {
 	splitRegularSeasonPlayoffsCombined,
 } from "../season/getSeasonLeaders.ts";
+import { loadSubdivisionByTid } from "../../util/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../../common/collegiateSubdivision.ts";
 
 // Return the attrs/ratings/stats this player is the leader in, by season
 const getLeaders = async (pRaw: Player) => {
@@ -19,6 +21,7 @@ const getLeaders = async (pRaw: Player) => {
 
 	const stats = getPlayerProfileStats();
 	const ratings = ["ovr", "pot", ...RATINGS] as const;
+	const subdivisionByTid = await loadSubdivisionByTid();
 
 	const leaders: Record<
 		string,
@@ -53,10 +56,20 @@ const getLeaders = async (pRaw: Player) => {
 		}
 		const statsByType = splitRegularSeasonPlayoffsCombined(p.stats);
 
-		const leadersCache = await getSeasonLeaders(season);
-		if (!leadersCache) {
+		const leadersAll = await getSeasonLeaders(season);
+		if (!leadersAll) {
 			continue;
 		}
+		const playerTid =
+			statsByType.regularSeason?.tid ??
+			statsByType.playoffs?.tid ??
+			statsByType.combined?.tid;
+		const leadersCache =
+			subdivisionByTid && playerTid !== undefined
+				? tidInSubdivision(playerTid, "fcs", subdivisionByTid)
+					? (leadersAll.fcs ?? leadersAll)
+					: (leadersAll.fbs ?? leadersAll)
+				: leadersAll;
 
 		const leader = {
 			attrs: new Set<string>(),

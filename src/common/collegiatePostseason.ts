@@ -32,6 +32,56 @@ const seriesHasWinner = (
 	return home.won >= numGamesToWin || away.won >= numGamesToWin;
 };
 
+const winsNeeded = (
+	numGamesPlayoffSeries: readonly number[],
+	round: number,
+) => {
+	const numGames = numGamesPlayoffSeries[round];
+	if (numGames === undefined || Number.isNaN(numGames)) {
+		return 4;
+	}
+	return Math.ceil(numGames / 2);
+};
+
+export const getBracketChampionTid = (
+	bracket: PlayoffSeries["series"] | undefined,
+	numGamesPlayoffSeries: readonly number[],
+) => {
+	if (!bracket || bracket.length === 0) {
+		return undefined;
+	}
+
+	const lastRound = bracket.at(-1);
+	const final = lastRound?.length === 1 ? lastRound[0] : undefined;
+	if (!final) {
+		return undefined;
+	}
+
+	const numGamesToWin = winsNeeded(numGamesPlayoffSeries, bracket.length - 1);
+	if (!seriesHasWinner(final.home, final.away, numGamesToWin)) {
+		return undefined;
+	}
+	if (!final.away || final.home.won >= numGamesToWin) {
+		return final.home.tid;
+	}
+	return final.away.tid;
+};
+
+export const getCollegiateBracketChampionTids = (
+	playoffSeries: Pick<PlayoffSeries, "series" | "extraSeries"> | undefined,
+	numGamesPlayoffSeries: readonly number[],
+) => {
+	if (!playoffSeries) {
+		return [];
+	}
+
+	const tids = [
+		getBracketChampionTid(playoffSeries.series, numGamesPlayoffSeries),
+		getBracketChampionTid(playoffSeries.extraSeries, numGamesPlayoffSeries),
+	];
+	return tids.filter((tid) => tid !== undefined);
+};
+
 export const getCollegiatePlayoffLastRoundIndex = (
 	playoffSeries: Pick<PlayoffSeries, "series" | "extraSeries">,
 	numGamesPlayoffSeries: number[],

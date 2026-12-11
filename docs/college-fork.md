@@ -276,6 +276,16 @@ Honor teams use college naming (e.g. All-American, All-Freshman) via
 [`src/common/awardDisplayNames.ts`](../src/common/awardDisplayNames.ts). History
 views show All-Conference teams in collegiate mode.
 
+When the sport is football and FCS is included, national honors are kept per
+subdivision. Power rankings, league leaders, player and team stat leaderboards,
+award races, the Heisman and the other national awards, All-American teams,
+league-leader awards, Finals MVP, best record, and the championship are
+separate for FBS and FCS. FBS is every team that is not FCS. All-conference
+awards stay with their conference. A league that does not include FCS, and
+every other sport, keeps one combined list. Seasons saved before the split
+still show one combined award set; rankings and leaders are recomputed from
+stats, so those split for old seasons too.
+
 There is **no** user-facing custom-award editor in this fork; that remains under
 College priorities in the TODO.
 

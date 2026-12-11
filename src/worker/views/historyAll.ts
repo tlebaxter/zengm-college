@@ -7,6 +7,7 @@ import { bySport } from "../../common/sportFunctions.ts";
 import { PlayersCache } from "../db/PlayersCache.ts";
 import { defineView } from "../util/defineView.ts";
 import { team } from "../core/index.ts";
+import { getBracketChampionTid } from "../../common/collegiatePostseason.ts";
 
 const getAbbrev = (
 	tid: number,
@@ -226,6 +227,7 @@ export default defineView({
 					season,
 					runnerUp: undefined as FormattedTeam | undefined,
 					champ: undefined as FormattedTeam | undefined,
+					champExtra: undefined as FormattedTeam | undefined,
 					awards,
 				});
 			}
@@ -272,6 +274,17 @@ export default defineView({
 
 						row.champ = formatTeamWrapper(champ, season);
 						row.runnerUp = formatTeamWrapper(runnerUp, season);
+
+						const extraTid = getBracketChampionTid(
+							series.extraSeries,
+							g.get("numGamesPlayoffSeries", season),
+						);
+						if (extraTid !== undefined && extraTid !== champ.tid) {
+							row.champExtra = formatTeamWrapper(
+								{ seed: undefined, tid: extraTid },
+								season,
+							);
+						}
 					}
 				} else {
 					// This is for people with some missing playoffSeries data, either because it was deleted or because it never existed (like adding teamSeasons manually for past years)
@@ -334,6 +347,13 @@ export default defineView({
 					categoryCounts[tid] ??= 0;
 					categoryCounts[tid] += 1;
 					row[category].count = categoryCounts[tid];
+				}
+
+				if (row.champExtra) {
+					const tid = row.champExtra.tid;
+					counts.champ[tid] ??= 0;
+					counts.champ[tid] += 1;
+					row.champExtra.count = counts.champ[tid];
 				}
 
 				for (const award of row.awards) {

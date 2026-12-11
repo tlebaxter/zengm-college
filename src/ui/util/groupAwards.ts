@@ -35,7 +35,7 @@ const getName = (
 	award: Omit<PlayerAwardSimple, "season"> | PlayerAwardBuiltInWithPrefix,
 	short: boolean | undefined,
 ) => {
-	if (!short) {
+	if (!short || award.subdivision) {
 		return formatNameLong(award, false);
 	}
 

@@ -20,6 +20,11 @@ import { formatPlayerAwardName } from "../../common/awards.ts";
 import clsx from "clsx";
 import type { getAwardCandidates } from "../../worker/core/awards/getAwardCandidates.ts";
 import { wrappedActionCell } from "../components/wrappedActionCell.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
 
 const MARGIN = 14;
 
@@ -44,6 +49,8 @@ const Title = ({
 					name: award.name,
 					numTeams: award.numTeams,
 					rank: award.rank ?? 1,
+					type: undefined,
+					subdivision: award.subdivision,
 				})}
 				{asterisk ? "*" : null}
 			</h2>
@@ -215,12 +222,18 @@ type RowsInfo = Pick<
 >;
 
 export const getAwardKey = (
-	award: Pick<RowsInfo["award"], "group" | "numTeams" | "shortName" | "rank">,
+	award: Pick<
+		RowsInfo["award"],
+		"group" | "numTeams" | "shortName" | "rank"
+	> & {
+		subdivision?: CollegiateSubdivision;
+	},
 ) => {
 	return JSON.stringify([
 		award.shortName,
 		award.group,
 		award.numTeams ? award.rank : undefined,
+		award.subdivision,
 	]);
 };
 
@@ -307,12 +320,35 @@ export const AwardRaceTable = ({
 	);
 };
 
+const awardInSubdivision = (
+	award: View<"awardRaces">["awardCandidates"][number],
+	selected: CollegiateSubdivision,
+	confs: View<"awardRaces">["confs"],
+	divs: View<"awardRaces">["divs"],
+) => {
+	if (award.subdivision) {
+		return award.subdivision === selected;
+	}
+	const group = award.group;
+	if (group?.type === "conf") {
+		const tier = confs.find((conf) => conf.cid === group.cid)?.collegiateTier;
+		return selected === "fcs" ? tier === "FCS" : tier !== "FCS";
+	}
+	if (group?.type === "div") {
+		const div = divs.find((row) => row.did === group.did);
+		const tier = confs.find((conf) => conf.cid === div?.cid)?.collegiateTier;
+		return selected === "fcs" ? tier === "FCS" : tier !== "FCS";
+	}
+	return selected === "fbs";
+};
+
 const AwardRaces = ({
 	awardCandidates,
 	confs,
 	divs,
 	season,
 	teams,
+	userSubdivision,
 }: View<"awardRaces">) => {
 	useTitleBar({
 		title: "Award Races",
@@ -324,12 +360,27 @@ const AwardRaces = ({
 		},
 	});
 
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	const shownAwards =
+		subdivisionEnabled && subdivision
+			? awardCandidates.filter((award) =>
+					awardInSubdivision(award, subdivision, confs, divs),
+				)
+			: awardCandidates;
+
 	return (
 		<>
 			<MoreLinks type="awards" page="award_races" season={season} />
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
 
 			<div className="row" style={{ marginTop: -MARGIN }}>
-				{awardCandidates.map((award) => {
+				{shownAwards.map((award) => {
 					const key = getAwardKey(award);
 
 					return (

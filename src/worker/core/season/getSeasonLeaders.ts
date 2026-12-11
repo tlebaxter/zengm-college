@@ -19,6 +19,11 @@ import getLeaderRequirements, {
 import { NUM_SEASON_LEADERS_CACHE } from "../../db/Cache.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { actualPhase } from "../../util/actualPhase.ts";
+import {
+	getHonorsSplit,
+	loadSubdivisionByTid,
+} from "../../util/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../../common/collegiateSubdivision.ts";
 
 // Organize stats rows from player.formatAll with multiple seasonTypes (and mergeStats totOnly) by season type
 export const splitRegularSeasonPlayoffsCombined = <
@@ -120,26 +125,6 @@ const calculateSeasonLeaders = async (
 		statsByType: splitRegularSeasonPlayoffsCombined(p.stats),
 	}));
 
-	const leadersCache: SeasonLeaders & {
-		combined: Record<string, unknown>;
-		ratingsFuzz: Record<string, unknown>;
-	} = {
-		season,
-		age: max(players, (p) => p.age),
-		regularSeason: {},
-		playoffs: {},
-		combined: {},
-		ratings: {},
-		ratingsFuzz: {},
-	};
-
-	for (const rating of ["ovr", "pot", ...RATINGS]) {
-		leadersCache.ratings[rating] = max(players, (p) => p.ratings[rating]);
-		leadersCache.ratingsFuzz[rating] = max(players, (p) =>
-			player.fuzzRating(p.ratings[rating], p.ratings.fuzz, true),
-		);
-	}
-
 	const statType: PlayerStatType = bySport({
 		baseball: "totals",
 		basketball: "perGame",
@@ -149,66 +134,107 @@ const calculateSeasonLeaders = async (
 
 	const gamesPlayedCache = new GamesPlayedCache();
 	const requirementFactors = getCategoryRequirementFactors();
+	await gamesPlayedCache.loadSeasons([season], false);
+	if (!regularSeasonOnly) {
+		await gamesPlayedCache.loadSeasons([season], true);
+	}
 
-	// "combined" comes last so loadSeasons can run for regularSeason and playoffs first, otherwise it won't work
-	for (const type of ["regularSeason", "playoffs", "combined"] as const) {
-		if (type !== "combined") {
-			await gamesPlayedCache.loadSeasons([season], type === "playoffs");
+	const bucketFor = (rows: typeof players) => {
+		const bucket: Omit<SeasonLeaders, "season" | "fbs" | "fcs"> & {
+			combined: Record<string, unknown>;
+			ratingsFuzz: Record<string, unknown>;
+		} = {
+			age: max(rows, (p) => p.age),
+			regularSeason: {},
+			playoffs: {},
+			combined: {},
+			ratings: {},
+			ratingsFuzz: {},
+		};
+
+		for (const rating of ["ovr", "pot", ...RATINGS]) {
+			bucket.ratings[rating] = max(rows, (p) => p.ratings[rating]);
+			bucket.ratingsFuzz[rating] = max(rows, (p) =>
+				player.fuzzRating(p.ratings[rating], p.ratings.fuzz, true),
+			);
 		}
 
-		if (regularSeasonOnly && type !== "regularSeason") {
-			continue;
-		}
-
-		for (const stat of playerProfileStats) {
-			if (type === "regularSeason" && !requirements[stat]) {
-				throw new Error(`Missing leader requirements for ${stat}`);
+		for (const type of ["regularSeason", "playoffs", "combined"] as const) {
+			if (regularSeasonOnly && type !== "regularSeason") {
+				continue;
 			}
 
-			const statInfo = {
-				stat,
-				...requirements[stat],
-			};
+			for (const stat of playerProfileStats) {
+				if (type === "regularSeason" && !requirements[stat]) {
+					throw new Error(`Missing leader requirements for ${stat}`);
+				}
 
-			leadersCache[type][stat] = max(
-				players.filter((p) => {
-					const playerStats = p.statsByType[type];
-					if (!playerStats) {
-						// Maybe no playoff stats
-						return false;
-					}
+				const statInfo = {
+					stat,
+					...requirements[stat],
+				};
 
-					// Ignore byPos fielding stats, too annoying to compute
-					if (
-						Array.isArray(playerStats[stat]) &&
-						!player.stats.max.includes(stat)
-					) {
-						return false;
-					}
+				bucket[type][stat] = max(
+					rows.filter((p) => {
+						const playerStats = p.statsByType[type];
+						if (!playerStats) {
+							return false;
+						}
 
-					const pass = playerMeetsCategoryRequirements({
-						career: false,
-						cat: statInfo,
-						gamesPlayedCache,
-						requirementFactors,
-						p,
-						playerStats,
-						seasonType: type,
-						season,
-						statType,
-					});
+						if (
+							Array.isArray(playerStats[stat]) &&
+							!player.stats.max.includes(stat)
+						) {
+							return false;
+						}
 
-					return pass;
-				}),
-				(p) => {
-					const value = p.statsByType[type]?.[stat];
-					if (player.stats.max.includes(stat) && Array.isArray(value)) {
-						return value[0];
-					}
+						return playerMeetsCategoryRequirements({
+							career: false,
+							cat: statInfo,
+							gamesPlayedCache,
+							requirementFactors,
+							p,
+							playerStats,
+							seasonType: type,
+							season,
+							statType,
+						});
+					}),
+					(p) => {
+						const value = p.statsByType[type]?.[stat];
+						if (player.stats.max.includes(stat) && Array.isArray(value)) {
+							return value[0];
+						}
 
-					return value;
-				},
-				statInfo,
+						return value;
+					},
+					statInfo,
+				);
+			}
+		}
+
+		return bucket;
+	};
+
+	const leadersCache: SeasonLeaders & {
+		combined: Record<string, unknown>;
+		ratingsFuzz: Record<string, unknown>;
+	} = {
+		season,
+		...bucketFor(players),
+	};
+
+	const subdivisionByTid = await loadSubdivisionByTid();
+	if (subdivisionByTid) {
+		const playerTid = (p: (typeof players)[number]) =>
+			p.statsByType.regularSeason?.tid ??
+			p.statsByType.playoffs?.tid ??
+			p.statsByType.combined?.tid;
+		for (const subdivision of ["fbs", "fcs"] as const) {
+			leadersCache[subdivision] = bucketFor(
+				players.filter((p) =>
+					tidInSubdivision(playerTid(p), subdivision, subdivisionByTid),
+				),
 			);
 		}
 	}
@@ -248,7 +274,7 @@ const getSeasonLeaders = async (season: number) => {
 		const leadersCache =
 			(await idb.cache.seasonLeaders.get(season)) ??
 			(await idb.league.get("seasonLeaders", season));
-		if (leadersCache) {
+		if (leadersCache && (!getHonorsSplit() || leadersCache.fbs !== undefined)) {
 			return leadersCache;
 		}
 

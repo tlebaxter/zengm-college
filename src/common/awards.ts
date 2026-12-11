@@ -1,3 +1,8 @@
+import { getCollegiateAwardName } from "./awardDisplayNames.ts";
+import {
+	subdivisionLabel,
+	type CollegiateSubdivision,
+} from "./collegiateSubdivision.ts";
 import { helpers } from "./helpers.ts";
 import { bySport } from "./sportFunctions.ts";
 import type {
@@ -11,13 +16,26 @@ import type {
 export const formatTeamNumber = (rank: number) =>
 	`${helpers.ordinal(rank)} Team`;
 
+const awardDisplayText = (
+	text: string,
+	subdivision: CollegiateSubdivision | undefined,
+) => {
+	if (!subdivision) {
+		return text;
+	}
+	return `${subdivisionLabel(subdivision)} ${getCollegiateAwardName(text)}`;
+};
+
 export const formatPlayerAwardName = (
 	// This is like PlayerAward but with only the required field specified so it can be used elsewhere easily
 	award:
 		| {
 				type: string;
+				subdivision?: CollegiateSubdivision;
 		  }
-		| Pick<PlayerAwardBuiltIn, "name" | "numTeams" | "rank" | "type">,
+		| (Pick<PlayerAwardBuiltIn, "name" | "numTeams" | "rank" | "type"> & {
+				subdivision?: CollegiateSubdivision;
+		  }),
 	{
 		groupPrefix,
 		hideTeamName,
@@ -28,43 +46,45 @@ export const formatPlayerAwardName = (
 		includeIndividualRank?: boolean;
 	} = {},
 ) => {
+	const subdivision = "subdivision" in award ? award.subdivision : undefined;
+
 	if (award.type === undefined) {
 		const prefixWithSpace = groupPrefix !== undefined ? `${groupPrefix} ` : "";
+		const name = awardDisplayText(award.name, subdivision);
 		if (award.numTeams === undefined) {
 			const suffix =
 				includeIndividualRank && award.rank > 1
 					? ` (${helpers.ordinal(award.rank)} place)`
 					: "";
-			return `${prefixWithSpace}${award.name}${suffix}`;
+			return `${prefixWithSpace}${name}${suffix}`;
 		}
 
 		if (award.numTeams === 1) {
 			if (hideTeamName && groupPrefix !== undefined) {
 				return groupPrefix;
 			}
-			return `${prefixWithSpace}${award.name} Team`;
+			return `${prefixWithSpace}${name} Team`;
 		}
 
 		const prefixAndRank = `${prefixWithSpace}${formatTeamNumber(award.rank)}`;
 		if (hideTeamName) {
-			return prefixAndRank;
+			return awardDisplayText(prefixAndRank, subdivision);
 		}
 
-		return `${prefixAndRank} ${award.name}`;
+		return `${prefixAndRank} ${name}`;
 	}
 
 	// For either manually added team awards, or old ones in a league without corresponding awards objects (such as a real players league without all historical data)
-	if (award.type.startsWith("First ")) {
-		return `1st ${award.type.replace("First ", "")}`;
-	}
-	if (award.type.startsWith("Second ")) {
-		return `2nd ${award.type.replace("Second ", "")}`;
-	}
-	if (award.type.startsWith("Third ")) {
-		return `3rd ${award.type.replace("Third ", "")}`;
+	let type = award.type;
+	if (type.startsWith("First ")) {
+		type = `1st ${type.replace("First ", "")}`;
+	} else if (type.startsWith("Second ")) {
+		type = `2nd ${type.replace("Second ", "")}`;
+	} else if (type.startsWith("Third ")) {
+		type = `3rd ${type.replace("Third ", "")}`;
 	}
 
-	return award.type;
+	return awardDisplayText(type, subdivision);
 };
 
 export const showStatsByType: Partial<

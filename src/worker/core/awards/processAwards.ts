@@ -35,6 +35,14 @@ import { idb } from "../../db/index.ts";
 import { TEAM_AWARD_INFO } from "../../../common/constants.ts";
 import { hashPlayoffSeries } from "./hashPlayoffSeries.ts";
 import { awardCandidateStats } from "./getAwardCandidates.ts";
+import {
+	splitAwardDefinitions,
+	tagAwards,
+} from "../../../common/collegiateSubdivision.ts";
+import {
+	getHonorsSplit,
+	loadSubdivisionByTid,
+} from "../../util/collegiateSubdivision.ts";
 
 const ROUGH_MPG_NEEDED_FOR_MIP = bySport({
 	baseball: undefined,
@@ -364,6 +372,30 @@ export class FormulaEvaluators {
 	}
 }
 
+const playerInSubdivision = (
+	player: {
+		tid: number;
+		currentStats: Record<string, { tid?: number } | undefined>;
+	},
+	allowedTids: ReadonlySet<number>,
+) => {
+	if (allowedTids.has(player.tid)) {
+		return true;
+	}
+	for (const row of Object.values(player.currentStats)) {
+		if (row?.tid !== undefined && allowedTids.has(row.tid)) {
+			return true;
+		}
+	}
+	return false;
+};
+
+type AwardPassResult = {
+	errorMessages: string[];
+	players: Awaited<ReturnType<typeof getPlayers>>["players"];
+	realizedAwards: Award[][];
+};
+
 export const processAwards = async ({
 	awards,
 	extraStatRanges,
@@ -371,6 +403,9 @@ export const processAwards = async ({
 	numPlayersPerIndividualAward,
 	season,
 	statOverridesByMatchup,
+	allowedTids,
+	includeExtraSeries,
+	subdivisionPass,
 }: {
 	awards: GameAttributesLeague["awards"];
 	extraStatRanges: (
@@ -381,7 +416,81 @@ export const processAwards = async ({
 	numPlayersPerIndividualAward: number;
 	season: number;
 	statOverridesByMatchup: StatOverridesByMatchup | undefined;
-}) => {
+	allowedTids?: ReadonlySet<number>;
+	includeExtraSeries?: boolean;
+	subdivisionPass?: boolean;
+}): Promise<AwardPassResult> => {
+	if (!subdivisionPass && getHonorsSplit()) {
+		const subdivisionByTid = await loadSubdivisionByTid();
+		if (subdivisionByTid) {
+			const { national, grouped } = splitAwardDefinitions(awards);
+			const parts: AwardPassResult[] = [];
+			if (grouped.length > 0) {
+				parts.push(
+					await processAwards({
+						awards: grouped,
+						extraStatRanges,
+						extraStats,
+						numPlayersPerIndividualAward,
+						season,
+						statOverridesByMatchup,
+						subdivisionPass: true,
+					}),
+				);
+			}
+
+			for (const subdivision of ["fbs", "fcs"] as const) {
+				if (national.length === 0) {
+					break;
+				}
+				const tids = new Set<number>();
+				for (const [tid, teamSubdivision] of subdivisionByTid) {
+					if (teamSubdivision === subdivision) {
+						tids.add(tid);
+					}
+				}
+				const part = await processAwards({
+					awards: national,
+					extraStatRanges,
+					extraStats,
+					numPlayersPerIndividualAward,
+					season,
+					statOverridesByMatchup,
+					allowedTids: tids,
+					includeExtraSeries: true,
+					subdivisionPass: true,
+				});
+				parts.push({
+					...part,
+					realizedAwards: part.realizedAwards.map((group) =>
+						tagAwards(group, subdivision),
+					),
+				});
+			}
+
+			const playersByPid = new Map<
+				number,
+				(typeof parts)[number]["players"][number]
+			>();
+			for (const part of parts) {
+				for (const player of part.players) {
+					const existing = playersByPid.get(player.pid);
+					if (!existing) {
+						playersByPid.set(player.pid, player);
+					} else {
+						Object.assign(existing.scores, player.scores);
+					}
+				}
+			}
+
+			return {
+				errorMessages: parts.flatMap((part) => part.errorMessages),
+				players: [...playersByPid.values()],
+				realizedAwards: parts.flatMap((part) => part.realizedAwards),
+			};
+		}
+	}
+
 	const formulaEvaluators = new FormulaEvaluators(awards, extraStats);
 
 	const statRanges = new Set([
@@ -389,12 +498,19 @@ export const processAwards = async ({
 		...extraStatRanges,
 	]);
 
-	const { players, teamInfos } = await getPlayers(
+	const loaded = await getPlayers(
 		season,
 		statRanges,
 		statOverridesByMatchup,
 		formulaEvaluators.variables,
 	);
+	const teamInfos = loaded.teamInfos;
+	let players = loaded.players;
+	if (allowedTids) {
+		players = players.filter((player) =>
+			playerInSubdivision(player, allowedTids),
+		);
+	}
 
 	for (const p of players) {
 		for (const award of awards) {
@@ -499,9 +615,17 @@ export const processAwards = async ({
 				// Check playoff series first, since conf/div grouping is ignored for playoff series awards
 				if (typeof baseAward.statRange === "number") {
 					const playoffSeries = await idb.merged.playoffSeries.get(season);
-					const roundSeries =
-						playoffSeries?.series.at(baseAward.statRange) ?? [];
+					const brackets = [playoffSeries?.series ?? []];
+					if (includeExtraSeries && playoffSeries?.extraSeries) {
+						brackets.push(playoffSeries.extraSeries);
+					}
+					const roundSeries = brackets.flatMap(
+						(bracket) => bracket.at(baseAward.statRange as number) ?? [],
+					);
 					expandedAwards = roundSeries
+						.filter((series) =>
+							allowedTids ? allowedTids.has(series.home.tid) : true,
+						)
 						.map((series, i) => {
 							if (!series.away) {
 								return;
@@ -918,7 +1042,7 @@ export const processAwards = async ({
 	}
 
 	return {
-		errorMessages: formulaEvaluators.errorMessages,
+		errorMessages: formulaEvaluators.errorMessages ?? [],
 		players,
 		realizedAwards,
 	};

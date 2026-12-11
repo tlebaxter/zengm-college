@@ -16,6 +16,11 @@ import { bySport } from "../../common/sportFunctions.ts";
 import { validateSeasonType } from "../util/processInputs.ts";
 import { validateStatType } from "../util/processInputs.ts";
 import { player } from "../core/index.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../common/collegiateSubdivision.ts";
 
 export const processInputs = (
 	params: RouteParams<"leadersProgressive"> | RouteParams<"leadersYears">,
@@ -67,7 +72,7 @@ export default defineView({
 
 			const seasons = range(g.get("startingSeason"), g.get("season") + 1);
 
-			let allLeaders = seasons
+			const allLeaders = seasons
 				.map((season) => ({
 					season,
 					linkSeason: false,
@@ -82,7 +87,28 @@ export default defineView({
 				row.linkSeason = awardsSeasons.has(row.season);
 			}
 
-			const leadersBySeason = groupByUnique(allLeaders, "season");
+			const subdivisionByTid = await loadSubdivisionByTid();
+			const blankLeaders = () =>
+				seasons
+					.map((season) => ({
+						season,
+						linkSeason: awardsSeasons.has(season),
+						leaders: [] as MyLeader[],
+					}))
+					.reverse();
+			const leadersBySubdivision = subdivisionByTid
+				? {
+						fbs: blankLeaders(),
+						fcs: blankLeaders(),
+					}
+				: undefined;
+			const leadersBySeason = groupByUnique(
+				leadersBySubdivision?.fbs ?? allLeaders,
+				"season",
+			);
+			const leadersBySeasonFcs = leadersBySubdivision
+				? groupByUnique(leadersBySubdivision.fcs, "season")
+				: undefined;
 
 			const gamesPlayedCache = new GamesPlayedCache();
 			const requirementFactors = getCategoryRequirementFactors();
@@ -117,17 +143,31 @@ export default defineView({
 					throw new Error("Invalid season");
 				}
 
-				const current = leadersBySeason[season];
-				if (!current) {
-					return;
-				}
-
 				const formatSeason = seasonFormatters.getOrInsertComputed(
 					season,
 					createSeasonFormatter,
 				);
 				const p = formatSeason(pRaw);
 				if (!p) {
+					return;
+				}
+
+				const current = (() => {
+					if (!subdivisionByTid || !leadersBySeasonFcs) {
+						return leadersBySeason[season];
+					}
+					const subdivision = tidInSubdivision(
+						p.stats.tid,
+						"fcs",
+						subdivisionByTid,
+					)
+						? "fcs"
+						: "fbs";
+					return subdivision === "fcs"
+						? leadersBySeasonFcs[season]
+						: leadersBySeason[season];
+				})();
+				if (!current) {
 					return;
 				}
 
@@ -182,10 +222,23 @@ export default defineView({
 				}
 			});
 
-			allLeaders = allLeaders.filter((row) => row.leaders.length > 0);
+			const finish = (rows: typeof allLeaders) =>
+				leadersAddFirstNameShort(rows.filter((row) => row.leaders.length > 0));
+			const userSubdivision = subdivisionForUser(subdivisionByTid);
 
 			return {
-				allLeaders: leadersAddFirstNameShort(allLeaders),
+				allLeaders: finish(
+					leadersBySubdivision
+						? leadersBySubdivision[userSubdivision ?? "fbs"]
+						: allLeaders,
+				),
+				allLeadersBySubdivision: leadersBySubdivision
+					? {
+							fbs: finish(leadersBySubdivision.fbs),
+							fcs: finish(leadersBySubdivision.fcs),
+						}
+					: undefined,
+				userSubdivision,
 				playoffs: inputs.playoffs,
 				stat: inputs.stat,
 				statType: inputs.statType,
