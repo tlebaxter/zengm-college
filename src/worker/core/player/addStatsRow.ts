@@ -1,7 +1,6 @@
 import stats from "./stats.ts";
 import { helpers } from "../../util/index.ts";
 import type { PlayerWithoutKey } from "../../../common/types.ts";
-import { statsRowIsCurrent } from "./statsRowIsCurrent.ts";
 
 /**
  * Add a new row of stats to the playerStats database.
@@ -19,10 +18,14 @@ const addStatsRow = (
 	season: number,
 	playoffs: boolean,
 ) => {
-	// Never add duplicate row, such as player being signed as FA by team who released him
+	// Never add a duplicate row for this team and season, such as a free agent signed by the team that just released him. Compare the requested season, not only the current one, so a just-drafted release can record next year.
 	const ps = p.stats.at(-1);
-	const hasStats = statsRowIsCurrent(ps, p.tid, playoffs);
-	if (hasStats) {
+	if (
+		ps &&
+		ps.tid === p.tid &&
+		ps.playoffs === playoffs &&
+		ps.season === season
+	) {
 		return;
 	}
 

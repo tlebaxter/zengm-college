@@ -62,3 +62,26 @@ test("keeps real college seasons and hides invented pre-league stub rows", async
 	assert.strictEqual(regularSeasonStats[0]!.gp, 13);
 	assert.strictEqual(pf.careerStats.gp, 13);
 });
+
+test("keeps a zero-game regular season and drops a zero-game playoff row", async () => {
+	const p = makePlayer({
+		stats: [
+			{ season: 2026, tid: 3, gp: 0, playoffs: false, min: 0 },
+			{ season: 2026, tid: 3, gp: 0, playoffs: true, min: 0 },
+		] as PlayerStats[],
+	});
+	await resetCache({ players: [p] });
+
+	const pf = await getPlayer(p);
+	if (!pf) {
+		throw new Error("Missing player");
+	}
+
+	const regularSeasonStats = pf.stats.filter((row) => row.playoffs === false);
+	const playoffStats = pf.stats.filter((row) => row.playoffs === true);
+	assert.strictEqual(regularSeasonStats.length, 1);
+	assert.strictEqual(regularSeasonStats[0]!.season, 2026);
+	assert.strictEqual(regularSeasonStats[0]!.tid, 3);
+	assert.strictEqual(regularSeasonStats[0]!.gp, 0);
+	assert.strictEqual(playoffStats.length, 0);
+});

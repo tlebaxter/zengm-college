@@ -152,8 +152,8 @@ export const getPlayer = async <
 	return {
 		...p,
 
-		// Filter out rows with no games played
-		stats: p.stats.filter((row) => (row.gp ?? 0) > 0),
+		// A regular-season roster year stays even when he did not play. Playoff rows still need games.
+		stats: p.stats.filter((row) => row.playoffs !== true || (row.gp ?? 0) > 0),
 
 		// Handle prefixing awards
 		awards: p.awards.map(

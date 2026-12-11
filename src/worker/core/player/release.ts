@@ -1,7 +1,8 @@
+import addStatsRow from "./addStatsRow.ts";
 import addToFreeAgents from "./addToFreeAgents.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { updateOwedByTids } from "../contract/index.ts";
 import type { Player } from "../../../common/types.ts";
 import { getCurrentContract } from "../../../common/contracts.ts";
@@ -27,6 +28,8 @@ const release = async (p: Player, justDrafted: boolean) => {
 			p.numPlayersTradedAwayNormalized,
 		),
 		ptModifier: p.ptModifier,
+		stats: helpers.deepCopy(p.stats),
+		statsTids: helpers.deepCopy(p.statsTids),
 	};
 
 	// Just drafted players can be released without paying anything. Otherwise, the team still owes the rest of his contract, see addToFreeAgents.
@@ -50,6 +53,22 @@ const release = async (p: Player, justDrafted: boolean) => {
 		pids: [p.pid],
 		tids: [p.tid],
 	});
+
+	// A player cut before he plays still spent the roster year with this team.
+	if (p.tid >= 0) {
+		const rosterSeason =
+			justDrafted && g.get("phase") >= PHASE.DRAFT
+				? g.get("season") + 1
+				: g.get("season");
+		const hasRosterRow = p.stats.some(
+			(row) =>
+				row.season === rosterSeason && !row.playoffs && row.tid === p.tid,
+		);
+		if (!hasRosterRow) {
+			addStatsRow(p, rosterSeason, false);
+		}
+	}
+
 	await addToFreeAgents(p, await getNumPlayersTradedAwayNormalizedAll(), p.tid);
 	await idb.cache.players.put(p);
 

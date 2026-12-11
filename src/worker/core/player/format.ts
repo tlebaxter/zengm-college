@@ -937,13 +937,20 @@ const playoffsValues = {
 	combined: "combined",
 } as const;
 
-// Raw stats rows with games played, grouped by team in order of each team's first row. Combined includes both regular season and playoffs rows.
+// Raw stats rows grouped by team in order of each team's first row. Combined includes both regular season and playoffs rows. A regular-season roster year with no games still counts. Playoff rows need games, and collegiate stub rows are not roster years.
 const groupRowsByTeam = (rows: any[], seasonType: PlayerSeasonType) => {
 	const rowsByTid = new Map<number, any[]>();
 	for (const row of rows) {
+		if (g.get("collegiateMode") && isCollegiateStubStatsRow(row)) {
+			continue;
+		}
+
 		const seasonTypeMatches =
 			seasonType === "combined" || row.playoffs === playoffsValues[seasonType];
-		if (seasonTypeMatches && row.gp > 0) {
+		const played = row.gp > 0;
+		const rosterYearWithoutGames =
+			row.gp === 0 && row.playoffs === false && seasonType !== "playoffs";
+		if (seasonTypeMatches && (played || rosterYearWithoutGames)) {
 			rowsByTid.getOrInsert(row.tid, []).push(row);
 		}
 	}
@@ -1032,36 +1039,49 @@ const getPlayerStats = (
 	const seasonInfoKey = (row: { season: number; playoffs: true }) =>
 		JSON.stringify([row.season, row.playoffs]);
 	const seasonInfoCombinedKey = (row: { season: number }) => String(row.season);
+	type SeasonEntry = {
+		row: any;
+		zeroGp: boolean;
+	};
 	type SeasonInfo = {
 		season: number;
 		seasonType: "regularSeason" | "playoffs" | "combined";
-		rows: unknown[];
+		entries: SeasonEntry[];
 	};
 	const seasonInfos: SeasonInfo[] = [];
 	const seasonInfosByKey: Record<string, SeasonInfo> = {};
+	const addSeasonEntry = (
+		key: string,
+		seasonInfo: Omit<SeasonInfo, "entries">,
+		entry: SeasonEntry,
+	) => {
+		const existing = seasonInfosByKey[key];
+		if (existing) {
+			existing.entries.push(entry);
+			thereAreRowsToMerge = true;
+			return;
+		}
+
+		const created: SeasonInfo = {
+			...seasonInfo,
+			entries: [entry],
+		};
+		seasonInfos.push(created);
+		seasonInfosByKey[key] = created;
+	};
 	for (const row of rows) {
-		// We want to skip rows with 0 GP when merging stats rows, because if there is one row with 0 GP and another with >0 GP we don't want to create a TOT row, just emit the one row with >0 GP. But we can't just do `continue` here because that would result in skipping getMerged (since it thinks there is only one row, ignoring the 0 GP row) and then if the 0 GP row is the latest one, then later code `output.stats.at(-1)` would assume those are all the stats for this season. See the "mergeStats totOnly when first row has >0 GP and second has 0 GP" test.
-		const ignoreNoGamesPlayedRow = row.gp === 0;
+		// A zero-game row must not create a TOT when another row in the season has games, and totOnly must still return the team he played for. Track the zero-game row instead of dropping it, so totAndTeams can list that team. See the "mergeStats totOnly when first row has >0 GP and second has 0 GP" test.
+		const zeroGp = row.gp === 0;
 
 		if (regularSeason || playoffs) {
-			const key = seasonInfoKey(row);
-			if (seasonInfosByKey[key]) {
-				if (!ignoreNoGamesPlayedRow) {
-					seasonInfosByKey[key].rows.push(row);
-				}
-				thereAreRowsToMerge = true;
-			} else {
-				const seasonInfo: SeasonInfo = {
+			addSeasonEntry(
+				seasonInfoKey(row),
+				{
 					season: row.season,
 					seasonType: row.playoffs ? "playoffs" : "regularSeason",
-					rows: [],
-				};
-				if (!ignoreNoGamesPlayedRow) {
-					seasonInfo.rows.push(row);
-				}
-				seasonInfos.push(seasonInfo);
-				seasonInfosByKey[key] = seasonInfo;
-			}
+				},
+				{ row, zeroGp },
+			);
 		}
 
 		if (combined) {
@@ -1072,24 +1092,14 @@ const getPlayerStats = (
 				...row,
 				playoffs: "combined",
 			};
-
-			const keyCombined = seasonInfoCombinedKey(combinedRow);
-			if (seasonInfosByKey[keyCombined]) {
-				if (!ignoreNoGamesPlayedRow) {
-					seasonInfosByKey[keyCombined].rows.push(combinedRow);
-				}
-			} else {
-				const seasonInfo: SeasonInfo = {
+			addSeasonEntry(
+				seasonInfoCombinedKey(combinedRow),
+				{
 					season: combinedRow.season,
 					seasonType: "combined",
-					rows: [],
-				};
-				if (!ignoreNoGamesPlayedRow) {
-					seasonInfo.rows.push(combinedRow);
-				}
-				seasonInfos.push(seasonInfo);
-				seasonInfosByKey[keyCombined] = seasonInfo;
-			}
+				},
+				{ row: combinedRow, zeroGp },
+			);
 		}
 	}
 
@@ -1166,11 +1176,46 @@ const getPlayerStats = (
 	};
 
 	if (thereAreRowsToMerge) {
-		return seasonInfos.flatMap((seasonInfo) =>
-			seasonInfo.rows.length > 1
-				? getMerged(seasonInfo.rows, seasonInfo.seasonType)
-				: seasonInfo.rows,
-		);
+		return seasonInfos.flatMap((seasonInfo) => {
+			const playedRows = seasonInfo.entries
+				.filter((entry) => !entry.zeroGp)
+				.map((entry) => entry.row);
+			const listZeroGpTeams =
+				mergeStats === "totAndTeams" && seasonInfo.seasonType !== "combined";
+
+			if (!listZeroGpTeams) {
+				if (playedRows.length > 1) {
+					return getMerged(playedRows, seasonInfo.seasonType);
+				}
+				if (playedRows.length === 1) {
+					return playedRows;
+				}
+
+				// A season with only zero-game teams still appears on the player page.
+				if (mergeStats === "totAndTeams") {
+					return seasonInfo.entries.map((entry) => entry.row);
+				}
+				return [];
+			}
+
+			if (playedRows.length > 1) {
+				const merged = getMerged(playedRows, seasonInfo.seasonType) as any[];
+				const tot = merged.at(-1);
+				let playedIndex = 0;
+				const lines = seasonInfo.entries.map((entry) => {
+					if (entry.zeroGp) {
+						return entry.row;
+					}
+					const line = merged[playedIndex];
+					playedIndex += 1;
+					return line;
+				});
+				lines.push(tot);
+				return lines;
+			}
+
+			return seasonInfo.entries.map((entry) => entry.row);
+		});
 	}
 
 	return rows;
