@@ -56,6 +56,7 @@ import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
 import { migrate73 } from "./migrations/73/migrate.ts";
 import { migrate74 } from "./migrations/74/migrate.ts";
 import { migrate75 } from "./migrations/75/migrate.ts";
+import type { OocContract } from "../../common/oocScheduling.ts";
 
 export interface LeagueDB extends DBSchema {
 	allStars: {
@@ -150,6 +151,14 @@ export interface LeagueDB extends DBSchema {
 	scheduledEvents: {
 		key: number;
 		value: ScheduledEvent;
+		autoIncrementKeyPath: "id";
+		indexes: {
+			season: number;
+		};
+	};
+	oocContracts: {
+		key: number;
+		value: OocContract & { id: number };
 		autoIncrementKeyPath: "id";
 		indexes: {
 			season: number;
@@ -645,6 +654,12 @@ const create = (db: IDBPDatabase<LeagueDB>) => {
 		autoIncrement: true,
 	});
 	scheduledEventsStore.createIndex("season", "season");
+
+	const oocContractsStore = db.createObjectStore("oocContracts", {
+		keyPath: "id",
+		autoIncrement: true,
+	});
+	oocContractsStore.createIndex("season", "season");
 
 	db.createObjectStore("savedTrades", {
 		keyPath: "hash",
@@ -1760,6 +1775,14 @@ const migrate = async ({
 		createOwedByTidsIndex(transaction.objectStore("players"));
 		await migrate75(transaction);
 		db.deleteObjectStore("releasedPlayers" as any);
+	}
+
+	if (oldVersion < 76) {
+		const oocContractsStore = db.createObjectStore("oocContracts", {
+			keyPath: "id",
+			autoIncrement: true,
+		});
+		oocContractsStore.createIndex("season", "season");
 	}
 
 	// Next update - do similar to `oldVersion < 71` above for numPlayoffRounds and draftType, from loadGameAttributes

@@ -1099,6 +1099,7 @@ const TeamFinances = ({
 												"revenuesSponsor",
 												"revenuesMerch",
 												"revenuesBowl",
+												"revenuesGuarantee",
 											]
 										: [
 												"revenuesNationalTv",
@@ -1124,6 +1125,7 @@ const TeamFinances = ({
 										revenuesSubsidy: "institutional subsidy",
 										revenuesFederal: "federal support",
 										revenuesBowl: "bowl payout",
+										revenuesGuarantee: "game guarantee",
 									};
 
 									return `${row.season} ${text[y]}: ${helpers.formatCurrency(
@@ -1152,6 +1154,7 @@ const TeamFinances = ({
 												"expensesOtherSports",
 												"expensesDebtService",
 												"expensesNilUnused",
+												"expensesGuarantee",
 											]
 										: [
 												"expensesSalary",
@@ -1180,6 +1183,7 @@ const TeamFinances = ({
 										expensesOtherSports: "rest of department",
 										expensesDebtService: "debt service",
 										expensesNilUnused: "unused donor NIL",
+										expensesGuarantee: "game guarantee",
 									};
 
 									return `${row.season} ${text[y]}: ${helpers.formatCurrency(

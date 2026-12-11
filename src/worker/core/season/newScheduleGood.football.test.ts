@@ -15,6 +15,12 @@ import {
 	requiredAbbrevPairs,
 	rivalryWeekAbbrevPairs,
 } from "../../../common/collegiateScheduleConventions.ts";
+import {
+	campusConferenceHomes,
+	fiveConferenceHomeYear,
+	isNeutralConferencePair,
+	NOTRE_DAME_ACC_GAMES,
+} from "../../../common/oocScheduling.ts";
 import { numInArrayEqualTo, resetG } from "../../../test/helpers.ts";
 import addDaysToSchedule from "./addDaysToSchedule.ts";
 import newScheduleGood from "./newScheduleGood.ts";
@@ -393,6 +399,122 @@ const assertConferenceConventions = (season: number, includeFcs: boolean) => {
 	}
 	for (const t of teamsByConf.get("ACC") ?? []) {
 		assert.ok(powerOpponents(t.tid) >= 10, `${t.abbrev} power games`);
+	}
+	for (const t of teamsByConf.get("Big 12") ?? []) {
+		assert.ok(powerOpponents(t.tid) >= 10, `${t.abbrev} power games`);
+	}
+
+	const notreDame = teams.find((team) => team.abbrev === "ND");
+	if (notreDame) {
+		const accOpponents = opponents.get(notreDame.tid)!.filter((oppTid) => {
+			return confName(teamByTid.get(oppTid)!.seasonAttrs.cid) === "ACC";
+		});
+		assert.ok(
+			accOpponents.length >= NOTRE_DAME_ACC_GAMES,
+			"Notre Dame ACC games",
+		);
+	}
+
+	for (const [left, right] of [
+		["UF", "FSU"],
+		["UGA", "GT"],
+		["CLEM", "SCAR"],
+		["UK", "LOU"],
+		["IOWA", "ISU"],
+		["ND", "NAVY"],
+	] as const) {
+		const leftTeam = teams.find((team) => team.abbrev === left);
+		const rightTeam = teams.find((team) => team.abbrev === right);
+		if (!leftTeam || !rightTeam) {
+			continue;
+		}
+		assert.ok(
+			opponents.get(leftTeam.tid)!.includes(rightTeam.tid),
+			`${left} vs ${right}`,
+		);
+	}
+
+	for (const [name, confTeams] of teamsByConf) {
+		const spec = getCollegiateConferenceScheduleSpec(name);
+		if (spec.games !== 9) {
+			continue;
+		}
+		const misses: number[] = [];
+		for (const team of confTeams) {
+			let homes = 0;
+			for (const [homeTid, awayTid] of tids) {
+				if (homeTid !== team.tid) {
+					continue;
+				}
+				const other = teamByTid.get(awayTid)!;
+				if (other.seasonAttrs.cid !== team.seasonAttrs.cid) {
+					continue;
+				}
+				if (isNeutralConferencePair(team.abbrev, other.abbrev)) {
+					continue;
+				}
+				homes += 1;
+			}
+			const expected = campusConferenceHomes(
+				team.abbrev,
+				season,
+				confGames.get(team.tid) ?? 0,
+				isNeutralConferencePair(team.abbrev, "UGA") ||
+					isNeutralConferencePair(team.abbrev, "UF") ||
+					isNeutralConferencePair(team.abbrev, "OU") ||
+					isNeutralConferencePair(team.abbrev, "UT"),
+			);
+			const neutral =
+				(team.abbrev === "UF" ||
+					team.abbrev === "UGA" ||
+					team.abbrev === "OU" ||
+					team.abbrev === "UT") &&
+				name === "SEC";
+			const target = campusConferenceHomes(
+				team.abbrev,
+				season,
+				confGames.get(team.tid) ?? 0,
+				neutral,
+			);
+			void expected;
+			if (homes !== target) {
+				misses.push(homes - target);
+			}
+		}
+		assert.ok(
+			misses.every((miss) => Math.abs(miss) <= 2),
+			`${name} campus homes drifted by ${misses.join(",")}`,
+		);
+		const five: number[] = [];
+		const four: number[] = [];
+		for (const team of confTeams) {
+			let homes = 0;
+			for (const [homeTid, awayTid] of tids) {
+				if (homeTid !== team.tid) {
+					continue;
+				}
+				const other = teamByTid.get(awayTid)!;
+				if (
+					other.seasonAttrs.cid === team.seasonAttrs.cid &&
+					!isNeutralConferencePair(team.abbrev, other.abbrev)
+				) {
+					homes += 1;
+				}
+			}
+			if (fiveConferenceHomeYear(team.abbrev, season, 9)) {
+				five.push(homes);
+			} else {
+				four.push(homes);
+			}
+		}
+		const mean = (values: number[]) =>
+			values.reduce((sum, value) => sum + value, 0) / values.length;
+		if (five.length > 0 && four.length > 0) {
+			assert.ok(
+				mean(five) > mean(four),
+				`${name} five-home year is not ahead of the four-home year`,
+			);
+		}
 	}
 
 	const independents = teamsByConf.get("FBS Independents") ?? [];

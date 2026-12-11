@@ -27,6 +27,7 @@ const setSchedule = async (
 				awayTid: number;
 				neutralSite?: boolean;
 				bowlId?: string;
+				day?: number;
 		  }
 	)[],
 ) => {
@@ -35,6 +36,7 @@ const setSchedule = async (
 		awayTid: number;
 		neutralSite: boolean;
 		bowlId?: string;
+		day?: number;
 	}[] = tids.map((row) =>
 		Array.isArray(row)
 			? { homeTid: row[0], awayTid: row[1], neutralSite: false }
@@ -43,6 +45,7 @@ const setSchedule = async (
 					awayTid: row.awayTid,
 					neutralSite: row.neutralSite === true,
 					...(row.bowlId ? { bowlId: row.bowlId } : {}),
+					...(row.day !== undefined ? { day: row.day } : {}),
 				},
 	);
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
@@ -62,19 +65,54 @@ const setSchedule = async (
 
 	const finals = playoffs && (await isFinals());
 
-	const schedule = addDaysToSchedule(
-		games.map(({ homeTid, awayTid }) => ({
-			homeTid,
-			awayTid,
-		})),
-		await idb.cache.games.getAll(),
-	);
+	const playedGames = await idb.cache.games.getAll();
+	const preset = games.some((game) => game.day !== undefined);
+	const withMeta = (
+		source: (typeof games)[number],
+		day: number,
+	): ScheduleGameWithoutKey => ({
+		homeTid: source.homeTid,
+		awayTid: source.awayTid,
+		day,
+		...(source.neutralSite ? { neutralSite: true } : {}),
+		...(source.bowlId ? { bowlId: source.bowlId } : {}),
+	});
+	let schedule: ScheduleGameWithoutKey[];
+	if (preset) {
+		const early = games
+			.filter((game) => game.day !== undefined)
+			.map((game) => withMeta(game, game.day!));
+		const assigned = addDaysToSchedule(
+			games
+				.filter((game) => game.day === undefined)
+				.map((game) => ({
+					homeTid: game.homeTid,
+					awayTid: game.awayTid,
+				})),
+			playedGames,
+		);
+		const flexible = games.filter((game) => game.day === undefined);
+		const shifted = assigned.map((game, index) =>
+			withMeta(flexible[index]!, game.day),
+		);
+		schedule = [...early, ...shifted].sort(
+			(left, right) => left.day - right.day,
+		);
+	} else {
+		schedule = addDaysToSchedule(
+			games.map(({ homeTid, awayTid }) => ({
+				homeTid,
+				awayTid,
+			})),
+			playedGames,
+		);
+	}
 	for (const [index, game] of schedule.entries()) {
-		const source = games[index];
-		if (source?.neutralSite) {
+		const source = preset ? undefined : games[index];
+		if (!preset && source?.neutralSite) {
 			game.neutralSite = true;
 		}
-		if (source?.bowlId) {
+		if (!preset && source?.bowlId) {
 			game.bowlId = source.bowlId;
 		}
 		if (playoffs) {

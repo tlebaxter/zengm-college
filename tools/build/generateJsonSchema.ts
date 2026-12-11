@@ -2298,6 +2298,65 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					required: ["awayTid", "homeTid"],
 				},
 			},
+			oocContracts: {
+				type: "array",
+				items: {
+					type: "object",
+					properties: {
+						id: {
+							type: "integer",
+						},
+						seriesId: {
+							type: "string",
+						},
+						season: {
+							type: "integer",
+						},
+						homeTid: {
+							type: "integer",
+						},
+						awayTid: {
+							type: "integer",
+						},
+						site: {
+							type: "string",
+						},
+						designatedHomeTid: {
+							type: "integer",
+						},
+						guarantee: {
+							type: "number",
+						},
+						buyoutWithinTwoYears: {
+							type: "number",
+						},
+						buyoutWithinOneYear: {
+							type: "number",
+						},
+						rivalry: {
+							type: "boolean",
+						},
+						cancelled: {
+							type: "boolean",
+						},
+						week: {
+							type: "integer",
+						},
+					},
+					required: [
+						"seriesId",
+						"season",
+						"homeTid",
+						"awayTid",
+						"site",
+						"designatedHomeTid",
+						"guarantee",
+						"buyoutWithinTwoYears",
+						"buyoutWithinOneYear",
+						"rivalry",
+					],
+				},
+			},
 			scheduledEvents: {
 				type: "array",
 				items: {

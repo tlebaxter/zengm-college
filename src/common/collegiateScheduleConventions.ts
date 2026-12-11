@@ -2,8 +2,8 @@
 //
 // Game counts, round robins, Sun Belt divisions, and permanent rivals are fixed.
 // The rotating part of a conference slate is a new balanced draw each season, not
-// the published multi-year opponent list. User-scheduled out-of-conference deals
-// are not part of this generator.
+// the published multi-year opponent list. Signed out-of-conference contracts are
+// applied by the scheduler before the remaining dates are filled.
 
 export const COLLEGIATE_REGULAR_SEASON_GAMES = 12;
 
@@ -132,7 +132,7 @@ const CONFERENCE_SCHEDULE_CONVENTIONS: Record<
 		games: 9,
 		minimumPowerGames: 10,
 	},
-	"Big 12": { games: 9 },
+	"Big 12": { games: 9, minimumPowerGames: 10 },
 	"Mountain West": { games: 8 },
 	"Pac-12": { games: "roundRobin" },
 	American: { games: 8 },

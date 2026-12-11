@@ -42,6 +42,7 @@ import type {
 } from "../../common/types.ts";
 import type { IDBPDatabase, IDBPTransaction } from "@dumbmatter/idb";
 import type { LeagueDB } from "./connectLeague.ts";
+import type { OocContract } from "../../common/oocScheduling.ts";
 import getAll from "../../common/getAll.ts";
 import { league } from "../core/index.ts";
 
@@ -68,6 +69,7 @@ export type Store =
 	| "savedTradingBlock"
 	| "schedule"
 	| "scheduledEvents"
+	| "oocContracts"
 	| "seasonLeaders"
 	| "teamSeasons"
 	| "teamStats"
@@ -101,6 +103,7 @@ export const STORES: Store[] = [
 	"savedTradingBlock",
 	"schedule",
 	"scheduledEvents",
+	"oocContracts",
 	"seasonLeaders",
 	"teamSeasons",
 	"teamStats",
@@ -336,6 +339,13 @@ export const storeInfos: Record<Store, StoreInfo> = {
 			return tx.objectStore("scheduledEvents").index("season").getAll(season);
 		},
 		getDataWithAutoSaveDisabled: true,
+	},
+	oocContracts: {
+		pk: "id",
+		pkType: "number",
+		autoIncrement: true,
+		// Contracts cover future seasons, so the cache holds every row.
+		getData: (tx) => tx.objectStore("oocContracts").getAll(),
 	},
 	seasonLeaders: {
 		pk: "season",
@@ -595,6 +605,8 @@ class Cache {
 
 	scheduledEvents: StoreAPI<ScheduledEventWithoutKey, ScheduledEvent, number>;
 
+	oocContracts: StoreAPI<OocContract, OocContract & { id: number }, number>;
+
 	seasonLeaders: StoreAPI<SeasonLeaders, SeasonLeaders, number>;
 
 	teamSeasons: StoreAPI<
@@ -648,6 +660,7 @@ class Cache {
 		this.savedTradingBlock = new StoreAPI(this, "savedTradingBlock");
 		this.schedule = new StoreAPI(this, "schedule");
 		this.scheduledEvents = new StoreAPI(this, "scheduledEvents");
+		this.oocContracts = new StoreAPI(this, "oocContracts");
 		this.seasonLeaders = new StoreAPI(this, "seasonLeaders");
 		this.teamSeasons = new StoreAPI(this, "teamSeasons");
 		this.teamStats = new StoreAPI(this, "teamStats");

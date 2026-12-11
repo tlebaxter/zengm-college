@@ -158,12 +158,14 @@ export default defineView({
 					revenuesSubsidy: teamSeason.revenues.subsidy ?? 0,
 					revenuesFederal: teamSeason.revenues.federal ?? 0,
 					revenuesBowl: teamSeason.revenues.bowl ?? 0,
+					revenuesGuarantee: teamSeason.revenues.guarantee ?? 0,
 				};
 				const expenseDefaults = {
 					expensesScholarships: teamSeason.expenses.scholarships ?? 0,
 					expensesOtherSports: teamSeason.expenses.otherSports ?? 0,
 					expensesDebtService: teamSeason.expenses.debtService ?? 0,
 					expensesNilUnused: teamSeason.expenses.nilUnused ?? 0,
+					expensesGuarantee: teamSeason.expenses.guarantee ?? 0,
 				};
 				return { ...output, ...revenueDefaults, ...expenseDefaults };
 			};

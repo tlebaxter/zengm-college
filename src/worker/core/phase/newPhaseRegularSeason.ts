@@ -18,6 +18,11 @@ import {
 import { getMetaAttribute, putMetaAttribute } from "../../db/metaAttributes.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
 import { postCollegiateAnnual } from "../finances/collegiateLedger.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
+import {
+	isNeutralConferencePair,
+	pairKey,
+} from "../../../common/oocScheduling.ts";
 
 class GameHasYourTeamCache {
 	cache: Record<number, boolean> = {};
@@ -142,6 +147,87 @@ const deleteOldBoxScores = async () => {
 	}
 };
 
+const placedSlate = (
+	locked: {
+		seriesId: string;
+		homeTid: number;
+		awayTid: number;
+		week?: number;
+	}[],
+) => {
+	const ranked = [
+		...locked.filter(
+			(contract) =>
+				!contract.seriesId.startsWith("slate-") &&
+				contract.week !== undefined &&
+				contract.week >= 1 &&
+				contract.week <= 13,
+		),
+		...locked.filter((contract) => /^slate-\d+$/.test(contract.seriesId)),
+		...locked.filter((contract) => contract.seriesId.endsWith("-open")),
+	];
+	const used = new Set<string>();
+	const dated: { homeTid: number; awayTid: number; day: number }[] = [];
+	for (const game of ranked) {
+		if (game.week === undefined || game.week < 1 || game.week > 13) {
+			continue;
+		}
+		const homeKey = `${game.homeTid}-${game.week}`;
+		const awayKey = `${game.awayTid}-${game.week}`;
+		if (used.has(homeKey) || used.has(awayKey)) {
+			continue;
+		}
+		used.add(homeKey);
+		used.add(awayKey);
+		dated.push({
+			homeTid: game.homeTid,
+			awayTid: game.awayTid,
+			day: game.week,
+		});
+	}
+	return dated;
+};
+
+const fillShortfalls = (
+	dated: { homeTid: number; awayTid: number; day: number }[],
+	teamIds: readonly number[],
+) => {
+	const gamesOf = (tid: number) =>
+		dated.filter((game) => game.homeTid === tid || game.awayTid === tid).length;
+	const busy = (tid: number, day: number) =>
+		dated.some(
+			(game) =>
+				game.day === day && (game.homeTid === tid || game.awayTid === tid),
+		);
+	const paired = (left: number, right: number) =>
+		dated.some(
+			(game) => pairKey(game.homeTid, game.awayTid) === pairKey(left, right),
+		);
+	const openDay = (left: number, right: number) =>
+		Array.from({ length: 13 }, (_, index) => index + 1).find(
+			(day) => !busy(left, day) && !busy(right, day),
+		);
+	for (const tid of teamIds) {
+		while (gamesOf(tid) < 12) {
+			const foe = teamIds.find((other) => {
+				if (other === tid || gamesOf(other) >= 12 || paired(tid, other)) {
+					return false;
+				}
+				return openDay(tid, other) !== undefined;
+			});
+			if (foe === undefined) {
+				break;
+			}
+			const day = openDay(tid, foe);
+			if (day === undefined) {
+				break;
+			}
+			dated.push({ homeTid: tid, awayTid: foe, day });
+		}
+	}
+	return dated;
+};
+
 const newPhaseRegularSeason = async (
 	conditions: Conditions,
 ): Promise<PhaseReturn> => {
@@ -156,7 +242,118 @@ const newPhaseRegularSeason = async (
 		active: true,
 	});
 
-	await season.setSchedule(season.newSchedule(teams));
+	if (g.get("collegiateMode") && isSport("football")) {
+		const abbrev = new Map(
+			teams.map((row) => [row.tid, row.seasonAttrs.abbrev ?? ""]),
+		);
+		const locked = (await idb.cache.oocContracts.getAll()).filter(
+			(contract) =>
+				contract.season === g.get("season") && contract.cancelled !== true,
+		);
+		const neutral = new Set(
+			locked
+				.filter(
+					(contract) => contract.site === "neutral" && contract.week !== 0,
+				)
+				.map((contract) => pairKey(contract.homeTid, contract.awayTid)),
+		);
+		const weekZero = locked.filter((contract) => contract.week === 0);
+		const slate = locked.filter((contract) =>
+			contract.seriesId.startsWith("slate-"),
+		);
+		const dated =
+			slate.length > 0
+				? fillShortfalls(
+						placedSlate(locked),
+						teams.map((row) => row.tid),
+					)
+				: season.addDaysToSchedule(
+						season
+							.newSchedule(
+								teams,
+								undefined,
+								locked.filter(
+									(contract) => !contract.seriesId.startsWith("slate-"),
+								),
+							)
+							.map(([homeTid, awayTid]) => ({ homeTid, awayTid })),
+					);
+		const pins = new Map(
+			locked.flatMap((contract) =>
+				contract.week !== undefined && contract.week >= 1 && contract.week <= 13
+					? [
+							[
+								pairKey(contract.homeTid, contract.awayTid),
+								contract.week,
+							] as const,
+						]
+					: [],
+			),
+		);
+		for (const game of dated) {
+			const week = pins.get(pairKey(game.homeTid, game.awayTid));
+			if (week === undefined || game.day === week) {
+				continue;
+			}
+			const blocking = dated.filter(
+				(other) =>
+					other !== game &&
+					other.day === week &&
+					(other.homeTid === game.homeTid ||
+						other.awayTid === game.homeTid ||
+						other.homeTid === game.awayTid ||
+						other.awayTid === game.awayTid),
+			);
+			if (
+				blocking.some((other) =>
+					pins.has(pairKey(other.homeTid, other.awayTid)),
+				)
+			) {
+				continue;
+			}
+			const previous = game.day;
+			const clash = blocking.some((other) =>
+				dated.some(
+					(candidate) =>
+						candidate !== other &&
+						candidate !== game &&
+						candidate.day === previous &&
+						(candidate.homeTid === other.homeTid ||
+							candidate.awayTid === other.homeTid ||
+							candidate.homeTid === other.awayTid ||
+							candidate.awayTid === other.awayTid),
+				),
+			);
+			if (clash) {
+				continue;
+			}
+			game.day = week;
+			for (const other of blocking) {
+				other.day = previous;
+			}
+		}
+		const shift = weekZero.length > 0 ? 1 : 0;
+		await season.setSchedule([
+			...weekZero.map((contract) => ({
+				homeTid: contract.homeTid,
+				awayTid: contract.awayTid,
+				day: 1,
+			})),
+			...dated.map((game) => ({
+				homeTid: game.homeTid,
+				awayTid: game.awayTid,
+				day: game.day + shift,
+				neutralSite:
+					neutral.has(pairKey(game.homeTid, game.awayTid)) ||
+					isNeutralConferencePair(
+						abbrev.get(game.homeTid) ?? "",
+						abbrev.get(game.awayTid) ?? "",
+					),
+			})),
+		]);
+	} else {
+		await season.setSchedule(season.newSchedule(teams));
+	}
 
 	await deleteOldBoxScores();
 

@@ -221,5 +221,6 @@ export const routeInfos = {
 	"/l/:lid/draft_picks/:team": "draftPicks",
 	"/l/:lid/upgrade65": "upgrade65",
 	"/l/:lid/schedule_editor": "scheduleEditor",
+	"/l/:lid/ooc_scheduling": "oocScheduling",
 	"/l/:lid/award_settings": "awardSettings",
 } as const;
