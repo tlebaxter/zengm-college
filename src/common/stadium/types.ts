@@ -136,4 +136,5 @@ export type Stadium = {
 	fatigueUntilSeason: number;
 	studentAttendanceTotal: number;
 	studentGames: number;
+	undo?: StadiumDraft[];
 };

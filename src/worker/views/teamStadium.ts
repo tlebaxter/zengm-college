@@ -50,6 +50,8 @@ export default defineView({
 				return {
 					missing: true as const,
 					teamName: `${team.region} ${team.name}`,
+					region: team.region,
+					nickname: team.name,
 					tid: team.tid,
 					editable: false,
 				};
@@ -111,6 +113,8 @@ export default defineView({
 				godMode: g.get("godMode"),
 				stadiumAi: g.get("stadiumAi") !== false,
 				teamName: `${team.region} ${team.name}`,
+				region: team.region,
+				nickname: team.name,
 				tid: team.tid,
 				cash: teamSeason?.cash ?? 0,
 				hype: teamSeason?.hype ?? 0.5,

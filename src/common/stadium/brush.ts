@@ -319,6 +319,81 @@ export const applyBrush = (
 	return refuse("Unknown brush.");
 };
 
+const PAINT_TOOLS = [
+	"bench",
+	"chair",
+	"club",
+	"box",
+	"onFieldSuite",
+	"student",
+	"visitor",
+	"band",
+	"general",
+] as const;
+
+export type PaintTool = (typeof PAINT_TOOLS)[number];
+
+export const isPaintTool = (value: string): value is PaintTool => {
+	return PAINT_TOOLS.some((tool) => tool === value);
+};
+
+const UNDO_LIMIT = 15;
+
+export const pushUndo = (stadium: Stadium): StadiumDraft[] => {
+	const stack = stadium.undo ?? [];
+	return [...stack, clone(draftOf(stadium))].slice(-UNDO_LIMIT);
+};
+
+export const undoDraft = (stadium: Stadium) => {
+	const stack = stadium.undo ?? [];
+	const previous = stack.at(-1);
+	if (!previous) {
+		return refuse("Nothing to undo.");
+	}
+	return {
+		ok: true as const,
+		draft: clone(previous),
+		undo: stack.slice(0, -1),
+	};
+};
+
+export const fillSide = (
+	stadium: Stadium,
+	tool: BrushTool,
+	zoneId: string,
+	season: number,
+) => {
+	if (!isPaintTool(tool)) {
+		return refuse("Pick a seating swatch to fill.");
+	}
+	const source = draftOf(stadium);
+	const zone = source.zones.find((item) => item.id === zoneId);
+	if (!zone || zone.kind !== "stand") {
+		return refuse("Fill a stand.");
+	}
+	const stands = source.zones.filter(
+		(item) => item.kind === "stand" && item.side === zone.side,
+	);
+	const working = clone(stadium);
+	let draft = clone(source);
+	let applied = 0;
+	let error = "That side has nothing to paint.";
+	for (const stand of stands) {
+		working.draft = draft;
+		const result = applyBrush(working, tool, stand.id, season);
+		if (result.ok) {
+			draft = result.draft;
+			applied += 1;
+		} else {
+			error = result.error;
+		}
+	}
+	if (applied === 0) {
+		return refuse(error);
+	}
+	return { ok: true as const, draft };
+};
+
 export const setZonePrice = (
 	stadium: Stadium,
 	zoneId: string,

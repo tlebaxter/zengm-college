@@ -69,6 +69,7 @@ const applyOpenChanges = (team: Team, draft: StadiumDraft) => {
 		draft.zones.find((zone) => zone.kind === "lot")?.price ??
 		team.stadium.parkingPrice;
 	team.stadium.draft = null;
+	team.stadium.undo = [];
 };
 
 export const confirmDraft = async (input: {
@@ -181,6 +182,7 @@ export const confirmDraft = async (input: {
 	};
 	stadium.draft = null;
 	stadium.drive = null;
+	stadium.undo = [];
 	input.team.stadiumCapacity = openCapacity(stadium);
 	input.teamSeason.stadiumCapacity = input.team.stadiumCapacity;
 	await idb.cache.teams.put(input.team);

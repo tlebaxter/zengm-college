@@ -8,6 +8,8 @@ import { projectScope, scopeTimeline } from "./project.ts";
 import { visitorFill } from "./gameday.ts";
 import { synthesizeStadium } from "./synthesize.ts";
 import { isCollegeFootballStadiumLeague } from "./gate.ts";
+import { BENCH_ORANGE, STUDENT_ORANGE, layoutBlueprint } from "./blueprint.ts";
+import { fillSide, pushUndo, undoDraft } from "./brush.ts";
 import type { Stadium } from "./types.ts";
 
 const isLeague = (sport: string, collegiateMode: boolean) =>
@@ -257,6 +259,197 @@ describe("season charges", () => {
 		assert.strictEqual(charges.debtCash, 12000);
 		assert.strictEqual(charges.rentCash, 0);
 		assert.ok(!("construction" in charges));
+	});
+});
+
+describe("blueprint silhouettes", () => {
+	const draw = (region: string, capacity: number) => {
+		const stadium = synthesizeStadium({ region, capacity, season: 2026 });
+		return layoutBlueprint({
+			zones: stadium.zones,
+			track: stadium.track,
+			region,
+			nickname: "Team",
+		});
+	};
+
+	test("Michigan is a bowl with four sides and a west tower", () => {
+		const plan = draw("Michigan", 107601);
+		assert.strictEqual(plan.silhouette, "bowl");
+		assert.strictEqual(plan.title, "Michigan Stadium (The Big House)");
+		for (const side of ["west", "east", "north", "south"]) {
+			assert.ok(
+				plan.sectors.some(
+					(sector) => sector.kind === "stand" && sector.side === side,
+				),
+			);
+		}
+		assert.ok(
+			plan.sectors.some(
+				(sector) => sector.kind === "tower" && sector.side === "west",
+			),
+		);
+		assert.strictEqual(
+			plan.legend.some((entry) => entry.id === "track"),
+			false,
+		);
+	});
+
+	test("Colorado State is a horseshoe with an overhanging upper deck and a north party deck", () => {
+		const plan = draw("Colorado State", 36500);
+		assert.strictEqual(plan.silhouette, "horseshoe");
+		assert.ok(
+			plan.sectors.some(
+				(sector) => sector.overhang && sector.layer === "upper",
+			),
+		);
+		assert.ok(
+			plan.sectors.some(
+				(sector) => sector.kind === "partyDeck" && sector.side === "north",
+			),
+		);
+	});
+
+	test("track schools use separate grandstands, and NC A&T's complex sits outside the oval", () => {
+		const zable = draw("William & Mary", 12500);
+		assert.strictEqual(zable.silhouette, "track");
+		assert.ok(
+			zable.sectors.some(
+				(sector) => sector.kind === "berm" && sector.side === "north",
+			),
+		);
+		assert.strictEqual(
+			zable.sectors.some(
+				(sector) => sector.kind === "stand" && sector.side === "north",
+			),
+			false,
+		);
+		const west = zable.sectors.find(
+			(sector) => sector.kind === "stand" && sector.side === "west",
+		);
+		const east = zable.sectors.find(
+			(sector) => sector.kind === "stand" && sector.side === "east",
+		);
+		assert.ok(west);
+		assert.ok(east);
+		assert.ok(west.bounds.x + west.bounds.w < east.bounds.x);
+
+		const truist = draw("North Carolina A&T", 21500);
+		assert.strictEqual(truist.silhouette, "track");
+		assert.strictEqual(truist.title, "Truist Stadium (NC A&T)");
+		assert.strictEqual(
+			truist.sectors.some(
+				(sector) => sector.kind === "stand" && sector.side === "north",
+			),
+			false,
+		);
+		const track = truist.sectors.find((sector) => sector.kind === "track");
+		const complex = truist.sectors.find(
+			(sector) => sector.kind === "endComplex",
+		);
+		assert.ok(track);
+		assert.ok(complex);
+		const centerX = complex.bounds.x + complex.bounds.w / 2;
+		assert.ok(centerX > track.bounds.x + track.bounds.w - 20);
+		assert.ok(truist.legend.some((entry) => entry.id === "track"));
+	});
+
+	test("a berm does not sit on top of a stand on the same end", () => {
+		const plan = layoutBlueprint({
+			region: "Test",
+			nickname: "Team",
+			track: true,
+			zones: [
+				{
+					id: "north",
+					kind: "stand",
+					side: "north",
+					layer: "lower",
+					overhang: false,
+					product: "bench",
+					designation: "general",
+					pressSeats: 0,
+					closed: false,
+					seats: 1000,
+				},
+				{
+					id: "berm",
+					kind: "berm",
+					side: "north",
+					layer: "site",
+					overhang: false,
+					product: "none",
+					designation: "none",
+					pressSeats: 0,
+					closed: false,
+					seats: 0,
+				},
+			],
+		});
+		const stand = plan.sectors.find((sector) => sector.zoneId === "north");
+		const berm = plan.sectors.find((sector) => sector.zoneId === "berm");
+		assert.ok(stand);
+		assert.ok(berm);
+		const overlaps =
+			stand.bounds.x < berm.bounds.x + berm.bounds.w &&
+			stand.bounds.x + stand.bounds.w > berm.bounds.x &&
+			stand.bounds.y < berm.bounds.y + berm.bounds.h &&
+			stand.bounds.y + stand.bounds.h > berm.bounds.y;
+		assert.strictEqual(overlaps, false);
+	});
+
+	test("student benches use a darker orange than general benches", () => {
+		const plan = draw("Michigan", 107601);
+		const student = plan.sectors.find(
+			(sector) => sector.designation === "student",
+		);
+		const general = plan.sectors.find(
+			(sector) =>
+				sector.kind === "stand" &&
+				sector.designation === "general" &&
+				sector.product === "bench" &&
+				sector.layer === "lower",
+		);
+		assert.ok(student);
+		assert.ok(general);
+		assert.strictEqual(student.fill, STUDENT_ORANGE);
+		assert.strictEqual(general.fill, BENCH_ORANGE);
+		assert.notStrictEqual(student.fill, general.fill);
+	});
+});
+
+describe("fill and undo", () => {
+	test("filling a sideline paints every stand on that side, and undo restores them", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const east = stadium.zones.find(
+			(zone) => zone.kind === "stand" && zone.side === "east",
+		);
+		assert.ok(east);
+		stadium.undo = pushUndo(stadium);
+		const filled = fillSide(stadium, "student", east.id, 2026);
+		assert.strictEqual(filled.ok, true);
+		if (!filled.ok) {
+			return;
+		}
+		stadium.draft = filled.draft;
+		const eastStands = filled.draft.zones.filter(
+			(zone) => zone.kind === "stand" && zone.side === "east",
+		);
+		assert.ok(eastStands.length > 1);
+		assert.ok(eastStands.every((zone) => zone.designation === "student"));
+		const restored = undoDraft(stadium);
+		assert.strictEqual(restored.ok, true);
+		if (!restored.ok) {
+			return;
+		}
+		const again = restored.draft.zones.filter(
+			(zone) => zone.kind === "stand" && zone.side === "east",
+		);
+		assert.ok(again.some((zone) => zone.designation !== "student"));
 	});
 });
 

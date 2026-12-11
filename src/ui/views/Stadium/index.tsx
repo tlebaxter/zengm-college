@@ -4,59 +4,73 @@ import { MoreLinks } from "../../components/MoreLinks.tsx";
 import { helpers } from "../../util/helpers.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import type { View } from "../../../common/types.ts";
-import type { BrushTool } from "../../../common/stadium/brush.ts";
+import type { BrushTool, PaintTool } from "../../../common/stadium/brush.ts";
 import { COHORT_MATURITY_SEASONS } from "../../../common/stadium/types.ts";
+import {
+	BENCH_ORANGE,
+	BOX_GOLD,
+	CLUB_PURPLE,
+	STUDENT_ORANGE,
+	layoutBlueprint,
+} from "../../../common/stadium/blueprint.ts";
+import { BlueprintSvg, SiteSvg } from "./Blueprint.tsx";
 
 type StadiumProps = View<"teamStadium">;
+type Mode = "brush" | "select" | "fill" | "zones" | "info";
 
-const productColor = (product: string, designation: string) => {
-	if (designation === "student") {
-		return "#1d4ed8";
-	}
-	if (designation === "visitor") {
-		return "#b91c1c";
-	}
-	if (designation === "band") {
-		return "#7c3aed";
-	}
-	if (product === "club") {
-		return "#0f766e";
-	}
-	if (product === "box" || product === "onFieldSuite") {
-		return "#a16207";
-	}
-	if (product === "bench") {
-		return "#64748b";
-	}
-	if (product === "chair") {
-		return "#334155";
-	}
-	return "#94a3b8";
-};
+const PAINTS: { tool: PaintTool; label: string; fill: string }[] = [
+	{ tool: "bench", label: "Bench", fill: BENCH_ORANGE },
+	{ tool: "chair", label: "Chair", fill: "#f6b56a" },
+	{ tool: "club", label: "Club", fill: CLUB_PURPLE },
+	{ tool: "box", label: "Box", fill: BOX_GOLD },
+	{ tool: "onFieldSuite", label: "On-field", fill: "#e6b325" },
+	{ tool: "student", label: "Student", fill: STUDENT_ORANGE },
+	{ tool: "visitor", label: "Visitor", fill: "#c84b4b" },
+	{ tool: "band", label: "Band", fill: "#6d4ca8" },
+	{ tool: "general", label: "General", fill: BENCH_ORANGE },
+];
 
-const rectFor = (side: string, layer: string) => {
-	const upper = layer === "upper" ? 22 : 0;
-	const tower = layer === "tower" ? 48 : 0;
-	if (side === "west") {
-		return { x: 36 - upper - tower, y: 90, width: 48, height: 180 };
-	}
-	if (side === "east") {
-		return { x: 316 + upper + tower, y: 90, width: 48, height: 180 };
-	}
-	if (side === "north") {
-		return { x: 90, y: 28 - upper - tower, width: 220, height: 48 };
-	}
-	if (side === "south") {
-		return { x: 90, y: 284 + upper + tower, width: 220, height: 48 };
-	}
-	return { x: 150, y: 150, width: 80, height: 40 };
+const STRUCTURE: { tool: BrushTool; label: string }[] = [
+	{ tool: "addUpper", label: "Add deck" },
+	{ tool: "addStand", label: "Add stand" },
+	{ tool: "addTower", label: "Add tower" },
+	{ tool: "addBerm", label: "Berm" },
+	{ tool: "addParty", label: "Party" },
+	{ tool: "addComplex", label: "Complex" },
+	{ tool: "addLot", label: "Lot" },
+	{ tool: "addGarage", label: "Garage" },
+	{ tool: "erase", label: "Erase" },
+	{ tool: "removeTrack", label: "Remove track" },
+];
+
+const Compass = () => {
+	return (
+		<svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
+			<circle cx="60" cy="60" r="46" fill="#f8fafc" stroke="#94a3b8" />
+			<polygon points="60,22 68,60 60,54 52,60" fill="#1d4ed8" />
+			<polygon points="60,98 68,60 60,66 52,60" fill="#94a3b8" />
+			<text x="60" y="16" textAnchor="middle" fontSize="11" fill="#1f2937">
+				N
+			</text>
+			<text x="108" y="64" textAnchor="middle" fontSize="11" fill="#1f2937">
+				E
+			</text>
+			<text x="60" y="114" textAnchor="middle" fontSize="11" fill="#1f2937">
+				S
+			</text>
+			<text x="12" y="64" textAnchor="middle" fontSize="11" fill="#1f2937">
+				W
+			</text>
+		</svg>
+	);
 };
 
 const Stadium = (props: StadiumProps) => {
-	const [layer, setLayer] = useState<"lower" | "upper" | "tower" | "site">(
-		"lower",
-	);
-	const [tool, setTool] = useState<BrushTool>("chair");
+	const [mode, setMode] = useState<Mode>("brush");
+	const [swatch, setSwatch] = useState<PaintTool>("bench");
+	const [grid, setGrid] = useState(true);
+	const [zoom, setZoom] = useState(100);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [bondYears, setBondYears] = useState(25);
 	const [bondProceeds, setBondProceeds] = useState(0);
 	const [error, setError] = useState<string | null>(null);
@@ -95,171 +109,264 @@ const Stadium = (props: StadiumProps) => {
 		}
 	};
 
-	const tools: { tool: BrushTool; label: string }[] = [
-		{ tool: "chair", label: "Chair" },
-		{ tool: "bench", label: "Bench" },
-		{ tool: "club", label: "Club" },
-		{ tool: "box", label: "Box" },
-		{ tool: "onFieldSuite", label: "On-field" },
-		{ tool: "student", label: "Student" },
-		{ tool: "visitor", label: "Visitor" },
-		{ tool: "band", label: "Band" },
-		{ tool: "general", label: "General" },
-		{ tool: "addUpper", label: "Add deck" },
-		{ tool: "addStand", label: "Add stand" },
-		{ tool: "addTower", label: "Add tower" },
-		{ tool: "addBerm", label: "Berm" },
-		{ tool: "addParty", label: "Party" },
-		{ tool: "addComplex", label: "Complex" },
-		{ tool: "addLot", label: "Lot" },
-		{ tool: "addGarage", label: "Garage" },
-		{ tool: "erase", label: "Erase" },
-		{ tool: "removeTrack", label: "Pull bowl in" },
-	];
+	const plan = layoutBlueprint({
+		zones: props.zones,
+		track: props.track,
+		region: props.region,
+		nickname: props.nickname,
+	});
+	const selected = props.zones.find((zone) => zone.id === selectedId) ?? null;
+	const site = zoom <= 68;
+	const onZone = (zoneId: string) => {
+		setSelectedId(zoneId);
+		if (!props.editable) {
+			return;
+		}
+		if (mode === "brush") {
+			void run({ type: "brush", tool: swatch, zoneId });
+		} else if (mode === "fill") {
+			void run({ type: "fill", tool: swatch, zoneId });
+		}
+	};
 
 	return (
 		<>
 			<MoreLinks type="team" page="team_stadium" tid={props.tid} />
-			<div className="d-flex flex-wrap justify-content-between gap-3 mb-3">
-				<div>
-					<h2 className="mb-1">{props.teamName}</h2>
-					<div>
-						{helpers.numberWithCommas(props.openSeats)} open seats
-						{props.track ? " · track" : ""}
-						{props.project
-							? ` · project, ${props.project.seasonsRemaining} seasons left`
-							: ""}
-					</div>
-				</div>
-				<div className="text-end">
-					<div>Cash {helpers.formatCurrency(props.cash / 1000, "M", 1)}</div>
-					<div>Draft {helpers.formatCurrency(props.cost / 1000, "M", 1)}</div>
-					<div>
-						{props.timelineSeasons} season {props.timelineMode}
-					</div>
-				</div>
-			</div>
 			{error ? <div className="alert alert-danger">{error}</div> : null}
-			<div className="btn-group mb-3">
-				{(["lower", "upper", "tower", "site"] as const).map((item) => (
-					<button
-						key={item}
-						className={`btn btn-sm ${layer === item ? "btn-primary" : "btn-outline-secondary"}`}
-						onClick={() => setLayer(item)}
-						type="button"
+			<div
+				className="mb-3 p-3"
+				style={{ background: "#e7f2f6", borderRadius: 16 }}
+			>
+				<div className="d-flex flex-wrap justify-content-center gap-3 mb-3">
+					<div
+						className="bg-white border rounded-3 px-3 py-2 text-center"
+						style={{ minWidth: 320 }}
 					>
-						{item}
-					</button>
-				))}
-			</div>
-			{layer === "site" ? (
-				<div className="row g-3">
-					<div className="col-md-5">
-						<svg viewBox="0 0 200 200" className="w-100 border bg-light">
-							<g transform={`rotate(${props.orientation} 100 100)`}>
-								<rect x="70" y="60" width="60" height="80" fill="#166534" />
-								<text
-									x="100"
-									y="104"
-									textAnchor="middle"
-									fill="white"
-									fontSize="10"
-								>
-									Bowl
-								</text>
-							</g>
-						</svg>
-					</div>
-					<div className="col-md-7">
-						{props.parcels.map((parcel) => (
-							<div key={parcel.id} className="border rounded p-2 mb-2">
-								<strong>{parcel.name}</strong>
-								{parcel.estimated ? " (estimated)" : ""}
-								<div>
-									{Math.round(parcel.acres)} acres · {parcel.walkMinutes} min
-									walk · land {helpers.formatCurrency(parcel.landPrice, "M", 1)}
-								</div>
-								{props.editable ? (
+						<div className="fw-bold">
+							STADIUM DESIGN OVERLAY · {plan.title.toUpperCase()}
+						</div>
+						<div className="small text-secondary">
+							EDIT MODE:{" "}
+							{mode === "zones"
+								? "SEATING & STRUCTURAL ZONES"
+								: "SEATING & ZONES"}{" "}
+							· CAPACITY: {helpers.numberWithCommas(props.openSeats)} · GRID:{" "}
+							<button
+								type="button"
+								className="btn btn-link btn-sm p-0 align-baseline"
+								onClick={() => setGrid((value) => !value)}
+							>
+								{grid ? "ON" : "OFF"}
+							</button>
+						</div>
+						{props.editable ? (
+							<div className="d-flex flex-wrap justify-content-center gap-1 mt-2">
+								{(
+									[
+										["brush", "Brush"],
+										["select", "Select"],
+										["fill", "Fill"],
+										["zones", "Zones"],
+										["info", "Info"],
+									] as const
+								).map(([id, label]) => (
 									<button
-										className="btn btn-sm btn-outline-primary mt-2"
+										key={id}
 										type="button"
-										onClick={() => run({ type: "parcel", parcelId: parcel.id })}
+										className={`btn btn-sm ${mode === id ? "btn-primary" : "btn-outline-secondary"}`}
+										onClick={() => setMode(id)}
 									>
-										{props.parcelId === parcel.id
-											? "Current site"
-											: "Move the bowl here"}
+										{label}
 									</button>
-								) : null}
+								))}
+								<button
+									type="button"
+									className="btn btn-sm btn-outline-secondary"
+									onClick={() => void run({ type: "undo" })}
+								>
+									Undo
+								</button>
 							</div>
-						))}
+						) : null}
 					</div>
 				</div>
-			) : (
-				<svg viewBox="0 0 420 380" className="w-100 border bg-light">
-					<rect x="108" y="96" width="184" height="168" fill="#15803d" />
-					{props.track ? (
-						<ellipse
-							cx="200"
-							cy="180"
-							rx="130"
-							ry="110"
-							fill="none"
-							stroke="#a16207"
-							strokeWidth="10"
-						/>
-					) : null}
-					{props.zones
-						.filter(
-							(zone) =>
-								zone.layer === layer &&
-								zone.kind !== "lot" &&
-								zone.kind !== "garage",
-						)
-						.map((zone) => {
-							const box = rectFor(zone.side, zone.layer);
-							return (
-								<g key={zone.id}>
-									<rect
-										{...box}
-										fill={productColor(zone.product, zone.designation)}
-										opacity={zone.closed ? 0.35 : 0.9}
-										stroke="#0f172a"
-										onClick={() => {
-											if (props.editable) {
-												run({ type: "brush", tool, zoneId: zone.id });
-											}
-										}}
-									/>
-									<text x={box.x + 4} y={box.y + 16} fill="white" fontSize="11">
-										{zone.seats > 0
-											? helpers.numberWithCommas(zone.seats)
-											: zone.kind}
-									</text>
-								</g>
-							);
-						})}
-				</svg>
-			)}
-			{props.editable ? (
-				<div className="d-flex flex-wrap gap-1 my-3">
-					{tools.map((item) => (
-						<button
-							key={item.tool}
-							className={`btn btn-sm ${tool === item.tool ? "btn-primary" : "btn-outline-secondary"}`}
-							type="button"
-							onClick={() => {
-								setTool(item.tool);
-								if (
-									item.tool.startsWith("add") ||
-									item.tool === "removeTrack"
-								) {
-									run({ type: "brush", tool: item.tool, zoneId: null });
-								}
+				<div className="d-flex flex-wrap gap-3 align-items-start">
+					<aside
+						className="bg-white border rounded-3 p-3"
+						style={{ width: 220 }}
+					>
+						<div className="fw-bold mb-2">ZONING LEGEND</div>
+						{plan.legend.map((entry) => (
+							<button
+								key={entry.id}
+								type="button"
+								className="btn btn-sm w-100 text-start mb-1 d-flex align-items-center gap-2"
+								disabled={entry.swatch === null}
+								onClick={() => {
+									if (entry.swatch) {
+										setSwatch(entry.swatch);
+										setMode("brush");
+									}
+								}}
+							>
+								<span
+									style={{
+										width: 18,
+										height: 14,
+										background: entry.fill,
+										border: "1px solid #94a3b8",
+										borderStyle: entry.dashed ? "dashed" : "solid",
+										display: "inline-block",
+									}}
+								/>
+								<span className="small">{entry.label}</span>
+							</button>
+						))}
+					</aside>
+					<div className="flex-grow-1" style={{ minWidth: 280 }}>
+						<div
+							className="bg-white border rounded-3 overflow-hidden"
+							style={{
+								transform: site ? undefined : `scale(${zoom / 100})`,
+								transformOrigin: "top center",
 							}}
 						>
-							{item.label}
-						</button>
-					))}
+							{site ? (
+								<SiteSvg
+									parcels={props.parcels}
+									parcelId={props.parcelId}
+									orientation={props.orientation}
+									grid={grid}
+									onParcel={
+										props.editable
+											? (parcelId) => void run({ type: "parcel", parcelId })
+											: null
+									}
+								/>
+							) : (
+								<BlueprintSvg
+									plan={plan}
+									region={props.region}
+									nickname={props.nickname}
+									grid={grid}
+									selectedId={selectedId}
+									onZone={onZone}
+								/>
+							)}
+						</div>
+						{props.editable && (mode === "brush" || mode === "fill") ? (
+							<div className="d-flex flex-wrap gap-1 mt-2">
+								{PAINTS.map((paint) => (
+									<button
+										key={paint.tool}
+										type="button"
+										className={`btn btn-sm ${swatch === paint.tool ? "btn-primary" : "btn-outline-secondary"}`}
+										onClick={() => setSwatch(paint.tool)}
+									>
+										{paint.label}
+									</button>
+								))}
+							</div>
+						) : null}
+						{props.editable && mode === "zones" ? (
+							<div className="d-flex flex-wrap gap-1 mt-2">
+								{STRUCTURE.map((item) => (
+									<button
+										key={item.tool}
+										type="button"
+										className="btn btn-sm btn-outline-secondary"
+										onClick={() =>
+											void run({
+												type: "brush",
+												tool: item.tool,
+												zoneId: selectedId,
+											})
+										}
+									>
+										{item.label}
+									</button>
+								))}
+							</div>
+						) : null}
+					</div>
+					<aside className="bg-white border rounded-3 p-2 text-center">
+						<Compass />
+						<div className="d-flex align-items-center gap-1 px-1">
+							<button
+								type="button"
+								className="btn btn-sm btn-outline-secondary"
+								onClick={() => setZoom((value) => Math.max(50, value - 8))}
+							>
+								−
+							</button>
+							<input
+								aria-label="Zoom"
+								type="range"
+								min={50}
+								max={100}
+								value={zoom}
+								onChange={(event) => setZoom(Number(event.target.value))}
+							/>
+							<button
+								type="button"
+								className="btn btn-sm btn-outline-secondary"
+								onClick={() => setZoom((value) => Math.min(100, value + 8))}
+							>
+								+
+							</button>
+						</div>
+						<div className="small text-secondary">
+							{site ? "Site" : "Seating"}
+						</div>
+					</aside>
+				</div>
+				<div className="small text-secondary mt-2">
+					{helpers.numberWithCommas(props.openSeats)} open seats
+					{props.track ? " · track" : ""}
+					{props.project
+						? ` · project, ${props.project.seasonsRemaining} seasons left`
+						: ""}
+					{" · "}
+					Cash {helpers.formatCurrency(props.cash / 1000, "M", 1)}
+					{" · "}
+					Draft {helpers.formatCurrency(props.cost / 1000, "M", 1)}
+					{" · "}
+					{props.timelineSeasons} season {props.timelineMode}
+				</div>
+			</div>
+			{selected && (mode === "info" || mode === "select") ? (
+				<div className="border rounded p-3 mb-3">
+					<strong>
+						{selected.kind} {selected.side}{" "}
+						{selected.designation !== "none"
+							? selected.designation
+							: selected.product}
+					</strong>
+					<div>
+						{helpers.numberWithCommas(selected.seats)} seats · condition{" "}
+						{Math.round(selected.condition)} · fill{" "}
+						{Math.round(selected.expectedFill * 100)}%
+					</div>
+					<div>
+						Price {selected.price} · take{" "}
+						{helpers.numberWithCommas(
+							Math.round(
+								selected.seats * selected.price * selected.expectedFill,
+							),
+						)}{" "}
+						· revenue-max {selected.revenueMaxPrice ?? "lease"}
+						{props.editable && selected.revenueMaxPrice !== null ? (
+							<button
+								className="btn btn-link btn-sm"
+								type="button"
+								onClick={() =>
+									void run({ type: "revenueMax", zoneId: selected.id })
+								}
+							>
+								Use
+							</button>
+						) : null}
+					</div>
 				</div>
 			) : null}
 			<div className="table-responsive">
@@ -288,11 +395,16 @@ const Stadium = (props: StadiumProps) => {
 										<input
 											className="form-control form-control-sm"
 											type="number"
+											aria-label={`${zone.kind} ${zone.side} price`}
 											value={zone.price}
 											onChange={(event) => {
 												const price = Number(event.target.value);
 												if (Number.isFinite(price)) {
-													run({ type: "setPrice", zoneId: zone.id, price });
+													void run({
+														type: "setPrice",
+														zoneId: zone.id,
+														price,
+													});
 												}
 											}}
 										/>
@@ -308,7 +420,7 @@ const Stadium = (props: StadiumProps) => {
 											className="btn btn-link btn-sm"
 											type="button"
 											onClick={() =>
-												run({ type: "revenueMax", zoneId: zone.id })
+												void run({ type: "revenueMax", zoneId: zone.id })
 											}
 										>
 											Use
@@ -340,7 +452,7 @@ const Stadium = (props: StadiumProps) => {
 									className="form-select form-select-sm mb-2"
 									value={props.concessionTier}
 									onChange={(event) =>
-										run({
+										void run({
 											type: "concession",
 											tier: event.target.value,
 											inHouse: props.concessionInHouse,
@@ -359,7 +471,10 @@ const Stadium = (props: StadiumProps) => {
 									type="number"
 									value={props.parkingPrice}
 									onChange={(event) =>
-										run({ type: "parking", price: Number(event.target.value) })
+										void run({
+											type: "parking",
+											price: Number(event.target.value),
+										})
 									}
 								/>
 							</label>
@@ -369,7 +484,7 @@ const Stadium = (props: StadiumProps) => {
 									className="form-select form-select-sm"
 									value={props.upkeep}
 									onChange={(event) =>
-										run({ type: "upkeep", plan: event.target.value })
+										void run({ type: "upkeep", plan: event.target.value })
 									}
 								>
 									<option value="full">Full</option>
@@ -405,7 +520,7 @@ const Stadium = (props: StadiumProps) => {
 								className="btn btn-outline-primary btn-sm me-2"
 								type="button"
 								disabled={props.fatigue}
-								onClick={() => run({ type: "startDrive", seasons: 2 })}
+								onClick={() => void run({ type: "startDrive", seasons: 2 })}
 							>
 								Start a two-year drive
 							</button>
@@ -434,7 +549,7 @@ const Stadium = (props: StadiumProps) => {
 							<button
 								className="btn btn-outline-secondary btn-sm me-2"
 								type="button"
-								onClick={() => run({ type: "cancelDraft" })}
+								onClick={() => void run({ type: "cancelDraft" })}
 							>
 								Discard draft
 							</button>
@@ -442,7 +557,7 @@ const Stadium = (props: StadiumProps) => {
 								className="btn btn-primary btn-sm me-2"
 								type="button"
 								onClick={() =>
-									run({
+									void run({
 										type: "confirm",
 										mode:
 											props.timelineMode === "relocate"
@@ -459,7 +574,7 @@ const Stadium = (props: StadiumProps) => {
 								className="btn btn-outline-danger btn-sm"
 								type="button"
 								onClick={() =>
-									run({
+									void run({
 										type: "confirm",
 										mode: "teardownRent",
 										bondYears,
@@ -495,7 +610,10 @@ const Stadium = (props: StadiumProps) => {
 								type="checkbox"
 								checked={props.stadiumAi}
 								onChange={(event) =>
-									run({ type: "setStadiumAi", enabled: event.target.checked })
+									void run({
+										type: "setStadiumAi",
+										enabled: event.target.checked,
+									})
 								}
 							/>
 							AI schools can build

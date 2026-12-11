@@ -10,4 +10,5 @@ export * from "./synthesize.ts";
 export * from "./gameday.ts";
 export * from "./project.ts";
 export * from "./brush.ts";
+export * from "./blueprint.ts";
 export * from "./year.ts";

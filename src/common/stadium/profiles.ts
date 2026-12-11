@@ -280,6 +280,7 @@ export const CURATED_PROFILES: Record<string, BowlProfile> = {
 	"Texas Tech": tech(),
 	SMU: smu(),
 	"NC A&T": ncat(),
+	"North Carolina A&T": ncat(),
 	BYU: byu(),
 	"Boise State": boise(),
 };

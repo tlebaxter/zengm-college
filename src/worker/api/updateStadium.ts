@@ -3,8 +3,12 @@ import { g, toUI } from "../util/index.ts";
 import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
 import {
 	applyBrush,
+	fillSide,
+	isPaintTool,
+	pushUndo,
 	setTailgate,
 	setZonePrice,
+	undoDraft,
 } from "../../common/stadium/brush.ts";
 import type { BrushTool } from "../../common/stadium/brush.ts";
 import { revenueMaxPrice, chairDemand } from "../../common/stadium/pricing.ts";
@@ -113,11 +117,36 @@ export const updateStadium = async (raw: unknown) => {
 			throw new Error("Unknown stadium brush");
 		}
 		const zoneId = typeof raw.zoneId === "string" ? raw.zoneId : null;
+		const undo = pushUndo(stadium);
 		const result = applyBrush(stadium, raw.tool, zoneId, g.get("season"));
 		if (!result.ok) {
 			throw new Error(result.error);
 		}
 		cancelDrive(team);
+		stadium.undo = undo;
+		stadium.draft = result.draft;
+	} else if (raw.type === "fill") {
+		if (typeof raw.tool !== "string" || !isPaintTool(raw.tool)) {
+			throw new Error("Fill needs a seating swatch");
+		}
+		if (typeof raw.zoneId !== "string") {
+			throw new Error("Fill a stand");
+		}
+		const undo = pushUndo(stadium);
+		const result = fillSide(stadium, raw.tool, raw.zoneId, g.get("season"));
+		if (!result.ok) {
+			throw new Error(result.error);
+		}
+		cancelDrive(team);
+		stadium.undo = undo;
+		stadium.draft = result.draft;
+	} else if (raw.type === "undo") {
+		const result = undoDraft(stadium);
+		if (!result.ok) {
+			throw new Error(result.error);
+		}
+		cancelDrive(team);
+		stadium.undo = result.undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "setPrice") {
 		if (typeof raw.zoneId !== "string" || typeof raw.price !== "number") {
@@ -201,6 +230,7 @@ export const updateStadium = async (raw: unknown) => {
 		stadium.upkeep = raw.plan;
 	} else if (raw.type === "cancelDraft") {
 		stadium.draft = null;
+		stadium.undo = [];
 	} else if (raw.type === "startDrive") {
 		const seasons = raw.seasons;
 		if (seasons !== 1 && seasons !== 2 && seasons !== 3) {
