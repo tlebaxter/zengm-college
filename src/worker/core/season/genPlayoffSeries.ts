@@ -6,6 +6,7 @@ import type {
 	PlayInTournament,
 	ByConf,
 	BowlSelectionState,
+	FcsSelectionState,
 } from "../../../common/types.ts";
 import buildCollegiateFootballPostseason from "./genCollegiateFootballPostseason.ts";
 import genPlayoffSeeds from "./genPlayoffSeeds.ts";
@@ -24,6 +25,10 @@ import {
 	getG5Cids,
 	getP4Cids,
 } from "../../../common/collegiateLeagueSetup.ts";
+import {
+	buildFcsFirstRound,
+	type BracketGame,
+} from "../../../common/collegiateCfp.ts";
 import { team } from "../index.ts";
 
 const PLAYOFF_SEASON_ATTRS = [
@@ -347,26 +352,63 @@ export const genPlayoffSeriesFromTeams = async (
 	};
 };
 
+const toFcsMatchup = (game: BracketGame) => ({
+	home: {
+		tid: game.home.tid,
+		cid: game.home.cid,
+		seed: game.home.seed,
+		won: 0,
+	},
+	away: {
+		tid: game.away.tid,
+		cid: game.away.cid,
+		seed: game.away.seed,
+		won: 0,
+	},
+	name: game.name,
+	dateLabel: game.dateLabel,
+	postseasonOrder: game.postseasonOrder,
+	neutralSite: false as const,
+});
+
 const genFcsPlayoffs = async (
 	fcsEligible: any[],
 	teams: any[],
 	numRounds: number,
-) => {
+): Promise<{
+	series: PlayoffSeries["series"];
+	fcsSelection?: FcsSelectionState;
+}> => {
 	const sortedFcs = await orderTeams(fcsEligible, teams);
 	if (isSport("football") || numRounds === 5) {
 		const top24Fcs = sortedFcs.slice(0, 24);
-		const { round } = makeMatchups(top24Fcs, 24, 8);
 		const series: PlayoffSeries["series"] = range(5).map(() => []);
-		series[0] = round;
-		return series;
-	} else {
-		const numTeams = Math.pow(2, numRounds);
-		const topTeams = sortedFcs.slice(0, numTeams);
-		const { round } = makeMatchups(topTeams, numTeams, 0);
-		const series: PlayoffSeries["series"] = range(numRounds).map(() => []);
-		series[0] = round;
-		return series;
+		series[0] = buildFcsFirstRound(
+			top24Fcs.map((team) => ({
+				tid: team.tid,
+				cid: team.seasonAttrs.cid,
+			})),
+		).map(toFcsMatchup);
+		return {
+			series,
+			fcsSelection: {
+				cursor: 0,
+				loggedThrough: 0,
+				done: top24Fcs.length === 0,
+				seeds: top24Fcs.map((team, index) => ({
+					seed: index + 1,
+					tid: team.tid,
+					cid: team.seasonAttrs.cid,
+				})),
+			},
+		};
 	}
+	const numTeams = Math.pow(2, numRounds);
+	const topTeams = sortedFcs.slice(0, numTeams);
+	const { round } = makeMatchups(topTeams, numTeams, 0);
+	const series: PlayoffSeries["series"] = range(numRounds).map(() => []);
+	series[0] = round;
+	return { series };
 };
 
 const genFbsPlayoffs = async (fbsTeams: any[], teams: any[]) => {
@@ -391,7 +433,9 @@ const genFbsPlayoffs = async (fbsTeams: any[], teams: any[]) => {
 
 	const guaranteedTids = new Set<number>();
 	for (const t of p4Leaders) {
-		if (t) guaranteedTids.add(t.tid);
+		if (t) {
+			guaranteedTids.add(t.tid);
+		}
 	}
 	if (topG5) {
 		guaranteedTids.add(topG5.tid);
@@ -458,6 +502,7 @@ const genPlayoffSeries = async (): Promise<{
 	bowls?: any[];
 	extraSeries?: PlayoffSeries["series"];
 	selection?: BowlSelectionState;
+	fcsSelection?: FcsSelectionState;
 }> => {
 	const teams = await team.getFormattedAll({
 		attrs: ["tid", "region", "collegiateTier"],
@@ -486,22 +531,19 @@ const genPlayoffSeries = async (): Promise<{
 				teams,
 			);
 			if (userIsFcs) {
-				const series = await genFcsPlayoffs(
-					teams.filter(isFcs),
-					teams,
-					numRounds,
-				);
+				const fcs = await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds);
 				return {
 					byConf: false,
-					series,
+					series: fcs.series,
 					tidPlayIn: [],
-					tidPlayoffs: getTidPlayoffs(series),
+					tidPlayoffs: getTidPlayoffs(fcs.series),
 					bowls: football.bowls,
 					extraSeries: football.series,
 					selection: football.selection,
+					...(fcs.fcsSelection ? { fcsSelection: fcs.fcsSelection } : {}),
 				};
 			}
-			const extraSeries = collegiateIncludeFcs
+			const fcs = collegiateIncludeFcs
 				? await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds)
 				: undefined;
 			return {
@@ -510,8 +552,9 @@ const genPlayoffSeries = async (): Promise<{
 				tidPlayIn: [],
 				tidPlayoffs: football.tidPlayoffs,
 				bowls: football.bowls,
-				extraSeries,
+				extraSeries: fcs?.series,
 				selection: football.selection,
+				...(fcs?.fcsSelection ? { fcsSelection: fcs.fcsSelection } : {}),
 			};
 		}
 
@@ -558,7 +601,8 @@ const genPlayoffSeries = async (): Promise<{
 
 		if (userIsFcs) {
 			const fcsEligible = teams.filter(isFcs);
-			const series = await genFcsPlayoffs(fcsEligible, teams, numRounds);
+			const fcs = await genFcsPlayoffs(fcsEligible, teams, numRounds);
+			const series = fcs.series;
 
 			const tidPlayoffs = getTidPlayoffs(series);
 
@@ -612,9 +656,10 @@ const genPlayoffSeries = async (): Promise<{
 				: await genPlayoffSeriesFromTeams(fbsTeams);
 
 			// Extra bracket: FCS Playoffs
-			const extraSeries = collegiateIncludeFcs
+			const fcs = collegiateIncludeFcs
 				? await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds)
 				: undefined;
+			const extraSeries = fcs?.series;
 
 			const fbsPlayoffTids = [
 				...playoffRes.tidPlayoffs,

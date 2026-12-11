@@ -649,8 +649,11 @@ export const postseasonOrder = (month: number, day: number) =>
 export const bowlPostseasonOrder = (bowlDefinition: BowlDefinition) =>
 	postseasonOrder(bowlDefinition.month, bowlDefinition.day);
 
-// First-round weekend is one sim day after the Celebration Bowl and before the
-// December 15 bowls. Second-round weekend shares December 18 with that day's bowls.
+// Every non-CFP bowl, including the Celebration Bowl, shares this sim week.
+// It is after the second round (Dec 18) and before the earliest quarterfinal (Dec 30).
+export const BOWL_WEEK_ORDER = postseasonOrder(12, 20);
+
+// First-round weekend is Dec 13. Second-round weekend is Dec 18. Bowls wait for bowl week.
 export const CFP_FIRST_ROUND_DATE = {
 	month: 12,
 	day: 13,

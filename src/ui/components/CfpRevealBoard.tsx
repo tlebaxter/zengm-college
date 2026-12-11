@@ -9,7 +9,9 @@ import {
 import type { View } from "../../common/types.ts";
 import { BowlLogo } from "./BowlLogo.tsx";
 
-type Show = NonNullable<View<"playoffs">["selectionShow"]>;
+type Show =
+	| NonNullable<View<"playoffs">["selectionShow"]>
+	| NonNullable<View<"playoffs">["fcsSelectionShow"]>;
 type Team = Show["steps"][number] extends infer Step
 	? Step extends { kind: "seed"; team: infer SeedTeam }
 		? SeedTeam
@@ -44,19 +46,22 @@ const RoundCard = ({
 	site,
 	fallback,
 	logoSize,
+	winner,
 }: {
 	site?: Site;
 	fallback: string;
 	logoSize: number;
+	winner?: string;
 }) => (
 	<div className="cfp-round-card">
 		{site ? (
 			<BowlLogo bowlId={site.bowlId} name={site.name} size={logoSize} />
 		) : null}
 		<strong>{site?.name ?? fallback}</strong>
+		{winner ? <span className="small">{winner}</span> : null}
 		{site ? (
 			<span className="small">
-				{site.city} · {site.dateLabel}
+				{[site.city, site.dateLabel].filter(Boolean).join(" · ")}
 			</span>
 		) : null}
 	</div>
@@ -68,12 +73,16 @@ const Region = ({
 	bySeed,
 	liveSeed,
 	liveRef,
+	eliminated,
+	championSeed,
 }: {
 	region: number;
 	side: "left" | "right";
 	bySeed: Map<number, Team>;
 	liveSeed: number | undefined;
 	liveRef: RefObject<HTMLDivElement | null>;
+	eliminated: ReadonlySet<number>;
+	championSeed?: number;
 }) => {
 	const pair = FIRST_ROUND_PAIRS[region];
 	const bye = SECOND_ROUND_HOME_SEEDS[region];
@@ -88,12 +97,16 @@ const Region = ({
 				team={bySeed.get(homeSeed)}
 				live={liveSeed === homeSeed}
 				liveRef={liveRef}
+				eliminated={eliminated.has(homeSeed)}
+				champion={championSeed === homeSeed}
 			/>
 			<TeamPill
 				seed={awaySeed}
 				team={bySeed.get(awaySeed)}
 				live={liveSeed === awaySeed}
 				liveRef={liveRef}
+				eliminated={eliminated.has(awaySeed)}
+				champion={championSeed === awaySeed}
 			/>
 		</div>
 	);
@@ -103,6 +116,8 @@ const Region = ({
 			team={bySeed.get(bye)}
 			live={liveSeed === bye}
 			liveRef={liveRef}
+			eliminated={eliminated.has(bye)}
+			champion={championSeed === bye}
 		/>
 	);
 	const join = (
@@ -135,6 +150,9 @@ const BracketSide = ({
 	paths,
 	liveSeed,
 	liveRef,
+	eliminated,
+	championSeed,
+	winnerName,
 }: {
 	side: "left" | "right";
 	slots: readonly number[];
@@ -143,9 +161,18 @@ const BracketSide = ({
 	paths: PathStep[];
 	liveSeed: number | undefined;
 	liveRef: RefObject<HTMLDivElement | null>;
+	eliminated: ReadonlySet<number>;
+	championSeed?: number;
+	winnerName: (round: number, index: number) => string | undefined;
 }) => {
+	const semifinalIndex = side === "left" ? 0 : 1;
 	const semifinalCard = (
-		<RoundCard site={semifinal} fallback="Semifinal" logoSize={42} />
+		<RoundCard
+			site={semifinal}
+			fallback="Semifinal"
+			logoSize={42}
+			winner={winnerName(3, semifinalIndex)}
+		/>
 	);
 	return (
 		<div className={`cfp-side cfp-side-${side}`}>
@@ -157,7 +184,12 @@ const BracketSide = ({
 					);
 					const regions = QUARTERFINAL_PAIRS[slot] ?? [];
 					const quarterfinal = (
-						<RoundCard site={path} fallback="Quarterfinal" logoSize={36} />
+						<RoundCard
+							site={path}
+							fallback="Quarterfinal"
+							logoSize={36}
+							winner={winnerName(2, slot)}
+						/>
 					);
 					const matchups = (
 						<div className="cfp-regions">
@@ -169,6 +201,8 @@ const BracketSide = ({
 									bySeed={bySeed}
 									liveSeed={liveSeed}
 									liveRef={liveRef}
+									eliminated={eliminated}
+									championSeed={championSeed}
 								/>
 							))}
 						</div>
@@ -192,18 +226,22 @@ const TeamPill = ({
 	seed,
 	live,
 	liveRef,
+	eliminated,
+	champion,
 }: {
 	team?: Team;
 	seed: number;
 	live: boolean;
 	liveRef?: RefObject<HTMLDivElement | null>;
+	eliminated?: boolean;
+	champion?: boolean;
 }) => {
 	if (!team) {
 		return <div className="cfp-pill cfp-pill-empty">No. {seed}</div>;
 	}
 	return (
 		<div
-			className={`cfp-pill${live ? " cfp-pill-live" : ""}${team.userTeam ? " cfp-pill-user" : ""}`}
+			className={`cfp-pill${live ? " cfp-pill-live" : ""}${team.userTeam ? " cfp-pill-user" : ""}${eliminated ? " cfp-pill-out" : ""}${champion ? " cfp-pill-champion" : ""}`}
 			ref={live ? liveRef : undefined}
 			style={{ background: team.color, color: ink(team.color) }}
 		>
@@ -247,6 +285,15 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 	const latest = show.steps.at(-1);
 	const liveSeed = latest?.kind === "seed" ? latest.team.seed : undefined;
 	const seedOnePath = paths.find((path) => path.seed === 1);
+	const eliminated = new Set(show.eliminatedSeeds);
+	const winnerName = (round: number, index: number) => {
+		const winner = show.roundWinners.find(
+			(entry) => entry.round === round && entry.index === index,
+		);
+		return winner ? bySeed.get(winner.seed)?.region : undefined;
+	};
+	const champion =
+		show.championSeed !== undefined ? bySeed.get(show.championSeed) : undefined;
 
 	useEffect(() => {
 		liveRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -281,6 +328,8 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 				.cfp-pill-empty { display: flex; align-items: center; min-height: 32px; border-radius: 6px; padding: 2px 8px; color: rgba(255,255,255,.45); border: 1px dashed rgba(255,255,255,.25); font-weight: 600; }
 				.cfp-pill-live { outline: 2px solid #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
 				.cfp-pill-user { box-shadow: inset 0 0 0 2px #f5c518; }
+				.cfp-pill-out { opacity: .4; }
+				.cfp-pill-champion { outline: 2px solid #f5c518; }
 				.cfp-logo { width: 24px; height: 24px; object-fit: contain; }
 				.cfp-school { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 				.cfp-record, .cfp-seed { font-variant-numeric: tabular-nums; opacity: .9; }
@@ -298,13 +347,15 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 			`}</style>
 			<div className="d-flex justify-content-between align-items-end">
 				<div>
-					<div className="cfp-kicker">COLLEGE FOOTBALL PLAYOFF</div>
+					<div className="cfp-kicker">{show.kicker}</div>
 					<h2 className="cfp-title h3">24-team field</h2>
 				</div>
 				<div className="text-end small">
 					<div>National championship</div>
 					<div>
-						{show.championship.city} · {show.championship.dateLabel}
+						{[show.championship.city, show.championship.dateLabel]
+							.filter(Boolean)
+							.join(" · ")}
 					</div>
 				</div>
 			</div>
@@ -362,7 +413,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 				/>
 			) : null}
 			<div className="cfp-stage">
-				<ol className="cfp-rankings" aria-label="CFP seeds">
+				<ol className="cfp-rankings" aria-label={`${show.kicker} seeds`}>
 					{Array.from({ length: 24 }, (_, index) => {
 						const seed = index + 1;
 						const team = bySeed.get(seed);
@@ -373,6 +424,8 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 									team={team}
 									live={liveSeed === seed}
 									liveRef={rankRef}
+									eliminated={eliminated.has(seed)}
+									champion={show.championSeed === seed}
 								/>
 							</li>
 						);
@@ -388,6 +441,9 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 							paths={paths}
 							liveSeed={liveSeed}
 							liveRef={liveRef}
+							eliminated={eliminated}
+							championSeed={show.championSeed}
+							winnerName={winnerName}
 						/>
 						<div className="cfp-round-card cfp-champ">
 							<svg
@@ -408,9 +464,14 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 								/>
 								<path d="M28 38h8v6h-8zM22 48h20v4H22z" fill="#f5c518" />
 							</svg>
-							<strong>Championship</strong>
+							<strong>{champion ? champion.region : "Championship"}</strong>
 							<span className="small">
-								{show.championship.city} · {show.championship.dateLabel}
+								{[
+									champion ? "Champion" : show.championship.city,
+									show.championship.dateLabel,
+								]
+									.filter(Boolean)
+									.join(" · ")}
 							</span>
 						</div>
 						<BracketSide
@@ -421,6 +482,9 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 							paths={paths}
 							liveSeed={liveSeed}
 							liveRef={liveRef}
+							eliminated={eliminated}
+							championSeed={show.championSeed}
+							winnerName={winnerName}
 						/>
 					</div>
 				</div>

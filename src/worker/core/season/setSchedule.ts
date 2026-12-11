@@ -22,16 +22,27 @@ const makePlayoffsKey = (game: ScheduleGameWithoutKey) =>
 const setSchedule = async (
 	tids: (
 		| [number, number]
-		| { homeTid: number; awayTid: number; neutralSite?: boolean }
+		| {
+				homeTid: number;
+				awayTid: number;
+				neutralSite?: boolean;
+				bowlId?: string;
+		  }
 	)[],
 ) => {
-	const games = tids.map((row) =>
+	const games: {
+		homeTid: number;
+		awayTid: number;
+		neutralSite: boolean;
+		bowlId?: string;
+	}[] = tids.map((row) =>
 		Array.isArray(row)
 			? { homeTid: row[0], awayTid: row[1], neutralSite: false }
 			: {
 					homeTid: row.homeTid,
 					awayTid: row.awayTid,
 					neutralSite: row.neutralSite === true,
+					...(row.bowlId ? { bowlId: row.bowlId } : {}),
 				},
 	);
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
@@ -59,8 +70,12 @@ const setSchedule = async (
 		await idb.cache.games.getAll(),
 	);
 	for (const [index, game] of schedule.entries()) {
-		if (games[index]?.neutralSite) {
+		const source = games[index];
+		if (source?.neutralSite) {
 			game.neutralSite = true;
+		}
+		if (source?.bowlId) {
+			game.bowlId = source.bowlId;
 		}
 		if (playoffs) {
 			const key = makePlayoffsKey(game);

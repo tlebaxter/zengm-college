@@ -525,7 +525,10 @@ const playDays = async (
 						(!forceTie && wonTid === game.forceWin)
 					) {
 						found = true;
-						(result as any).forceWin = i + 1;
+						(result as { forceWin?: number; bowlId?: string }).forceWin = i + 1;
+						if (game.bowlId) {
+							(result as { bowlId?: string }).bowlId = game.bowlId;
+						}
 						results.push(result);
 						break;
 					}
@@ -581,6 +584,9 @@ const playDays = async (
 					doPlayByPlay,
 					neutralSite,
 				});
+				if (game.bowlId) {
+					(result as { bowlId?: string }).bowlId = game.bowlId;
+				}
 				results.push(result);
 			}
 		}

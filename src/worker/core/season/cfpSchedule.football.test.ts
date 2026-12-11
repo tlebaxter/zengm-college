@@ -1,11 +1,18 @@
 import { assert, beforeAll, beforeEach, describe, test } from "vitest";
 import { PHASE } from "../../../common/constants.ts";
-import { CFP_FIELD_PAYOUT } from "../../../common/collegiateBowls2026.ts";
+import {
+	BOWL_WEEK_ORDER,
+	CFP_FIELD_PAYOUT,
+} from "../../../common/collegiateBowls2026.ts";
 import type { PlayoffSeries } from "../../../common/types.ts";
 import { mockIDBLeague, resetCache, resetG } from "../../../test/helpers.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
-import { advanceBowlSelection } from "./bowlSelection.ts";
+import {
+	advanceBowlSelection,
+	getSelectionShow,
+	skipBowlSelection,
+} from "./bowlSelection.ts";
 import newSchedulePlayoffsDay from "./newSchedulePlayoffsDay.ts";
 
 const season = 2027;
@@ -43,15 +50,16 @@ const putPostseason = async () => {
 		series: [firstRound, [], [], [], []],
 		bowls: [
 			{
+				bowlId: "reliaquest",
 				name: "ReliaQuest Bowl",
 				city: "Tampa",
 				dateLabel: "Dec 15",
-				postseasonOrder: 1215,
+				postseasonOrder: BOWL_WEEK_ORDER,
 				payout: bowlPayout,
 				tieIn: "SEC vs Big Ten",
 				neutralSite: true,
-				home: { ...team(24), won: 6 },
-				away: { ...team(25), won: 6 },
+				home: team(24),
+				away: team(25),
 			},
 		],
 		selection: {
@@ -229,5 +237,81 @@ describe("2027 CFP schedule and selection payouts", () => {
 			hype: 0.52,
 			bowlName: "ReliaQuest Bowl",
 		});
+	});
+
+	test("skipping the FCS reveal leaves the FBS reveal unfinished", async () => {
+		const stored = await idb.cache.playoffSeries.get(season);
+		if (!stored) {
+			throw new Error("missing playoff series");
+		}
+		stored.fcsSelection = {
+			cursor: 0,
+			loggedThrough: 0,
+			done: false,
+			seeds: [{ seed: 1, tid: 30, cid: 1 }],
+		};
+		await idb.cache.playoffSeries.put(stored);
+		await skipBowlSelection({}, "fcs");
+		const after = await idb.cache.playoffSeries.get(season);
+		assert.strictEqual(after?.fcsSelection?.done, true);
+		assert.strictEqual(after?.selection?.done, false);
+		assert.strictEqual((await idb.cache.schedule.getAll()).length, 0);
+	});
+
+	test("a finished bracket still exposes every seed and the champion", async () => {
+		const stored = await idb.cache.playoffSeries.get(season);
+		if (!stored?.selection) {
+			throw new Error("missing selection");
+		}
+		stored.selection.cursor = 100;
+		stored.selection.done = true;
+		stored.series[4] = [
+			{
+				home: { tid: 0, cid: 0, seed: 1, won: 1 },
+				away: { tid: 1, cid: 0, seed: 2, won: 0 },
+			},
+		];
+		const show = await getSelectionShow(stored);
+		assert.strictEqual(show?.done, true);
+		assert.strictEqual(show?.kicker, "FBS PLAYOFFS");
+		assert.strictEqual(
+			show?.steps.filter((step) => step.kind === "seed").length,
+			24,
+		);
+		assert.strictEqual(show?.championSeed, 1);
+		assert.ok(show?.eliminatedSeeds.includes(2));
+	});
+
+	test("plays the bowl week at a neutral site after the second round", async () => {
+		await newSchedulePlayoffsDay();
+		const first = await idb.cache.playoffSeries.get(season);
+		if (!first) {
+			throw new Error("missing playoff series");
+		}
+		for (const game of first.series[0] ?? []) {
+			game.home.won = 1;
+		}
+		await idb.cache.playoffSeries.put(first);
+		await newSchedulePlayoffsDay();
+		const second = await idb.cache.playoffSeries.get(season);
+		assert.ok((second?.series[1]?.length ?? 0) > 0);
+		assert.strictEqual(
+			(await idb.cache.schedule.getAll()).some((game) => game.homeTid === 24),
+			false,
+		);
+		for (const game of second?.series[1] ?? []) {
+			game.home.won = 1;
+		}
+		if (!second) {
+			throw new Error("missing playoff series");
+		}
+		await idb.cache.playoffSeries.put(second);
+		await newSchedulePlayoffsDay();
+		const scheduled = await idb.cache.schedule.getAll();
+		assert.strictEqual(scheduled.length, 1);
+		assert.strictEqual(scheduled[0]?.homeTid, 24);
+		assert.strictEqual(scheduled[0]?.awayTid, 25);
+		assert.strictEqual(scheduled[0]?.neutralSite, true);
+		assert.strictEqual(scheduled[0]?.bowlId, "reliaquest");
 	});
 });
