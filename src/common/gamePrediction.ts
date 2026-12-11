@@ -130,8 +130,9 @@ const getSpread = (
 	homeOvr: number,
 	awayOvr: number,
 	neutral: boolean,
+	atmosphereOvrDelta = 0,
 ) => {
-	const homeCourtOvr = neutral ? 0 : settings.homeCourtOvr;
+	const homeCourtOvr = neutral ? 0 : settings.homeCourtOvr + atmosphereOvrDelta;
 	return (
 		settings.perOvr * (homeOvr - awayOvr + homeCourtOvr) * settings.lengthScale
 	);
@@ -144,9 +145,14 @@ export const makeGetPregameWinProbability = (
 	input: PredictionSettingsInput,
 ) => {
 	const settings = getPredictionSettings(input);
-	return (homeOvr: number, awayOvr: number, neutral: boolean) =>
+	return (
+		homeOvr: number,
+		awayOvr: number,
+		neutral: boolean,
+		atmosphereOvrDelta = 0,
+	) =>
 		getProbFromNormal(
-			getSpread(settings, homeOvr, awayOvr, neutral),
+			getSpread(settings, homeOvr, awayOvr, neutral, atmosphereOvrDelta),
 			settings.sigma,
 		);
 };

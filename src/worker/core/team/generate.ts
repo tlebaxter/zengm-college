@@ -1,5 +1,7 @@
 import { helpers, g } from "../../util/index.ts";
 import type { Team } from "../../../common/types.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
+import { synthesizeStadium } from "../../../common/stadium/synthesize.ts";
 import {
 	DEFAULT_PLAY_THROUGH_INJURIES,
 	DEFAULT_TEAM_COLORS,
@@ -146,6 +148,17 @@ const generate = (tm: any): Team => {
 	}
 	if (tm.alumniSize !== undefined) {
 		t.alumniSize = tm.alumniSize;
+	}
+
+	if (
+		isCollegeFootballStadiumLeague(g.get("collegiateMode")) &&
+		t.stadium === undefined
+	) {
+		t.stadium = synthesizeStadium({
+			region: t.region,
+			capacity: t.stadiumCapacity,
+			season: g.get("season"),
+		});
 	}
 
 	return t;

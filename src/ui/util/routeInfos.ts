@@ -44,6 +44,8 @@ export const routeInfos = {
 	"/l/:lid/team_finances": "teamFinances",
 	"/l/:lid/team_finances/:team": "teamFinances",
 	"/l/:lid/team_finances/:team/:show": "teamFinances",
+	"/l/:lid/team_stadium": "teamStadium",
+	"/l/:lid/team_stadium/:team": "teamStadium",
 	"/l/:lid/team_history": "teamHistory",
 	"/l/:lid/team_history/:team": "teamHistory",
 	"/l/:lid/free_agents": "freeAgents",

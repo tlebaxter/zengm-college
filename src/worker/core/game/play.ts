@@ -16,6 +16,7 @@ import writePlayerStats, {
 	P_FATIGUE_DAILY_REDUCTION,
 } from "./writePlayerStats.ts";
 import writeTeamStats from "./writeTeamStats.ts";
+import { collegeGameHomeCourtFactor } from "../stadium/homeCourt.ts";
 import { idb } from "../../db/index.ts";
 import {
 	g,
@@ -580,6 +581,9 @@ const playDays = async (
 					(g.get("phase") === PHASE.PLAYOFFS &&
 						(g.get("neutralSite") === "playoffs" ||
 							(g.get("neutralSite") === "finals" && game.finals)));
+				const homeCourtFactor = neutralSite
+					? 1
+					: await collegeGameHomeCourtFactor(game.homeTid, game.awayTid);
 
 				const result = getGameResult({
 					gid: game.gid,
@@ -587,6 +591,7 @@ const playDays = async (
 					teams: teamsInput,
 					doPlayByPlay,
 					neutralSite,
+					homeCourtFactor,
 				});
 				if (game.bowlId) {
 					(result as { bowlId?: string }).bowlId = game.bowlId;

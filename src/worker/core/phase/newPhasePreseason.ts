@@ -39,6 +39,8 @@ import { getTeamInfoCache } from "../team/getTeamInfoCache.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { maybeExpandStadiums } from "../finances/collegiateLedger.ts";
 import { defaultSliderLevel } from "../../../common/collegiateFinance.ts";
+import { applyStadiumOffseason } from "../stadium/season.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
 import { getMetaAttribute } from "../../db/metaAttributes.ts";
 import {
 	addContract,
@@ -321,7 +323,9 @@ const newPhasePreseason = async (
 
 	if (g.get("collegiateMode")) {
 		await enforceNilPoolHardCap(newSeason);
-		await maybeExpandStadiums(newSeason);
+		if (!isCollegeFootballStadiumLeague(g.get("collegiateMode"))) {
+			await maybeExpandStadiums(newSeason);
+		}
 	}
 
 	const activeTeams = teams.filter((t) => !t.disabled);
@@ -355,6 +359,8 @@ const newPhasePreseason = async (
 		// Persist all active teams, including user teams, for the t.pop and t.stadiumCapacity changes in the loop above
 		await idb.cache.teams.put(t);
 	}
+
+	await applyStadiumOffseason();
 
 	if (updatedTeams) {
 		await league.setGameAttributes({

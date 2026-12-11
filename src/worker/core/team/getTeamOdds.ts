@@ -8,6 +8,10 @@ import type {
 	TeamSeason,
 } from "../../../common/types.ts";
 import { makeGetPregameWinProbability } from "../../../common/gamePrediction.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
+import { atmosphereOvrDelta } from "../../../common/stadium/atmosphere.ts";
+import { studentDemand } from "../../../common/stadium/gameday.ts";
+import { visitorSeats } from "../../../common/stadium/capacity.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { getDivisionRanks } from "../../util/orderTeams.ts";
@@ -360,6 +364,7 @@ const groupRemainingGames = (
 			awayOvr: number;
 			home: SimTeamState;
 			homeOvr: number;
+			homeTid: number;
 			numGames: number;
 		}
 	>();
@@ -383,6 +388,7 @@ const groupRemainingGames = (
 				awayOvr: game.awayOvr,
 				home: getState(game.home),
 				homeOvr: game.homeOvr,
+				homeTid: game.home,
 				numGames: 1,
 			});
 		}
@@ -611,6 +617,40 @@ export const simTeamOdds = async ({
 	let numTitlesCounted = 0;
 
 	const getProb = makeGetPregameWinProbability(gameInfo);
+	const atmosphereByTid = new Map<number, number>();
+	if (isCollegeFootballStadiumLeague(g.get("collegiateMode"))) {
+		const stadiumTeams = await idb.cache.teams.getAll();
+		for (const t of stadiumTeams) {
+			if (!t.stadium) {
+				continue;
+			}
+			const teamSeason = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsByTidSeason",
+				[t.tid, season],
+			);
+			const hype = teamSeason?.hype ?? 0.5;
+			const parcel =
+				t.stadium.site.parcels.find(
+					(item) => item.id === t.stadium!.site.parcelId,
+				) ?? t.stadium.site.parcels[0];
+			const schoolSize = teamSeason?.schoolSize ?? t.schoolSize ?? 0;
+			atmosphereByTid.set(
+				t.tid,
+				atmosphereOvrDelta({
+					zones: t.stadium.zones,
+					track: t.stadium.track,
+					hype,
+					studentAttendance: studentDemand(
+						schoolSize,
+						parcel?.walkMinutes ?? 12,
+						hype,
+					),
+					visitorFilled: Math.round(visitorSeats(t.stadium.zones) * 0.4),
+					rentAway: t.stadium.project?.mode === "teardownRent",
+				}),
+			);
+		}
+	}
 
 	for (let sim = 0; sim < numSims; sim++) {
 		for (const state of simStates.values()) {
@@ -637,6 +677,7 @@ export const simTeamOdds = async ({
 				getPlayoffsStrength(home, day),
 				getPlayoffsStrength(away, day),
 				neutral,
+				neutral ? 0 : (atmosphereByTid.get(home) ?? 0),
 			);
 		};
 
@@ -657,12 +698,14 @@ export const simTeamOdds = async ({
 				awayOvr,
 				home,
 				homeOvr,
+				homeTid,
 				numGames,
 			} of remainingMatchups) {
 				const prob = getProb(
 					homeOvr + home.strengthOffset,
 					awayOvr + away.strengthOffset,
 					false,
+					atmosphereByTid.get(homeTid) ?? 0,
 				);
 				let homeWins = 0;
 				for (let i = 0; i < numGames; i++) {

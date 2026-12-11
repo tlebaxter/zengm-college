@@ -104,6 +104,7 @@ export { default as SeasonPreview } from "./SeasonPreview.tsx";
 export { default as Settings } from "./Settings/index.tsx";
 export { default as Standings } from "./Standings.tsx";
 export { default as TeamFinances } from "./TeamFinances/index.tsx";
+export { default as TeamStadium } from "./Stadium/index.tsx";
 export { default as TeamGraphs } from "./TeamGraphs/index.tsx";
 export { default as TeamHistory } from "./TeamHistory/index.tsx";
 export { default as TeamRecords } from "./TeamRecords.tsx";

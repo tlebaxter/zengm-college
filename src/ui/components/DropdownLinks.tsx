@@ -145,6 +145,14 @@ const MenuItem = ({
 		return null;
 	}
 
+	if (
+		!collegiateMode &&
+		menuItem.type === "link" &&
+		menuItem.showOnlyIfCollegiate
+	) {
+		return null;
+	}
+
 	if (feederViewOnly && menuItem.type === "link") {
 		const label = getText(menuItem.text);
 		if (typeof label === "string" && isFeederViewOnlyMenuHidden(label)) {

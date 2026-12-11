@@ -654,6 +654,7 @@ export type GameAttributesLeague = {
 	confs: NonEmptyArray<Conf>;
 	daysLeft: number;
 	defaultStadiumCapacity: number;
+	stadiumAi?: boolean;
 	dh: "all" | "none" | number[];
 	difficulty: number;
 	divs: NonEmptyArray<Div>;
@@ -1030,6 +1031,7 @@ export type MenuItemLink = {
 	league?: true;
 	godMode?: true;
 	hideIfCollegiate?: true;
+	showOnlyIfCollegiate?: true;
 	nonLeague?: true;
 	commandPalette?: true;
 	commandPaletteOnly?: true;
@@ -2431,6 +2433,7 @@ export type Team = {
 
 	pop: number;
 	stadiumCapacity: number;
+	stadium?: Stadium;
 
 	adjustForInflation: boolean;
 	disabled: boolean;
@@ -2514,6 +2517,7 @@ import type {
 	TeamStatAttr as TeamStatAttrHockey,
 } from "./types.hockey.ts";
 import type { REAL_DRAFT_RATINGS, TIEBREAKERS } from "./constants.ts";
+import type { Stadium } from "./stadium/types.ts";
 import type { TitleBarDropdown } from "../ui/components/Dropdown.tsx";
 import type { LookingForState } from "../ui/views/TradingBlock/useLookingForState.ts";
 import type { ALWAYS_WRAP } from "../worker/core/league/loadGameAttributes.ts";
@@ -2646,6 +2650,9 @@ export type TeamSeasonWithoutKey = {
 		subsidy?: number;
 		federal?: number;
 		bowl?: number;
+		premium?: number;
+		concession?: number;
+		parking?: number;
 	};
 	expenses: {
 		luxuryTax: number;
@@ -2659,6 +2666,9 @@ export type TeamSeasonWithoutKey = {
 		otherSports?: number;
 		debtService?: number;
 		nilUnused?: number;
+		stadiumUpkeep?: number;
+		stadiumDebt?: number;
+		stadiumRent?: number;
 	};
 	// These are cumsums per game, divide by gp for the average
 	expenseLevels: {

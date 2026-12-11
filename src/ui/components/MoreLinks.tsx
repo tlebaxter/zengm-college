@@ -95,6 +95,19 @@ export const MoreLinks = (
 				url: ["team_finances", team],
 				name: "Finances",
 			},
+			...(bySport({
+				baseball: false,
+				basketball: false,
+				football: true,
+				hockey: false,
+			}) && collegiateMode
+				? [
+						{
+							url: ["team_stadium", team] as const,
+							name: "Stadium",
+						},
+					]
+				: []),
 			{
 				url: ["game_log", team, season],
 				name: "Game Log",

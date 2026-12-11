@@ -26,6 +26,10 @@ import { last } from "../../../common/utils.ts";
 import { randInt, shuffle, truncGauss } from "../../../common/random.ts";
 import { genMessage } from "./genMessage.ts";
 import { reconcileCollegiateSubsidy } from "../finances/collegiateLedger.ts";
+import {
+	applyStadiumDistressMood,
+	applyStadiumSeasonEnd,
+} from "../stadium/season.ts";
 import { driftCollegiatePrestige } from "../../../common/collegiatePrestige.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { env } from "../../util/env.ts";
@@ -818,7 +822,10 @@ const newPhaseBeforeDraft = async (
 		if (g.get("collegiateMode")) {
 			await reconcileCollegiateSubsidy(g.get("season"));
 		}
-		const response = await season.updateOwnerMood();
+		await applyStadiumSeasonEnd();
+		const response = await applyStadiumDistressMood(
+			await season.updateOwnerMood(),
+		);
 		if (response) {
 			await genMessage(response.deltas, response.cappedDeltas);
 		}

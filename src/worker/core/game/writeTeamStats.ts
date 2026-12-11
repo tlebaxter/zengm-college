@@ -19,6 +19,13 @@ import getWinner from "../../../common/getWinner.ts";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
+import {
+	milesBetween,
+	splitSaturdayCrowd,
+} from "../../../common/stadium/gameday.ts";
+import { COLLEGIATE_PROGRAM_CLASS_MAP } from "../../../common/collegeProgramClasses.ts";
+import { COLLEGIATE_GEO_MAP } from "../../../common/collegeTeamGeo.ts";
 
 const writeTeamStats = async (results: GameResults) => {
 	const allStarGame = isAllStarGame(results.team[0].id, results.team[1].id);
@@ -211,7 +218,53 @@ const writeTeamStats = async (results: GameResults) => {
 
 		// This doesn't really make sense
 		let ticketRevenue = (adjustedTicketPrice * attendance) / 1000; // [thousands of dollars]
+		let concessionRevenue = 0;
+		let parkingRevenue = 0;
 		if (collegiate && t1 === 0) {
+			merchRevenue = ticketRevenue * 0.15;
+			sponsorRevenue = ticketRevenue * 0.1;
+		}
+		if (
+			t1 === 0 &&
+			isCollegeFootballStadiumLeague(g.get("collegiateMode")) &&
+			t.stadium
+		) {
+			const away = await idb.cache.teams.get(results.team[1].id);
+			const awaySeason = away
+				? await idb.cache.teamSeasons.indexGet("teamSeasonsByTidSeason", [
+						away.tid,
+						g.get("season"),
+					])
+				: undefined;
+			const rivals = COLLEGIATE_PROGRAM_CLASS_MAP[t.region]?.rivals ?? [];
+			const rivalry = rivals.some((rival) => rival.region === away?.region);
+			const visitorHype = awaySeason?.hype ?? 0.5;
+			const ranked = visitorHype >= 0.75;
+			const homeGeo = COLLEGIATE_GEO_MAP[t.region];
+			const awayGeo = away ? COLLEGIATE_GEO_MAP[away.region] : undefined;
+			const tripShort =
+				homeGeo !== undefined &&
+				awayGeo !== undefined &&
+				milesBetween(homeGeo, awayGeo) < 280;
+			const schoolSize = teamSeason.schoolSize ?? t.schoolSize ?? 20000;
+			const split = splitSaturdayCrowd({
+				stadium: t.stadium,
+				formulaCrowd: attendance,
+				schoolSize,
+				hype: teamSeason.hype,
+				generalPrice: adjustedTicketPrice,
+				rivalry,
+				ranked,
+				gameMatters: rivalry || ranked || g.get("phase") === PHASE.PLAYOFFS,
+				tripShort,
+				visitorHype,
+			});
+			attendance = split.attendance;
+			ticketRevenue = split.ticketCash;
+			concessionRevenue = split.concessionCash;
+			parkingRevenue = split.parkingCash;
+			t.stadium.studentAttendanceTotal += split.studentAttendance;
+			t.stadium.studentGames += 1;
 			merchRevenue = ticketRevenue * 0.15;
 			sponsorRevenue = ticketRevenue * 0.1;
 		}
@@ -288,12 +341,16 @@ const writeTeamStats = async (results: GameResults) => {
 		nationalTvRevenue *= fudgeFactor * seasonLengthFactor;
 		localTvRevenue *= fudgeFactor * seasonLengthFactor;
 		ticketRevenue *= fudgeFactor * seasonLengthFactor;
+		concessionRevenue *= fudgeFactor * seasonLengthFactor;
+		parkingRevenue *= fudgeFactor * seasonLengthFactor;
 		const revenue =
 			merchRevenue +
 			sponsorRevenue +
 			nationalTvRevenue +
 			localTvRevenue +
-			ticketRevenue;
+			ticketRevenue +
+			concessionRevenue +
+			parkingRevenue;
 		const expenses =
 			salaryPaid + scoutingPaid + coachingPaid + healthPaid + facilitiesPaid;
 		teamSeason.cash += revenue - expenses;
@@ -311,6 +368,12 @@ const writeTeamStats = async (results: GameResults) => {
 		teamSeason.revenues.nationalTv += nationalTvRevenue;
 		teamSeason.revenues.localTv += localTvRevenue;
 		teamSeason.revenues.ticket += ticketRevenue;
+		if (concessionRevenue > 0 || parkingRevenue > 0) {
+			teamSeason.revenues.concession =
+				(teamSeason.revenues.concession ?? 0) + concessionRevenue;
+			teamSeason.revenues.parking =
+				(teamSeason.revenues.parking ?? 0) + parkingRevenue;
+		}
 
 		// Non-zero expenses only in playoffs
 		if (g.get("phase") !== PHASE.PLAYOFFS) {
