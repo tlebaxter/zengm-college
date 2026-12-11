@@ -52,6 +52,11 @@ import {
 	sameJerseyNumberPool,
 	usesSplitJerseyPools,
 } from "../core/player/genJerseyNumber.ts";
+import {
+	getCollegePositionChangeError,
+	reassignJerseyForPosition,
+	setListedPosition,
+} from "../core/player/setPosition.ts";
 import { idb } from "../db/index.ts";
 import { getActiveSeasonSelector } from "../db/merged/players.ts";
 import {
@@ -4689,6 +4694,42 @@ const updatePlayersWatch = async ({
 	]);
 };
 
+const changePlayerPosition = async ({
+	pid,
+	pos,
+}: {
+	pid: number;
+	pos: string;
+}) => {
+	const p = await idb.cache.players.get(pid);
+	if (!p) {
+		throw new Error("Invalid player.");
+	}
+
+	const message = getCollegePositionChangeError({
+		collegiateMode: g.get("collegiateMode"),
+		phase: g.get("phase"),
+		playerTid: p.tid,
+		spectator: g.get("spectator"),
+		userTid: g.get("userTid"),
+	});
+	if (message !== undefined) {
+		throw new Error(message);
+	}
+
+	setListedPosition(p, pos);
+	await reassignJerseyForPosition(p);
+	await player.updateValues(p);
+	await idb.cache.players.put(p);
+
+	const t = await idb.cache.teams.get(p.tid);
+	if (t?.keepRosterSorted) {
+		await team.rosterAutoSort(p.tid);
+	}
+
+	await toUI("realtimeUpdate", [["playerMovement"]]);
+};
+
 const updatePlayingTime = async ({
 	pid,
 	ptModifier,
@@ -5739,6 +5780,7 @@ const api = {
 		autoSortRoster,
 		beforeView,
 		cancelContractNegotiation,
+		changePlayerPosition,
 		checkAccount: checkAccount2,
 		checkParticipationAchievement,
 		clearInjuries,
