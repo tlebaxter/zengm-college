@@ -303,6 +303,8 @@ export const defaultAwards = {
 		football: {
 			shortName: "MVP",
 			name: "Most Valuable Player",
+			// Heisman score: the outstanding player at any position. When FCS is
+			// included, FBS and FCS players compete for this one award.
 			formula:
 				"0.125*rusYds+6*rusTD-2*fmbLost + 0.0975*recYds+6*recTD + 1.1*(0.04*pssYds+4*pssTD-2.5*pssInt) + 2.25*(4*defSk+0.4*defTckLoss+0.2*defTckAst+0.4*defTckSolo+3*defFmbFrc+3*defFmbRec+6*defInt+2*defPssDef) + 6*(prTD+krTD) + 4*(pbw+rbw)/(0.1+pba+rba)*(pba+rba)^(1/2)",
 			formulaByPos: {

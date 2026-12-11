@@ -1,5 +1,9 @@
 import { assert, test } from "vitest";
 import {
+	collegiateSplitAwardName,
+	footballAwardOpenToBothSubdivisions,
+} from "./awardDisplayNames.ts";
+import {
 	championshipAwardTargets,
 	splitAwardDefinitions,
 	tagAwards,
@@ -47,6 +51,38 @@ test("both bracket winners get a tagged championship, and an unsplit league gets
 		fallbackTid: 4,
 	});
 	assert.deepStrictEqual(combined, [{ tid: 4 }]);
+});
+
+test("the Heisman and Outland include both subdivisions, and FCS uses its own offense and defense trophies", () => {
+	const heisman = {
+		shortName: "MVP",
+		name: "Most Valuable Player",
+		actAs: "mvp" as const,
+	};
+	const outland = { shortName: "POY", name: "Protector of the Year" };
+	const offense = { shortName: "OPOY", name: "Offensive Player of the Year" };
+	const defense = { shortName: "DPOY", name: "Defensive Player of the Year" };
+
+	assert.strictEqual(footballAwardOpenToBothSubdivisions(heisman), true);
+	assert.strictEqual(footballAwardOpenToBothSubdivisions(outland), true);
+	assert.strictEqual(footballAwardOpenToBothSubdivisions(offense), false);
+	assert.strictEqual(footballAwardOpenToBothSubdivisions(defense), false);
+	assert.strictEqual(
+		collegiateSplitAwardName(offense, "fbs"),
+		"Offensive Player of the Year",
+	);
+	assert.strictEqual(
+		collegiateSplitAwardName(offense, "fcs"),
+		"Walter Payton Award",
+	);
+	assert.strictEqual(
+		collegiateSplitAwardName(defense, "fbs"),
+		"Bronko Nagurski Trophy",
+	);
+	assert.strictEqual(
+		collegiateSplitAwardName(defense, "fcs"),
+		"Buck Buchanan Award",
+	);
 });
 
 test("national awards are tagged once per subdivision and conference awards stay untagged", () => {

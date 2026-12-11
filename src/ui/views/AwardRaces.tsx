@@ -25,6 +25,7 @@ import {
 	useSubdivision,
 } from "../components/SubdivisionToggle.tsx";
 import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
+import { footballAwardOpenToBothSubdivisions } from "../../common/awardDisplayNames.ts";
 
 const MARGIN = 14;
 
@@ -328,6 +329,9 @@ const awardInSubdivision = (
 ) => {
 	if (award.subdivision) {
 		return award.subdivision === selected;
+	}
+	if (footballAwardOpenToBothSubdivisions(award)) {
+		return true;
 	}
 	const group = award.group;
 	if (group?.type === "conf") {

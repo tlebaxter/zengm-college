@@ -276,15 +276,26 @@ Honor teams use college naming (e.g. All-American, All-Freshman) via
 [`src/common/awardDisplayNames.ts`](../src/common/awardDisplayNames.ts). History
 views show All-Conference teams in collegiate mode.
 
-When the sport is football and FCS is included, national honors are kept per
-subdivision. Power rankings, league leaders, player and team stat leaderboards,
-award races, the Heisman and the other national awards, All-American teams,
-league-leader awards, Finals MVP, best record, and the championship are
-separate for FBS and FCS. FBS is every team that is not FCS. All-conference
-awards stay with their conference. A league that does not include FCS, and
-every other sport, keeps one combined list. Seasons saved before the split
-still show one combined award set; rankings and leaders are recomputed from
-stats, so those split for old seasons too.
+When the sport is football and FCS is included, power rankings, league leaders,
+player and team stat leaderboards, All-American teams, league-leader awards,
+Finals MVP, best record, and the championship are separate for FBS and FCS.
+FBS is every team that is not FCS. All-conference awards stay with their
+conference.
+
+The Heisman Trophy is one award. An FBS or FCS player can win it. It uses the
+outstanding-player score, so any position can win it. The Outland Trophy is
+also one award, for the best blocker, and either subdivision can win it. The
+offensive player award uses the offensive score: FBS keeps the name Offensive
+Player of the Year, and FCS is the Walter Payton Award. The defensive player
+award uses the defensive score: FBS is the Bronko Nagurski Trophy, and FCS is
+the Buck Buchanan Award. The Maxwell Award is not used for the offensive
+award, because that trophy is a player-of-the-year honor, the same job as the
+Heisman.
+
+A league that does not include FCS, and every other sport, keeps one combined
+list. Seasons saved before the split still show one combined award set;
+rankings and leaders are recomputed from stats, so those split for old seasons
+too.
 
 There is **no** user-facing custom-award editor in this fork; that remains under
 College priorities in the TODO.

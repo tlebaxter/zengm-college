@@ -73,6 +73,8 @@ const getName = (
 		type = "OPOY";
 	} else if (type === "Maxwell Award") {
 		type = "Maxwell";
+	} else if (type === "Walter Payton Award") {
+		type = "Payton";
 	} else if (type === "Protector of the Year") {
 		type = "POY";
 	} else if (type === "Outland Trophy") {
@@ -81,6 +83,8 @@ const getName = (
 		type = "DPOY";
 	} else if (type === "Bronko Nagurski Trophy") {
 		type = "Nagurski";
+	} else if (type === "Buck Buchanan Award") {
+		type = "Buchanan";
 	} else if (type === "Naismith Defensive Player of the Year") {
 		type = "NDPOY";
 	} else if (type === "Defensive Forward of the Year") {

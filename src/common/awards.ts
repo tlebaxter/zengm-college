@@ -1,4 +1,4 @@
-import { getCollegiateAwardName } from "./awardDisplayNames.ts";
+import { collegiateSplitAwardName } from "./awardDisplayNames.ts";
 import {
 	subdivisionLabel,
 	type CollegiateSubdivision,
@@ -23,7 +23,7 @@ const awardDisplayText = (
 	if (!subdivision) {
 		return text;
 	}
-	return `${subdivisionLabel(subdivision)} ${getCollegiateAwardName(text)}`;
+	return `${subdivisionLabel(subdivision)} ${collegiateSplitAwardName({ name: text }, subdivision)}`;
 };
 
 export const formatPlayerAwardName = (

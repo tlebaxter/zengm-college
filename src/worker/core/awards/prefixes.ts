@@ -1,4 +1,7 @@
-import { getCollegiateAwardName } from "../../../common/awardDisplayNames.ts";
+import {
+	collegiateSplitAwardName,
+	getCollegiateAwardName,
+} from "../../../common/awardDisplayNames.ts";
 import {
 	subdivisionLabel,
 	type CollegiateSubdivision,
@@ -53,8 +56,9 @@ export const formatAwardNamePrefix = (
 		return `${label}${prefix}${award.shortName}`;
 	}
 
-	const name =
-		award.subdivision && g.get("collegiateMode")
+	const name = award.subdivision
+		? collegiateSplitAwardName(award, award.subdivision)
+		: g.get("collegiateMode")
 			? getCollegiateAwardName(award.name)
 			: award.name;
 

@@ -36,6 +36,11 @@ import { TEAM_AWARD_INFO } from "../../../common/constants.ts";
 import { hashPlayoffSeries } from "./hashPlayoffSeries.ts";
 import { awardCandidateStats } from "./getAwardCandidates.ts";
 import {
+	collegiateSplitAwardName,
+	footballAwardOpenToBothSubdivisions,
+	getCollegiateAwardName,
+} from "../../../common/awardDisplayNames.ts";
+import {
 	splitAwardDefinitions,
 	tagAwards,
 } from "../../../common/collegiateSubdivision.ts";
@@ -424,6 +429,10 @@ export const processAwards = async ({
 		const subdivisionByTid = await loadSubdivisionByTid();
 		if (subdivisionByTid) {
 			const { national, grouped } = splitAwardDefinitions(awards);
+			const openToBoth = national.filter(footballAwardOpenToBothSubdivisions);
+			const perSubdivision = national.filter(
+				(award) => !footballAwardOpenToBothSubdivisions(award),
+			);
 			const parts: AwardPassResult[] = [];
 			if (grouped.length > 0) {
 				parts.push(
@@ -438,9 +447,29 @@ export const processAwards = async ({
 					}),
 				);
 			}
+			if (openToBoth.length > 0) {
+				const open = await processAwards({
+					awards: openToBoth,
+					extraStatRanges,
+					extraStats,
+					numPlayersPerIndividualAward,
+					season,
+					statOverridesByMatchup,
+					subdivisionPass: true,
+				});
+				parts.push({
+					...open,
+					realizedAwards: open.realizedAwards.map((group) =>
+						group.map((award) => ({
+							...award,
+							name: getCollegiateAwardName(award.name),
+						})),
+					),
+				});
+			}
 
 			for (const subdivision of ["fbs", "fcs"] as const) {
-				if (national.length === 0) {
+				if (perSubdivision.length === 0) {
 					break;
 				}
 				const tids = new Set<number>();
@@ -450,7 +479,7 @@ export const processAwards = async ({
 					}
 				}
 				const part = await processAwards({
-					awards: national,
+					awards: perSubdivision,
 					extraStatRanges,
 					extraStats,
 					numPlayersPerIndividualAward,
@@ -463,7 +492,10 @@ export const processAwards = async ({
 				parts.push({
 					...part,
 					realizedAwards: part.realizedAwards.map((group) =>
-						tagAwards(group, subdivision),
+						tagAwards(group, subdivision).map((award) => ({
+							...award,
+							name: collegiateSplitAwardName(award, subdivision),
+						})),
 					),
 				});
 			}
