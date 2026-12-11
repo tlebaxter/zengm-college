@@ -29,7 +29,10 @@ import {
 } from "./getPlayers.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import helpers from "../../util/helpers.ts";
-import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
+import {
+	awardsForSubdivision,
+	defaultGameAttributes,
+} from "../../../common/defaultGameAttributes.ts";
 import g from "../../util/g.ts";
 import { idb } from "../../db/index.ts";
 import { TEAM_AWARD_INFO } from "../../../common/constants.ts";
@@ -401,6 +404,94 @@ type AwardPassResult = {
 	realizedAwards: Award[][];
 };
 
+const applyOutstandingQbToOffensiveAward = (
+	realizedAwards: AwardPassResult["realizedAwards"],
+	players: AwardPassResult["players"],
+	subdivisionByTid?: ReadonlyMap<number, "fbs" | "fcs">,
+) => {
+	if (__SPORT !== "football") {
+		return;
+	}
+	const flatRealizedAwards = realizedAwards.flat();
+	for (const opoyAward of flatRealizedAwards) {
+		if (
+			opoyAward.numTeams !== undefined ||
+			opoyAward.opoyFormula === undefined
+		) {
+			continue;
+		}
+
+		// Need to see if there is an MVP award (not multiple ones, then it's ambiguous what formula to use) that lines up with this award
+		const mvpAwards = flatRealizedAwards.filter(
+			(award) =>
+				award.numTeams === undefined &&
+				award.actAs === "mvp" &&
+				fastDeepEqual(opoyAward.group, award.group),
+		);
+		if (mvpAwards.length !== 1) {
+			continue;
+		}
+		const mvpAward = mvpAwards[0]!;
+		if (mvpAward.numTeams !== undefined) {
+			continue;
+		}
+		const mvpWinner = mvpAward.winner[0];
+		const opoyWinner = opoyAward.winner[0];
+
+		if (mvpWinner?.pid === undefined || opoyWinner?.pid === undefined) {
+			continue;
+		}
+		if (subdivisionByTid && opoyAward.subdivision) {
+			const mvpSubdivision = subdivisionByTid.get(mvpWinner.tid);
+			if (mvpSubdivision !== opoyAward.subdivision) {
+				continue;
+			}
+		}
+
+		const playersByPid = groupByUnique(players, "pid");
+		const mvp = playersByPid[mvpWinner.pid];
+		const opoy = playersByPid[opoyWinner.pid];
+		if (mvp?.pos !== "QB" || !opoy) {
+			continue;
+		}
+		// MVP is a QB - if that QB is a significantly better offensive player (by opoyFormula) than the initial winner, then bump them to the top of the list
+		const playoffSeries = typeof opoyAward.statRange === "number";
+		let evaluate: (stats: Record<string, number>) => number;
+		try {
+			const evaluator = new FormulaEvaluator(
+				opoyAward.opoyFormula,
+				playoffSeries ? PLAYOFF_SERIES_AWARD_STATS_ALL : AWARD_STATS_ALL,
+				["numWon", "numWonConsecutive"],
+			);
+			evaluate = evaluator.evaluate.bind(evaluator);
+		} catch {
+			continue;
+		}
+
+		const mvpCurrentStats =
+			mvp.currentStats[mvpAward.statRange ?? "regularSeason"];
+		const mvpScore = mvpCurrentStats ? evaluate(mvpCurrentStats) : undefined;
+
+		const opoyCurrentStats =
+			opoy.currentStats[opoyAward.statRange ?? "regularSeason"];
+		const opoyScore = opoyCurrentStats ? evaluate(opoyCurrentStats) : undefined;
+
+		if (
+			mvpScore !== undefined &&
+			opoyScore !== undefined &&
+			mvpScore / opoyScore > 1.2
+		) {
+			opoyAward.winner = [
+				{ ...mvpWinner, opoyOverride: true as const },
+				...opoyAward.winner.filter((player) => {
+					// If MVP QB was already in the rankings, bump him up to #1 rather than having him on there twice
+					return player.pid !== mvpWinner.pid;
+				}),
+			].slice(0, opoyAward.winner.length);
+		}
+	}
+};
+
 export const processAwards = async ({
 	awards,
 	extraStatRanges,
@@ -479,7 +570,7 @@ export const processAwards = async ({
 					}
 				}
 				const part = await processAwards({
-					awards: perSubdivision,
+					awards: awardsForSubdivision(perSubdivision, subdivision),
 					extraStatRanges,
 					extraStats,
 					numPlayersPerIndividualAward,
@@ -515,10 +606,17 @@ export const processAwards = async ({
 				}
 			}
 
+			const realizedAwards = parts.flatMap((part) => part.realizedAwards);
+			const players = [...playersByPid.values()];
+			applyOutstandingQbToOffensiveAward(
+				realizedAwards,
+				players,
+				subdivisionByTid,
+			);
 			return {
 				errorMessages: parts.flatMap((part) => part.errorMessages),
-				players: [...playersByPid.values()],
-				realizedAwards: parts.flatMap((part) => part.realizedAwards),
+				players,
+				realizedAwards,
 			};
 		}
 	}
@@ -1010,67 +1108,7 @@ export const processAwards = async ({
 	).map(pruneEmptyWinners);
 
 	if (hasOpoy && __SPORT === "football") {
-		const flatRealizedAwards = realizedAwards.flat();
-		for (const opoyAward of flatRealizedAwards) {
-			if (
-				opoyAward.numTeams !== undefined ||
-				opoyAward.opoyFormula === undefined
-			) {
-				continue;
-			}
-
-			// Need to see if there is an MVP award (not multiple ones, then it's ambiguous what formula to use) that lines up with this award
-			const mvpAwards = flatRealizedAwards.filter(
-				(award) =>
-					award.numTeams === undefined &&
-					award.actAs === "mvp" &&
-					fastDeepEqual(opoyAward.group, award.group),
-			);
-			if (mvpAwards.length === 1) {
-				const mvpAward = mvpAwards[0]! as AwardInfoIndividual;
-				const mvpWinner = mvpAward.winner[0];
-				const opoyWinner = opoyAward.winner[0];
-
-				if (mvpWinner?.pid !== undefined && opoyWinner?.pid !== undefined) {
-					const playersByPid = groupByUnique(players, "pid");
-					const mvp = playersByPid[mvpWinner.pid];
-					const opoy = playersByPid[opoyWinner.pid];
-					if (mvp?.pos === "QB" && opoy) {
-						// MVP is a QB - if that QB is a significantly better offensive player (by opoyFormula) than the initial OPOY, then bump them to the top of the list
-						const evaluate = formulaEvaluators.getFormulaEvaluator(
-							opoyAward.opoyFormula,
-							opoyAward,
-						);
-
-						const mvpCurrentStats =
-							mvp.currentStats[mvpAward.statRange ?? "regularSeason"];
-						const mvpScore = mvpCurrentStats
-							? evaluate(mvpCurrentStats)
-							: undefined;
-
-						const opoyCurrentStats =
-							opoy.currentStats[opoyAward.statRange ?? "regularSeason"];
-						const opoyScore = opoyCurrentStats
-							? evaluate(opoyCurrentStats)
-							: undefined;
-
-						if (
-							mvpScore !== undefined &&
-							opoyScore !== undefined &&
-							mvpScore / opoyScore > 1.2
-						) {
-							opoyAward.winner = [
-								{ ...mvpWinner, opoyOverride: true as const },
-								...opoyAward.winner.filter((p) => {
-									// If MVP QB was already in OPOY rankings, bump him up to #1 rather than having him on there twice
-									return p.pid !== mvpWinner.pid;
-								}),
-							].slice(0, numPlayersPerIndividualAward);
-						}
-					}
-				}
-			}
-		}
+		applyOutstandingQbToOffensiveAward(realizedAwards, players);
 	}
 
 	return {

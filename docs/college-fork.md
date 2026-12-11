@@ -284,13 +284,16 @@ conference.
 
 The Heisman Trophy is one award. An FBS or FCS player can win it. It uses the
 outstanding-player score, so any position can win it. The Outland Trophy is
-also one award, for the best blocker, and either subdivision can win it. The
-offensive player award uses the offensive score: FBS keeps the name Offensive
-Player of the Year, and FCS is the Walter Payton Award. The defensive player
-award uses the defensive score: FBS is the Bronko Nagurski Trophy, and FCS is
-the Buck Buchanan Award. The Maxwell Award is not used for the offensive
-award, because that trophy is a player-of-the-year honor, the same job as the
-Heisman.
+also one award, for the best blocker, and either subdivision can win it.
+
+FCS has its own three national player awards. The Walter Payton Award uses the
+offensive score. The Buck Buchanan Award uses the defensive score. The Jerry
+Rice Award uses the outstanding-player score and is limited to freshmen, so a
+freshman on offense or defense can win it. FCS does not also give the freshman
+offensive and defensive awards. FBS keeps Offensive Player of the Year, the
+Bronko Nagurski Trophy, and the two freshman awards. The Maxwell Award is not
+used for the offensive award, because that trophy is a player-of-the-year
+honor, the same job as the Heisman.
 
 A league that does not include FCS, and every other sport, keeps one combined
 list. Seasons saved before the split still show one combined award set;

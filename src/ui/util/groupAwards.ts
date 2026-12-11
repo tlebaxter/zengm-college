@@ -75,6 +75,8 @@ const getName = (
 		type = "Maxwell";
 	} else if (type === "Walter Payton Award") {
 		type = "Payton";
+	} else if (type === "Jerry Rice Award") {
+		type = "Rice";
 	} else if (type === "Protector of the Year") {
 		type = "POY";
 	} else if (type === "Outland Trophy") {
