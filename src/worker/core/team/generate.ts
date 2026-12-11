@@ -92,6 +92,11 @@ const generate = (tm: any): Team => {
 		autoTicketPrice: tm.autoTicketPrice ?? true,
 		playThroughInjuries:
 			tm.playThroughInjuries ?? DEFAULT_PLAY_THROUGH_INJURIES,
+		...(__SPORT === "football"
+			? {
+					fourthDownAggressiveness: tm.fourthDownAggressiveness ?? 0,
+				}
+			: {}),
 	};
 
 	if (tm.firstSeasonAfterExpansion !== undefined) {

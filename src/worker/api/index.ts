@@ -4595,6 +4595,34 @@ const updateOptions = async (
 	await toUI("realtimeUpdate", [["options"]]);
 };
 
+const isFourthDownAggressiveness = (
+	value: number,
+): value is -2 | -1 | 0 | 1 | 2 =>
+	value === -2 || value === -1 || value === 0 || value === 1 || value === 2;
+
+const updateFourthDownAggressiveness = async ({
+	tid,
+	value,
+}: {
+	tid: number;
+	value: number;
+}) => {
+	if (!isFourthDownAggressiveness(value)) {
+		throw new Error(
+			"Fourth down aggressiveness must be an integer from -2 to 2.",
+		);
+	}
+
+	const t = await idb.cache.teams.get(tid);
+	if (!t) {
+		throw new Error("Team not found.");
+	}
+
+	t.fourthDownAggressiveness = value;
+	await idb.cache.teams.put(t);
+	await toUI("realtimeUpdate", [["playerMovement"]]);
+};
+
 const updatePlayThroughInjuries = async ({
 	tid,
 	value,
@@ -5929,6 +5957,7 @@ const api = {
 		updateLeague,
 		updateMultiTeamMode,
 		updateOptions,
+		updateFourthDownAggressiveness,
 		updatePlayThroughInjuries,
 		updatePlayerWatch,
 		updatePlayersWatch,

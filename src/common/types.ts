@@ -2439,6 +2439,9 @@ export type Team = {
 	// [regular season, playoffs]
 	playThroughInjuries: [number, number];
 
+	/** Football only. -2 very conservative through 2 very aggressive. Missing means standard. */
+	fourthDownAggressiveness?: -2 | -1 | 0 | 1 | 2;
+
 	// Optional because no upgrade
 	autoTicketPrice?: boolean;
 

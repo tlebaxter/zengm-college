@@ -2214,7 +2214,7 @@ export const settings: Setting[] = (
 			godModeRequired: "always",
 			type: "float",
 			description:
-				"The probability to go for it on 4th down is multiplied by this number.",
+				"0 means teams punt or kick unless they must score. Values above 0 shift the fourth-down chart by one step per 0.5 away from 1, stacked with each team's aggressiveness.",
 		},
 		{
 			category: "Tendencies",
