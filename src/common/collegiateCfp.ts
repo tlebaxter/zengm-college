@@ -115,7 +115,6 @@ export const buildCfpField = (teams: CfpCandidate[]): CfpSeed[] => {
 export type FcsCfpBid = {
 	tid: number;
 	lost: number;
-	beatTop25Fbs: boolean;
 	powerScore: number;
 };
 
@@ -123,8 +122,7 @@ export type FcsCfpBid = {
 export const fcsClearsCfpGate = (
 	bid: FcsCfpBid,
 	fbsTwentyFourthScore: number,
-): boolean =>
-	bid.lost <= 1 && bid.beatTop25Fbs && bid.powerScore > fbsTwentyFourthScore;
+): boolean => bid.lost <= 1 && bid.powerScore > fbsTwentyFourthScore;
 
 /** One spot. The higher power-ranking score wins a tie on the gate. */
 export const chooseFcsCfpQualifier = <T extends FcsCfpBid>(

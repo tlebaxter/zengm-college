@@ -18,7 +18,6 @@ import {
 import type {
 	BowlMatchup,
 	BowlSelectionState,
-	HeadToHead,
 	PlayoffSeries,
 	PlayoffSeriesTeam,
 } from "../../../common/types.ts";
@@ -117,39 +116,6 @@ const toBowl = (
 		won: 0,
 	},
 });
-
-const regularSeasonWinsFor = (
-	headToHead: HeadToHead,
-	winnerTid: number,
-	opponentTid: number,
-) => {
-	const lowTid = Math.min(winnerTid, opponentTid);
-	const highTid = Math.max(winnerTid, opponentTid);
-	const record = headToHead.regularSeason[lowTid]?.[highTid];
-	if (!record) {
-		return 0;
-	}
-	if (winnerTid === lowTid) {
-		return record.won + record.otw;
-	}
-	return record.lost + record.otl;
-};
-
-const beatCommitteeTop25 = (
-	headToHead: HeadToHead | undefined,
-	fcsTid: number,
-	top25Tids: ReadonlySet<number>,
-) => {
-	if (!headToHead) {
-		return false;
-	}
-	for (const fbsTid of top25Tids) {
-		if (regularSeasonWinsFor(headToHead, fcsTid, fbsTid) >= 1) {
-			return true;
-		}
-	}
-	return false;
-};
 
 const winsLastTenOf = (
 	results: readonly (-1 | 0 | 1 | "OTL")[] | undefined,
@@ -253,13 +219,8 @@ const fcsPlayoffLongshot = async ({
 	if (!cutoff) {
 		return undefined;
 	}
-	const top25Tids = new Set(fbsRanked.slice(0, 25).map((team) => team.tid));
 	const headToHead = await idb.cache.headToHeads.get(g.get("season"));
-	const challengers = fcsTeams.filter(
-		(team) =>
-			team.seasonAttrs.lost <= 1 &&
-			beatCommitteeTop25(headToHead, team.tid, top25Tids),
-	);
+	const challengers = fcsTeams.filter((team) => team.seasonAttrs.lost <= 1);
 	if (challengers.length === 0) {
 		return undefined;
 	}
@@ -302,7 +263,6 @@ const fcsPlayoffLongshot = async ({
 		(team) => ({
 			tid: team.tid,
 			lost: team.seasonAttrs.lost,
-			beatTop25Fbs: true,
 			powerScore: scoreFor(team),
 			team,
 		}),

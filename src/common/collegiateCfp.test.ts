@@ -583,13 +583,11 @@ const fcsBid = (
 	overrides: Partial<{
 		tid: number;
 		lost: number;
-		beatTop25Fbs: boolean;
 		powerScore: number;
 	}>,
 ) => ({
 	tid: 50,
 	lost: 0,
-	beatTop25Fbs: true,
 	powerScore: 120,
 	...overrides,
 });
@@ -597,30 +595,24 @@ const fcsBid = (
 describe("FCS longshot into the CFP", () => {
 	const cutoff = 100;
 
-	test("an undefeated team with no win over a top-25 FBS team stays out", () => {
+	test("two losses stay out even with a rating ahead of the 24th FBS team", () => {
 		assert.strictEqual(
-			fcsClearsCfpGate(
-				fcsBid({ beatTop25Fbs: false, powerScore: 200 }),
-				cutoff,
-			),
+			fcsClearsCfpGate(fcsBid({ lost: 2, powerScore: 200 }), cutoff),
 			false,
 		);
 		assert.strictEqual(
-			chooseFcsCfpQualifier(
-				[fcsBid({ beatTop25Fbs: false, powerScore: 200 })],
-				cutoff,
-			),
+			chooseFcsCfpQualifier([fcsBid({ lost: 2, powerScore: 200 })], cutoff),
 			undefined,
 		);
 	});
 
-	test("a signature win still misses when the rating is not ahead of the 24th FBS team", () => {
+	test("one loss still misses when the rating is not ahead of the 24th FBS team", () => {
 		assert.strictEqual(
-			fcsClearsCfpGate(fcsBid({ powerScore: 99 }), cutoff),
+			fcsClearsCfpGate(fcsBid({ lost: 1, powerScore: 99 }), cutoff),
 			false,
 		);
 		assert.strictEqual(
-			fcsClearsCfpGate(fcsBid({ powerScore: cutoff }), cutoff),
+			fcsClearsCfpGate(fcsBid({ lost: 0, powerScore: cutoff }), cutoff),
 			false,
 		);
 	});
@@ -630,7 +622,7 @@ describe("FCS longshot into the CFP", () => {
 			[
 				fcsBid({ tid: 8, lost: 1, powerScore: 140 }),
 				fcsBid({ tid: 9, lost: 0, powerScore: 110 }),
-				fcsBid({ tid: 10, lost: 0, beatTop25Fbs: false, powerScore: 300 }),
+				fcsBid({ tid: 10, lost: 2, powerScore: 300 }),
 			],
 			cutoff,
 		);
