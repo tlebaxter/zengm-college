@@ -7,6 +7,7 @@ import {
 import {
 	applyCfpUserPick,
 	assignCfpBowlPaths,
+	bracketBoardOutcome,
 	buildSelectionCards,
 	cfpSiteById,
 	firstRoundOpponentSeed,
@@ -19,6 +20,7 @@ import { COLLEGIATE_CONFERENCE_LOGOS } from "../../../common/collegeNameAliases.
 import type {
 	BowlSelectionState,
 	Conditions,
+	FcsSelectionState,
 	PlayoffSeries,
 } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
@@ -353,7 +355,96 @@ const refresh = async (conditions: Conditions) => {
 	await toUI("realtimeUpdate", [["playoffs"]], conditions);
 };
 
-export const advanceBowlSelection = async (conditions: Conditions) => {
+const loadFcsSeries = async () => {
+	const playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
+	if (!playoffSeries?.fcsSelection) {
+		throw new Error("FCS selection is not available");
+	}
+	return playoffSeries;
+};
+
+const fcsRevealOrder = (selection: FcsSelectionState) =>
+	[...selection.seeds].sort((a, b) => b.seed - a.seed);
+
+const logFcsCards = async (
+	playoffSeries: PlayoffSeries,
+	conditions: Conditions | undefined,
+) => {
+	const selection = playoffSeries.fcsSelection;
+	if (!selection) {
+		return;
+	}
+	const order = fcsRevealOrder(selection);
+	const userTid = g.get("userTid");
+	while (selection.loggedThrough < selection.cursor) {
+		const seed = order[selection.loggedThrough];
+		selection.loggedThrough += 1;
+		if (!seed) {
+			continue;
+		}
+		const record = await recordText(seed.tid);
+		const opponent = firstRoundOpponentSeed(seed.seed);
+		const opponentTeam = opponent
+			? selection.seeds.find((team) => team.seed === opponent.opponentSeed)
+			: undefined;
+		let text: string;
+		if (!opponent || !opponentTeam) {
+			text = `${teamLink(seed.tid)}${record} is the No. ${seed.seed} seed in the FCS playoffs. They have a first-round bye and will host the second round on campus.`;
+		} else if (opponent.hosts) {
+			text = `${teamLink(seed.tid)}${record} is the No. ${seed.seed} seed in the FCS playoffs and will host ${teamLink(opponentTeam.tid)} in the first round on campus.`;
+		} else {
+			text = `${teamLink(seed.tid)}${record} is the No. ${seed.seed} seed in the FCS playoffs and will play at No. ${opponent.opponentSeed} ${teamLink(opponentTeam.tid)} in the first round.`;
+		}
+		await logEvent(
+			{
+				type: "playoffs",
+				text,
+				tids: [seed.tid],
+				showNotification: seed.tid === userTid,
+				score: 0,
+			},
+			conditions,
+		);
+	}
+};
+
+export const finishFcsSelectionShow = async (conditions?: Conditions) => {
+	const playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
+	const selection = playoffSeries?.fcsSelection;
+	if (!playoffSeries || !selection || selection.done) {
+		return;
+	}
+	selection.cursor = fcsRevealOrder(selection).length;
+	await logFcsCards(playoffSeries, conditions);
+	selection.done = true;
+	await idb.cache.playoffSeries.put(playoffSeries);
+};
+
+const advanceFcsSelection = async (conditions: Conditions) => {
+	const playoffSeries = await loadFcsSeries();
+	const selection = playoffSeries.fcsSelection;
+	if (!selection || selection.done) {
+		return false;
+	}
+	const order = fcsRevealOrder(selection);
+	selection.cursor = Math.min(selection.cursor + 1, order.length);
+	await logFcsCards(playoffSeries, conditions);
+	const finished = selection.cursor >= order.length;
+	if (finished) {
+		selection.done = true;
+	}
+	await idb.cache.playoffSeries.put(playoffSeries);
+	await refresh(conditions);
+	return finished;
+};
+
+export const advanceBowlSelection = async (
+	conditions: Conditions,
+	subdivision: "fbs" | "fcs" = "fbs",
+) => {
+	if (subdivision === "fcs") {
+		return advanceFcsSelection(conditions);
+	}
 	const playoffSeries = await loadSeries();
 	const selection = playoffSeries.selection;
 	if (!selection || selection.done || awaitingPick(playoffSeries)) {
@@ -372,8 +463,15 @@ export const advanceBowlSelection = async (conditions: Conditions) => {
 	return finished;
 };
 
-export const skipBowlSelection = async (conditions: Conditions) => {
-	await finishSelectionShow(conditions);
+export const skipBowlSelection = async (
+	conditions: Conditions,
+	subdivision: "fbs" | "fcs" = "fbs",
+) => {
+	if (subdivision === "fcs") {
+		await finishFcsSelectionShow(conditions);
+	} else {
+		await finishSelectionShow(conditions);
+	}
 	await refresh(conditions);
 };
 
@@ -467,15 +565,17 @@ const selectionTeam = async (
 	tid: number,
 	seed: number,
 	userTid: number,
+	season = g.get("season"),
 ): Promise<SelectionShowTeam> => {
 	const info = g.get("teamInfoCache")[tid];
 	const teamSeason = await idb.cache.teamSeasons.indexGet(
 		"teamSeasonsBySeasonTid",
-		[g.get("season"), tid],
+		[season, tid],
 	);
 	const region = teamSeason?.region || info?.region || `Team ${tid}`;
 	const conference =
-		g.get("confs").find((conf) => conf.cid === teamSeason?.cid)?.name ?? "";
+		g.get("confs", season).find((conf) => conf.cid === teamSeason?.cid)?.name ??
+		"";
 	const imgURL =
 		teamSeason?.imgURLSmall ||
 		teamSeason?.imgURL ||
@@ -516,6 +616,32 @@ const siteOf = (
 	};
 };
 
+const seriesForSeeds = (
+	playoffSeries: PlayoffSeries,
+	tids: ReadonlySet<number>,
+) => {
+	const matches = (series: PlayoffSeries["series"] | undefined) =>
+		(series ?? []).some((round) =>
+			round.some(
+				(game) =>
+					tids.has(game.home.tid) ||
+					(game.away !== undefined && tids.has(game.away.tid)),
+			),
+		);
+	if (matches(playoffSeries.series)) {
+		return playoffSeries.series;
+	}
+	if (playoffSeries.extraSeries && matches(playoffSeries.extraSeries)) {
+		return playoffSeries.extraSeries;
+	}
+	return playoffSeries.series;
+};
+
+const outcomeForSeeds = (
+	playoffSeries: PlayoffSeries,
+	tids: readonly number[],
+) => bracketBoardOutcome(seriesForSeeds(playoffSeries, new Set(tids)));
+
 export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 	const selection = playoffSeries.selection;
 	if (!selection) {
@@ -523,7 +649,7 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 	}
 	const cards = selectionCards(playoffSeries, selection);
 	const userTid = g.get("userTid");
-	const season = g.get("season");
+	const season = playoffSeries.season;
 	const revealed: SelectionShowCard[] = [];
 	const steps: SelectionShowStep[] = [];
 	for (const card of cards.slice(0, selection.cursor)) {
@@ -556,7 +682,7 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 			if (seed) {
 				steps.push({
 					kind: "seed",
-					team: await selectionTeam(seed.tid, seed.seed, userTid),
+					team: await selectionTeam(seed.tid, seed.seed, userTid, season),
 				});
 			}
 		} else if (card.kind === "path") {
@@ -591,8 +717,18 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 					name: bowl.name,
 					...(bowl.city ? { city: bowl.city } : {}),
 					...(bowl.dateLabel ? { dateLabel: bowl.dateLabel } : {}),
-					home: await selectionTeam(bowl.home.tid, bowl.home.seed, userTid),
-					away: await selectionTeam(bowl.away.tid, bowl.away.seed, userTid),
+					home: await selectionTeam(
+						bowl.home.tid,
+						bowl.home.seed,
+						userTid,
+						season,
+					),
+					away: await selectionTeam(
+						bowl.away.tid,
+						bowl.away.seed,
+						userTid,
+						season,
+					),
 					userTeam,
 				});
 			}
@@ -600,20 +736,33 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 			steps.push({
 				kind: "leftOut",
 				teams: await Promise.all(
-					selection.leftOutTids.map((tid) => selectionTeam(tid, 0, userTid)),
+					selection.leftOutTids.map((tid) =>
+						selectionTeam(tid, 0, userTid, season),
+					),
 				),
 			});
 		}
 	}
-	const rotation = getCfpRotation(g.get("season"));
+	const rotation = getCfpRotation(season);
 	const taken = new Set(selection.quarterfinalBySeed.filter((id) => id !== ""));
 	const waiting = awaitingPick(playoffSeries);
+	const outcome = outcomeForSeeds(
+		playoffSeries,
+		selection.seeds.map((seed) => seed.tid),
+	);
 	return {
+		subdivision: "fbs" as const,
+		kicker: "FBS PLAYOFFS",
 		done: selection.done,
 		awaitingPick: waiting,
 		awaitingSeed: waiting ? selection.awaitingSeed : undefined,
 		revealed,
 		steps,
+		eliminatedSeeds: outcome.eliminatedSeeds,
+		roundWinners: outcome.roundWinners,
+		...(outcome.championSeed !== undefined
+			? { championSeed: outcome.championSeed }
+			: {}),
 		championship: {
 			city: rotation.championship.city,
 			dateLabel: rotation.championship.dateLabel,
@@ -637,5 +786,53 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 						dateLabel: site.dateLabel,
 					}))
 				: [],
+	};
+};
+
+export const getFcsSelectionShow = async (playoffSeries: PlayoffSeries) => {
+	const selection = playoffSeries.fcsSelection;
+	if (!selection) {
+		return undefined;
+	}
+	const userTid = g.get("userTid");
+	const season = playoffSeries.season;
+	const order = fcsRevealOrder(selection);
+	const steps: SelectionShowStep[] = [];
+	const revealed: SelectionShowCard[] = [];
+	for (const seed of order.slice(0, selection.cursor)) {
+		const team = await selectionTeam(seed.tid, seed.seed, userTid, season);
+		steps.push({ kind: "seed", team });
+		const opponent = firstRoundOpponentSeed(seed.seed);
+		revealed.push({
+			title: `No. ${seed.seed} seed`,
+			body: opponent
+				? `${team.region} is the No. ${seed.seed} seed.`
+				: `${team.region} is the No. ${seed.seed} seed and has a first-round bye.`,
+			userTeam: seed.tid === userTid,
+		});
+	}
+	const outcome = outcomeForSeeds(
+		playoffSeries,
+		selection.seeds.map((seed) => seed.tid),
+	);
+	return {
+		subdivision: "fcs" as const,
+		kicker: "FCS PLAYOFFS",
+		done: selection.done,
+		awaitingPick: false,
+		awaitingSeed: undefined,
+		revealed,
+		steps,
+		eliminatedSeeds: outcome.eliminatedSeeds,
+		roundWinners: outcome.roundWinners,
+		...(outcome.championSeed !== undefined
+			? { championSeed: outcome.championSeed }
+			: {}),
+		championship: {
+			city: "On campus",
+			dateLabel: "",
+		},
+		quarterfinalOptions: [],
+		semifinalOptions: [],
 	};
 };

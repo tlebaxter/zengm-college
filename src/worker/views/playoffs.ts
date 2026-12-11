@@ -1,9 +1,11 @@
 import { season, team } from "../core/index.ts";
 import { InvalidPlayoffSettingsError } from "../core/season/genPlayoffSeries.ts";
-import { getSelectionShow } from "../core/season/bowlSelection.ts";
+import {
+	getFcsSelectionShow,
+	getSelectionShow,
+} from "../core/season/bowlSelection.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
-import { PHASE } from "../../common/constants.ts";
 import type { BowlMatchup, PlayoffSeries } from "../../common/types.ts";
 import { defineView } from "../util/defineView.ts";
 import {
@@ -68,6 +70,8 @@ export default defineView({
 					>;
 				}[];
 				selectionShow?: Awaited<ReturnType<typeof getSelectionShow>>;
+				fcsSelectionShow?: Awaited<ReturnType<typeof getFcsSelectionShow>>;
+				mainSubdivision: "fbs" | "fcs";
 				teamsToEdit: TeamToEdit[];
 		  }
 		| { errorMessage: string }
@@ -87,6 +91,10 @@ export default defineView({
 			let selectionShow:
 				| Awaited<ReturnType<typeof getSelectionShow>>
 				| undefined;
+			let fcsSelectionShow:
+				| Awaited<ReturnType<typeof getFcsSelectionShow>>
+				| undefined;
+			let mainSubdivision: "fbs" | "fcs" = "fbs";
 
 			const playoffSeries = await idb.merged.playoffSeries.get(inputs.season);
 
@@ -96,13 +104,22 @@ export default defineView({
 				bowlsSource = playoffSeries.bowls;
 				extraSource = playoffSeries.extraSeries;
 				finalMatchups = true;
-				if (
-					playoffSeries.selection &&
-					!playoffSeries.selection.done &&
-					inputs.season === g.get("season") &&
-					g.get("phase") === PHASE.PLAYOFFS
-				) {
+				if (playoffSeries.selection) {
 					selectionShow = await getSelectionShow(playoffSeries);
+				}
+				if (playoffSeries.fcsSelection) {
+					fcsSelectionShow = await getFcsSelectionShow(playoffSeries);
+					const fcsTids = new Set(
+						playoffSeries.fcsSelection.seeds.map((seed) => seed.tid),
+					);
+					const mainIsFcs = (playoffSeries.series[0] ?? []).some(
+						(game) =>
+							fcsTids.has(game.home.tid) ||
+							(game.away !== undefined && fcsTids.has(game.away.tid)),
+					);
+					if (mainIsFcs) {
+						mainSubdivision = "fcs";
+					}
 				}
 			} else {
 				let result;
@@ -281,6 +298,8 @@ export default defineView({
 				extraSeries,
 				bowls,
 				selectionShow,
+				fcsSelectionShow,
+				mainSubdivision,
 				teamsToEdit,
 			};
 		}

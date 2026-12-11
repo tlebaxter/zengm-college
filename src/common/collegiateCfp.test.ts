@@ -1,6 +1,8 @@
 import { assert, describe, test } from "vitest";
 import {
+	BOWL_WEEK_ORDER,
 	CFP_FIRST_ROUND_DATE,
+	CFP_SECOND_ROUND_DATE,
 	CELEBRATION_BOWL,
 	FBS_BOWLS_2026,
 	PAC12_LEGACY_REGIONS,
@@ -14,12 +16,16 @@ import {
 	assignCelebrationBowl,
 	assignCfpBowlPaths,
 	assignCollegiateBowls,
+	bracketBoardOutcome,
 	buildCfpField,
+	buildFcsFirstRound,
+	buildFcsSecondRound,
 	buildFirstRound,
 	buildQuarterfinals,
 	buildSecondRound,
 	buildSelectionCards,
 	choosePostseasonDay,
+	fcsSeedsFromTeams,
 	type AssignableBowlTeam,
 	type CfpCandidate,
 	type CfpSeed,
@@ -439,7 +445,7 @@ describe("bowl assignment", () => {
 		]);
 		assert.strictEqual(celebration?.homeTid, 1);
 		assert.strictEqual(celebration?.awayTid, 3);
-		assert.strictEqual(celebration?.postseasonOrder, postseasonOrder(12, 12));
+		assert.strictEqual(celebration?.postseasonOrder, BOWL_WEEK_ORDER);
 	});
 });
 
@@ -455,28 +461,96 @@ describe("selection order and dates", () => {
 		assert.deepEqual(cards[24], { kind: "path", seed: 1 });
 	});
 
-	test("plays December 15 bowls before the second round and does not jump to the championship", () => {
+	test("plays the first and second rounds before the single bowl week", () => {
 		const beforeSecondRound = choosePostseasonDay({
 			currentRoundComplete: true,
 			isLastRound: false,
-			nextRoundOrder: postseasonOrder(12, 18),
-			pendingOrders: [postseasonOrder(12, 15)],
+			nextRoundOrder: CFP_SECOND_ROUND_DATE.order,
+			pendingOrders: [BOWL_WEEK_ORDER],
 		});
 		assert.deepEqual(beforeSecondRound, {
-			action: "schedule",
-			order: postseasonOrder(12, 15),
+			action: "advance",
+			order: CFP_SECOND_ROUND_DATE.order,
 		});
 
 		const firstRound = choosePostseasonDay({
 			currentRoundComplete: false,
 			isLastRound: false,
-			nextRoundOrder: postseasonOrder(12, 18),
-			pendingOrders: [CFP_FIRST_ROUND_DATE.order, postseasonOrder(12, 15)],
+			nextRoundOrder: CFP_SECOND_ROUND_DATE.order,
+			pendingOrders: [CFP_FIRST_ROUND_DATE.order, BOWL_WEEK_ORDER],
 		});
 		assert.deepEqual(firstRound, {
 			action: "schedule",
 			order: CFP_FIRST_ROUND_DATE.order,
 		});
+
+		const bowlWeek = choosePostseasonDay({
+			currentRoundComplete: true,
+			isLastRound: false,
+			nextRoundOrder: postseasonOrder(12, 30),
+			pendingOrders: [BOWL_WEEK_ORDER],
+		});
+		assert.deepEqual(bowlWeek, {
+			action: "schedule",
+			order: BOWL_WEEK_ORDER,
+		});
+		assert.ok(BOWL_WEEK_ORDER > CFP_SECOND_ROUND_DATE.order);
+		assert.ok(BOWL_WEEK_ORDER < postseasonOrder(12, 30));
+	});
+});
+
+describe("FCS bracket", () => {
+	test("uses the same pairings as the FBS playoff and stays on campus", () => {
+		const teams = Array.from({ length: 24 }, (_, index) => ({
+			tid: index + 1,
+			cid: 3,
+		}));
+		const first = buildFcsFirstRound(teams);
+		assert.deepEqual(
+			first.map((game) => [game.home.seed, game.away.seed]),
+			FIRST_ROUND_PAIRS.map((pair) => [pair[0], pair[1]]),
+		);
+		assert.ok(first.every((game) => game.neutralSite === false));
+		const second = buildFcsSecondRound(
+			fcsSeedsFromTeams(teams),
+			first.map((game) => game.away),
+		);
+		assert.deepEqual(
+			second.map((game) => [game.home.seed, game.away.seed]),
+			SECOND_ROUND_HOME_SEEDS.map((seed, index) => [
+				seed,
+				first[index]!.away.seed,
+			]),
+		);
+		assert.ok(second.every((game) => game.neutralSite === false));
+	});
+
+	test("keeps the champion on a finished bracket", () => {
+		const outcome = bracketBoardOutcome([
+			[
+				{
+					home: { seed: 16, tid: 16, won: 1 },
+					away: { seed: 17, tid: 17, won: 0 },
+				},
+			],
+			[],
+			[],
+			[],
+			[
+				{
+					home: { seed: 1, tid: 1, won: 1 },
+					away: { seed: 2, tid: 2, won: 0 },
+				},
+			],
+		]);
+		assert.strictEqual(outcome.championSeed, 1);
+		assert.deepEqual(outcome.roundWinners, [
+			{ round: 0, index: 0, seed: 16 },
+			{ round: 4, index: 0, seed: 1 },
+		]);
+		assert.ok(outcome.eliminatedSeeds.includes(17));
+		assert.ok(outcome.eliminatedSeeds.includes(2));
+		assert.ok(!outcome.eliminatedSeeds.includes(1));
 	});
 });
 

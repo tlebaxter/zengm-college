@@ -8,11 +8,10 @@ import clsx from "clsx";
 import { range } from "../../common/utils.ts";
 import { PlayoffMatchup } from "../components/PlayoffMatchup.tsx";
 import BowlSelectionShow from "../components/BowlSelectionShow.tsx";
+import CfpRevealBoard from "../components/CfpRevealBoard.tsx";
 import { BowlLogo } from "../components/BowlLogo.tsx";
 import { COLLEGIATE_LOGO_MAP } from "../../common/collegeTeamLogos.ts";
 import { useLocal } from "../util/local.ts";
-import { IVY_LEAGUE_CID } from "../../common/collegeDefaultData.ts";
-import { FCS_CONF_CIDS } from "../../common/collegiateLeagueSetup.ts";
 
 type TeamToEdit = View<"playoffs">["teamsToEdit"][number];
 
@@ -31,6 +30,8 @@ const Playoffs = ({
 	teamsToEdit,
 	bowls,
 	selectionShow,
+	fcsSelectionShow,
+	mainSubdivision,
 }: View<"playoffs">) => {
 	useTitleBar({
 		title: "Playoffs",
@@ -49,13 +50,6 @@ const Playoffs = ({
 		"main" | "extra"
 	>("main");
 	const actuallyEditing = canEdit && editing;
-
-	const userTeam = teamsEdited.find((t) => t.tid === userTid);
-	const userCid = userTeam ? userTeam.cid : 0;
-
-	// The Ivy League opts out of the FCS playoffs, so those teams get the FBS bracket first
-	const userIsFcs =
-		FCS_CONF_CIDS.includes(userCid) && userCid !== IVY_LEAGUE_CID;
 
 	const currentDisplaySeries =
 		selectedSubdivision === "main" ? series : (extraSeries ?? series);
@@ -177,17 +171,19 @@ const Playoffs = ({
 		"National championship",
 	];
 
-	if (selectionShow && !selectionShow.done) {
-		return (
-			<div style={{ maxWidth }}>
-				<BowlSelectionShow show={selectionShow} />
-			</div>
-		);
-	}
+	const mainShow = mainSubdivision === "fcs" ? fcsSelectionShow : selectionShow;
+	const extraShow =
+		mainSubdivision === "fcs" ? selectionShow : fcsSelectionShow;
+	const activeShow = selectedSubdivision === "extra" ? extraShow : mainShow;
+	const mainLabel = mainSubdivision === "fcs" ? "FCS Playoffs" : "FBS Playoffs";
+	const extraLabel =
+		mainSubdivision === "fcs" ? "FBS Playoffs" : "FCS Playoffs";
+	const fbsRevealDone = !selectionShow || selectionShow.done;
 
 	return (
 		<div style={{ maxWidth }}>
-			{collegiateMode && extraSeries?.some((round) => round.length > 0) ? (
+			{collegiateMode &&
+			(extraShow || extraSeries?.some((round) => round.length > 0)) ? (
 				<>
 					<style
 						dangerouslySetInnerHTML={{
@@ -252,7 +248,7 @@ const Playoffs = ({
 							)}
 							onClick={() => setSelectedSubdivision("main")}
 						>
-							{userIsFcs ? "FCS Playoffs" : "FBS Postseason"}
+							{mainLabel}
 						</button>
 						<button
 							className={clsx(
@@ -261,7 +257,7 @@ const Playoffs = ({
 							)}
 							onClick={() => setSelectedSubdivision("extra")}
 						>
-							{userIsFcs ? "FBS Postseason" : "FCS Playoffs"}
+							{extraLabel}
 						</button>
 					</div>
 				</>
@@ -308,7 +304,11 @@ const Playoffs = ({
 				</h2>
 			) : null}
 
-			{showCfpRounds ? (
+			{activeShow && !activeShow.done ? (
+				<BowlSelectionShow show={activeShow} />
+			) : activeShow ? (
+				<CfpRevealBoard show={activeShow} />
+			) : showCfpRounds ? (
 				<div className="mb-4">
 					{currentDisplaySeries.map((round, roundIndex) =>
 						round.length === 0 ? null : (
@@ -478,7 +478,7 @@ const Playoffs = ({
 				</>
 			) : null}
 
-			{collegiateMode && bowls && bowls.length > 0 && (
+			{collegiateMode && bowls && bowls.length > 0 && fbsRevealDone && (
 				<div className="mt-5 mb-5">
 					<style
 						dangerouslySetInnerHTML={{
@@ -552,7 +552,9 @@ const Playoffs = ({
 									tied?: number;
 								};
 							}) => {
-								if (!team.regularSeason) return "";
+								if (!team.regularSeason) {
+									return "";
+								}
 								const { won, lost, tied } = team.regularSeason;
 								return `${won}-${lost}${tied ? `-${tied}` : ""}`;
 							};

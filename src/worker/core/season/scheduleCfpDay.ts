@@ -5,6 +5,10 @@ import {
 } from "../../../common/collegiateBowls2026.ts";
 import {
 	buildChampionship,
+	buildFcsChampionship,
+	buildFcsQuarterfinals,
+	buildFcsSecondRound,
+	buildFcsSemifinals,
 	buildQuarterfinals,
 	buildSecondRound,
 	buildSemifinals,
@@ -17,6 +21,7 @@ import {
 } from "../../../common/collegiateCfp.ts";
 import { isCollegiateBowlFinished } from "../../../common/collegiatePostseason.ts";
 import type {
+	FcsSelectionState,
 	PlayoffSeries,
 	PlayoffSeriesTeam,
 } from "../../../common/types.ts";
@@ -85,40 +90,94 @@ const toStored = (game: BracketGame) => ({
 	home: { ...game.home, won: 0 },
 	away: { ...game.away, won: 0 },
 	name: game.name,
-	city: game.city,
+	...(game.city ? { city: game.city } : {}),
 	dateLabel: game.dateLabel,
 	postseasonOrder: game.postseasonOrder,
 	neutralSite: game.neutralSite,
+	...(game.bowlId ? { bowlId: game.bowlId } : {}),
 });
 
-const advanceExtraSeries = (series: PlayoffSeries["series"], rnd: number) => {
-	const round = series[rnd];
-	if (!round || !roundComplete(round) || series[rnd + 1]?.length) {
-		return;
+const seriesTids = (series: PlayoffSeries["series"] | undefined) => {
+	const tids = new Set<number>();
+	for (const round of series ?? []) {
+		for (const game of round) {
+			tids.add(game.home.tid);
+			if (game.away) {
+				tids.add(game.away.tid);
+			}
+		}
 	}
-	const winners: PlayoffSeriesTeam[] = [];
+	return tids;
+};
+
+const splitBrackets = (playoffSeries: PlayoffSeries) => {
+	const fbsTids = new Set(
+		playoffSeries.selection?.seeds.map((seed) => seed.tid) ?? [],
+	);
+	const mainIsFbs = [...seriesTids(playoffSeries.series)].some((tid) =>
+		fbsTids.has(tid),
+	);
+	const fbs = mainIsFbs
+		? playoffSeries.series
+		: (playoffSeries.extraSeries ?? playoffSeries.series);
+	const fcs = mainIsFbs ? playoffSeries.extraSeries : playoffSeries.series;
+	return { fbs, fcs: fcs === fbs ? undefined : fcs };
+};
+
+const fcsFieldOf = (selection: FcsSelectionState): CfpSeed[] =>
+	selection.seeds.map((seed) => ({
+		tid: seed.tid,
+		cid: seed.cid,
+		region: "",
+		conference: "",
+		won: 0,
+		lost: 0,
+		tied: 0,
+		seed: seed.seed,
+		autoBid: "atLarge",
+		lat: 0,
+		lon: 0,
+	}));
+
+const roundWinners = (
+	round: PlayoffSeries["series"][number] | undefined,
+): BracketTeam[] | undefined => {
+	if (!round || round.length === 0) {
+		return undefined;
+	}
+	const winners: BracketTeam[] = [];
 	for (const game of round) {
 		const winner = seriesWinner(game.home, game.away);
 		if (!winner) {
-			return;
+			return undefined;
 		}
-		winners.push(helpers.deepCopy(winner));
+		winners.push(toBracket(winner));
 	}
-	series[rnd + 1] = [];
-	for (let i = 0; i < winners.length; i += 2) {
-		const team1 = winners[i];
-		const team2 = winners[i + 1];
-		if (!team1 || !team2) {
-			continue;
-		}
-		const home = team1.seed <= team2.seed ? team1 : team2;
-		const away = home === team1 ? team2 : team1;
-		home.won = 0;
-		away.won = 0;
-		home.pts = undefined;
-		away.pts = undefined;
-		series[rnd + 1]!.push({ home, away });
+	return winners;
+};
+
+const nextFcsRound = (
+	series: PlayoffSeries["series"],
+	selection: FcsSelectionState,
+	completedRound: number,
+): BracketGame[] => {
+	const winners = roundWinners(series[completedRound]);
+	if (!winners) {
+		return [];
 	}
+	if (completedRound === 0) {
+		return buildFcsSecondRound(fcsFieldOf(selection), winners);
+	}
+	if (completedRound === 1) {
+		return buildFcsQuarterfinals(winners);
+	}
+	if (completedRound === 2) {
+		return buildFcsSemifinals(winners);
+	}
+	if (completedRound === 3) {
+		return buildFcsChampionship(winners);
+	}
+	return [];
 };
 
 const payAdvancement = async (
@@ -189,14 +248,11 @@ const creditSeriesWinners = async (
 };
 
 const nextRoundGames = (
-	playoffSeries: PlayoffSeries,
+	fbs: PlayoffSeries["series"],
+	selection: NonNullable<PlayoffSeries["selection"]>,
 	completedRound: number,
 ): BracketGame[] => {
-	const selection = playoffSeries.selection;
-	if (!selection) {
-		return [];
-	}
-	const winners = (playoffSeries.series[completedRound] ?? []).map((game) => {
+	const winners = (fbs[completedRound] ?? []).map((game) => {
 		const winner = seriesWinner(game.home, game.away);
 		return winner ? toBracket(winner) : undefined;
 	});
@@ -232,10 +288,11 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 		return false;
 	}
 	const season = g.get("season");
+	const { fbs, fcs } = splitBrackets(playoffSeries);
 	const currentRound = playoffSeries.currentRound;
-	const current = playoffSeries.series[currentRound] ?? [];
+	const current = fbs[currentRound] ?? [];
 	const complete = roundComplete(current);
-	const lastRound = currentRound >= playoffSeries.series.length - 1;
+	const lastRound = currentRound >= fbs.length - 1;
 	const pendingOrders: number[] = [];
 
 	if (!complete) {
@@ -269,7 +326,7 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 
 	let roundToPlay = currentRound;
 	if (choice.action === "advance") {
-		const games = nextRoundGames(playoffSeries, currentRound);
+		const games = nextRoundGames(fbs, selection, currentRound);
 		if (games.length === 0) {
 			throw new Error(
 				`Could not build CFP round ${currentRound + 1} from the completed games`,
@@ -277,9 +334,20 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 		}
 		await creditSeriesWinners(current, currentRound + 1);
 		await payAdvancement(playoffSeries, currentRound + 1, games);
-		playoffSeries.series[currentRound + 1] = games.map(toStored);
-		if (playoffSeries.extraSeries) {
-			advanceExtraSeries(playoffSeries.extraSeries, currentRound);
+		fbs[currentRound + 1] = games.map(toStored);
+		if (fcs && playoffSeries.fcsSelection) {
+			const fcsRound = fcs[currentRound];
+			if (fcsRound) {
+				await creditSeriesWinners(fcsRound, currentRound + 1);
+			}
+			const fcsGames = nextFcsRound(
+				fcs,
+				playoffSeries.fcsSelection,
+				currentRound,
+			);
+			if (fcsGames.length > 0) {
+				fcs[currentRound + 1] = fcsGames.map(toStored);
+			}
 		}
 		playoffSeries.currentRound = currentRound + 1;
 		roundToPlay = currentRound + 1;
@@ -290,8 +358,9 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 		homeTid: number;
 		awayTid: number;
 		neutralSite?: boolean;
+		bowlId?: string;
 	}[] = [];
-	const round = playoffSeries.series[roundToPlay] ?? [];
+	const round = fbs[roundToPlay] ?? [];
 	for (const game of round) {
 		if (
 			game.away &&
@@ -302,6 +371,7 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 				homeTid: game.home.tid,
 				awayTid: game.away.tid,
 				neutralSite: game.neutralSite === true,
+				...(game.bowlId ? { bowlId: game.bowlId } : {}),
 			});
 		}
 	}
@@ -314,18 +384,19 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 				homeTid: bowl.home.tid,
 				awayTid: bowl.away.tid,
 				neutralSite: true,
+				...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
 			});
 		}
 	}
 
-	const playingPlayoffRound = (playoffSeries.series[roundToPlay] ?? []).some(
+	const playingPlayoffRound = (fbs[roundToPlay] ?? []).some(
 		(game) =>
 			game.away !== undefined &&
 			seriesWinner(game.home, game.away) === undefined &&
 			game.postseasonOrder === choice.order,
 	);
-	if (playingPlayoffRound && playoffSeries.extraSeries?.[roundToPlay]) {
-		for (const game of playoffSeries.extraSeries[roundToPlay]!) {
+	if (playingPlayoffRound && fcs?.[roundToPlay]) {
+		for (const game of fcs[roundToPlay]!) {
 			if (game.away && seriesWinner(game.home, game.away) === undefined) {
 				gamesToday.push({
 					homeTid: game.home.tid,

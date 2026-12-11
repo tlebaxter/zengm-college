@@ -314,6 +314,7 @@ const newPhasePlayoffs = async (
 		bowls,
 		extraSeries,
 		selection,
+		fcsSelection,
 	} = await season.genPlayoffSeries();
 
 	if (g.get("collegiateMode") && isSport("football") && series.length > 0) {
@@ -340,13 +341,14 @@ const newPhasePlayoffs = async (
 	const allPlayoffTids = [...new Set([...tidPlayoffs, ...extraSeriesTids])];
 
 	const cfpTids = new Set(selection?.seeds.map((seed) => seed.tid) ?? []);
+	const fcsTids = new Set(fcsSelection?.seeds.map((seed) => seed.tid) ?? []);
 
 	for (const type of ["playoffs", "play-in tournament"] as const) {
 		const tids = type === "playoffs" ? allPlayoffTids : tidPlayIn;
 
 		for (const tid of tids) {
 			// Selection Day writes the playoff bid, seed, and opponent.
-			if (type === "playoffs" && cfpTids.has(tid)) {
+			if (type === "playoffs" && (cfpTids.has(tid) || fcsTids.has(tid))) {
 				continue;
 			}
 			logEvent(
@@ -383,6 +385,9 @@ const newPhasePlayoffs = async (
 	}
 	if (selection) {
 		playoffSeries.selection = selection;
+	}
+	if (fcsSelection) {
+		playoffSeries.fcsSelection = fcsSelection;
 	}
 	if (playIns) {
 		playoffSeries.currentRound = -1;

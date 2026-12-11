@@ -1,5 +1,8 @@
 import setSchedule from "./setSchedule.ts";
-import { finishSelectionShow } from "./bowlSelection.ts";
+import {
+	finishFcsSelectionShow,
+	finishSelectionShow,
+} from "./bowlSelection.ts";
 import scheduleCfpDay from "./scheduleCfpDay.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { idb } from "../../db/index.ts";
@@ -107,16 +110,19 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 	if (
 		g.get("collegiateMode") &&
 		isSport("football") &&
-		playoffSeries.selection
+		(playoffSeries.selection || playoffSeries.fcsSelection)
 	) {
-		if (!playoffSeries.selection.done) {
+		if (playoffSeries.selection && !playoffSeries.selection.done) {
 			await finishSelectionShow();
-			const reloaded = await idb.cache.playoffSeries.get(g.get("season"));
-			if (!reloaded) {
-				throw new Error("No playoff series");
-			}
-			playoffSeries = reloaded;
 		}
+		if (playoffSeries.fcsSelection && !playoffSeries.fcsSelection.done) {
+			await finishFcsSelectionShow();
+		}
+		const reloaded = await idb.cache.playoffSeries.get(g.get("season"));
+		if (!reloaded) {
+			throw new Error("No playoff series");
+		}
+		playoffSeries = reloaded;
 		const scheduled = await scheduleCfpDay(playoffSeries);
 		if (scheduled) {
 			return false;
@@ -165,7 +171,15 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 	}
 
 	const rnd = playoffSeries.currentRound;
-	const tids: [number, number][] = [];
+	const tids: (
+		| [number, number]
+		| {
+				homeTid: number;
+				awayTid: number;
+				neutralSite?: boolean;
+				bowlId?: string;
+		  }
+	)[] = [];
 	const numGamesPlayoffSeries = g.get("numGamesPlayoffSeries", "current");
 	const lastRoundIndex = g.get("collegiateMode")
 		? getCollegiatePlayoffLastRoundIndex(playoffSeries, numGamesPlayoffSeries)
@@ -238,7 +252,12 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 	if (g.get("collegiateMode") && playoffSeries.bowls) {
 		for (const bowl of playoffSeries.bowls) {
 			if (!isCollegiateBowlFinished(bowl)) {
-				tids.push([bowl.home.tid, bowl.away.tid]);
+				tids.push({
+					homeTid: bowl.home.tid,
+					awayTid: bowl.away.tid,
+					neutralSite: true,
+					...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
+				});
 			}
 		}
 	}
@@ -298,11 +317,24 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 					g.get("numGamesPlayoffSeries", "current"),
 				)
 			) {
-				const leftoverTids: [number, number][] = [];
+				const leftoverTids: (
+					| [number, number]
+					| {
+							homeTid: number;
+							awayTid: number;
+							neutralSite?: boolean;
+							bowlId?: string;
+					  }
+				)[] = [];
 				if (playoffSeries.bowls) {
 					for (const bowl of playoffSeries.bowls) {
 						if (!isCollegiateBowlFinished(bowl)) {
-							leftoverTids.push([bowl.home.tid, bowl.away.tid]);
+							leftoverTids.push({
+								homeTid: bowl.home.tid,
+								awayTid: bowl.away.tid,
+								neutralSite: true,
+								...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
+							});
 						}
 					}
 				}

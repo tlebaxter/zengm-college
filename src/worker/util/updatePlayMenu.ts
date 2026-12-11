@@ -275,9 +275,14 @@ const updatePlayMenu = async () => {
 		const selectionSeries = g.get("collegiateMode")
 			? await idb.cache.playoffSeries.get(g.get("season"))
 			: undefined;
+		const fbsRevealOpen =
+			selectionSeries?.selection !== undefined &&
+			!selectionSeries.selection.done;
+		const fcsRevealOpen =
+			selectionSeries?.fcsSelection !== undefined &&
+			!selectionSeries.fcsSelection.done;
 		if (
-			selectionSeries?.selection &&
-			!selectionSeries.selection.done &&
+			(fbsRevealOpen || fcsRevealOpen) &&
 			bySport({ football: true, default: false })
 		) {
 			keys = ["watchSelection", "throughPlayoffs"];
