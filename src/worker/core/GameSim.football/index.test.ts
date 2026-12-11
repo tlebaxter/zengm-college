@@ -626,27 +626,36 @@ test("fumble recovered by offense should only cost one down", async () => {
 	assert.strictEqual(game.d, 1);
 });
 
-test("college games do not trigger a two-minute warning", async () => {
+test("college games stop the clock at the two-minute timeout", async () => {
 	g.setWithoutSavingToDB("collegiateMode", true);
-	const game = await initGameSim();
-	game.awaitingKickoff = undefined;
-	game.o = 0;
-	game.d = 1;
-	game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
-	game.team[1].stat.ptsQtrs = [0, 0, 0, 0];
-	game.down = 1;
-	game.toGo = 10;
-	game.scrimmage = 40;
-	game.clock = 2.05;
-	game.twoMinuteWarningHappened = false;
-	game.probPass = () => 0;
-	game.probFumble = () => 0;
-	game.doRun = () => 3;
+	try {
+		const game = await initGameSim();
+		game.awaitingKickoff = undefined;
+		game.o = 0;
+		game.d = 1;
+		game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+		game.team[1].stat.ptsQtrs = [0, 0, 0, 0];
+		game.down = 1;
+		game.toGo = 10;
+		game.scrimmage = 40;
+		game.clock = 2.05;
+		game.twoMinuteWarningHappened = false;
+		game.probPass = () => 0;
+		game.probFumble = () => 0;
+		game.doRun = () => 3;
+		game.playByPlay.active = true;
 
-	game.simPlay();
+		game.simPlay();
 
-	assert.strictEqual(game.twoMinuteWarningHappened, false);
-	g.setWithoutSavingToDB("collegiateMode", false);
+		assert.strictEqual(game.twoMinuteWarningHappened, true);
+		assert.strictEqual(game.isClockRunning, false);
+		const stop = game.playByPlay.playByPlay.find(
+			(event) => event.type === "twoMinuteWarning",
+		);
+		assert(stop?.type === "twoMinuteWarning" && stop.college === true);
+	} finally {
+		g.setWithoutSavingToDB("collegiateMode", false);
+	}
 });
 
 test("a defensive timeout stops the clock before a kneel huddle", async () => {
@@ -848,6 +857,45 @@ test("college first downs inside two minutes only burn the chain reset", async (
 	const collegeClock = await runHalf(true);
 	assert(proClock < 1, `pro clock: ${proClock}`);
 	assert(collegeClock > 1.2, `college clock: ${collegeClock}`);
+
+	// A trailing team gets the same chain reset. The clock starts again once the ball is ready.
+	g.setWithoutSavingToDB("collegiateMode", true);
+	try {
+		const game = await initGameSim();
+		game.awaitingKickoff = undefined;
+		game.o = 0;
+		game.d = 1;
+		game.team[0].stat.pts = 0;
+		game.team[0].stat.ptsQtrs = [0, 0, 0, 0];
+		game.team[1].stat.pts = 7;
+		game.team[1].stat.ptsQtrs = [0, 0, 0, 7];
+		game.down = 2;
+		game.toGo = 10;
+		game.scrimmage = 40;
+		game.clock = 1.5;
+		game.timeouts = [0, 0];
+		game.twoMinuteWarningHappened = true;
+		game.getPlayType = () => "run";
+		game.probFumble = () => 0;
+		game.checkPenalties = () => false;
+		game.doRun = () => {
+			game.currentPlay.addEvent({
+				type: "rus",
+				p: game.team[0].player[0]!,
+				yds: 15,
+				outOfBounds: false,
+			});
+			return 2;
+		};
+
+		game.simPlay();
+
+		assert(game.clock < 1.45, `clock: ${game.clock}`);
+		assert(game.clock > 1.35, `clock: ${game.clock}`);
+		assert.strictEqual(game.isClockRunning, true);
+	} finally {
+		g.setWithoutSavingToDB("collegiateMode", false);
+	}
 });
 
 test("college OT 3 getPlayType is always a two-point conversion", async () => {

@@ -749,8 +749,7 @@ class GameSim extends GameSimBase {
 		numTimeouts: number;
 	}) {
 		let clockStopsRemaining =
-			numTimeouts +
-			(!this.collegeFootball() && this.clock > TWO_MINUTE_WARNING_TIME ? 1 : 0);
+			numTimeouts + (this.clock > TWO_MINUTE_WARNING_TIME ? 1 : 0);
 		let timeRemaining = this.clock;
 		const output = [];
 		for (let down = nextDown; down <= lastDown; down += 1) {
@@ -1236,10 +1235,9 @@ class GameSim extends GameSimBase {
 		this.currentPlay.commit(timeExpiredAtEndOfHalf);
 		this.playByPlay.setClockForScores(this.clock);
 
-		// Two minute warning
+		// Pro calls this the two-minute warning. College uses the same stop and calls it the two-minute timeout.
 		let twoMinuteWarningHappening = false;
 		if (
-			!this.collegeFootball() &&
 			this.kickoffAfterEndOfPeriod(quarter) &&
 			this.clock <= 2 &&
 			!this.twoMinuteWarningHappened
@@ -1249,16 +1247,20 @@ class GameSim extends GameSimBase {
 			this.playByPlay.logEvent({
 				type: "twoMinuteWarning",
 				clock: this.clock,
+				college: this.collegeFootball() || undefined,
 			});
 
-			// So we know it happened this possession, and no random timeout should be used
+			// So we know it happened this possession, and no timeout should be used on top of it
 			twoMinuteWarningHappening = true;
 		}
 
 		const nextSnap = this.peekNextSnap();
+		// After the two-minute timeout, a first down stops the clock only until the ball is ready. Then it starts again for either team.
 		let collegeChainReset = false;
 		if (
 			this.collegeFootball() &&
+			this.twoMinuteWarningHappened &&
+			!twoMinuteWarningHappening &&
 			this.kickoffAfterEndOfPeriod(quarter) &&
 			this.clock <= 2 &&
 			this.clock > 0 &&
@@ -1271,11 +1273,7 @@ class GameSim extends GameSimBase {
 			playType !== "kneel" &&
 			playType !== "punt"
 		) {
-			if (nextSnap.tempo === "scoreDrive") {
-				this.isClockRunning = false;
-			} else {
-				collegeChainReset = true;
-			}
+			collegeChainReset = true;
 		}
 
 		if (this.clock > 0 && !twoMinuteWarningHappening && this.isClockRunning) {
@@ -1322,9 +1320,8 @@ class GameSim extends GameSimBase {
 			dtClockRunning /= g.get("pace");
 		}
 
-		// Check two minute warning again
+		// Check the two-minute stop again, including when the huddle is what crosses 2:00
 		if (
-			!this.collegeFootball() &&
 			this.kickoffAfterEndOfPeriod(quarter) &&
 			this.clock - dtClockRunning <= 2 &&
 			!this.twoMinuteWarningHappened
@@ -1334,6 +1331,7 @@ class GameSim extends GameSimBase {
 			this.playByPlay.logEvent({
 				type: "twoMinuteWarning",
 				clock: 2,
+				college: this.collegeFootball() || undefined,
 			});
 
 			// Clock only runs until it hits 2 minutes exactly

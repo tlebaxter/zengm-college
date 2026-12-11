@@ -522,7 +522,7 @@ export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 			event.numLeft
 		} remaining)${event.toStopClock ? " to stop the clock" : ""}`;
 	} else if (event.type === "twoMinuteWarning") {
-		text = "Two minute warning";
+		text = event.college ? "Two-minute timeout" : "Two minute warning";
 	} else if (event.type === "kneel") {
 		text = `${event.names[0]} kneels`;
 	} else if (event.type === "flag") {

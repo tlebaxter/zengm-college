@@ -245,6 +245,8 @@ export type PlayByPlayEventInput =
 	| {
 			type: "twoMinuteWarning";
 			clock: number;
+			/** College logs this stop as a two-minute timeout. Omitted on older games and in the pros. */
+			college?: boolean;
 	  }
 	| {
 			type: "kneel";

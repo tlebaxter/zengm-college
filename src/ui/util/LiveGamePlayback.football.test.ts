@@ -1,8 +1,20 @@
 import { assert, describe, test } from "vitest";
 import {
+	getText,
 	LiveGamePlaybackFootball,
 	penaltySegments,
 } from "./LiveGamePlayback.football.tsx";
+
+test("a college two-minute stop is logged as a timeout", () => {
+	assert.strictEqual(
+		getText({ type: "twoMinuteWarning", clock: 2 }, 4),
+		"Two minute warning",
+	);
+	assert.strictEqual(
+		getText({ type: "twoMinuteWarning", clock: 2, college: true }, 4),
+		"Two-minute timeout",
+	);
+});
 
 describe("penaltySegments", () => {
 	test("no penalty: the whole bar is the play", () => {
