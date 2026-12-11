@@ -244,6 +244,10 @@ const develop = async (
 	skipPot: boolean = false, // Only for making testing or core/debug faster
 ) => {
 	const ratings = last(p.ratings);
+	// A manual position is the one this player develops at. Apply it before growth so the season uses that position, not the previous label.
+	if (typeof p.pos === "string") {
+		ratings.pos = p.pos;
+	}
 	let age = ratings.season - p.born.year;
 	const collegeFootball = isCollegiateFootball(
 		Object.hasOwn(g, "collegiateMode") ? g.get("collegiateMode") : false,
