@@ -238,15 +238,25 @@ Football uses the 24-team College Football Playoff that starts in 2027-28, plus
 the real 2026-27 bowl slate. Basketball, hockey, and baseball stay on the
 normal bracket.
 
-The field is 24 teams, seeded straight through by the standings order. The ACC,
+The field is 24 teams, seeded by a selection-committee resume rather than the
+standings. A win is worth more against a Power opponent than a Group of Six
+opponent, and more against a Group of Six opponent than an FCS opponent. Margin
+of victory is not part of that order. When two resumes are tied, schedule
+strength, head-to-head, common opponents, an unavailable starting quarterback,
+and then team id break the tie. Head-to-head can also swap neighbors whose
+resumes are within one ordinary win, and it cannot jump a wider gap. The ACC,
 Big Ten, Big 12, and SEC champions get automatic bids. Those conferences do not
-play a championship game; the champion is the regular-season leader. The fifth
-automatic bid is the highest-ranked team from the American, C-USA, MAC,
-Mountain West, Pac-12, or Sun Belt, and it does not have to be a conference
-champion. Notre Dame has no automatic bid. The other 19 spots are the
-highest-ranked teams left. Seeds 1–8 have a first-round bye and host the second
-round on campus. Seeds 9–16 host the first round on campus. The bracket is not
-reseeded. Quarterfinals and semifinals use the six-year New Year's Six rotation.
+play a championship game; the champion is the regular-season leader, even when
+another team in the conference has the better resume. The fifth automatic bid
+is the highest-ranked team from the American, C-USA, MAC, Mountain West,
+Pac-12, or Sun Belt, and it does not have to be a conference champion. Notre
+Dame has no automatic bid. The other 19 spots are the highest-ranked teams
+left. An FCS team can take one of those spots only after beating an FBS team
+that finished at .500 or better, and only when that resume reaches the cut
+line. A team that does is removed from the FCS bracket. If that team is the
+user's, the playoff bracket is the one on screen. Seeds 1–8 have a first-round
+bye and host the second round on campus. Seeds 9–16 host the first round on
+campus. The bracket is not reseeded. Quarterfinals and semifinals use the six-year New Year's Six rotation.
 The No. 1, No. 2, and No. 3 seeds pick from the bowls the higher seeds left,
 and the user's team chooses when it is on the clock. The No. 4 seed is assigned
 the last quarterfinal.
