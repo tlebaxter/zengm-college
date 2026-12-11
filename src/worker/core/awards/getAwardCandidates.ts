@@ -13,6 +13,7 @@ import g from "../../util/g.ts";
 import type { StatOverridesByMatchup } from "./getPlayers.ts";
 import { hashPlayoffSeries } from "./hashPlayoffSeries.ts";
 import { processAwards } from "./processAwards.ts";
+import type { CollegiateSubdivision } from "../../../common/collegiateSubdivision.ts";
 
 const persistedAwardsToAwardSetting = (persistedAwards: Awards) => {
 	let statOverridesByMatchup: StatOverridesByMatchup | undefined;
@@ -57,6 +58,7 @@ const persistedAwardsToAwardSetting = (persistedAwards: Awards) => {
 					: group.type,
 		};
 		delete award.winner;
+		delete (award as { subdivision?: unknown }).subdivision;
 		awards.push(award);
 	}
 
@@ -102,6 +104,9 @@ export const awardCandidateStats: Partial<
 		overall: ["keyStats", "av"],
 		defense: ["defTck", "defSk", "defPssDef", "defInt", "av"],
 		blocking: ["pbw", "pbwr", "rbw", "rbwr", "av"],
+		kicking: ["fg", "fga", "fgPct", "kickingPts"],
+		punting: ["pnt", "pntYdsPerAtt", "pntIn20"],
+		returns: ["kr", "krYds", "krTD", "pr", "prYds", "prTD"],
 	},
 	hockey: {
 		overall: ["keyStats", "ps"],
@@ -175,6 +180,7 @@ export const getAwardCandidates = async (
 	) & {
 		players: ReturnType<typeof augmentPlayers>;
 		stats: string[];
+		subdivision?: CollegiateSubdivision;
 	};
 
 	const awardCandidates: Output[][] = realizedAwards.map((group) =>

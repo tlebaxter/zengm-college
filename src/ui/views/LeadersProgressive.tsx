@@ -14,13 +14,19 @@ import { wrappedPlayerNameLabels } from "../components/PlayerNameLabels.tsx";
 import type { DataTableRow } from "../components/DataTable/index.tsx";
 import { wrappedLink } from "../components/wrappedLink.tsx";
 import { wrappedActionCell } from "../components/wrappedActionCell.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
 const LeadersProgressive = ({
 	allLeaders,
+	allLeadersBySubdivision,
 	playoffs,
 	stat,
 	stats,
 	statType,
+	userSubdivision,
 }: View<"leadersProgressive">) => {
 	useTitleBar({
 		title: "Progressive Leaders",
@@ -76,6 +82,15 @@ const LeadersProgressive = ({
 	cols[10]!.title = "Single Season";
 
 	const totals = statType === "totals";
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	const shownLeaders =
+		subdivisionEnabled && subdivision && allLeadersBySubdivision
+			? allLeadersBySubdivision[subdivision]
+			: allLeaders;
 
 	const leaderTypes = [
 		"yearByYear",
@@ -86,7 +101,7 @@ const LeadersProgressive = ({
 
 	const spacer = wrappedActionCell(<div style={{ width: 20 }} />);
 
-	const rows: DataTableRow<"player">[] = allLeaders.map(
+	const rows: DataTableRow<"player">[] = shownLeaders.map(
 		({ season, ...row }) => {
 			return {
 				key: season,
@@ -159,6 +174,9 @@ const LeadersProgressive = ({
 				statType={statType}
 			/>
 			<LeadersTopText includeHighlight noHighlightActive />
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
 
 			{rows.length === 0 ? (
 				<p>No data yet.</p>

@@ -379,18 +379,20 @@ const advStats = async () => {
 			season: g.get("season"),
 			statOverridesByMatchup: undefined,
 		});
-		const allLeagueTeams = realizedAwards[0]?.[0];
-		if (allLeagueTeams?.numTeams !== undefined) {
-			const playersByPid = groupByUnique(players, "pid");
-
-			for (let i = 0; i < 2; i++) {
-				const team = allLeagueTeams.winner[i];
-				if (team) {
-					for (const p of team) {
-						if (p.pid !== undefined) {
-							const pid = p.pid;
-							if (playersByPid[pid]) {
-								playersByPid[pid].allLeagueTeam = i;
+		const playersByPid = groupByUnique(players, "pid");
+		for (const group of realizedAwards) {
+			for (const allLeagueTeams of group) {
+				if (allLeagueTeams?.numTeams === undefined) {
+					continue;
+				}
+				for (let i = 0; i < 2; i++) {
+					const team = allLeagueTeams.winner[i];
+					if (team) {
+						for (const p of team) {
+							const scored =
+								p.pid !== undefined ? playersByPid[p.pid] : undefined;
+							if (scored) {
+								scored.allLeagueTeam = i;
 							}
 						}
 					}

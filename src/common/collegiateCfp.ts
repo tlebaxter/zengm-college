@@ -60,16 +60,20 @@ export type CfpSeed = {
 	lon: number;
 };
 
-export const buildCfpField = (teams: CfpCandidate[]): CfpSeed[] => {
+export const buildCfpField = (
+	teams: CfpCandidate[],
+	powerChampionTids: ReadonlySet<number>,
+): CfpSeed[] => {
 	const ranked = [...teams].sort((a, b) => a.rank - b.rank || a.tid - b.tid);
 	const chosen = new Set<number>();
 	const autoBid = new Map<number, CfpAutoBid>();
 
 	for (const conference of P4_CONFERENCES) {
 		const champ = ranked.find(
-			(team) => team.conference === conference && !chosen.has(team.tid),
+			(team) =>
+				team.conference === conference && powerChampionTids.has(team.tid),
 		);
-		if (champ) {
+		if (champ && !chosen.has(champ.tid)) {
 			chosen.add(champ.tid);
 			autoBid.set(champ.tid, "p4");
 		}
@@ -109,66 +113,6 @@ export const buildCfpField = (teams: CfpCandidate[]): CfpSeed[] => {
 			lat: team.lat,
 			lon: team.lon,
 		}));
-};
-
-/** Facts the postseason builder has already measured for one FCS school. */
-export type FcsCfpBid = {
-	tid: number;
-	lost: number;
-	powerScore: number;
-};
-
-/** An FCS school clears the playoff gate only when every bar is met. */
-export const fcsClearsCfpGate = (
-	bid: FcsCfpBid,
-	fbsTwentyFourthScore: number,
-): boolean => bid.lost <= 1 && bid.powerScore > fbsTwentyFourthScore;
-
-/** One spot. The higher power-ranking score wins a tie on the gate. */
-export const chooseFcsCfpQualifier = <T extends FcsCfpBid>(
-	bids: readonly T[],
-	fbsTwentyFourthScore: number,
-): T | undefined => {
-	const cleared = bids.filter((bid) =>
-		fcsClearsCfpGate(bid, fbsTwentyFourthScore),
-	);
-	cleared.sort((a, b) => b.powerScore - a.powerScore || a.tid - b.tid);
-	return cleared[0];
-};
-
-/**
- * Replace the worst at-large seed with an FCS qualifier and put that school
- * at the last seed. Automatic bids that were seeded ahead of the removed
- * team keep their seed.
- */
-export const insertFcsAtLarge = (
-	field: readonly CfpSeed[],
-	team: Omit<CfpSeed, "seed" | "autoBid">,
-): CfpSeed[] => {
-	const worstAtLarge = field.reduce<CfpSeed | undefined>((worst, seed) => {
-		if (seed.autoBid !== "atLarge") {
-			return worst;
-		}
-		if (!worst || seed.seed > worst.seed) {
-			return seed;
-		}
-		return worst;
-	}, undefined);
-	if (!worstAtLarge) {
-		return [...field];
-	}
-	const kept = field
-		.filter((seed) => seed.tid !== worstAtLarge.tid)
-		.sort((a, b) => a.seed - b.seed)
-		.map((seed, index) => ({ ...seed, seed: index + 1 }));
-	return [
-		...kept,
-		{
-			...team,
-			seed: kept.length + 1,
-			autoBid: "atLarge",
-		},
-	];
 };
 
 /** Higher seed hosts. Winner of pair i plays SECOND_ROUND_HOME_SEEDS[i]. */

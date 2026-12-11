@@ -19,6 +19,7 @@ import {
 	orderTeams,
 } from "../../util/orderTeams.ts";
 import {
+	getBracketChampionTid,
 	getCollegiatePlayoffLastRoundIndex,
 	isCollegiateBowlFinished,
 	isCollegiatePostseasonComplete,
@@ -310,6 +311,23 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 
 		await idb.cache.teamSeasons.put(teamSeason);
 
+		const extraChampionTid = getBracketChampionTid(
+			playoffSeries.extraSeries,
+			numGamesPlayoffSeries,
+		);
+		if (extraChampionTid !== undefined && extraChampionTid !== key) {
+			const extraSeason = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsBySeasonTid",
+				[g.get("season"), extraChampionTid],
+			);
+			if (extraSeason) {
+				extraSeason.playoffRoundsWon =
+					playoffSeries.extraSeries?.length ?? lastRoundIndex + 1;
+				extraSeason.hype = Math.min(1, extraSeason.hype + 0.05);
+				await idb.cache.teamSeasons.put(extraSeason);
+			}
+		}
+
 		if (g.get("collegiateMode")) {
 			if (
 				!isCollegiatePostseasonComplete(
@@ -445,11 +463,18 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 		series[rnd + 1]![i] = matchup;
 	}
 
+	const extraWinners: { tid: number }[] = [];
 	if (
 		g.get("collegiateMode") &&
 		playoffSeries.extraSeries &&
 		playoffSeries.extraSeries[rnd]
 	) {
+		for (const { home, away } of playoffSeries.extraSeries[rnd]) {
+			const winner = home.won >= numGamesToWin || !away ? home : away;
+			if (winner) {
+				extraWinners.push({ tid: winner.tid });
+			}
+		}
 		advanceSubdivisionSeries(playoffSeries.extraSeries, rnd, numGamesToWin);
 	}
 
@@ -461,7 +486,12 @@ const newSchedulePlayoffsDay = async (): Promise<boolean> => {
 
 	// Update hype for winning a series
 	const teamSeasonsToSave = [];
-	for (const { tid } of teamsWon) {
+	const creditedTids = new Set<number>();
+	for (const { tid } of [...teamsWon, ...extraWinners]) {
+		if (creditedTids.has(tid)) {
+			continue;
+		}
+		creditedTids.add(tid);
 		const teamSeason = await idb.cache.teamSeasons.indexGet(
 			"teamSeasonsBySeasonTid",
 			[g.get("season"), tid],

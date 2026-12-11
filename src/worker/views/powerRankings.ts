@@ -12,6 +12,13 @@ import {
 import hasTies from "../core/season/hasTies.ts";
 import { getActualPlayThroughInjuries } from "../core/game/loadTeams.ts";
 import {
+	apScore,
+	averageOpponentQuality,
+	gamesForTeam,
+	isResumeTier,
+	recordWinPct,
+} from "../../common/collegiateResume.ts";
+import {
 	getCollegiateSos,
 	getOpponentTiersFromHeadToHead,
 	getPowerRankingScore,
@@ -20,6 +27,8 @@ import {
 import { PHASE } from "../../common/constants.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validatePlayoffs, validateSeason } from "../util/processInputs.ts";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
+import { loadSubdivisionByTid } from "../util/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"powerRankings">) => {
 	return {
@@ -70,7 +79,9 @@ export const addPowerRankingsStuffToTeams = async <
 	playoffs: "regularSeason" | "playoffs",
 ) => {
 	const collegiateMode = g.get("collegiateMode");
+	const useApPoll = collegiateMode && __SPORT === "football";
 	const sosByTid = new Map<number, number>();
+	const gamesByTid = new Map<number, ReturnType<typeof gamesForTeam>>();
 	if (collegiateMode) {
 		const headToHead = await idb.merged.headToHeads.get(season);
 		if (headToHead) {
@@ -78,12 +89,33 @@ export const addPowerRankingsStuffToTeams = async <
 			const tierByTid = new Map<number, CollegiateSosTier | undefined>(
 				cacheTeams.map((t) => [t.tid, t.collegiateTier]),
 			);
-			for (const t of teams) {
-				const sos = getCollegiateSos(
-					getOpponentTiersFromHeadToHead(t.tid, headToHead, tierByTid),
+			if (useApPoll) {
+				const teamSeasons = await idb.merged.teamSeasons.getAll({ season });
+				const winPctByTid = new Map(
+					teamSeasons.map((row) => [row.tid, recordWinPct(row)]),
 				);
-				if (sos !== undefined) {
-					sosByTid.set(t.tid, sos);
+				const lookup = (opponentTid: number) => {
+					const tier = tierByTid.get(opponentTid);
+					return {
+						tier: isResumeTier(tier) ? tier : ("FCS" as const),
+						winPct: winPctByTid.get(opponentTid) ?? 0,
+					};
+				};
+				for (const t of teams) {
+					const games = gamesForTeam(t.tid, headToHead.regularSeason, lookup);
+					gamesByTid.set(t.tid, games);
+					if (games.length > 0) {
+						sosByTid.set(t.tid, averageOpponentQuality(games));
+					}
+				}
+			} else {
+				for (const t of teams) {
+					const sos = getCollegiateSos(
+						getOpponentTiersFromHeadToHead(t.tid, headToHead, tierByTid),
+					);
+					if (sos !== undefined) {
+						sosByTid.set(t.tid, sos);
+					}
 				}
 			}
 		}
@@ -169,14 +201,22 @@ export const addPowerRankingsStuffToTeams = async <
 		}
 
 		const collegiateSos = sosByTid.get(t.tid);
-		const score = getPowerRankingScore({
-			mov: t.stats.mov,
-			gp: t.stats.gp,
-			numGames: g.get("numGames", season),
-			ovr,
-			winsLastTen,
-			collegiateSos,
-		});
+		const scheduledGames = g.get("numGames", season);
+		const score = useApPoll
+			? apScore({
+					games: gamesByTid.get(t.tid) ?? [],
+					ovr,
+					gamesPlayed: t.stats.gp,
+					scheduledGames,
+				})
+			: getPowerRankingScore({
+					mov: t.stats.mov,
+					gp: t.stats.gp,
+					numGames: scheduledGames,
+					ovr,
+					winsLastTen,
+					collegiateSos,
+				});
 
 		const other: Record<string, number> = {};
 		const otherCurrent: Record<string, number> = {};
@@ -232,17 +272,47 @@ export const addPowerRankingsStuffToTeams = async <
 		};
 	});
 
-	otherToRanks(teamsWithRankings);
+	const subdivisionByTid = await loadSubdivisionByTid();
+	const teamsWithSubdivision = teamsWithRankings.map((team) => ({
+		...team,
+		subdivision: subdivisionByTid
+			? (subdivisionByTid.get(team.tid) ?? ("fbs" as const))
+			: undefined,
+	}));
 
-	teamsWithRankings.sort(
-		(a, b) => b.powerRankings.score - a.powerRankings.score,
-	);
+	assignPowerRankingRanks(teamsWithSubdivision, subdivisionByTid !== undefined);
 
-	for (const [i, t] of teamsWithRankings.entries()) {
-		t.powerRankings.rank = i + 1;
+	return teamsWithSubdivision;
+};
+
+export const assignPowerRankingRanks = <
+	T extends {
+		subdivision?: CollegiateSubdivision;
+		powerRankings: {
+			score: number;
+			rank: number;
+			other: Record<string, number>;
+			otherCurrent: Record<string, number>;
+		};
+	},
+>(
+	teams: T[],
+	split: boolean,
+) => {
+	const groups = split
+		? [
+				teams.filter((team) => team.subdivision !== "fcs"),
+				teams.filter((team) => team.subdivision === "fcs"),
+			]
+		: [teams];
+
+	for (const group of groups) {
+		otherToRanks(group);
+		group.sort((a, b) => b.powerRankings.score - a.powerRankings.score);
+		for (const [i, team] of group.entries()) {
+			team.powerRankings.rank = i + 1;
+		}
 	}
-
-	return teamsWithRankings;
 };
 
 type Args = ViewArgs<typeof processInputs>;

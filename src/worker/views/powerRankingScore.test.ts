@@ -1,11 +1,35 @@
 import { assert, test } from "vitest";
 import { COLLEGIATE_TEAMS } from "../../common/collegeDefaultData.ts";
+import {
+	apScore,
+	rankCommittee,
+	resumeScore,
+	type ResumeGame,
+	type ResumeResult,
+	type ResumeTier,
+} from "../../common/collegiateResume.ts";
 import type { HeadToHead } from "../../common/types.ts";
 import {
 	getCollegiateSos,
 	getOpponentTiersFromHeadToHead,
 	getPowerRankingScore,
 } from "./powerRankingScore.ts";
+
+const slate = (
+	count: number,
+	result: ResumeResult,
+	tier: ResumeTier,
+	winPct: number,
+	opponentTidStart: number,
+	margin = 0,
+): ResumeGame[] =>
+	Array.from({ length: count }, (_, index) => ({
+		opponentTid: opponentTidStart + index,
+		opponentTier: tier,
+		opponentWinPct: winPct,
+		result,
+		margin,
+	}));
 
 const findTeam = (region: string) => {
 	const team = COLLEGIATE_TEAMS.find((t) => t.region === region);
@@ -162,4 +186,69 @@ test("omitting SOS matches the non-collegiate formula", () => {
 		}),
 		legacy,
 	);
+});
+
+test("a finished 12-0 Group of Six season stays behind a 10-2 Power season", () => {
+	const groupOfSix = slate(12, "win", "G6", 0.45, 1);
+	const tenAndTwo = [
+		...slate(10, "win", "P4", 0.55, 300),
+		...slate(2, "loss", "P4", 0.55, 320),
+	];
+	const finished = { ovr: 70, gamesPlayed: 12, scheduledGames: 12 };
+	assert.ok(
+		apScore({ games: tenAndTwo, ...finished }) >
+			apScore({ games: groupOfSix, ...finished }),
+	);
+	assert.ok(resumeScore(tenAndTwo) > resumeScore(groupOfSix));
+});
+
+test("one win over a winning Power team moves a Group of Six season ahead of a 9-3 only", () => {
+	const groupOfSix = slate(12, "win", "G6", 0.45, 1);
+	const marquee = [
+		...slate(11, "win", "G6", 0.45, 1),
+		{
+			opponentTid: 100,
+			opponentTier: "P4" as const,
+			opponentWinPct: 0.67,
+			result: "win" as const,
+			margin: 0,
+		},
+	];
+	const nineAndThree = [
+		...slate(9, "win", "P4", 0.55, 200),
+		...slate(3, "loss", "P4", 0.55, 220),
+	];
+	const tenAndTwo = [
+		...slate(10, "win", "P4", 0.55, 300),
+		...slate(2, "loss", "P4", 0.55, 320),
+	];
+	const finished = { ovr: 70, gamesPlayed: 12, scheduledGames: 12 };
+	assert.ok(
+		apScore({ games: nineAndThree, ...finished }) >
+			apScore({ games: groupOfSix, ...finished }),
+	);
+	assert.ok(
+		apScore({ games: marquee, ...finished }) >
+			apScore({ games: nineAndThree, ...finished }),
+	);
+	assert.ok(
+		apScore({ games: tenAndTwo, ...finished }) >
+			apScore({ games: marquee, ...finished }),
+	);
+});
+
+test("a 30-point margin does not flip the committee", () => {
+	const groupOfSix = slate(12, "win", "G6", 0.45, 1);
+	const blowout = groupOfSix.map((row) => ({ ...row, margin: 30 }));
+	const tenAndTwo = [
+		...slate(10, "win", "P4", 0.55, 300),
+		...slate(2, "loss", "P4", 0.55, 320),
+	];
+	const order = (games: ResumeGame[]) =>
+		rankCommittee([
+			{ tid: 1, games },
+			{ tid: 2, games: tenAndTwo },
+		]).map((row) => row.tid);
+	assert.deepEqual(order(blowout), order(groupOfSix));
+	assert.deepEqual(order(groupOfSix), [2, 1]);
 });

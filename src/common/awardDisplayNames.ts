@@ -81,8 +81,6 @@ export function getCollegiateAwardName(type: string): string {
 	if (isSport("football")) {
 		if (type === "Most Valuable Player") {
 			mapped = "Heisman Trophy";
-		} else if (type === "Offensive Player of the Year") {
-			mapped = "Maxwell Award";
 		} else if (type === "Defensive Player of the Year") {
 			mapped = "Bronko Nagurski Trophy";
 		} else if (type === "Protector of the Year") {
@@ -103,8 +101,8 @@ export function getCollegiateAwardName(type: string): string {
 			mapped = "Second Team All-American";
 		} else if (type === "Third Team All-League") {
 			mapped = "Third Team All-American";
-		} else if (type === "All-Rookie Team") {
-			mapped = "All-Freshman Team";
+		} else if (type === "All-Rookie" || type === "All-Rookie Team") {
+			mapped = type === "All-Rookie" ? "All-Freshman" : "All-Freshman Team";
 		}
 	} else if (isSport("basketball")) {
 		if (type === "Most Valuable Player") {
@@ -192,6 +190,61 @@ export function getCollegiateAwardName(type: string): string {
 
 	return mapped;
 }
+
+// The Heisman and the Outland Trophy are single college awards. FCS players
+// can win either. The offensive and defensive player awards are different
+// trophies with the same job in each subdivision.
+export const footballAwardOpenToBothSubdivisions = (award: {
+	actAs?: string;
+	name: string;
+	shortName: string;
+}) =>
+	award.actAs === "mvp" ||
+	award.shortName === "MVP" ||
+	award.name === "Most Valuable Player" ||
+	award.name === "Heisman Trophy" ||
+	award.shortName === "POY" ||
+	award.name === "Protector of the Year" ||
+	award.name === "Outland Trophy";
+
+export const collegiateSplitAwardName = (
+	award: { name: string; shortName?: string },
+	subdivision: "fbs" | "fcs",
+) => {
+	const key = award.shortName ?? award.name;
+	if (
+		key === "OPOY" ||
+		award.name === "Offensive Player of the Year" ||
+		award.name === "Maxwell Award"
+	) {
+		// Maxwell is a player-of-the-year award, the same job as the Heisman.
+		// This formula is offensive production, which is the Walter Payton Award in FCS.
+		return subdivision === "fcs"
+			? "Walter Payton Award"
+			: "Offensive Player of the Year";
+	}
+	if (
+		key === "DPOY" ||
+		award.name === "Defensive Player of the Year" ||
+		award.name === "Bronko Nagurski Trophy" ||
+		award.name === "Buck Buchanan Award"
+	) {
+		// Nagurski is the FBS defensive player award. Buchanan is the FCS one.
+		return subdivision === "fcs"
+			? "Buck Buchanan Award"
+			: "Bronko Nagurski Trophy";
+	}
+	if (key === "OROY" || award.name === "Offensive Rookie of the Year") {
+		return "Freshman Offensive Player of the Year";
+	}
+	if (key === "DROY" || award.name === "Defensive Rookie of the Year") {
+		return "Freshman Defensive Player of the Year";
+	}
+	if (key === "FMVP" || award.name === "Finals MVP") {
+		return "National Championship MVP";
+	}
+	return getCollegiateAwardName(award.name);
+};
 
 export const formatAllConferenceAwardType = (
 	levelTitle: string,

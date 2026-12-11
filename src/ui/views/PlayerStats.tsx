@@ -15,6 +15,10 @@ import type {
 } from "../components/DataTable/index.tsx";
 import { wrappedPlusMinus } from "../components/PlusMinus.tsx";
 import { useLocal } from "../util/local.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
 export const wrappedStatGameHigh = (
 	ps: any,
@@ -72,15 +76,16 @@ export const wrappedStatGameHigh = (
 	return helpers.roundStat(ps[stat], stat, statType === "totals");
 };
 
-const PlayerStats = ({
-	players,
-	playoffs,
-	season,
-	statType,
-	stats,
-	superCols,
-	team,
-}: View<"playerStats">) => {
+const PlayerStats = (props: View<"playerStats">) => {
+	const {
+		playoffs,
+		season,
+		statType,
+		stats,
+		superCols,
+		team,
+		userSubdivision,
+	} = props;
 	useTitleBar({
 		title: "Player Stats",
 		jumpTo: true,
@@ -119,6 +124,15 @@ const PlayerStats = ({
 		},
 	});
 	const { userTid } = useLocal(["userTid"]);
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userSubdivision);
+	let players = props.players;
+	if (subdivisionEnabled && subdivision) {
+		players = players.filter((p) => p.subdivision === subdivision);
+	}
 
 	const cols = getCols([
 		"#",
@@ -254,6 +268,10 @@ const PlayerStats = ({
 				Hall of Fame are <span className="text-danger">highlighted in red</span>
 				.
 			</p>
+			{subdivisionEnabled && subdivision ? (
+				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+			) : null}
+			{players.length === 0 ? <p>No qualified players.</p> : null}
 
 			<DataTable
 				cols={cols}

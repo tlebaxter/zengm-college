@@ -29,12 +29,29 @@ import {
 } from "./getPlayers.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import helpers from "../../util/helpers.ts";
+import {
+	awardsForSubdivision,
+	withAllConferenceAwards,
+} from "../../../common/collegiateFootballAwards.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import g from "../../util/g.ts";
 import { idb } from "../../db/index.ts";
 import { TEAM_AWARD_INFO } from "../../../common/constants.ts";
 import { hashPlayoffSeries } from "./hashPlayoffSeries.ts";
 import { awardCandidateStats } from "./getAwardCandidates.ts";
+import {
+	collegiateSplitAwardName,
+	footballAwardOpenToBothSubdivisions,
+	getCollegiateAwardName,
+} from "../../../common/awardDisplayNames.ts";
+import {
+	splitAwardDefinitions,
+	tagAwards,
+} from "../../../common/collegiateSubdivision.ts";
+import {
+	getHonorsSplit,
+	loadSubdivisionByTid,
+} from "../../util/collegiateSubdivision.ts";
 
 const ROUGH_MPG_NEEDED_FOR_MIP = bySport({
 	baseball: undefined,
@@ -364,6 +381,118 @@ export class FormulaEvaluators {
 	}
 }
 
+const playerInSubdivision = (
+	player: {
+		tid: number;
+		currentStats: Record<string, { tid?: number } | undefined>;
+	},
+	allowedTids: ReadonlySet<number>,
+) => {
+	if (allowedTids.has(player.tid)) {
+		return true;
+	}
+	for (const row of Object.values(player.currentStats)) {
+		if (row?.tid !== undefined && allowedTids.has(row.tid)) {
+			return true;
+		}
+	}
+	return false;
+};
+
+type AwardPassResult = {
+	errorMessages: string[];
+	players: Awaited<ReturnType<typeof getPlayers>>["players"];
+	realizedAwards: Award[][];
+};
+
+const applyOutstandingQbToOffensiveAward = (
+	realizedAwards: AwardPassResult["realizedAwards"],
+	players: AwardPassResult["players"],
+	subdivisionByTid?: ReadonlyMap<number, "fbs" | "fcs">,
+) => {
+	if (__SPORT !== "football") {
+		return;
+	}
+	const flatRealizedAwards = realizedAwards.flat();
+	for (const opoyAward of flatRealizedAwards) {
+		if (
+			opoyAward.numTeams !== undefined ||
+			opoyAward.opoyFormula === undefined
+		) {
+			continue;
+		}
+
+		// Need to see if there is an MVP award (not multiple ones, then it's ambiguous what formula to use) that lines up with this award
+		const mvpAwards = flatRealizedAwards.filter(
+			(award) =>
+				award.numTeams === undefined &&
+				award.actAs === "mvp" &&
+				fastDeepEqual(opoyAward.group, award.group),
+		);
+		if (mvpAwards.length !== 1) {
+			continue;
+		}
+		const mvpAward = mvpAwards[0]!;
+		if (mvpAward.numTeams !== undefined) {
+			continue;
+		}
+		const mvpWinner = mvpAward.winner[0];
+		const opoyWinner = opoyAward.winner[0];
+
+		if (mvpWinner?.pid === undefined || opoyWinner?.pid === undefined) {
+			continue;
+		}
+		if (subdivisionByTid && opoyAward.subdivision) {
+			const mvpSubdivision = subdivisionByTid.get(mvpWinner.tid);
+			if (mvpSubdivision !== opoyAward.subdivision) {
+				continue;
+			}
+		}
+
+		const playersByPid = groupByUnique(players, "pid");
+		const mvp = playersByPid[mvpWinner.pid];
+		const opoy = playersByPid[opoyWinner.pid];
+		if (mvp?.pos !== "QB" || !opoy) {
+			continue;
+		}
+		// MVP is a QB - if that QB is a significantly better offensive player (by opoyFormula) than the initial winner, then bump them to the top of the list
+		const playoffSeries = typeof opoyAward.statRange === "number";
+		let evaluate: (stats: Record<string, number>) => number;
+		try {
+			const evaluator = new FormulaEvaluator(
+				opoyAward.opoyFormula,
+				playoffSeries ? PLAYOFF_SERIES_AWARD_STATS_ALL : AWARD_STATS_ALL,
+				["numWon", "numWonConsecutive"],
+			);
+			evaluate = evaluator.evaluate.bind(evaluator);
+		} catch {
+			continue;
+		}
+
+		const mvpCurrentStats =
+			mvp.currentStats[mvpAward.statRange ?? "regularSeason"];
+		const mvpScore = mvpCurrentStats ? evaluate(mvpCurrentStats) : undefined;
+
+		const opoyCurrentStats =
+			opoy.currentStats[opoyAward.statRange ?? "regularSeason"];
+		const opoyScore = opoyCurrentStats ? evaluate(opoyCurrentStats) : undefined;
+
+		if (
+			mvpScore !== undefined &&
+			opoyScore !== undefined &&
+			mvpScore / opoyScore > 1.2
+		) {
+			opoyAward.winner = [
+				{ ...mvpWinner, opoyOverride: true as const },
+				...opoyAward.winner.filter((player) => {
+					// If MVP QB was already in the rankings, bump him up to #1 rather than having him on there twice
+					return player.pid !== mvpWinner.pid;
+				}),
+			].slice(0, opoyAward.winner.length);
+		}
+	}
+};
+
 export const processAwards = async ({
 	awards,
 	extraStatRanges,
@@ -371,6 +500,9 @@ export const processAwards = async ({
 	numPlayersPerIndividualAward,
 	season,
 	statOverridesByMatchup,
+	allowedTids,
+	includeExtraSeries,
+	subdivisionPass,
 }: {
 	awards: GameAttributesLeague["awards"];
 	extraStatRanges: (
@@ -381,7 +513,140 @@ export const processAwards = async ({
 	numPlayersPerIndividualAward: number;
 	season: number;
 	statOverridesByMatchup: StatOverridesByMatchup | undefined;
-}) => {
+	allowedTids?: ReadonlySet<number>;
+	includeExtraSeries?: boolean;
+	subdivisionPass?: boolean;
+}): Promise<AwardPassResult> => {
+	const leagueAwards =
+		!subdivisionPass &&
+		__SPORT === "football" &&
+		g.get("collegiateMode") === true
+			? withAllConferenceAwards(awards)
+			: awards;
+
+	if (!subdivisionPass && getHonorsSplit()) {
+		const subdivisionByTid = await loadSubdivisionByTid();
+		if (subdivisionByTid) {
+			const { national, grouped } = splitAwardDefinitions(leagueAwards);
+			const openToBoth = national.filter(footballAwardOpenToBothSubdivisions);
+			const perSubdivision = national.filter(
+				(award) => !footballAwardOpenToBothSubdivisions(award),
+			);
+			const parts: AwardPassResult[] = [];
+			if (openToBoth.length > 0) {
+				const open = await processAwards({
+					awards: openToBoth,
+					extraStatRanges,
+					extraStats,
+					numPlayersPerIndividualAward,
+					season,
+					statOverridesByMatchup,
+					subdivisionPass: true,
+				});
+				parts.push({
+					...open,
+					realizedAwards: open.realizedAwards.map((group) =>
+						group.map((award) => ({
+							...award,
+							name: getCollegiateAwardName(award.name),
+						})),
+					),
+				});
+			}
+
+			for (const subdivision of ["fbs", "fcs"] as const) {
+				if (perSubdivision.length === 0) {
+					break;
+				}
+				const tids = new Set<number>();
+				for (const [tid, teamSubdivision] of subdivisionByTid) {
+					if (teamSubdivision === subdivision) {
+						tids.add(tid);
+					}
+				}
+				const part = await processAwards({
+					awards: awardsForSubdivision(perSubdivision, subdivision),
+					extraStatRanges,
+					extraStats,
+					numPlayersPerIndividualAward,
+					season,
+					statOverridesByMatchup,
+					allowedTids: tids,
+					includeExtraSeries: true,
+					subdivisionPass: true,
+				});
+				parts.push({
+					...part,
+					realizedAwards: part.realizedAwards.map((group) =>
+						tagAwards(group, subdivision).map((award) => ({
+							...award,
+							name: collegiateSplitAwardName(award, subdivision),
+						})),
+					),
+				});
+			}
+			if (grouped.length > 0) {
+				parts.push(
+					await processAwards({
+						awards: grouped,
+						extraStatRanges,
+						extraStats,
+						numPlayersPerIndividualAward,
+						season,
+						statOverridesByMatchup,
+						subdivisionPass: true,
+					}),
+				);
+			}
+
+			const playersByPid = new Map<
+				number,
+				(typeof parts)[number]["players"][number]
+			>();
+			for (const part of parts) {
+				for (const player of part.players) {
+					const existing = playersByPid.get(player.pid);
+					if (!existing) {
+						playersByPid.set(player.pid, player);
+					} else {
+						Object.assign(existing.scores, player.scores);
+					}
+				}
+			}
+
+			const realizedAwards = parts.flatMap((part) => part.realizedAwards);
+			const players = [...playersByPid.values()];
+			applyOutstandingQbToOffensiveAward(
+				realizedAwards,
+				players,
+				subdivisionByTid,
+			);
+			return {
+				errorMessages: parts.flatMap((part) => part.errorMessages),
+				players,
+				realizedAwards,
+			};
+		}
+	}
+
+	if (
+		!subdivisionPass &&
+		__SPORT === "football" &&
+		g.get("collegiateMode") === true
+	) {
+		return processAwards({
+			awards: awardsForSubdivision(leagueAwards, "fbs"),
+			extraStatRanges,
+			extraStats,
+			numPlayersPerIndividualAward,
+			season,
+			statOverridesByMatchup,
+			allowedTids,
+			includeExtraSeries,
+			subdivisionPass: true,
+		});
+	}
+
 	const formulaEvaluators = new FormulaEvaluators(awards, extraStats);
 
 	const statRanges = new Set([
@@ -389,12 +654,19 @@ export const processAwards = async ({
 		...extraStatRanges,
 	]);
 
-	const { players, teamInfos } = await getPlayers(
+	const loaded = await getPlayers(
 		season,
 		statRanges,
 		statOverridesByMatchup,
 		formulaEvaluators.variables,
 	);
+	const teamInfos = loaded.teamInfos;
+	let players = loaded.players;
+	if (allowedTids) {
+		players = players.filter((player) =>
+			playerInSubdivision(player, allowedTids),
+		);
+	}
 
 	for (const p of players) {
 		for (const award of awards) {
@@ -499,9 +771,17 @@ export const processAwards = async ({
 				// Check playoff series first, since conf/div grouping is ignored for playoff series awards
 				if (typeof baseAward.statRange === "number") {
 					const playoffSeries = await idb.merged.playoffSeries.get(season);
-					const roundSeries =
-						playoffSeries?.series.at(baseAward.statRange) ?? [];
+					const brackets = [playoffSeries?.series ?? []];
+					if (includeExtraSeries && playoffSeries?.extraSeries) {
+						brackets.push(playoffSeries.extraSeries);
+					}
+					const roundSeries = brackets.flatMap(
+						(bracket) => bracket.at(baseAward.statRange as number) ?? [],
+					);
 					expandedAwards = roundSeries
+						.filter((series) =>
+							allowedTids ? allowedTids.has(series.home.tid) : true,
+						)
 						.map((series, i) => {
 							if (!series.away) {
 								return;
@@ -531,7 +811,14 @@ export const processAwards = async ({
 					}
 				} else if (baseAward.group === "conf") {
 					const confs = g.get("confs", season);
-					expandedAwards = confs.map((conf) => {
+					const activeCids = new Set(
+						Object.values(teamInfos).map((info) => info.cid),
+					);
+					const activeConfs =
+						activeCids.size === 0
+							? confs
+							: confs.filter((conf) => activeCids.has(conf.cid));
+					expandedAwards = activeConfs.map((conf) => {
 						return {
 							...baseAward,
 							group: {
@@ -854,71 +1141,11 @@ export const processAwards = async ({
 	).map(pruneEmptyWinners);
 
 	if (hasOpoy && __SPORT === "football") {
-		const flatRealizedAwards = realizedAwards.flat();
-		for (const opoyAward of flatRealizedAwards) {
-			if (
-				opoyAward.numTeams !== undefined ||
-				opoyAward.opoyFormula === undefined
-			) {
-				continue;
-			}
-
-			// Need to see if there is an MVP award (not multiple ones, then it's ambiguous what formula to use) that lines up with this award
-			const mvpAwards = flatRealizedAwards.filter(
-				(award) =>
-					award.numTeams === undefined &&
-					award.actAs === "mvp" &&
-					fastDeepEqual(opoyAward.group, award.group),
-			);
-			if (mvpAwards.length === 1) {
-				const mvpAward = mvpAwards[0]! as AwardInfoIndividual;
-				const mvpWinner = mvpAward.winner[0];
-				const opoyWinner = opoyAward.winner[0];
-
-				if (mvpWinner?.pid !== undefined && opoyWinner?.pid !== undefined) {
-					const playersByPid = groupByUnique(players, "pid");
-					const mvp = playersByPid[mvpWinner.pid];
-					const opoy = playersByPid[opoyWinner.pid];
-					if (mvp?.pos === "QB" && opoy) {
-						// MVP is a QB - if that QB is a significantly better offensive player (by opoyFormula) than the initial OPOY, then bump them to the top of the list
-						const evaluate = formulaEvaluators.getFormulaEvaluator(
-							opoyAward.opoyFormula,
-							opoyAward,
-						);
-
-						const mvpCurrentStats =
-							mvp.currentStats[mvpAward.statRange ?? "regularSeason"];
-						const mvpScore = mvpCurrentStats
-							? evaluate(mvpCurrentStats)
-							: undefined;
-
-						const opoyCurrentStats =
-							opoy.currentStats[opoyAward.statRange ?? "regularSeason"];
-						const opoyScore = opoyCurrentStats
-							? evaluate(opoyCurrentStats)
-							: undefined;
-
-						if (
-							mvpScore !== undefined &&
-							opoyScore !== undefined &&
-							mvpScore / opoyScore > 1.2
-						) {
-							opoyAward.winner = [
-								{ ...mvpWinner, opoyOverride: true as const },
-								...opoyAward.winner.filter((p) => {
-									// If MVP QB was already in OPOY rankings, bump him up to #1 rather than having him on there twice
-									return p.pid !== mvpWinner.pid;
-								}),
-							].slice(0, numPlayersPerIndividualAward);
-						}
-					}
-				}
-			}
-		}
+		applyOutstandingQbToOffensiveAward(realizedAwards, players);
 	}
 
 	return {
-		errorMessages: formulaEvaluators.errorMessages,
+		errorMessages: formulaEvaluators.errorMessages ?? [],
 		players,
 		realizedAwards,
 	};

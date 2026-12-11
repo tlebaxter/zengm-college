@@ -24,6 +24,11 @@ import {
 	takeDashboardStandings,
 	teamsInDashboardStandings,
 } from "./dashboardConferenceStandings.ts";
+import { tidInSubdivision } from "../../common/collegiateSubdivision.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"leagueDashboard">) => {
 	return { tid: validateTeam(params.team) };
@@ -217,10 +222,21 @@ const updateTeams = async ({
 			rank += 1;
 		}
 
-		for (const stat of stats) {
-			teams.sort((a, b) => (b.stats as any)[stat] - (a.stats as any)[stat]);
+		const subdivisionByTid = await loadSubdivisionByTid();
+		const userSubdivision = subdivisionForUser(subdivisionByTid);
+		const rankPool =
+			subdivisionByTid && userSubdivision
+				? teams.filter((t2) =>
+						tidInSubdivision(t2.tid, userSubdivision, subdivisionByTid),
+					)
+				: teams;
 
-			for (const [j, t] of teams.entries()) {
+		for (const stat of stats) {
+			const ordered = [...rankPool].sort(
+				(a, b) => (b.stats as any)[stat] - (a.stats as any)[stat],
+			);
+
+			for (const [j, t] of ordered.entries()) {
 				if (t.tid === tid) {
 					const entry = teamStats.find((teamStat) => teamStat.stat === stat);
 
@@ -231,7 +247,7 @@ const updateTeams = async ({
 							stat.startsWith("opp") ||
 							(__SPORT === "baseball" && stat === "era")
 						) {
-							entry.rank = teams.length + 1 - entry.rank;
+							entry.rank = ordered.length + 1 - entry.rank;
 						}
 					}
 
@@ -299,21 +315,30 @@ const updatePlayers = async ({
 			value: number;
 		}[] = [];
 
+		const subdivisionByTid = await loadSubdivisionByTid();
+		const userSubdivision = subdivisionForUser(subdivisionByTid);
+		const leaderPool =
+			subdivisionByTid && userSubdivision
+				? leaderPlayers.filter((p) =>
+						tidInSubdivision(p.tid, userSubdivision, subdivisionByTid),
+					)
+				: leaderPlayers;
+
 		for (const stat of leaderStats) {
-			if (leaderPlayers[0]) {
-				leaderPlayers.sort(
+			if (leaderPool[0]) {
+				leaderPool.sort(
 					(a, b) =>
 						(getNumericStat(b.stats[stat]) ?? 0) -
 						(getNumericStat(a.stats[stat]) ?? 0),
 				);
 				leagueLeaders.push({
-					abbrev: leaderPlayers[0].abbrev,
-					firstName: leaderPlayers[0].firstName,
-					lastName: leaderPlayers[0].lastName,
-					pid: leaderPlayers[0].pid,
+					abbrev: leaderPool[0].abbrev,
+					firstName: leaderPool[0].firstName,
+					lastName: leaderPool[0].lastName,
+					pid: leaderPool[0].pid,
 					stat,
-					tid: leaderPlayers[0].tid,
-					value: getNumericStat(leaderPlayers[0].stats[stat]) ?? 0,
+					tid: leaderPool[0].tid,
+					value: getNumericStat(leaderPool[0].stats[stat]) ?? 0,
 				});
 			} else {
 				leagueLeaders.push({

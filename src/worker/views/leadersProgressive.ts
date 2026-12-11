@@ -14,6 +14,12 @@ import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { getNumericStat } from "../../common/statValue.ts";
 import { processInputs } from "./leadersYears.ts";
 import { player } from "../core/index.ts";
+import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
+import { tidInSubdivision } from "../../common/collegiateSubdivision.ts";
+import {
+	loadSubdivisionByTid,
+	subdivisionForUser,
+} from "../util/collegiateSubdivision.ts";
 
 type MyLeader = Omit<
 	Leader,
@@ -69,255 +75,291 @@ export default defineView({
 			const cat = categories[0]!;
 
 			const seasons = range(g.get("startingSeason"), g.get("season") + 1);
+			const subdivisionByTid = await loadSubdivisionByTid();
 
-			let allLeaders = seasons.map((season) => ({
-				season,
-				linkSeason: false,
-				yearByYear: undefined as (MyLeader & { count: number }) | undefined,
-				active: undefined as MyLeader | undefined,
-				career: undefined as MyLeader | undefined,
-				singleSeason: undefined as MyLeader | undefined,
-			}));
+			const build = async (only?: CollegiateSubdivision) => {
+				let allLeaders = seasons.map((season) => ({
+					season,
+					linkSeason: false,
+					yearByYear: undefined as (MyLeader & { count: number }) | undefined,
+					active: undefined as MyLeader | undefined,
+					career: undefined as MyLeader | undefined,
+					singleSeason: undefined as MyLeader | undefined,
+				}));
 
-			const awardsSeasons = new Set(
-				await idb.merged.awards.getAll(undefined, { map: (row) => row.season }),
-			);
-			for (const row of allLeaders) {
-				row.linkSeason = awardsSeasons.has(row.season);
-			}
-
-			const leadersBySeason = groupByUnique(allLeaders, "season");
-
-			const gamesPlayedCache = new GamesPlayedCache();
-			const requirementFactors = getCategoryRequirementFactors();
-			if (inputs.playoffs === "combined") {
-				await gamesPlayedCache.loadSeasons(seasons, false);
-				await gamesPlayedCache.loadSeasons(seasons, true);
-			} else {
-				await gamesPlayedCache.loadSeasons(
-					seasons,
-					inputs.playoffs === "playoffs",
+				const awardsSeasons = new Set(
+					await idb.merged.awards.getAll(undefined, {
+						map: (row) => row.season,
+					}),
 				);
-			}
-
-			const formatOptions = {
-				attrs: [
-					"pid",
-					"firstName",
-					"lastName",
-					"injury",
-					"watch",
-					"jerseyNumber",
-					"hof",
-					"retiredYear",
-				],
-				ratings: ["skills", "pos"],
-				// season is for finding the team in the career stats rows
-				stats: ["season", "tid", ...stats],
-				seasonType: inputs.playoffs,
-				mergeStats: "totOnly",
-				statType: inputs.statType,
-			} as const;
-			const abbrevs = await player.loadAbbrevs(formatOptions);
-			const formatCareer = player.createFormatter(formatOptions, abbrevs);
-			const createSeasonFormatter = (season: number) =>
-				player.createFormatter({ ...formatOptions, season }, abbrevs);
-			const seasonFormatters = new Map<
-				number,
-				ReturnType<typeof createSeasonFormatter>
-			>();
-
-			await iterateAllPlayersWithStats("all", (pRaw, season) => {
-				if (typeof season !== "number") {
-					throw new Error("Invalid season");
+				for (const row of allLeaders) {
+					row.linkSeason = awardsSeasons.has(row.season);
 				}
 
-				const current = leadersBySeason[season];
-				if (!current) {
-					return;
-				}
+				const leadersBySeason = groupByUnique(allLeaders, "season");
 
-				{
-					// Single season stats
-					const formatSeason = seasonFormatters.getOrInsertComputed(
-						season,
-						createSeasonFormatter,
+				const gamesPlayedCache = new GamesPlayedCache();
+				const requirementFactors = getCategoryRequirementFactors();
+				if (inputs.playoffs === "combined") {
+					await gamesPlayedCache.loadSeasons(seasons, false);
+					await gamesPlayedCache.loadSeasons(seasons, true);
+				} else {
+					await gamesPlayedCache.loadSeasons(
+						seasons,
+						inputs.playoffs === "playoffs",
 					);
-					const p = formatSeason(pRaw);
-					if (p) {
-						const value = p.stats[cat.stat];
-						if (typeof value !== "number") {
-							// value should only be undefined in historical data before certain stats were tracked. Leader categories are all numeric stats
-							return;
-						}
+				}
 
-						const lastValue = current.yearByYear?.stat;
-						if (
-							lastValue === undefined ||
-							(cat.sortAscending && value < lastValue) ||
-							(!cat.sortAscending && value > lastValue)
-						) {
+				const formatOptions = {
+					attrs: [
+						"pid",
+						"firstName",
+						"lastName",
+						"injury",
+						"watch",
+						"jerseyNumber",
+						"hof",
+						"retiredYear",
+					],
+					ratings: ["skills", "pos"],
+					// season is for finding the team in the career stats rows
+					stats: ["season", "tid", ...stats],
+					seasonType: inputs.playoffs,
+					mergeStats: "totOnly",
+					statType: inputs.statType,
+				} as const;
+				const abbrevs = await player.loadAbbrevs(formatOptions);
+				const formatCareer = player.createFormatter(formatOptions, abbrevs);
+				const createSeasonFormatter = (season: number) =>
+					player.createFormatter({ ...formatOptions, season }, abbrevs);
+				const seasonFormatters = new Map<
+					number,
+					ReturnType<typeof createSeasonFormatter>
+				>();
+
+				await iterateAllPlayersWithStats("all", (pRaw, season) => {
+					if (typeof season !== "number") {
+						throw new Error("Invalid season");
+					}
+
+					const current = leadersBySeason[season];
+					if (!current) {
+						return;
+					}
+
+					{
+						// Single season stats
+						const formatSeason = seasonFormatters.getOrInsertComputed(
+							season,
+							createSeasonFormatter,
+						);
+						const p = formatSeason(pRaw);
+						if (p) {
+							const value = p.stats[cat.stat];
+							if (typeof value !== "number") {
+								// value should only be undefined in historical data before certain stats were tracked. Leader categories are all numeric stats
+								return;
+							}
+
+							const inSubdivision =
+								!only ||
+								!subdivisionByTid ||
+								tidInSubdivision(p.stats.tid, only, subdivisionByTid);
+							const lastValue = current.yearByYear?.stat;
+							if (
+								inSubdivision &&
+								(lastValue === undefined ||
+									(cat.sortAscending && value < lastValue) ||
+									(!cat.sortAscending && value > lastValue))
+							) {
+								const pass = playerMeetsCategoryRequirements({
+									career: false,
+									cat,
+									gamesPlayedCache,
+									requirementFactors,
+									p,
+									playerStats: p.stats,
+									seasonType: inputs.playoffs,
+									season,
+									statType: inputs.statType,
+								});
+
+								if (pass) {
+									current.yearByYear = {
+										hof: p.hof,
+										jerseyNumber: p.jerseyNumber,
+										key: p.pid,
+										firstName: p.firstName,
+										lastName: p.lastName,
+										pid: p.pid,
+										skills: p.ratings.skills,
+										stat: value,
+										userTeam: g.get("userTid", season) === p.stats.tid,
+										watch: p.watch,
+										count: 0,
+									};
+								}
+							}
+						}
+					}
+
+					{
+						// Career stats up to this season
+						const filteredStats = pRaw.stats.filter((row) => {
+							if (row.season > season) {
+								return false;
+							}
+							if (!only || !subdivisionByTid) {
+								return true;
+							}
+							return tidInSubdivision(row.tid, only, subdivisionByTid);
+						});
+
+						const p = formatCareer({
+							...pRaw,
+							stats: filteredStats,
+						});
+						let playerStats;
+						if (p) {
+							if (inputs.playoffs === "playoffs") {
+								playerStats = p.careerStatsPlayoffs;
+							} else if (inputs.playoffs === "combined") {
+								playerStats = p.careerStatsCombined;
+							} else {
+								playerStats = p.careerStats;
+							}
+						}
+						// value should only be undefined in historical data before certain stats were tracked. Leader categories are all numeric stats
+						const value = getNumericStat(playerStats?.[cat.stat]);
+						if (p && playerStats && value !== undefined) {
 							const pass = playerMeetsCategoryRequirements({
-								career: false,
+								career: true,
 								cat,
 								gamesPlayedCache,
 								requirementFactors,
 								p,
-								playerStats: p.stats,
+								playerStats,
 								seasonType: inputs.playoffs,
 								season,
 								statType: inputs.statType,
 							});
 
 							if (pass) {
-								current.yearByYear = {
+								// Team for this season, since p.stats has all seasons up to this one
+								const tid = p.stats.findLast(
+									(row) => row.season === season,
+								)?.tid;
+
+								const leader = {
 									hof: p.hof,
 									jerseyNumber: p.jerseyNumber,
 									key: p.pid,
 									firstName: p.firstName,
 									lastName: p.lastName,
 									pid: p.pid,
-									skills: p.ratings.skills,
+									skills: undefined,
 									stat: value,
-									userTeam: g.get("userTid", season) === p.stats.tid,
+									userTeam: g.get("userTid", season) === tid,
 									watch: p.watch,
-									count: 0,
 								};
-							}
-						}
-					}
-				}
 
-				{
-					// Career stats up to this season
-					const filteredStats = pRaw.stats.filter(
-						(row) => row.season <= season,
-					);
-
-					const p = formatCareer({
-						...pRaw,
-						stats: filteredStats,
-					});
-					let playerStats;
-					if (p) {
-						if (inputs.playoffs === "playoffs") {
-							playerStats = p.careerStatsPlayoffs;
-						} else if (inputs.playoffs === "combined") {
-							playerStats = p.careerStatsCombined;
-						} else {
-							playerStats = p.careerStats;
-						}
-					}
-					// value should only be undefined in historical data before certain stats were tracked. Leader categories are all numeric stats
-					const value = getNumericStat(playerStats?.[cat.stat]);
-					if (p && playerStats && value !== undefined) {
-						const pass = playerMeetsCategoryRequirements({
-							career: true,
-							cat,
-							gamesPlayedCache,
-							requirementFactors,
-							p,
-							playerStats,
-							seasonType: inputs.playoffs,
-							season,
-							statType: inputs.statType,
-						});
-
-						if (pass) {
-							// Team for this season, since p.stats has all seasons up to this one
-							const tid = p.stats.findLast((row) => row.season === season)?.tid;
-
-							const leader = {
-								hof: p.hof,
-								jerseyNumber: p.jerseyNumber,
-								key: p.pid,
-								firstName: p.firstName,
-								lastName: p.lastName,
-								pid: p.pid,
-								skills: undefined,
-								stat: value,
-								userTeam: g.get("userTid", season) === tid,
-								watch: p.watch,
-							};
-
-							// Update active
-							const lastValue = current.active?.stat;
-							if (
-								lastValue === undefined ||
-								(cat.sortAscending && value < lastValue) ||
-								(!cat.sortAscending && value > lastValue)
-							) {
-								current.active = leader;
-							}
-
-							// Update career
-							// For "active", consider up to the current season. For "career", also consider values for retired players or players who are not playing this year but will play again later. To do this, get `maxSeasonCareer`, which is the maximum season up to which this player's career total for this `season` can apply.
-							const allSeasons: number[] = Array.from(
-								new Set(pRaw.stats.map((row) => row.season)),
-							).sort((a, b) => a - b);
-							const nextSeason = allSeasons.find((season2) => season2 > season);
-							let maxSeasonCareer;
-							if (nextSeason === undefined) {
-								// Last year of this player - so can apply this to any season
-								maxSeasonCareer = Infinity;
-							} else {
-								// Anything before nextSeason works - this includes gap years!
-								maxSeasonCareer = nextSeason - 1;
-							}
-
-							const startIndex = allLeaders.indexOf(current);
-							for (let i = startIndex; i < allLeaders.length; i++) {
-								const lastValue = allLeaders[i]!.career?.stat;
+								// Update active
+								const lastValue = current.active?.stat;
 								if (
 									lastValue === undefined ||
 									(cat.sortAscending && value < lastValue) ||
 									(!cat.sortAscending && value > lastValue)
 								) {
-									allLeaders[i]!.career = leader;
+									current.active = leader;
 								}
 
-								if (allLeaders[i]!.season === maxSeasonCareer) {
-									break;
+								// Update career
+								// For "active", consider up to the current season. For "career", also consider values for retired players or players who are not playing this year but will play again later. To do this, get `maxSeasonCareer`, which is the maximum season up to which this player's career total for this `season` can apply.
+								const allSeasons: number[] = Array.from(
+									new Set(pRaw.stats.map((row) => row.season)),
+								).sort((a, b) => a - b);
+								const nextSeason = allSeasons.find(
+									(season2) => season2 > season,
+								);
+								let maxSeasonCareer;
+								if (nextSeason === undefined) {
+									// Last year of this player - so can apply this to any season
+									maxSeasonCareer = Infinity;
+								} else {
+									// Anything before nextSeason works - this includes gap years!
+									maxSeasonCareer = nextSeason - 1;
+								}
+
+								const startIndex = allLeaders.indexOf(current);
+								for (let i = startIndex; i < allLeaders.length; i++) {
+									const lastValue = allLeaders[i]!.career?.stat;
+									if (
+										lastValue === undefined ||
+										(cat.sortAscending && value < lastValue) ||
+										(!cat.sortAscending && value > lastValue)
+									) {
+										allLeaders[i]!.career = leader;
+									}
+
+									if (allLeaders[i]!.season === maxSeasonCareer) {
+										break;
+									}
 								}
 							}
 						}
 					}
-				}
-			});
+				});
 
-			let runningLeader: MyLeader | undefined;
-			for (const row of allLeaders) {
-				if (row.yearByYear) {
-					const lastValue = runningLeader?.stat;
-					const value = row.yearByYear.stat;
-					if (
-						lastValue === undefined ||
-						(cat.sortAscending && value < lastValue) ||
-						(!cat.sortAscending && value > lastValue)
-					) {
-						runningLeader = row.yearByYear;
+				let runningLeader: MyLeader | undefined;
+				for (const row of allLeaders) {
+					if (row.yearByYear) {
+						const lastValue = runningLeader?.stat;
+						const value = row.yearByYear.stat;
+						if (
+							lastValue === undefined ||
+							(cat.sortAscending && value < lastValue) ||
+							(!cat.sortAscending && value > lastValue)
+						) {
+							runningLeader = row.yearByYear;
+						}
+						row.singleSeason = runningLeader;
 					}
-					row.singleSeason = runningLeader;
-				}
-			}
-
-			allLeaders = allLeaders.filter((row) => row.yearByYear);
-			leadersProgressiveAddFirstNameShort(allLeaders);
-
-			const yearByYearCounts: Record<number, number> = {};
-			for (const row of allLeaders) {
-				if (!row.yearByYear) {
-					continue;
 				}
 
-				yearByYearCounts[row.yearByYear.pid] ??= 0;
-				yearByYearCounts[row.yearByYear.pid]! += 1;
+				allLeaders = allLeaders.filter((row) => row.yearByYear);
+				leadersProgressiveAddFirstNameShort(allLeaders);
 
-				row.yearByYear.count = yearByYearCounts[row.yearByYear.pid]!;
-			}
+				const yearByYearCounts: Record<number, number> = {};
+				for (const row of allLeaders) {
+					if (!row.yearByYear) {
+						continue;
+					}
+
+					yearByYearCounts[row.yearByYear.pid] ??= 0;
+					yearByYearCounts[row.yearByYear.pid]! += 1;
+
+					row.yearByYear.count = yearByYearCounts[row.yearByYear.pid]!;
+				}
+
+				return allLeaders;
+			};
+
+			const userSubdivision = subdivisionForUser(subdivisionByTid);
+			const fbs = subdivisionByTid ? await build("fbs") : undefined;
+			const fcs = subdivisionByTid ? await build("fcs") : undefined;
+			const allLeaders =
+				fbs && fcs ? (userSubdivision === "fcs" ? fcs : fbs) : await build();
 
 			return {
 				allLeaders,
+				allLeadersBySubdivision:
+					fbs && fcs
+						? {
+								fbs,
+								fcs,
+							}
+						: undefined,
+				userSubdivision,
 				playoffs: inputs.playoffs,
 				stat: inputs.stat,
 				statType: inputs.statType,
