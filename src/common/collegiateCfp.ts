@@ -60,16 +60,20 @@ export type CfpSeed = {
 	lon: number;
 };
 
-export const buildCfpField = (teams: CfpCandidate[]): CfpSeed[] => {
+export const buildCfpField = (
+	teams: CfpCandidate[],
+	powerChampionTids: ReadonlySet<number>,
+): CfpSeed[] => {
 	const ranked = [...teams].sort((a, b) => a.rank - b.rank || a.tid - b.tid);
 	const chosen = new Set<number>();
 	const autoBid = new Map<number, CfpAutoBid>();
 
 	for (const conference of P4_CONFERENCES) {
 		const champ = ranked.find(
-			(team) => team.conference === conference && !chosen.has(team.tid),
+			(team) =>
+				team.conference === conference && powerChampionTids.has(team.tid),
 		);
-		if (champ) {
+		if (champ && !chosen.has(champ.tid)) {
 			chosen.add(champ.tid);
 			autoBid.set(champ.tid, "p4");
 		}

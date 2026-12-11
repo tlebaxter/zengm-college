@@ -530,8 +530,12 @@ const genPlayoffSeries = async (): Promise<{
 				teams.filter(isFbs),
 				teams,
 			);
-			if (userIsFcs) {
-				const fcs = await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds);
+			const cfpTids = new Set(football.tidPlayoffs);
+			const fcsBracketTeams = teams.filter(
+				(t) => isFcs(t) && !cfpTids.has(t.tid),
+			);
+			if (userIsFcs && !cfpTids.has(userTid)) {
+				const fcs = await genFcsPlayoffs(fcsBracketTeams, teams, numRounds);
 				return {
 					byConf: false,
 					series: fcs.series,
@@ -544,7 +548,7 @@ const genPlayoffSeries = async (): Promise<{
 				};
 			}
 			const fcs = collegiateIncludeFcs
-				? await genFcsPlayoffs(teams.filter(isFcs), teams, numRounds)
+				? await genFcsPlayoffs(fcsBracketTeams, teams, numRounds)
 				: undefined;
 			return {
 				byConf: false,
