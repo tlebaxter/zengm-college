@@ -10,6 +10,11 @@ import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { gauss } from "../../../common/random.ts";
+import {
+	collegiateFill,
+	collegiateTicketPrice,
+	effectivePop,
+} from "../../../common/collegiateFinance.ts";
 
 export const getBaseAttendance = ({
 	hype,
@@ -78,6 +83,37 @@ export const getActualAttendance = async ({
 	tid: number;
 	adjustedTicketPrice: number;
 }) => {
+	if (g.get("collegiateMode")) {
+		const school = await idb.cache.teams.get(tid);
+		const tier = school?.collegiateTier;
+		if (tier) {
+			const prestige = teamSeasons.at(-1)?.prestige ?? 50;
+			const hype = teamSeasons.at(-1)?.hype ?? 0.5;
+			const pop = effectivePop(
+				teamSeasons.at(-1)?.pop ?? school.pop ?? 1,
+				tier,
+				prestige,
+			);
+			const autoPrice = collegiateTicketPrice(tier, hype, pop);
+			const price = adjustedTicketPrice > 0 ? adjustedTicketPrice : autoPrice;
+			const ratio = autoPrice > 0 ? price / autoPrice : 1;
+			const fill =
+				collegiateFill(tier, hype, pop, prestige) /
+				Math.max(0.25, ratio ** 1.2);
+			let collegiateAttendance =
+				stadiumCapacity * Math.max(0.05, Math.min(0.99, fill));
+			if (randomize) {
+				collegiateAttendance = gauss(
+					collegiateAttendance,
+					Math.max(50, stadiumCapacity * 0.02),
+				);
+			}
+			return Math.round(
+				helpers.bound(collegiateAttendance, 0, stadiumCapacity),
+			);
+		}
+	}
+
 	const relativeTicketPrice = adjustedTicketPrice * salaryCapFactor();
 
 	let attendance = baseAttendance;
@@ -142,6 +178,19 @@ export const getAutoTicketPrice = async ({
 	teamSeasons: TeamSeason[];
 	tid: number;
 }) => {
+	if (g.get("collegiateMode")) {
+		const school = await idb.cache.teams.get(tid);
+		const tier = school?.collegiateTier;
+		if (tier) {
+			const prestige = teamSeasons.at(-1)?.prestige ?? 50;
+			return collegiateTicketPrice(
+				tier,
+				hype,
+				effectivePop(pop, tier, prestige),
+			);
+		}
+	}
+
 	if (stadiumCapacity <= 0) {
 		return 50;
 	}

@@ -1022,6 +1022,13 @@ const processTeamInfos = async ({
 			);
 			row.pop = teamInfo.pop;
 			row.stadiumCapacity = teamInfo.stadiumCapacity;
+			if (
+				t.collegiateTier !== undefined &&
+				row.nilPoolLimit !== undefined &&
+				t.budget
+			) {
+				t.budget.nil = row.nilPoolLimit;
+			}
 			teamSeasonsLocal = [row];
 		} else {
 			teamSeasonsLocal = [];

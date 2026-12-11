@@ -36,7 +36,7 @@ test("capNilOffer stops at the room left in the pool", () => {
 	assert.strictEqual(capNilOffer(500, 1200, 1000), 0);
 });
 
-test("cuts the smallest NIL deals until payroll is back on the hard cap", async () => {
+test("does not cut signed NIL deals when payroll is above donor funding", async () => {
 	resetG();
 	g.setWithoutSavingToDB("collegiateMode", true);
 	g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);
@@ -69,18 +69,18 @@ test("cuts the smallest NIL deals until payroll is back on the hard cap", async 
 	await enforceNilPoolHardCap(g.get("season"));
 
 	const payroll = await getPayroll(0, g.get("season"));
-	assert.strictEqual(payroll, 1000);
+	assert.strictEqual(payroll, 1900);
 
 	const saved = await idb.cache.players.getAll();
 	const savedDepth = saved.find((p) => p.lastName === "Depth")!;
 	const savedStarter = saved.find((p) => p.lastName === "Starter")!;
 	assert.strictEqual(
 		getContractAmount(getCurrentContract(savedDepth)!, g.get("season")),
-		0,
+		400,
 	);
 	assert.strictEqual(
 		getContractAmount(getCurrentContract(savedStarter)!, g.get("season")),
-		1000,
+		1500,
 	);
 });
 
@@ -111,6 +111,7 @@ test("a new deal is cut to the NIL room instead of putting the team over", async
 	school.region = "Texas State";
 	school.name = "Bobcats";
 	school.collegiateTier = "G6";
+	school.budget.nil = 1000;
 	g.setWithoutSavingToDB("teamInfoCache", [
 		{
 			abbrev: school.abbrev,

@@ -115,11 +115,12 @@ const gameScoreBaseball = (
 };
 
 import { COLLEGIATE_TEAMS } from "./collegeDefaultData.ts";
+import { applyCollegiateFcsToTeams } from "./collegiateLeagueSetup.ts";
 import { PRO_FOOTBALL_TEAMS } from "./proFootballDefaultData.ts";
 
 const getTeamsDefault = (collegiateMode?: boolean): TeamBasic[] => {
 	if (collegiateMode) {
-		return COLLEGIATE_TEAMS;
+		return applyCollegiateFcsToTeams(COLLEGIATE_TEAMS, true);
 	}
 	let teams: TeamBasic[];
 	if (__SPORT === "baseball") {

@@ -33,6 +33,7 @@ import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
 import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
+import { updateCollegiateHype } from "../finances/updateCollegiateHype.ts";
 import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
 	Conditions,
@@ -371,6 +372,9 @@ const playDays = async (
 				(phase === PHASE.REGULAR_SEASON || phase === PHASE.AFTER_TRADE_DEADLINE)
 			) {
 				await enforceNilPoolHardCap(g.get("season"));
+				if (phase === PHASE.REGULAR_SEASON) {
+					await updateCollegiateHype();
+				}
 			}
 			if (
 				phase === PHASE.REGULAR_SEASON ||

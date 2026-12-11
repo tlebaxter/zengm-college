@@ -598,6 +598,10 @@ type FootballOvertime = "suddenDeath" | "exceptFg" | "bothPossess";
 export type GameAttributesLeague = {
 	collegiateMode: boolean;
 	collegiateIncludeFcs: boolean;
+	collegiateMediaDeals:
+		| import("./collegiateFinance.ts").MediaDeal[]
+		| undefined;
+	collegiateCfpDeal: import("./collegiateFinance.ts").CfpDeal | undefined;
 	feederEnabled: boolean;
 	feederProLid?: number;
 	// Linked spectator pro league: user can view it, not play or edit it.
@@ -2382,10 +2386,12 @@ export type Team = {
 	colors: [string, string, string];
 	jersey?: string;
 	budget: Record<
-		// ticketPrice is in dollars, others are levels
+		// ticketPrice is in dollars, others are levels. nil is thousands of dollars.
 		"ticketPrice" | "scouting" | "coaching" | "health" | "facilities",
 		number
-	>;
+	> & {
+		nil?: number;
+	};
 	// initialBudget is for when starting a new league, it can use initialBudget as values for the past 2 seasons when no data exists
 	initialBudget: Record<
 		"scouting" | "coaching" | "health" | "facilities",
@@ -2560,6 +2566,7 @@ export type TeamBasic = {
 	name: string;
 	abbrev: string;
 	pop: number;
+	stadiumCapacity?: number;
 	imgURL?: string;
 	imgURLSmall?: string;
 	colors: [string, string, string];
@@ -2622,6 +2629,9 @@ export type TeamSeasonWithoutKey = {
 	hype: number;
 	pop: number;
 	stadiumCapacity: number;
+	stadiumDebt?: number;
+	collegiateAnnualPosted?: boolean;
+	nilCashPosted?: number;
 	revenues: {
 		luxuryTaxShare: number;
 		merch: number;
@@ -2629,6 +2639,13 @@ export type TeamSeasonWithoutKey = {
 		ticket: number;
 		nationalTv: number;
 		localTv: number;
+		conferenceTv?: number;
+		cfp?: number;
+		donations?: number;
+		nilFunding?: number;
+		subsidy?: number;
+		federal?: number;
+		bowl?: number;
 	};
 	expenses: {
 		luxuryTax: number;
@@ -2638,6 +2655,10 @@ export type TeamSeasonWithoutKey = {
 		health: number;
 		facilities: number;
 		scouting: number;
+		scholarships?: number;
+		otherSports?: number;
+		debtService?: number;
+		nilUnused?: number;
 	};
 	// These are cumsums per game, divide by gp for the average
 	expenseLevels: {

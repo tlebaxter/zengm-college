@@ -14,6 +14,11 @@ import {
 import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
 import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
 import { randInt } from "../../../common/random.ts";
+import {
+	blendHypeToPrestige,
+	initialHype,
+	startingCash,
+} from "../../../common/collegiateFinance.ts";
 
 const getInitialAlumniWealth = (collegiateTier: Team["collegiateTier"]) => {
 	if (collegiateTier === "P4") {
@@ -188,6 +193,18 @@ const genSeasonRow = (
 	if (isServiceAcademy(t.region)) {
 		newSeason.nilPoolBase = 0;
 		newSeason.nilPoolLimit = 0;
+	}
+
+	if (t.collegiateTier !== undefined) {
+		const prestige = newSeason.prestige ?? 50;
+		newSeason.hype = prevSeason
+			? blendHypeToPrestige(prevSeason.hype, prestige)
+			: initialHype(prestige);
+		if (!prevSeason) {
+			newSeason.cash = startingCash(t.collegiateTier, prestige);
+		} else if (prevSeason.stadiumDebt !== undefined) {
+			newSeason.stadiumDebt = prevSeason.stadiumDebt;
+		}
 	}
 
 	return newSeason;

@@ -8,6 +8,23 @@ import { getPayrollSeason } from "../util/getPayrollSeason.ts";
 import { getAutoTicketPriceByTid } from "../core/game/attendance.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
+import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
+import {
+	breakEvenNil,
+	cfpPerSchoolAmount,
+	collegiateFill,
+	collegiateTicketPrice,
+	conferenceMediaPerSchool,
+	donationRevenue,
+	effectivePop,
+	ledgerProfit,
+	otherSportsExpense,
+	projectedTicketRevenue,
+	scholarshipExpense,
+	schoolMediaOverride,
+	sliderAnnualCost,
+	subsidyFor,
+} from "../../common/collegiateFinance.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateOption, validateTeam } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
@@ -125,15 +142,30 @@ export default defineView({
 					const outputKey = `revenues${helpers.upperCaseFirstLetter(
 						key,
 					)}` as const;
-					output[outputKey] = value;
+					output[outputKey] = value ?? 0;
 				}
 				for (const [key, value] of helpers.entries(teamSeason.expenses)) {
 					const outputKey = `expenses${helpers.upperCaseFirstLetter(
 						key,
 					)}` as const;
-					output[outputKey] = value;
+					output[outputKey] = value ?? 0;
 				}
-				return output;
+				const revenueDefaults = {
+					revenuesConferenceTv: teamSeason.revenues.conferenceTv ?? 0,
+					revenuesCfp: teamSeason.revenues.cfp ?? 0,
+					revenuesDonations: teamSeason.revenues.donations ?? 0,
+					revenuesNilFunding: teamSeason.revenues.nilFunding ?? 0,
+					revenuesSubsidy: teamSeason.revenues.subsidy ?? 0,
+					revenuesFederal: teamSeason.revenues.federal ?? 0,
+					revenuesBowl: teamSeason.revenues.bowl ?? 0,
+				};
+				const expenseDefaults = {
+					expensesScholarships: teamSeason.expenses.scholarships ?? 0,
+					expensesOtherSports: teamSeason.expenses.otherSports ?? 0,
+					expensesDebtService: teamSeason.expenses.debtService ?? 0,
+					expensesNilUnused: teamSeason.expenses.nilUnused ?? 0,
+				};
+				return { ...output, ...revenueDefaults, ...expenseDefaults };
 			};
 
 			const barData = teamSeasons.slice(0, showInt).map((teamSeason) => {
@@ -238,12 +270,147 @@ export default defineView({
 			}
 			otherTeamTicketPrices.sort((a, b) => b - a);
 
+			let nilSummary:
+				| {
+						funding: number;
+						budget: number;
+						payroll: number;
+						coverage: number;
+						breakEven: number;
+						projectedProfit: number;
+						cash: number;
+						stadiumCapacity: number;
+						stadiumDebt: number;
+						tier: "P4" | "G6" | "FCS";
+				  }
+				| undefined;
+			if (g.get("collegiateMode")) {
+				const school = await idb.cache.teams.get(inputs.tid);
+				const seasonRow = teamSeasons.find(
+					(row) => row.season === g.get("season"),
+				);
+				const tier = school?.collegiateTier;
+				if (school && seasonRow && tier) {
+					const prestige = seasonRow.prestige ?? 50;
+					const pop = effectivePop(seasonRow.pop, tier, prestige);
+					const funding =
+						seasonRow.revenues.nilFunding ??
+						getTeamNilPoolLimit(school, seasonRow);
+					const budgetAmount = school.budget.nil ?? funding;
+					const payrollThousands = payroll * 1000;
+					const posted = seasonRow.collegiateAnnualPosted === true;
+					const conf = g
+						.get("confs")
+						.find((candidate) => candidate.cid === school.cid);
+					const media = posted
+						? (seasonRow.revenues.conferenceTv ?? 0)
+						: (schoolMediaOverride(school.region) ??
+							conferenceMediaPerSchool(
+								conf?.name ?? "",
+								conf?.collegiateTier ?? tier,
+							));
+					const cfpShare = posted
+						? (seasonRow.revenues.cfp ?? 0)
+						: school.region === "Notre Dame"
+							? 18_000
+							: school.region === "UConn"
+								? 1_000
+								: cfpPerSchoolAmount(
+										conf?.name ?? "",
+										conf?.collegiateTier ?? tier,
+									);
+					const donations = posted
+						? (seasonRow.revenues.donations ?? 0)
+						: donationRevenue(
+								tier,
+								seasonRow.alumniWealth ?? 50,
+								prestige,
+								seasonRow.boosterStrength ?? 0,
+							);
+					const academy =
+						school.region === "Air Force" ||
+						school.region === "Army" ||
+						school.region === "Navy";
+					const federal = posted
+						? (seasonRow.revenues.federal ?? 0)
+						: academy
+							? 15_000
+							: 0;
+					const tickets = Math.max(
+						seasonRow.revenues.ticket ?? 0,
+						projectedTicketRevenue(
+							seasonRow.stadiumCapacity,
+							collegiateFill(tier, seasonRow.hype, pop, prestige),
+							collegiateTicketPrice(tier, seasonRow.hype, pop),
+							Math.max(1, Math.round(g.get("numGames") / 2)),
+						),
+					);
+					const snapshot = {
+						conferenceTv: media,
+						cfp: cfpShare,
+						tickets,
+						donations,
+						nilFunding: funding,
+						subsidy: academy
+							? 0
+							: posted
+								? (seasonRow.revenues.subsidy ?? 0)
+								: subsidyFor(
+										tier,
+										media + cfpShare + donations + tickets + federal,
+									),
+						federal,
+						sponsor: seasonRow.revenues.sponsor ?? 0,
+						merch: seasonRow.revenues.merch ?? 0,
+						bowl: seasonRow.revenues.bowl ?? 0,
+						salary: payrollThousands,
+						coaching: sliderAnnualCost(
+							tier,
+							school.budget.coaching,
+							"coaching",
+						),
+						scouting: sliderAnnualCost(
+							tier,
+							school.budget.scouting,
+							"scouting",
+						),
+						health: sliderAnnualCost(tier, school.budget.health, "health"),
+						facilities: sliderAnnualCost(
+							tier,
+							school.budget.facilities,
+							"facilities",
+						),
+						scholarships:
+							seasonRow.expenses.scholarships ??
+							scholarshipExpense(tier, school.region),
+						otherSports:
+							seasonRow.expenses.otherSports ??
+							otherSportsExpense(tier, media, cfpShare),
+						debtService: seasonRow.expenses.debtService ?? 0,
+					};
+					nilSummary = {
+						funding: funding / 1000,
+						budget: budgetAmount / 1000,
+						payroll,
+						coverage: (funding - payrollThousands) / 1000,
+						breakEven: breakEvenNil(snapshot) / 1000,
+						projectedProfit:
+							ledgerProfit({ ...snapshot, salary: budgetAmount }) / 1000,
+						cash: seasonRow.cash / 1000,
+						stadiumCapacity: seasonRow.stadiumCapacity,
+						stadiumDebt: (seasonRow.stadiumDebt ?? 0) / 1000,
+						tier,
+					};
+				}
+			}
+
 			return {
 				autoTicketPrice,
 				tid: inputs.tid,
 				show: inputs.show,
 				minPayrollAmount,
 				nilPoolLimit,
+				nilSummary,
 				luxuryTaxAmount,
 				maxStadiumCapacity,
 				t,

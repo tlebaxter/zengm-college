@@ -27,7 +27,6 @@ import type {
 } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
-import { addPostseasonRevenue } from "./bowlSelection.ts";
 import setSchedule from "./setSchedule.ts";
 
 const seriesWinner = (
@@ -180,10 +179,10 @@ const nextFcsRound = (
 	return [];
 };
 
-const payAdvancement = async (
+const payAdvancement = (
 	playoffSeries: PlayoffSeries,
 	round: number,
-	games: BracketGame[],
+	_games: BracketGame[],
 ) => {
 	const selection = playoffSeries.selection;
 	if (!selection) {
@@ -203,14 +202,6 @@ const payAdvancement = async (
 		(round === 4 && selection.paidChampionship);
 	if (amount === 0 || alreadyPaid) {
 		return;
-	}
-	const tids = new Set<number>();
-	for (const game of games) {
-		tids.add(game.home.tid);
-		tids.add(game.away.tid);
-	}
-	for (const tid of tids) {
-		await addPostseasonRevenue(tid, amount);
 	}
 	if (round === 2) {
 		selection.paidQuarterfinal = true;

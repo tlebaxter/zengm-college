@@ -14,6 +14,7 @@ import {
 	getBaseAttendance,
 } from "./attendance.ts";
 import { levelToAmount } from "../../../common/budgetLevels.ts";
+import { sliderAnnualCost } from "../../../common/collegiateFinance.ts";
 import getWinner from "../../../common/getWinner.ts";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
@@ -99,19 +100,39 @@ const writeTeamStats = async (results: GameResults) => {
 		let nationalTvRevenue = 0;
 		let localTvRevenue = 0;
 
+		const collegiate =
+			g.get("collegiateMode") && t.collegiateTier !== undefined;
 		if (g.get("phase") !== PHASE.PLAYOFFS) {
 			// All in [thousands of dollars]
 			const salaryCap = g.get("salaryCap");
 			// Also records the payment in each contract
 			salaryPaid = await payContracts(results.team[t1].id);
-			scoutingPaid =
-				levelToAmount(t.budget.scouting, salaryCap) / g.get("numGames");
-			coachingPaid =
-				levelToAmount(t.budget.coaching, salaryCap) / g.get("numGames");
-			healthPaid =
-				levelToAmount(t.budget.health, salaryCap) / g.get("numGames");
-			facilitiesPaid =
-				levelToAmount(t.budget.facilities, salaryCap) / g.get("numGames");
+			if (collegiate && t.collegiateTier) {
+				const games = g.get("numGames");
+				scoutingPaid =
+					sliderAnnualCost(t.collegiateTier, t.budget.scouting, "scouting") /
+					games;
+				coachingPaid =
+					sliderAnnualCost(t.collegiateTier, t.budget.coaching, "coaching") /
+					games;
+				healthPaid =
+					sliderAnnualCost(t.collegiateTier, t.budget.health, "health") / games;
+				facilitiesPaid =
+					sliderAnnualCost(
+						t.collegiateTier,
+						t.budget.facilities,
+						"facilities",
+					) / games;
+			} else {
+				scoutingPaid =
+					levelToAmount(t.budget.scouting, salaryCap) / g.get("numGames");
+				coachingPaid =
+					levelToAmount(t.budget.coaching, salaryCap) / g.get("numGames");
+				healthPaid =
+					levelToAmount(t.budget.health, salaryCap) / g.get("numGames");
+				facilitiesPaid =
+					levelToAmount(t.budget.facilities, salaryCap) / g.get("numGames");
+			}
 
 			const salaryCapFactor = salaryCap / SALARY_CAP_SCALE;
 
@@ -124,7 +145,12 @@ const writeTeamStats = async (results: GameResults) => {
 				salaryCapFactor2 = salaryCapFactor;
 			}
 
-			if (
+			if (collegiate) {
+				merchRevenue = 0;
+				sponsorRevenue = 0;
+				nationalTvRevenue = 0;
+				localTvRevenue = 0;
+			} else if (
 				bySport({
 					baseball: true,
 					basketball: true,
@@ -185,10 +211,14 @@ const writeTeamStats = async (results: GameResults) => {
 
 		// This doesn't really make sense
 		let ticketRevenue = (adjustedTicketPrice * attendance) / 1000; // [thousands of dollars]
+		if (collegiate && t1 === 0) {
+			merchRevenue = ticketRevenue * 0.15;
+			sponsorRevenue = ticketRevenue * 0.1;
+		}
 
 		// Hype - relative to the expectations of prior seasons
 		const gp = helpers.getTeamSeasonGp(teamSeason);
-		if (gp > 5 && g.get("phase") !== PHASE.PLAYOFFS) {
+		if (!collegiate && gp > 5 && g.get("phase") !== PHASE.PLAYOFFS) {
 			let winp = helpers.calcWinp(teamSeason);
 			let winpOld = 0; // Avg winning percentage of last 0-2 seasons (as available)
 
@@ -224,7 +254,9 @@ const writeTeamStats = async (results: GameResults) => {
 		// Globally adjust revenue based on the number of games in the season and playoffs
 
 		let seasonLengthFactor;
-		if (g.get("phase") === PHASE.PLAYOFFS) {
+		if (collegiate) {
+			seasonLengthFactor = 1;
+		} else if (g.get("phase") === PHASE.PLAYOFFS) {
 			let numGamesCurrent = 0;
 			for (const numGames of g.get("numGamesPlayoffSeries")) {
 				numGamesCurrent += Math.ceil((numGames * 3) / 4);

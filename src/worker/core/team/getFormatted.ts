@@ -85,10 +85,10 @@ const processSeasonAttrs = async <
 
 		const revenue = helpers
 			.keys(ts.revenues)
-			.reduce((memo, rev) => memo + ts.revenues[rev], 0);
+			.reduce((memo, rev) => memo + (ts.revenues[rev] ?? 0), 0);
 		const expense = helpers
 			.keys(ts.expenses)
-			.reduce((memo, rev) => memo + ts.expenses[rev], 0);
+			.reduce((memo, rev) => memo + (ts.expenses[rev] ?? 0), 0);
 
 		for (const temp of seasonAttrs) {
 			const attr: string = temp;

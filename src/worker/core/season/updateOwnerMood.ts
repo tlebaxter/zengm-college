@@ -5,6 +5,7 @@ import { bySport } from "../../../common/sportFunctions.ts";
 import { assertDefined } from "../../../common/utils.ts";
 import { team } from "../index.ts";
 import { SALARY_CAP_SCALE } from "../../../common/constants.ts";
+import { collegiateMoneyDelta } from "../../../common/collegiateFinance.ts";
 
 /**
  * Update teamSeason.ownerMood based on performance this season, only for user's team.
@@ -49,9 +50,13 @@ const updateOwnerMood = async (): Promise<
 		return;
 	}
 
+	const school = await idb.cache.teams.get(g.get("userTid"));
+	const collegiateTier = g.get("collegiateMode")
+		? school?.collegiateTier
+		: undefined;
 	const salaryCapFactor = g.get("salaryCap") / SALARY_CAP_SCALE;
 
-	const expectedProfit = 15 * salaryCapFactor;
+	const expectedProfit = collegiateTier ? 0 : 15 * salaryCapFactor;
 
 	const numPlayoffRounds = g.get("numGamesPlayoffSeries", "current").length;
 
@@ -68,9 +73,11 @@ const updateOwnerMood = async (): Promise<
 			(winsFactor * (0.25 * (t.seasonAttrs.won - g.get("numGames") / 2))) /
 			(g.get("numGames") / 2),
 		playoffs: 0,
-		money: g.get("budget")
-			? (t.seasonAttrs.profit - expectedProfit) / (100 * salaryCapFactor)
-			: 0,
+		money: !g.get("budget")
+			? 0
+			: collegiateTier
+				? collegiateMoneyDelta(t.seasonAttrs.profit * 1000, collegiateTier)
+				: (t.seasonAttrs.profit - expectedProfit) / (100 * salaryCapFactor),
 	};
 
 	if (t.seasonAttrs.playoffRoundsWon < 0) {
