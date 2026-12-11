@@ -115,6 +115,8 @@ export default defineView({
 				teamName: `${team.region} ${team.name}`,
 				region: team.region,
 				nickname: team.name,
+				colors: team.colors,
+				logoURL: team.imgURLSmall ?? team.imgURL ?? null,
 				tid: team.tid,
 				cash: teamSeason?.cash ?? 0,
 				hype: teamSeason?.hype ?? 0.5,

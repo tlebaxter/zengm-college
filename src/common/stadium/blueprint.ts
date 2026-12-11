@@ -23,7 +23,6 @@ export const TRACK_BLUE = "#3b82f6";
 export const TRACK_BRICK = "#d04a3a";
 export const APRON = "#e6d3a3";
 export const FIELD_GREEN = "#2f9a4a";
-export const FIELD_DARK = "#277f3d";
 
 const TITLES: Record<string, string> = {
 	"William & Mary": "Zable Stadium (William & Mary)",

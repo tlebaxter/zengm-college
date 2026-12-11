@@ -248,6 +248,8 @@ const Stadium = (props: StadiumProps) => {
 									plan={plan}
 									region={props.region}
 									nickname={props.nickname}
+									colors={props.colors}
+									logoURL={props.logoURL}
 									grid={grid}
 									selectedId={selectedId}
 									onZone={onZone}

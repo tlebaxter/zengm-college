@@ -1,26 +1,38 @@
 import {
 	BLUEPRINT_HEIGHT,
 	BLUEPRINT_WIDTH,
-	FIELD_DARK,
 	FIELD_GREEN,
 	type Blueprint,
 	type BlueprintSector,
 } from "../../../common/stadium/blueprint.ts";
 
-const monogram = (region: string) => {
-	const parts = region.split(/\s+/).filter((part) => part !== "&");
-	if (parts.length === 0) {
-		return "S";
+const channel = (hex: string, index: number) => {
+	const body = hex.trim().replace("#", "");
+	const pair =
+		body.length === 3
+			? `${body[index] ?? "0"}${body[index] ?? "0"}`
+			: body.slice(index * 2, index * 2 + 2);
+	const value = Number.parseInt(pair, 16);
+	return Number.isFinite(value) ? value : 0;
+};
+
+const luminance = (hex: string) => {
+	return (
+		0.2126 * (channel(hex, 0) / 255) +
+		0.7152 * (channel(hex, 1) / 255) +
+		0.0722 * (channel(hex, 2) / 255)
+	);
+};
+
+const inkOn = (background: string, preferred: string, alternate: string) => {
+	const base = luminance(background);
+	if (Math.abs(luminance(preferred) - base) > 0.32) {
+		return preferred;
 	}
-	const only = parts[0];
-	if (parts.length === 1 && only) {
-		return only.slice(0, 1).toUpperCase();
+	if (Math.abs(luminance(alternate) - base) > 0.32) {
+		return alternate;
 	}
-	return parts
-		.map((part) => part[0] ?? "")
-		.join("")
-		.slice(0, 3)
-		.toUpperCase();
+	return base > 0.6 ? "#111111" : "#ffffff";
 };
 
 const YardLines = ({ sector }: { sector: BlueprintSector }) => {
@@ -33,8 +45,6 @@ const YardLines = ({ sector }: { sector: BlueprintSector }) => {
 	}
 	return (
 		<g>
-			<rect x={x} y={y} width={w} height={end} fill={FIELD_DARK} />
-			<rect x={x} y={y + h - end} width={w} height={end} fill={FIELD_DARK} />
 			{lines.map((lineY) => (
 				<line
 					key={lineY}
@@ -46,6 +56,70 @@ const YardLines = ({ sector }: { sector: BlueprintSector }) => {
 					strokeWidth={1.5}
 				/>
 			))}
+		</g>
+	);
+};
+
+const Endzone = ({
+	x,
+	y,
+	w,
+	h,
+	label,
+	logoURL,
+	colors,
+	goalAtBottom,
+}: {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	label: string;
+	logoURL: string | null;
+	colors: readonly [string, string, string];
+	goalAtBottom: boolean;
+}) => {
+	const background = colors[0];
+	const ink = inkOn(background, colors[1], colors[2]);
+	const stripe = colors[2] !== background ? colors[2] : colors[1];
+	const logo = Math.min(h * 0.84, 28);
+	const pad = 3;
+	const textWidth = w - pad * 2 - (logoURL ? logo + 4 : 0);
+	const fontSize = Math.max(
+		7,
+		Math.min(h * 0.46, textWidth / Math.max(label.length, 1) / 0.58),
+	);
+	const textX = logoURL ? x + pad + logo + 4 + textWidth / 2 : x + w / 2;
+	return (
+		<g>
+			<rect x={x} y={y} width={w} height={h} fill={background} />
+			<rect
+				x={x}
+				y={goalAtBottom ? y + h - 3 : y}
+				width={w}
+				height={3}
+				fill={stripe}
+			/>
+			{logoURL ? (
+				<image
+					href={logoURL}
+					x={x + pad}
+					y={y + (h - logo) / 2}
+					width={logo}
+					height={logo}
+				/>
+			) : null}
+			<text
+				x={textX}
+				y={y + h / 2}
+				textAnchor="middle"
+				dominantBaseline="middle"
+				fill={ink}
+				fontSize={fontSize}
+				fontWeight={800}
+			>
+				{label}
+			</text>
 		</g>
 	);
 };
@@ -125,56 +199,40 @@ const SectorLabel = ({
 	sector,
 	region,
 	nickname,
+	colors,
+	logoURL,
 }: {
 	sector: BlueprintSector;
 	region: string;
 	nickname: string;
+	colors: readonly [string, string, string];
+	logoURL: string | null;
 }) => {
 	if (sector.kind === "field") {
 		const { x, y, w, h } = sector.bounds;
 		const end = h / 12;
 		return (
 			<g pointerEvents="none">
-				<text
-					x={x + w / 2}
-					y={y + end / 2}
-					textAnchor="middle"
-					dominantBaseline="middle"
-					fill="#f8fafc"
-					fontSize={13}
-					fontWeight={700}
-				>
-					{region.toUpperCase()}
-				</text>
-				<circle
-					cx={x + w / 2}
-					cy={y + h / 2}
-					r={18}
-					fill="#145c28"
-					stroke="#f8fafc"
+				<Endzone
+					x={x}
+					y={y}
+					w={w}
+					h={end}
+					label={region.toUpperCase()}
+					logoURL={logoURL}
+					colors={colors}
+					goalAtBottom
 				/>
-				<text
-					x={x + w / 2}
-					y={y + h / 2}
-					textAnchor="middle"
-					dominantBaseline="middle"
-					fill="#f8fafc"
-					fontSize={12}
-					fontWeight={700}
-				>
-					{monogram(region)}
-				</text>
-				<text
-					x={x + w / 2}
-					y={y + h - end / 2}
-					textAnchor="middle"
-					dominantBaseline="middle"
-					fill="#f8fafc"
-					fontSize={13}
-					fontWeight={700}
-				>
-					{nickname.toUpperCase()}
-				</text>
+				<Endzone
+					x={x}
+					y={y + h - end}
+					w={w}
+					h={end}
+					label={nickname.toUpperCase()}
+					logoURL={logoURL}
+					colors={colors}
+					goalAtBottom={false}
+				/>
 			</g>
 		);
 	}
@@ -211,6 +269,8 @@ export const BlueprintSvg = ({
 	plan,
 	region,
 	nickname,
+	colors,
+	logoURL,
 	grid,
 	selectedId,
 	onZone,
@@ -218,6 +278,8 @@ export const BlueprintSvg = ({
 	plan: Blueprint;
 	region: string;
 	nickname: string;
+	colors: readonly [string, string, string];
+	logoURL: string | null;
 	grid: boolean;
 	selectedId: string | null;
 	onZone: ((zoneId: string) => void) | null;
@@ -266,6 +328,8 @@ export const BlueprintSvg = ({
 					sector={sector}
 					region={region}
 					nickname={nickname}
+					colors={colors}
+					logoURL={logoURL}
 				/>
 			))}
 		</svg>
