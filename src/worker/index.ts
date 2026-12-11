@@ -10,6 +10,9 @@ import { registerGlobal } from "../common/registerGlobal.ts";
 import { getCopies, getCopy } from "./db/deprecatedConsoleApi.ts";
 import { assertFeederViewOnlyAllowsApi } from "./core/feeder/feederViewOnly.ts";
 import { waitForLinkedProSync } from "./core/feeder/linkedProSimGate.ts";
+import { setSimWorkerUrlFromEntry } from "./simWorkerUrl.ts";
+
+setSimWorkerUrlFromEntry(import.meta.url);
 
 // Old functions that people used from the console. They are added to the idb object itself so bbgm.idb.league etc. still work, but they are not in the type of idb, so the app can't use them.
 Object.assign(db.idb, { getCopies, getCopy });
