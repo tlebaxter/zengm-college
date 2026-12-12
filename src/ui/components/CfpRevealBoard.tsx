@@ -54,15 +54,17 @@ const RoundCard = ({
 	slots: ReactNode;
 }) => (
 	<div className="cfp-round-card">
-		{site ? (
-			<BowlLogo bowlId={site.bowlId} name={site.name} size={logoSize} />
-		) : null}
-		<strong>{site?.name ?? fallback}</strong>
-		{site ? (
-			<span className="small">
-				{[site.city, site.dateLabel].filter(Boolean).join(" · ")}
-			</span>
-		) : null}
+		<div className="cfp-card-head">
+			{site ? (
+				<BowlLogo bowlId={site.bowlId} name={site.name} size={logoSize} />
+			) : null}
+			<strong>{site?.name ?? fallback}</strong>
+			{site ? (
+				<span className="small">
+					{[site.city, site.dateLabel].filter(Boolean).join(" · ")}
+				</span>
+			) : null}
+		</div>
 		<div className="cfp-slots">{slots}</div>
 	</div>
 );
@@ -364,39 +366,44 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 				.cfp-board { background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
 				.cfp-kicker { letter-spacing: .14em; font-size: 12px; font-weight: 700; opacity: .7; }
 				.cfp-title { font-weight: 800; letter-spacing: -.02em; margin: 0; }
-				.cfp-stage { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; }
-				.cfp-rankings { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-				.cfp-bracket { overflow-x: auto; min-width: 0; padding-bottom: 8px; }
-				.cfp-bracket-inner { display: grid; grid-template-columns: auto 220px auto; gap: 8px; align-items: stretch; width: max-content; }
-				.cfp-side { display: grid; gap: 8px; align-items: stretch; }
-				.cfp-side-left { grid-template-columns: auto 220px; }
-				.cfp-side-right { grid-template-columns: 220px auto; }
-				.cfp-side-rounds { display: flex; flex-direction: column; gap: 10px; }
-				.cfp-qf-pair { display: grid; gap: 8px; flex: 1; }
-				.cfp-side-left .cfp-qf-pair { grid-template-columns: auto 220px; }
-				.cfp-side-right .cfp-qf-pair { grid-template-columns: 220px auto; }
-				.cfp-regions { display: flex; flex-direction: column; gap: 8px; justify-content: space-around; }
-				.cfp-region { display: grid; gap: 6px; align-items: center; }
-				.cfp-region-left { grid-template-columns: 200px 16px 200px 200px; }
-				.cfp-region-right { grid-template-columns: 200px 200px 16px 200px; }
-				.cfp-slots { display: flex; flex-direction: column; gap: 4px; width: 100%; align-self: stretch; }
-				.cfp-round-card .cfp-pill, .cfp-round-card .cfp-pill-empty { width: 100%; }
-				.cfp-fr { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-				.cfp-join { height: 70%; border: 2px solid rgba(255,255,255,.35); border-left: 0; border-radius: 0 8px 8px 0; }
-				.cfp-join-flip { border-left: 2px solid rgba(255,255,255,.35); border-right: 0; border-radius: 8px 0 0 8px; }
-				.cfp-champ { border-color: rgba(245,197,24,.55); background: rgba(245,197,24,.08); }
-				.cfp-pill { display: grid; grid-template-columns: 16px 26px auto minmax(0, 1fr) auto; gap: 6px; align-items: center; min-height: 32px; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 700; min-width: 0; }
-				.cfp-region .cfp-pill, .cfp-region .cfp-pill-empty { width: 200px; }
-				.cfp-pill-empty { display: flex; align-items: center; min-height: 32px; border-radius: 6px; padding: 2px 8px; color: rgba(255,255,255,.45); border: 1px dashed rgba(255,255,255,.25); font-weight: 600; }
-				.cfp-pill-live { outline: 2px solid #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+				.cfp-stage { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
+				.cfp-rankings { list-style: none; margin: 0; padding: 2px; max-height: 560px; overflow: auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+				.cfp-rankings .cfp-pill, .cfp-rankings .cfp-pill-empty { width: 100%; }
+				.cfp-bracket { overflow-x: auto; min-width: 0; padding: 2px 2px 8px; }
+				.cfp-bracket-inner { display: grid; grid-template-columns: auto 272px auto; gap: 12px; align-items: stretch; width: max-content; }
+				.cfp-side { display: grid; gap: 12px; align-items: stretch; min-width: 0; }
+				.cfp-side-left { grid-template-columns: auto 272px; }
+				.cfp-side-right { grid-template-columns: 272px auto; }
+				.cfp-side-rounds { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+				.cfp-qf-pair { display: grid; gap: 12px; flex: 1; min-width: 0; }
+				.cfp-side-left .cfp-qf-pair { grid-template-columns: auto 272px; }
+				.cfp-side-right .cfp-qf-pair { grid-template-columns: 272px auto; }
+				.cfp-regions { display: flex; flex-direction: column; gap: 10px; justify-content: space-around; min-width: 0; }
+				.cfp-region { display: grid; gap: 8px; align-items: center; min-width: 0; }
+				.cfp-region-left { grid-template-columns: 196px 14px 196px 196px; }
+				.cfp-region-right { grid-template-columns: 196px 196px 14px 196px; }
+				.cfp-card-head { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; text-align: center; }
+				.cfp-card-head img, .cfp-card-head svg { max-width: 100%; height: auto; }
+				.cfp-slots { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 100%; min-width: 0; align-self: stretch; }
+				.cfp-fr { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
+				.cfp-join { height: 70%; border: 2px solid rgba(255,255,255,.28); border-left: 0; border-radius: 0 8px 8px 0; }
+				.cfp-join-flip { border-left: 2px solid rgba(255,255,255,.28); border-right: 0; border-radius: 8px 0 0 8px; }
+				.cfp-champ { border-color: rgba(245,197,24,.45); background: rgba(245,197,24,.08); }
+				.cfp-pill { box-sizing: border-box; display: grid; grid-template-columns: auto 22px auto minmax(0, 1fr) auto; gap: 6px; align-items: center; min-height: 32px; max-width: 100%; border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; }
+				.cfp-conf { white-space: nowrap; }
+				.cfp-region .cfp-pill, .cfp-region .cfp-pill-empty, .cfp-fr .cfp-pill, .cfp-fr .cfp-pill-empty, .cfp-round-card .cfp-pill, .cfp-round-card .cfp-pill-empty { width: 100%; }
+				.cfp-pill-empty { box-sizing: border-box; display: flex; align-items: center; min-height: 32px; max-width: 100%; border-radius: 6px; padding: 3px 8px; color: rgba(255,255,255,.45); border: 1px dashed rgba(255,255,255,.28); font-weight: 600; background: rgba(255,255,255,.03); }
+				.cfp-pill-live { box-shadow: inset 0 0 0 2px #fff; }
 				.cfp-pill-user { box-shadow: inset 0 0 0 2px #f5c518; }
-				.cfp-pill-out { opacity: .4; }
-				.cfp-pill-champion { outline: 2px solid #f5c518; }
-				.cfp-logo { width: 24px; height: 24px; object-fit: contain; }
-				.cfp-school { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+				.cfp-pill-out { opacity: .45; }
+				.cfp-pill-champion { box-shadow: inset 0 0 0 2px #f5c518; }
+				.cfp-pill-live.cfp-pill-champion, .cfp-pill-user.cfp-pill-champion { box-shadow: inset 0 0 0 2px #f5c518; }
+				.cfp-logo { width: 22px; height: 22px; object-fit: contain; }
+				.cfp-school { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 				.cfp-record, .cfp-seed { font-variant-numeric: tabular-nums; opacity: .9; }
-				.cfp-round-card { border: 1px solid rgba(255,255,255,.16); border-radius: 10px; min-height: 72px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px; gap: 4px; background: rgba(255,255,255,.04); }
-				.cfp-round-card strong { font-size: 12px; line-height: 1.2; }
+				.cfp-round-card { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; min-height: 72px; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; text-align: center; padding: 12px; gap: 8px; background: rgba(255,255,255,.04); }
+				.cfp-round-card strong, .cfp-card-head .small { max-width: 100%; overflow-wrap: break-word; }
+				.cfp-round-card strong { font-size: 12px; line-height: 1.25; font-weight: 700; }
 				.cfp-bowls { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 14px; }
 				.cfp-bowl { display: flex; gap: 8px; align-items: flex-start; background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px; min-width: 0; }
 				.cfp-bowl > div { min-width: 0; flex: 1; }
@@ -512,23 +519,25 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 							winnerSeed={winnerSeed}
 						/>
 						<div className="cfp-round-card cfp-champ">
-							{nationalChampionship ? (
-								<BowlLogo
-									bowlId="national-championship"
-									name="National Championship"
-									size={64}
-								/>
-							) : null}
-							<strong>
-								{nationalChampionship
-									? "National Championship"
-									: "FCS championship"}
-							</strong>
-							<span className="small">
-								{[show.championship.city, show.championship.dateLabel]
-									.filter(Boolean)
-									.join(" · ")}
-							</span>
+							<div className="cfp-card-head">
+								{nationalChampionship ? (
+									<BowlLogo
+										bowlId="national-championship"
+										name="National Championship"
+										size={56}
+									/>
+								) : null}
+								<strong>
+									{nationalChampionship
+										? "National Championship"
+										: "FCS championship"}
+								</strong>
+								<span className="small">
+									{[show.championship.city, show.championship.dateLabel]
+										.filter(Boolean)
+										.join(" · ")}
+								</span>
+							</div>
 							<div className="cfp-slots">
 								<AdvanceChip
 									seed={winnerSeed(3, 0)}
