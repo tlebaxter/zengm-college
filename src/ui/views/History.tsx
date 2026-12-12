@@ -202,7 +202,7 @@ const CompactWinner = ({
 }) => {
 	if (!isNamedPlayer(p)) {
 		return p?.pos ? (
-			<div className="rounded px-2 py-1 mb-1 text-body-secondary border">
+			<div className="d-inline-block rounded px-2 py-1 mb-1 text-body-secondary border">
 				<span className="fw-bold me-2">{p.pos}</span>
 				{NO_WINNER}
 			</div>

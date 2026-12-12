@@ -6,6 +6,7 @@ export const TeamLogoInline = ({
 	imgURL,
 	imgURLSmall,
 	includePlaceholderIfNoLogo,
+	onLoad,
 	size = 24,
 	style,
 }: {
@@ -15,6 +16,7 @@ export const TeamLogoInline = ({
 	imgURL?: string;
 	imgURLSmall?: string;
 	includePlaceholderIfNoLogo?: boolean;
+	onLoad?: (image: HTMLImageElement) => void;
 	size?: number;
 	style?: CSSProperties;
 }) => {
@@ -31,7 +33,27 @@ export const TeamLogoInline = ({
 			style={{ height: size, width: size, ...style }}
 		>
 			{actualImgURL ? (
-				<img className="mw-100 mh-100" src={actualImgURL} alt={alt} />
+				<img
+					className="mw-100 mh-100"
+					src={actualImgURL}
+					alt={alt}
+					ref={
+						onLoad
+							? (node) => {
+									if (node?.complete && node.naturalWidth > 0) {
+										onLoad(node);
+									}
+								}
+							: undefined
+					}
+					onLoad={
+						onLoad
+							? (event) => {
+									onLoad(event.currentTarget);
+								}
+							: undefined
+					}
+				/>
 			) : null}
 		</div>
 	);
