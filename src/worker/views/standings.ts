@@ -18,6 +18,7 @@ import {
 	type StandingsType,
 } from "../../common/collegiateStandings.ts";
 import { loadSubdivisionByTid } from "../util/collegiateSubdivision.ts";
+import { loadCollegiatePollSnapshot } from "../core/season/loadCollegiatePolls.ts";
 
 const requestedStandingsType = (
 	type: string | undefined,
@@ -236,7 +237,10 @@ export default defineView({
 							(t) => t.seasonAttrs.clinchedPlayoffs === "w",
 						);
 
+			const polls = (await loadCollegiatePollSnapshot(inputs.season))?.polls;
+
 			return {
+				polls,
 				confs,
 				divs,
 				maxPlayoffSeed,

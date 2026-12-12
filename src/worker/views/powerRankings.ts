@@ -11,13 +11,7 @@ import {
 } from "../../common/constants.ts";
 import hasTies from "../core/season/hasTies.ts";
 import { getActualPlayThroughInjuries } from "../core/game/loadTeams.ts";
-import {
-	apScore,
-	averageOpponentQuality,
-	gamesForTeam,
-	isResumeTier,
-	recordWinPct,
-} from "../../common/collegiateResume.ts";
+import { loadCollegiatePollSnapshot } from "../core/season/loadCollegiatePolls.ts";
 import {
 	getCollegiateSos,
 	getOpponentTiersFromHeadToHead,
@@ -81,41 +75,30 @@ export const addPowerRankingsStuffToTeams = async <
 	const collegiateMode = g.get("collegiateMode");
 	const useApPoll = collegiateMode && __SPORT === "football";
 	const sosByTid = new Map<number, number>();
-	const gamesByTid = new Map<number, ReturnType<typeof gamesForTeam>>();
-	if (collegiateMode) {
+	const apScoreByTid = new Map<number, number>();
+	if (useApPoll) {
+		const snapshot = await loadCollegiatePollSnapshot(season);
+		if (snapshot) {
+			for (const [tid, score] of snapshot.apScoreByTid) {
+				apScoreByTid.set(tid, score);
+			}
+			for (const [tid, sos] of snapshot.sosByTid) {
+				sosByTid.set(tid, sos);
+			}
+		}
+	} else if (collegiateMode) {
 		const headToHead = await idb.merged.headToHeads.get(season);
 		if (headToHead) {
 			const cacheTeams = await idb.cache.teams.getAll();
 			const tierByTid = new Map<number, CollegiateSosTier | undefined>(
 				cacheTeams.map((t) => [t.tid, t.collegiateTier]),
 			);
-			if (useApPoll) {
-				const teamSeasons = await idb.merged.teamSeasons.getAll({ season });
-				const winPctByTid = new Map(
-					teamSeasons.map((row) => [row.tid, recordWinPct(row)]),
+			for (const t of teams) {
+				const sos = getCollegiateSos(
+					getOpponentTiersFromHeadToHead(t.tid, headToHead, tierByTid),
 				);
-				const lookup = (opponentTid: number) => {
-					const tier = tierByTid.get(opponentTid);
-					return {
-						tier: isResumeTier(tier) ? tier : ("FCS" as const),
-						winPct: winPctByTid.get(opponentTid) ?? 0,
-					};
-				};
-				for (const t of teams) {
-					const games = gamesForTeam(t.tid, headToHead.regularSeason, lookup);
-					gamesByTid.set(t.tid, games);
-					if (games.length > 0) {
-						sosByTid.set(t.tid, averageOpponentQuality(games));
-					}
-				}
-			} else {
-				for (const t of teams) {
-					const sos = getCollegiateSos(
-						getOpponentTiersFromHeadToHead(t.tid, headToHead, tierByTid),
-					);
-					if (sos !== undefined) {
-						sosByTid.set(t.tid, sos);
-					}
+				if (sos !== undefined) {
+					sosByTid.set(t.tid, sos);
 				}
 			}
 		}
@@ -203,12 +186,7 @@ export const addPowerRankingsStuffToTeams = async <
 		const collegiateSos = sosByTid.get(t.tid);
 		const scheduledGames = g.get("numGames", season);
 		const score = useApPoll
-			? apScore({
-					games: gamesByTid.get(t.tid) ?? [],
-					ovr,
-					gamesPlayed: t.stats.gp,
-					scheduledGames,
-				})
+			? (apScoreByTid.get(t.tid) ?? 0)
 			: getPowerRankingScore({
 					mov: t.stats.mov,
 					gp: t.stats.gp,
