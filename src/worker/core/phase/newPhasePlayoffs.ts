@@ -41,6 +41,12 @@ export const simulateConferenceChampionships = async (
 		return;
 	}
 
+	// The 24-team football playoff has no conference championship games.
+	// A power-conference auto bid is the regular-season leader.
+	if (isSport("football")) {
+		return;
+	}
+
 	const teams = await team.getFormattedAll({
 		attrs: ["tid", "abbrev", "name"],
 		seasonAttrs: [

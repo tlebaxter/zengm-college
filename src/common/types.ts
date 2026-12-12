@@ -2656,7 +2656,7 @@ export type TeamSeasonWithoutKey = {
 	/** Sponsored bowl name for a team that was not in the playoff. */
 	bowlName?: string;
 	bowlWon?: boolean;
-	/** Won its conference championship game. Power conferences have no game. */
+	/** Won a conference championship game. College football does not play one. */
 	confChampion?: boolean;
 	hype: number;
 	pop: number;
