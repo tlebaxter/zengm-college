@@ -48,10 +48,24 @@ export type SeasonAvailability = {
 
 export type OfferKind = "homeAndHome" | "twoForOne" | "buy" | "neutral";
 
-export const P4_HOSTS_FCS = 500;
-export const P4_HOSTS_G6 = 1500;
-export const G6_HOSTS_FCS = 300;
-export const G6_HOSTS_P4 = 1500;
+// Prestige span of each tier, low bucket floor to high bucket ceiling.
+const HOST_PRESTIGE: Record<CollegiateTier, readonly [number, number]> = {
+	P4: [62, 95],
+	G6: [38, 72],
+	FCS: [18, 48],
+};
+
+// Guarantee at the bottom and top of the host's prestige band, in thousands.
+const GUARANTEE_RANGE: Partial<
+	Record<`${CollegiateTier}-${CollegiateTier}`, readonly [number, number]>
+> = {
+	"P4-G6": [800, 2100],
+	"P4-FCS": [250, 700],
+	"G6-FCS": [150, 450],
+	"G6-P4": [800, 1800],
+	"FCS-G6": [100, 300],
+	"FCS-P4": [400, 1200],
+};
 
 export const STANDING_RIVALRIES: readonly (readonly [string, string])[] = [
 	["UF", "FSU"],
@@ -180,29 +194,22 @@ export const buyoutDue = (
 	return contract.buyoutWithinTwoYears;
 };
 
+const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
+
 export const guaranteeForVisit = (
 	home: CollegiateTier,
 	away: CollegiateTier,
+	homePrestige: number,
 ) => {
-	if (home === "P4" && away === "FCS") {
-		return P4_HOSTS_FCS;
+	const range = GUARANTEE_RANGE[`${home}-${away}`];
+	if (!range) {
+		return 0;
 	}
-	if (home === "P4" && away === "G6") {
-		return P4_HOSTS_G6;
-	}
-	if (home === "G6" && away === "FCS") {
-		return G6_HOSTS_FCS;
-	}
-	if (home === "G6" && away === "P4") {
-		return G6_HOSTS_P4;
-	}
-	if (home === "FCS" && away === "P4") {
-		return G6_HOSTS_P4;
-	}
-	if (home === "FCS" && away === "G6") {
-		return G6_HOSTS_FCS;
-	}
-	return 0;
+	const [low, high] = HOST_PRESTIGE[home];
+	const span = high - low;
+	const t = span <= 0 ? 0 : clampUnit((homePrestige - low) / span);
+	const [floor, ceiling] = range;
+	return Math.round((floor + (ceiling - floor) * t) / 50) * 50;
 };
 
 const hostableG6 = (school: OocSchool) =>
