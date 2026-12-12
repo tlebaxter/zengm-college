@@ -311,7 +311,10 @@ const buildCollegiateFootballPostseason = async (
 		});
 	}
 
-	const field = buildCfpField(candidates, powerChampionTids);
+	const conferenceTiers = new Map<string, "P4" | "G6" | "FCS">(
+		g.get("confs").map((conf) => [conf.name, conf.collegiateTier ?? "FCS"]),
+	);
+	const field = buildCfpField(candidates, powerChampionTids, conferenceTiers);
 	const playoffTids = new Set(field.map((team) => team.tid));
 	const userTid = g.get("userTid");
 	const userSeed = field.find((team) => team.tid === userTid)?.seed;

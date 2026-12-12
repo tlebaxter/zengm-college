@@ -151,6 +151,11 @@ type Action =
 			name: string;
 	  }
 	| {
+			type: "setConfAbbrev";
+			cid: number;
+			abbrev: string;
+	  }
+	| {
 			type: "renameDiv";
 			did: number;
 			name: string;
@@ -265,6 +270,21 @@ export const makeReducer = (
 						return {
 							...conf,
 							name: action.name,
+						};
+					}),
+				};
+
+			case "setConfAbbrev":
+				return {
+					...state,
+					confs: state.confs.map((conf) => {
+						if (action.cid !== conf.cid) {
+							return conf;
+						}
+
+						return {
+							...conf,
+							abbrev: action.abbrev,
 						};
 					}),
 				};
@@ -865,6 +885,30 @@ const Conference = ({
 					dispatch({ type: "renameConf", cid: conf.cid, name });
 				}}
 			/>
+
+			<div className="px-3 pt-2 d-flex align-items-center gap-2">
+				<label
+					className="form-label mb-0 small text-muted"
+					htmlFor={`conf-abbrev-${conf.cid}`}
+				>
+					Abbrev
+				</label>
+				<input
+					id={`conf-abbrev-${conf.cid}`}
+					className="form-control form-control-sm"
+					style={{ maxWidth: "8rem" }}
+					value={conf.abbrev ?? ""}
+					placeholder={conf.name.slice(0, 6).toUpperCase()}
+					maxLength={12}
+					onChange={(e) => {
+						dispatch({
+							type: "setConfAbbrev",
+							cid: conf.cid,
+							abbrev: e.target.value.toUpperCase(),
+						});
+					}}
+				/>
+			</div>
 
 			<div className="row mx-0">
 				{children.map((div, i) => (

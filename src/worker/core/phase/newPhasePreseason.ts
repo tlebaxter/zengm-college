@@ -13,6 +13,7 @@ import {
 } from "../index.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { prepareOocScheduling } from "../season/oocContracts.ts";
+import { executePendingRealignment } from "../collegiate/realignment.ts";
 import { idb } from "../../db/index.ts";
 import {
 	g,
@@ -181,6 +182,10 @@ const newPhasePreseason = async (
 			games: [],
 		},
 	]);
+
+	if (g.get("collegiateMode") && isSport("football")) {
+		await executePendingRealignment(newSeason);
+	}
 
 	const teams = await idb.cache.teams.getAll();
 	const teamsByTid = groupByUnique(teams, "tid");

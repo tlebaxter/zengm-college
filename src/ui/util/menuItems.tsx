@@ -860,6 +860,14 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 							path: ["ooc_scheduling"],
 							text: "OOC Scheduling",
 						},
+						{
+							type: "link",
+							active: (pageID?: string) => pageID === "realignment",
+							league: true,
+							commandPalette: true,
+							path: ["realignment"],
+							text: "Realignment & TV",
+						},
 					] satisfies MenuItemLink[])
 				: []),
 			{

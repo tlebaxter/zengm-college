@@ -5,6 +5,7 @@ import {
 	buildMediaDeals,
 	buildSchoolMediaDeals,
 	cfpForSchool,
+	conferenceTravelExpense,
 	cpuNilBudget,
 	donationRevenue,
 	earnedOperatingRevenue,
@@ -213,6 +214,25 @@ export const postCollegiateAnnual = async (season: number) => {
 	const cfp = g.get("collegiateCfpDeal");
 	const teams = await activeTeams();
 	const counts = memberCounts(teams);
+	const confsByCid = new Map(g.get("confs").map((conf) => [conf.cid, conf]));
+	const memberTidsByCid = new Map<number, number[]>();
+	const memberRegionsByCid = new Map<number, string[]>();
+	const seasonRowsByTid = new Map<number, TeamSeason>();
+	for (const team of teams) {
+		const list = memberTidsByCid.get(team.cid) ?? [];
+		list.push(team.tid);
+		memberTidsByCid.set(team.cid, list);
+		const regions = memberRegionsByCid.get(team.cid) ?? [];
+		regions.push(team.region);
+		memberRegionsByCid.set(team.cid, regions);
+		const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsByTidSeason", [
+			team.tid,
+			season,
+		]);
+		if (ts) {
+			seasonRowsByTid.set(team.tid, ts);
+		}
+	}
 	const homeGames = 6;
 
 	for (const team of teams) {
@@ -220,16 +240,48 @@ export const postCollegiateAnnual = async (season: number) => {
 		if (!tier) {
 			continue;
 		}
-		const teamSeason = await idb.cache.teamSeasons.indexGet(
-			"teamSeasonsByTidSeason",
-			[team.tid, season],
-		);
+		const teamSeason = seasonRowsByTid.get(team.tid);
 		if (!teamSeason || teamSeason.collegiateAnnualPosted) {
 			continue;
 		}
 		const members = counts.get(team.cid) ?? 1;
-		const media = mediaForSchool(deals, team.cid, team.region, members);
-		const cfpShare = cfpForSchool(cfp, team.cid, team.region, members);
+		const confDeal = deals.find((d) => d.id === `conf:${team.cid}`);
+		const memberTids = memberTidsByCid.get(team.cid) ?? [team.tid];
+		let weightsByTid: Map<number, number> | undefined;
+		if (
+			confDeal &&
+			(confDeal.revenueSplit === "performance" ||
+				confDeal.revenueSplit === "brand")
+		) {
+			weightsByTid = new Map<number, number>();
+			for (const memberTid of memberTids) {
+				const row = seasonRowsByTid.get(memberTid);
+				const memberPrestige = row?.prestige ?? 50;
+				const uefa = row?.uefaCoefficient ?? 50;
+				const weight =
+					confDeal.revenueSplit === "brand"
+						? 0.7 + (memberPrestige / 100) * 0.6
+						: 0.75 + (uefa / 100) * 0.5;
+				weightsByTid.set(memberTid, weight);
+			}
+		}
+		const distOpts = {
+			tid: team.tid,
+			season,
+			memberTids,
+			weightsByTid,
+		};
+		const media = mediaForSchool(
+			deals,
+			team.cid,
+			team.region,
+			members,
+			distOpts,
+		);
+		const cfpShare = cfpForSchool(cfp, team.cid, team.region, members, {
+			...distOpts,
+			confMediaDeal: confDeal,
+		});
 		const prestige = teamSeason.prestige ?? 50;
 		const alumni = teamSeason.alumniWealth ?? 50;
 		const booster = teamSeason.boosterStrength ?? 0;
@@ -241,7 +293,16 @@ export const postCollegiateAnnual = async (season: number) => {
 			: getTeamNilPoolLimit(team, teamSeason);
 		const federal = isFederalSupportSchool(team.region) ? FEDERAL_SUPPORT : 0;
 		const scholarships = scholarshipExpense(tier, team.region);
-		const otherSports = otherSportsExpense(tier, media, cfpShare);
+		const confName = confsByCid.get(team.cid)?.name ?? "";
+		const travelCost =
+			confName === "FBS Independents"
+				? 0
+				: conferenceTravelExpense(
+						team.region,
+						memberRegionsByCid.get(team.cid) ?? [],
+						tier,
+					);
+		const otherSports = otherSportsExpense(tier, media, cfpShare) + travelCost;
 		const coaching = sliderAnnualCost(tier, team.budget.coaching, "coaching");
 		const scouting = sliderAnnualCost(tier, team.budget.scouting, "scouting");
 		const health = sliderAnnualCost(tier, team.budget.health, "health");
@@ -250,7 +311,9 @@ export const postCollegiateAnnual = async (season: number) => {
 			team.budget.facilities,
 			"facilities",
 		);
-		const debt = debtPayment(teamSeason.stadiumDebt ?? 0);
+		const debt =
+			debtPayment(teamSeason.stadiumDebt ?? 0) +
+			Math.round((teamSeason.realignmentDebt ?? 0) * 0.2);
 		const pop = effectivePop(teamSeason.pop, tier, prestige);
 		const tickets = projectedTicketRevenue(
 			teamSeason.stadiumCapacity,

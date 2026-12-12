@@ -31,6 +31,10 @@ import {
 	applyStadiumSeasonEnd,
 } from "../stadium/season.ts";
 import { driftCollegiatePrestige } from "../../../common/collegiatePrestige.ts";
+import {
+	getCollegiateProgramProfiles,
+	getInitialAlumniWealth,
+} from "../../../common/collegiateProgramProfile.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { env } from "../../util/env.ts";
 import {
@@ -40,6 +44,7 @@ import {
 } from "../../util/orderTeams.ts";
 import { updateAlumniWealth } from "../collegiate/updateAlumniWealth.ts";
 import { computeStarBoosts } from "../collegiate/computeStarBoosts.ts";
+import { startCollegiateConferencePhase } from "../collegiate/realignment.ts";
 import {
 	clampCollegiateContractExp,
 	syncCollegiateEligibilityFields,
@@ -364,9 +369,28 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 			)
 		: undefined;
 
+	const fallbackProfiles = teams.some(
+		(t) => t.collegiateTier !== undefined && t.initialPrestige === undefined,
+	)
+		? getCollegiateProgramProfiles(teams)
+		: undefined;
+
 	for (const t of teams) {
 		if (t.collegiateTier === undefined) {
 			continue;
+		}
+
+		let teamDirty = false;
+		if (t.initialPrestige === undefined) {
+			t.initialPrestige = fallbackProfiles?.get(t.tid)?.initialPrestige ?? 50;
+			teamDirty = true;
+		}
+		if (t.conferenceJoinedSeason === undefined) {
+			t.conferenceJoinedSeason = g.get("startingSeason") ?? season;
+			teamDirty = true;
+		}
+		if (teamDirty) {
+			await idb.cache.teams.put(t);
 		}
 
 		const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsByTidSeason", [
@@ -391,15 +415,7 @@ const updateCollegiateMetrics = async (conditions: Conditions) => {
 		ts.alumniWealth =
 			prevTs?.alumniWealth !== undefined
 				? prevTs.alumniWealth
-				: (() => {
-						if (t.collegiateTier === "P4") {
-							return randInt(65, 90);
-						}
-						if (t.collegiateTier === "G6") {
-							return randInt(40, 60);
-						}
-						return randInt(20, 45);
-					})();
+				: getInitialAlumniWealth(t);
 
 		// A. SUCCESS SCORE (UEFA STYLE)
 		const winp =
@@ -835,6 +851,7 @@ const newPhaseBeforeDraft = async (
 			await league.setGameAttributes({
 				otherTeamsWantToHire: false,
 			});
+			await startCollegiateConferencePhase(g.get("season"));
 		}
 
 		if (!repeatSeasonType && !g.get("collegiateMode")) {
@@ -872,10 +889,17 @@ const newPhaseBeforeDraft = async (
 	// Don't redirect if we're viewing a live game now
 	let redirect;
 	if (!liveGameInProgress) {
-		redirect = {
-			url: helpers.leagueUrl(["history"]),
-			text: "View season summary",
-		};
+		if (g.get("collegiateMode") && g.get("collegiateConferencePhase")?.active) {
+			redirect = {
+				url: helpers.leagueUrl(["realignment"]),
+				text: "Conference Phase & Realignment",
+			};
+		} else {
+			redirect = {
+				url: helpers.leagueUrl(["history"]),
+				text: "View season summary",
+			};
+		}
 	} else {
 		local.unviewedSeasonSummary = true;
 	}
