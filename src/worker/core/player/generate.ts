@@ -43,13 +43,28 @@ const generate = (
 		race: "asian",
 	},
 ): PlayerWithoutKey => {
-	const { heightInInches, ratings } = genRatings(
+	const generatedRatings = genRatings(
 		newLeague ? g.get("startingSeason") : draftYear,
 		scoutingLevel,
 	);
+	const { heightInInches, ratings } = generatedRatings;
+	const footballBody = generatedRatings.footballBody;
 	// lastName += `-${genPos}`;
 
-	const weight = genWeight(ratings.hgt, (ratings as any).stre);
+	const bodyScale =
+		g.get("weightFactor") * (g.get("gender") === "female" ? 0.75 : 1);
+	const strength =
+		"stre" in ratings && typeof ratings.stre === "number"
+			? ratings.stre
+			: undefined;
+	const weight =
+		footballBody === undefined
+			? genWeight(ratings.hgt, strength)
+			: Math.round(footballBody.weight * bodyScale);
+	const frameWeight =
+		footballBody === undefined
+			? undefined
+			: Math.round(footballBody.frameWeight * bodyScale);
 
 	let actualHeightInInches = g.get("heightFactor") * heightInInches;
 	if (g.get("gender") === "female") {
@@ -107,6 +122,8 @@ const generate = (
 		tid,
 		transactions: [],
 		weight,
+		...(frameWeight !== undefined ? { frameWeight } : {}),
+		...(footballBody?.physicalOutlier ? { physicalOutlier: true } : {}),
 		yearsFreeAgent: 0,
 
 		// These should be set by updateValues after player is completely done (automatic in develop)
@@ -124,6 +141,8 @@ const generate = (
 		if (isSport("football")) {
 			const profile = rollCollegiateRecruitProfile({
 				bornLoc: country,
+				frameFit: footballBody?.frameFit,
+				physicalOutlier: footballBody?.physicalOutlier,
 			});
 			p.recruitStars = profile.recruitStars;
 			p.proCeiling = profile.proCeiling;
