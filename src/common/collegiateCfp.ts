@@ -381,11 +381,36 @@ export const buildSecondRound = (
 	});
 };
 
+const earliestKnownOrder = (
+	orders: readonly (number | undefined)[],
+	fallback: number,
+) => {
+	let earliest = fallback;
+	let found = false;
+	for (const order of orders) {
+		if (order === undefined) {
+			continue;
+		}
+		if (!found || order < earliest) {
+			earliest = order;
+			found = true;
+		}
+	}
+	return earliest;
+};
+
 export const buildQuarterfinals = (
 	season: number,
 	paths: CfpPathAssignment,
 	secondRoundWinners: BracketTeam[],
 ): BracketGame[] => {
+	// One sim week for the round. Cards still show each site's own date.
+	const postseasonOrder = earliestKnownOrder(
+		paths.quarterfinalBySeed.map(
+			(id) => cfpSiteById(season, id, "quarterfinal")?.order,
+		),
+		CFP_SECOND_ROUND_DATE.order + 1,
+	);
 	return QUARTERFINAL_PAIRS.flatMap(([firstIndex, secondIndex], slot) => {
 		const first = secondRoundWinners[firstIndex];
 		const second = secondRoundWinners[secondIndex];
@@ -406,7 +431,7 @@ export const buildQuarterfinals = (
 				name: site?.name ?? "CFP quarterfinal",
 				city: site?.city,
 				dateLabel: site?.dateLabel ?? "TBD",
-				postseasonOrder: site?.order ?? CFP_SECOND_ROUND_DATE.order + 1,
+				postseasonOrder,
 				neutralSite: true,
 				...(site ? { bowlId: site.id } : {}),
 			},
@@ -423,6 +448,10 @@ export const buildSemifinals = (
 		cfpSiteById(season, paths.semifinalForSeed1, "semifinal"),
 		cfpSiteById(season, paths.semifinalOther, "semifinal"),
 	];
+	const postseasonOrder = earliestKnownOrder(
+		sites.map((site) => site?.order),
+		1400,
+	);
 	return SEMIFINAL_PAIRS.flatMap(([firstIndex, secondIndex], slot) => {
 		const first = quarterfinalWinners[firstIndex];
 		const second = quarterfinalWinners[secondIndex];
@@ -438,7 +467,7 @@ export const buildSemifinals = (
 				name: site?.name ?? "CFP semifinal",
 				city: site?.city,
 				dateLabel: site?.dateLabel ?? "TBD",
-				postseasonOrder: site?.order ?? 1400,
+				postseasonOrder,
 				neutralSite: true,
 				...(site ? { bowlId: site.id } : {}),
 			},

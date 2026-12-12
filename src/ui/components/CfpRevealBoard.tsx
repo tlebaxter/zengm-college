@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
 	FIRST_ROUND_PAIRS,
 	QUARTERFINAL_PAIRS,
@@ -46,24 +46,24 @@ const RoundCard = ({
 	site,
 	fallback,
 	logoSize,
-	winner,
+	slots,
 }: {
 	site?: Site;
 	fallback: string;
 	logoSize: number;
-	winner?: string;
+	slots: ReactNode;
 }) => (
 	<div className="cfp-round-card">
 		{site ? (
 			<BowlLogo bowlId={site.bowlId} name={site.name} size={logoSize} />
 		) : null}
 		<strong>{site?.name ?? fallback}</strong>
-		{winner ? <span className="small">{winner}</span> : null}
 		{site ? (
 			<span className="small">
 				{[site.city, site.dateLabel].filter(Boolean).join(" · ")}
 			</span>
 		) : null}
+		<div className="cfp-slots">{slots}</div>
 	</div>
 );
 
@@ -75,6 +75,7 @@ const Region = ({
 	liveRef,
 	eliminated,
 	championSeed,
+	firstRoundWinner,
 }: {
 	region: number;
 	side: "left" | "right";
@@ -83,6 +84,7 @@ const Region = ({
 	liveRef: RefObject<HTMLDivElement | null>;
 	eliminated: ReadonlySet<number>;
 	championSeed?: number;
+	firstRoundWinner?: number;
 }) => {
 	const pair = FIRST_ROUND_PAIRS[region];
 	const bye = SECOND_ROUND_HOME_SEEDS[region];
@@ -123,17 +125,29 @@ const Region = ({
 	const join = (
 		<div className={side === "left" ? "cfp-join" : "cfp-join cfp-join-flip"} />
 	);
+	const winnerSlot = (
+		<AdvanceChip
+			seed={firstRoundWinner}
+			bySeed={bySeed}
+			liveSeed={liveSeed}
+			liveRef={liveRef}
+			eliminated={eliminated}
+			championSeed={championSeed}
+		/>
+	);
 	return (
-		<div className="cfp-region">
+		<div className={`cfp-region cfp-region-${side}`}>
 			{side === "left" ? (
 				<>
 					{firstRound}
 					{join}
+					{winnerSlot}
 					{byePill}
 				</>
 			) : (
 				<>
 					{byePill}
+					{winnerSlot}
 					{join}
 					{firstRound}
 				</>
@@ -152,7 +166,7 @@ const BracketSide = ({
 	liveRef,
 	eliminated,
 	championSeed,
-	winnerName,
+	winnerSeed,
 }: {
 	side: "left" | "right";
 	slots: readonly number[];
@@ -163,15 +177,29 @@ const BracketSide = ({
 	liveRef: RefObject<HTMLDivElement | null>;
 	eliminated: ReadonlySet<number>;
 	championSeed?: number;
-	winnerName: (round: number, index: number) => string | undefined;
+	winnerSeed: (round: number, index: number) => number | undefined;
 }) => {
+	const chip = (seed: number | undefined, key: number) => (
+		<AdvanceChip
+			key={key}
+			seed={seed}
+			bySeed={bySeed}
+			liveSeed={liveSeed}
+			liveRef={liveRef}
+			eliminated={eliminated}
+			championSeed={championSeed}
+		/>
+	);
 	const semifinalIndex = side === "left" ? 0 : 1;
+	const semifinalPair = SEMIFINAL_PAIRS[semifinalIndex] ?? [];
 	const semifinalCard = (
 		<RoundCard
 			site={semifinal}
 			fallback="Semifinal"
 			logoSize={42}
-			winner={winnerName(3, semifinalIndex)}
+			slots={semifinalPair.map((quarterfinalSlot) =>
+				chip(winnerSeed(2, quarterfinalSlot), quarterfinalSlot),
+			)}
 		/>
 	);
 	return (
@@ -188,7 +216,9 @@ const BracketSide = ({
 							site={path}
 							fallback="Quarterfinal"
 							logoSize={36}
-							winner={winnerName(2, slot)}
+							slots={regions.map((region) =>
+								chip(winnerSeed(1, region), region),
+							)}
 						/>
 					);
 					const matchups = (
@@ -203,6 +233,7 @@ const BracketSide = ({
 									liveRef={liveRef}
 									eliminated={eliminated}
 									championSeed={championSeed}
+									firstRoundWinner={winnerSeed(0, region)}
 								/>
 							))}
 						</div>
@@ -266,6 +297,36 @@ const TeamPill = ({
 	);
 };
 
+const AdvanceChip = ({
+	seed,
+	bySeed,
+	liveSeed,
+	liveRef,
+	eliminated,
+	championSeed,
+}: {
+	seed: number | undefined;
+	bySeed: Map<number, Team>;
+	liveSeed: number | undefined;
+	liveRef: RefObject<HTMLDivElement | null>;
+	eliminated: ReadonlySet<number>;
+	championSeed?: number;
+}) => {
+	if (seed === undefined) {
+		return <div className="cfp-pill cfp-pill-empty">TBD</div>;
+	}
+	return (
+		<TeamPill
+			seed={seed}
+			team={bySeed.get(seed)}
+			live={liveSeed === seed}
+			liveRef={liveRef}
+			eliminated={eliminated.has(seed)}
+			champion={championSeed === seed}
+		/>
+	);
+};
+
 const CfpRevealBoard = ({ show }: { show: Show }) => {
 	const liveRef = useRef<HTMLDivElement>(null);
 	const rankRef = useRef<HTMLDivElement>(null);
@@ -286,14 +347,11 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 	const liveSeed = latest?.kind === "seed" ? latest.team.seed : undefined;
 	const seedOnePath = paths.find((path) => path.seed === 1);
 	const eliminated = new Set(show.eliminatedSeeds);
-	const winnerName = (round: number, index: number) => {
-		const winner = show.roundWinners.find(
+	const winnerSeed = (round: number, index: number) =>
+		show.roundWinners.find(
 			(entry) => entry.round === round && entry.index === index,
-		);
-		return winner ? bySeed.get(winner.seed)?.region : undefined;
-	};
-	const champion =
-		show.championSeed !== undefined ? bySeed.get(show.championSeed) : undefined;
+		)?.seed;
+	const nationalChampionship = show.subdivision !== "fcs";
 
 	useEffect(() => {
 		liveRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -309,16 +367,20 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 				.cfp-stage { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; }
 				.cfp-rankings { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
 				.cfp-bracket { overflow-x: auto; min-width: 0; padding-bottom: 8px; }
-				.cfp-bracket-inner { display: grid; grid-template-columns: auto 148px auto; gap: 8px; align-items: stretch; width: max-content; }
+				.cfp-bracket-inner { display: grid; grid-template-columns: auto 220px auto; gap: 8px; align-items: stretch; width: max-content; }
 				.cfp-side { display: grid; gap: 8px; align-items: stretch; }
-				.cfp-side-left { grid-template-columns: auto 148px; }
-				.cfp-side-right { grid-template-columns: 148px auto; }
+				.cfp-side-left { grid-template-columns: auto 220px; }
+				.cfp-side-right { grid-template-columns: 220px auto; }
 				.cfp-side-rounds { display: flex; flex-direction: column; gap: 10px; }
 				.cfp-qf-pair { display: grid; gap: 8px; flex: 1; }
-				.cfp-side-left .cfp-qf-pair { grid-template-columns: auto 140px; }
-				.cfp-side-right .cfp-qf-pair { grid-template-columns: 140px auto; }
+				.cfp-side-left .cfp-qf-pair { grid-template-columns: auto 220px; }
+				.cfp-side-right .cfp-qf-pair { grid-template-columns: 220px auto; }
 				.cfp-regions { display: flex; flex-direction: column; gap: 8px; justify-content: space-around; }
-				.cfp-region { display: grid; grid-template-columns: 200px 16px 200px; gap: 6px; align-items: center; }
+				.cfp-region { display: grid; gap: 6px; align-items: center; }
+				.cfp-region-left { grid-template-columns: 200px 16px 200px 200px; }
+				.cfp-region-right { grid-template-columns: 200px 200px 16px 200px; }
+				.cfp-slots { display: flex; flex-direction: column; gap: 4px; width: 100%; align-self: stretch; }
+				.cfp-round-card .cfp-pill, .cfp-round-card .cfp-pill-empty { width: 100%; }
 				.cfp-fr { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 				.cfp-join { height: 70%; border: 2px solid rgba(255,255,255,.35); border-left: 0; border-radius: 0 8px 8px 0; }
 				.cfp-join-flip { border-left: 2px solid rgba(255,255,255,.35); border-right: 0; border-radius: 8px 0 0 8px; }
@@ -351,7 +413,11 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 					<h2 className="cfp-title h3">24-team field</h2>
 				</div>
 				<div className="text-end small">
-					<div>National championship</div>
+					<div>
+						{nationalChampionship
+							? "National championship"
+							: "FCS championship"}
+					</div>
 					<div>
 						{[show.championship.city, show.championship.dateLabel]
 							.filter(Boolean)
@@ -443,36 +509,44 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 							liveRef={liveRef}
 							eliminated={eliminated}
 							championSeed={show.championSeed}
-							winnerName={winnerName}
+							winnerSeed={winnerSeed}
 						/>
 						<div className="cfp-round-card cfp-champ">
-							<svg
-								width="36"
-								height="36"
-								viewBox="0 0 64 64"
-								aria-hidden="true"
-							>
-								<path
-									d="M18 12h28v8c0 10-6 16-14 18-8-2-14-8-14-18z"
-									fill="#f5c518"
+							{nationalChampionship ? (
+								<BowlLogo
+									bowlId="national-championship"
+									name="National Championship"
+									size={64}
 								/>
-								<path
-									d="M18 16H10c0 8 4 12 8 14M46 16h8c0 8-4 12-8 14"
-									fill="none"
-									stroke="#f5c518"
-									strokeWidth="3"
-								/>
-								<path d="M28 38h8v6h-8zM22 48h20v4H22z" fill="#f5c518" />
-							</svg>
-							<strong>{champion ? champion.region : "Championship"}</strong>
+							) : null}
+							<strong>
+								{nationalChampionship
+									? "National Championship"
+									: "FCS championship"}
+							</strong>
 							<span className="small">
-								{[
-									champion ? "Champion" : show.championship.city,
-									show.championship.dateLabel,
-								]
+								{[show.championship.city, show.championship.dateLabel]
 									.filter(Boolean)
 									.join(" · ")}
 							</span>
+							<div className="cfp-slots">
+								<AdvanceChip
+									seed={winnerSeed(3, 0)}
+									bySeed={bySeed}
+									liveSeed={liveSeed}
+									liveRef={liveRef}
+									eliminated={eliminated}
+									championSeed={show.championSeed}
+								/>
+								<AdvanceChip
+									seed={winnerSeed(3, 1)}
+									bySeed={bySeed}
+									liveSeed={liveSeed}
+									liveRef={liveRef}
+									eliminated={eliminated}
+									championSeed={show.championSeed}
+								/>
+							</div>
 						</div>
 						<BracketSide
 							side="right"
@@ -484,7 +558,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 							liveRef={liveRef}
 							eliminated={eliminated}
 							championSeed={show.championSeed}
-							winnerName={winnerName}
+							winnerSeed={winnerSeed}
 						/>
 					</div>
 				</div>

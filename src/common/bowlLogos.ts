@@ -46,6 +46,7 @@ const LOGO_EXT: Record<string, string> = {
 	salute: "webp",
 	"san-juan": "png",
 	sugar: "svg",
+	"national-championship": "svg",
 	sun: "png",
 	texas: "png",
 };
@@ -69,6 +70,11 @@ add(CELEBRATION_BOWL.id, CELEBRATION_BOWL.name);
 for (const site of Object.values(CFP_SITES)) {
 	add(site.id, site.name);
 }
+add("national-championship", "CFP National Championship");
+srcByKey.set(
+	"national championship",
+	"/img/bowl-logos/national-championship.svg",
+);
 
 /** Local logo for a bowl id or the bowl's full name. */
 export const bowlLogoSrc = (bowlIdOrName?: string) => {

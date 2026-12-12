@@ -227,6 +227,14 @@ export const BOWL_MARKS: Record<string, BowlMark> = {
 	cotton: mark("cotton", "Cotton", "#F7F3E9", "#1F4B3A", "cotton", [
 		"Goodyear Cotton Bowl Classic",
 	]),
+	"national-championship": mark(
+		"national-championship",
+		"National Championship",
+		"#0B1F3A",
+		"#F5C518",
+		"trophy",
+		["CFP National Championship", "National Championship"],
+	),
 };
 
 const MARKS_BY_NAME = new Map<string, BowlMark>();
