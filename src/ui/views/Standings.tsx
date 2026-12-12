@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { dropdownOptions } from "../hooks/useDropdownOptions.tsx";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { TeamLogoInline } from "../components/TeamLogoInline.tsx";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
@@ -12,6 +12,18 @@ import { ResponsiveTableWrapper } from "../components/ResponsiveTableWrapper.tsx
 import { getCol } from "../../common/getCol.ts";
 import { useLocal } from "../util/local.ts";
 import { getColAlignClass } from "../util/getColAlignClass.ts";
+import {
+	everyConferenceHasOneDivision,
+	groupConferencesByTier,
+	nationalStandingsAreCapped,
+	NATIONAL_STANDINGS_TOP,
+	splitNationalColumns,
+	takeNationalStandings,
+} from "../../common/collegiateStandings.ts";
+import {
+	SubdivisionToggle,
+	useSubdivision,
+} from "../components/SubdivisionToggle.tsx";
 
 type StandingsTeam =
 	View<"standings">["rankingGroups"]["league"][number][number];
@@ -41,12 +53,14 @@ const tdStyle = {
 };
 
 export const TeamColumn = ({
+	includeName,
 	maxRank,
 	rank,
 	season,
 	t,
-	includeName,
+	truncate = true,
 }: {
+	includeName?: boolean;
 	maxRank: number;
 	rank: number | null;
 	season?: number;
@@ -60,13 +74,13 @@ export const TeamColumn = ({
 			name?: string;
 		};
 	};
-	includeName?: boolean;
+	truncate?: boolean;
 }) => {
 	const rankMinWidth = 8 + 7 * (String(maxRank).length - 1);
 
 	// Why is this one column, rather than two (one for rank, one for team) which would be simpler and avoid rankMinWidth? Because the header on the dashboard table - colspan 2 works weirdly, and colspan 1 leaves padding on the left.
 	return (
-		<td style={tdStyle}>
+		<td style={truncate ? tdStyle : undefined}>
 			<div className="d-flex align-items-center">
 				<div
 					className="text-end"
@@ -81,7 +95,7 @@ export const TeamColumn = ({
 					imgURLSmall={t.seasonAttrs.imgURLSmall}
 					className="mx-1 flex-shrink-0"
 				/>
-				<div className="text-truncate">
+				<div className={truncate ? "text-truncate" : undefined}>
 					<a
 						href={helpers.leagueUrl([
 							"roster",
@@ -107,16 +121,22 @@ export const TeamColumn = ({
 const GroupStandingsRow = ({
 	cols,
 	maxRank,
+	rankSource,
 	season,
 	separator,
+	showTiebreakerColumn,
 	showTiebreakers,
 	t,
+	truncate,
 	userTid,
 }: Pick<View<"standings">, "season" | "showTiebreakers"> & {
 	cols: StandingsCol[];
 	maxRank: number;
+	rankSource: GroupRankSource;
 	separator: boolean;
+	showTiebreakerColumn: boolean;
 	t: StandingsTeam;
+	truncate: boolean;
 	userTid: number;
 }) => {
 	const { clicked, toggleClicked } = useClickable();
@@ -132,20 +152,23 @@ const GroupStandingsRow = ({
 			onClick={toggleClicked}
 		>
 			<TeamColumn
+				includeName
 				maxRank={maxRank}
-				rank={t.rank.playoffs > 0 ? t.rank.playoffs : null}
+				rank={groupRank(t, rankSource)}
 				season={season}
 				t={t}
-				includeName
+				truncate={truncate}
 			/>
 			{cols.map(({ col, value }) => (
 				<td key={col.title} className={getColAlignClass(col)}>
 					{value(t)}
 				</td>
 			))}
-			<td>
-				{showTiebreakers && t.tiebreaker ? TIEBREAKERS[t.tiebreaker] : null}
-			</td>
+			{showTiebreakerColumn ? (
+				<td>
+					{showTiebreakers && t.tiebreaker ? TIEBREAKERS[t.tiebreaker] : null}
+				</td>
+			) : null}
 		</tr>
 	);
 };
@@ -160,9 +183,15 @@ export const getPtsOrGBCol = ({
 	return getCol("GB");
 };
 
-export const ColHeader = ({ col }: { col: Col }) => {
+export const ColHeader = ({
+	col,
+	style,
+}: {
+	col: Col;
+	style?: CSSProperties;
+}) => {
 	return (
-		<th className={getColAlignClass(col)} title={col.desc}>
+		<th className={getColAlignClass(col)} style={style} title={col.desc}>
 			{col.title}
 		</th>
 	);
@@ -174,7 +203,27 @@ type StandingsCol = {
 	value: (t: StandingsTeam) => ReactNode;
 };
 
+type StandingsGbKey = keyof StandingsTeam["gb"];
+
+type GroupRankSource = "playoffs" | "conf" | "subdivision";
+
+type SmallRankSource = "league" | "conf" | "subdivision";
+
+const COMPACT_STANDINGS_TITLES = new Set(["W", "L", "OTL", "T", "Conf"]);
+
+const groupRank = (t: StandingsTeam, source: GroupRankSource) => {
+	if (source === "conf") {
+		return t.rank.conf;
+	}
+	if (source === "subdivision") {
+		return t.rank.subdivision;
+	}
+	return t.rank.playoffs > 0 ? t.rank.playoffs : null;
+};
+
 const getStandingsCols = ({
+	compact,
+	gbKey,
 	otl,
 	pointsFormula,
 	ties,
@@ -183,19 +232,25 @@ const getStandingsCols = ({
 }: Pick<
 	View<"standings">,
 	"otl" | "pointsFormula" | "ties" | "type" | "usePts"
->) => {
+> & {
+	compact?: boolean;
+	gbKey?: StandingsGbKey;
+}) => {
+	const gamesBackKey = gbKey ?? type;
 	const cols: (StandingsCol | false)[] = [
 		{ col: getCol("W"), value: (t) => t.seasonAttrs.won },
 		{ col: getCol("L"), value: (t) => t.seasonAttrs.lost },
 		otl && { col: getCol("OTL"), value: (t) => t.seasonAttrs.otl },
 		ties && { col: getCol("T"), value: (t) => t.seasonAttrs.tied },
-		!usePts && {
-			col: getCol("%"),
-			value: (t) => helpers.roundWinp(t.seasonAttrs.winp),
-		},
-		{
+		!usePts &&
+			!compact && {
+				col: getCol("%"),
+				value: (t) => helpers.roundWinp(t.seasonAttrs.winp),
+			},
+		!compact && {
 			col: getPtsOrGBCol({ pointsFormula, usePts }),
-			value: (t) => (usePts ? Math.round(t.seasonAttrs.pts) : t.gb[type]),
+			value: (t) =>
+				usePts ? Math.round(t.seasonAttrs.pts) : t.gb[gamesBackKey],
 		},
 		usePts && {
 			col: getCol("PTS%"),
@@ -227,7 +282,11 @@ const getStandingsCols = ({
 		{ col: getCol("L10"), value: (t) => t.seasonAttrs.lastTen },
 	];
 
-	return cols.filter((col) => col !== false);
+	const visible = cols.filter((col) => col !== false);
+	if (!compact) {
+		return visible;
+	}
+	return visible.filter(({ col }) => COMPACT_STANDINGS_TITLES.has(col.title));
 };
 
 const width100 = {
@@ -235,8 +294,11 @@ const width100 = {
 };
 
 const GroupStandings = ({
+	compact,
+	gbKey,
 	name,
 	pointsFormula,
+	rankSource = "playoffs",
 	season,
 	separatorIndexes,
 	showTiebreakers,
@@ -256,24 +318,47 @@ const GroupStandings = ({
 	| "usePts"
 	| "type"
 > & {
+	compact?: boolean;
+	gbKey?: StandingsGbKey;
 	name?: string;
+	rankSource?: GroupRankSource;
 	separatorIndexes: number[];
 	teams: StandingsTeam[];
 	userTid: number;
 }) => {
-	const maxRank = Math.max(...teams.map((t) => t.rank.playoffs));
-	const cols = getStandingsCols({ otl, pointsFormula, ties, type, usePts });
+	const ranks = teams
+		.map((t) => groupRank(t, rankSource))
+		.filter((rank) => rank !== null);
+	const maxRank = ranks.length === 0 ? 1 : Math.max(...ranks);
+	const cols = getStandingsCols({
+		compact,
+		gbKey,
+		otl,
+		pointsFormula,
+		ties,
+		type,
+		usePts,
+	});
 
 	return (
 		<ResponsiveTableWrapper>
-			<table className="table table-striped table-borderless table-sm table-hover sticky-x">
+			<table
+				className="table table-striped table-borderless table-sm table-hover sticky-x"
+				style={compact ? { tableLayout: "fixed", width: "100%" } : undefined}
+			>
 				<thead>
 					<tr>
-						<th className="standings-name">{name}</th>
+						<th className={compact ? undefined : "standings-name"}>
+							{name ?? (compact ? "Team" : null)}
+						</th>
 						{cols.map(({ col }) => (
-							<ColHeader key={col.title} col={col} />
+							<ColHeader
+								key={col.title}
+								col={col}
+								style={compact ? { width: "3.25rem" } : undefined}
+							/>
 						))}
-						<th style={{ minWidth: 191 }}>Tiebreaker</th>
+						{compact ? null : <th style={{ minWidth: 191 }}>Tiebreaker</th>}
 					</tr>
 				</thead>
 				<tbody>
@@ -282,10 +367,13 @@ const GroupStandings = ({
 							key={t.tid}
 							cols={cols}
 							maxRank={maxRank}
+							rankSource={rankSource}
 							t={t}
 							season={season}
 							separator={separatorIndexes.includes(i)}
+							showTiebreakerColumn={!compact}
 							showTiebreakers={showTiebreakers}
+							truncate={!compact}
 							userTid={userTid}
 						/>
 					))}
@@ -295,30 +383,71 @@ const GroupStandings = ({
 	);
 };
 
+const smallRank = (
+	t: StandingsTeam,
+	source: SmallRankSource | undefined,
+	playoffsByConf: ByConf,
+) => {
+	if (source === "subdivision") {
+		return t.rank.subdivision;
+	}
+	if (source === "league") {
+		return t.rank.league;
+	}
+	if (source === "conf") {
+		return t.rank.conf;
+	}
+	return playoffsByConf !== false ? t.rank.conf : t.rank.league;
+};
+
+const smallGamesBack = (
+	t: StandingsTeam,
+	source: SmallRankSource | undefined,
+	playoffsByConf: ByConf,
+) => {
+	if (source === "subdivision") {
+		return t.gb.subdivision;
+	}
+	if (source === "league") {
+		return t.gb.league;
+	}
+	if (source === "conf") {
+		return t.gb.conf;
+	}
+	return playoffsByConf !== false ? t.gb.conf : t.gb.league;
+};
+
 const SmallStandingsRow = ({
+	gbSource,
 	i,
 	maxPlayoffSeed,
 	maxPlayoffSeedNoPlayIn,
 	maxRank,
 	playoffsByConf,
 	ptsOrGBCol,
+	rankSource,
+	rowOffset,
 	season,
 	t,
 	usePts,
 	userTid,
 }: {
+	gbSource?: SmallRankSource;
 	i: number;
 	maxPlayoffSeed: number;
 	maxPlayoffSeedNoPlayIn: number;
 	maxRank: number;
 	playoffsByConf: ByConf;
 	ptsOrGBCol: Col;
+	rankSource?: SmallRankSource;
+	rowOffset: number;
 	season: number;
 	t: StandingsTeam;
 	usePts: boolean;
 	userTid: number;
 }) => {
 	const { clicked, toggleClicked } = useClickable();
+	const rowIndex = i + rowOffset;
 
 	return (
 		<tr
@@ -326,32 +455,36 @@ const SmallStandingsRow = ({
 			className={clsx({
 				"table-info": t.tid === userTid,
 				"table-warning": clicked,
-				separator: i === maxPlayoffSeed - 1 || i === maxPlayoffSeedNoPlayIn - 1,
+				separator:
+					rowIndex === maxPlayoffSeed - 1 ||
+					rowIndex === maxPlayoffSeedNoPlayIn - 1,
 			})}
 			onClick={toggleClicked}
 		>
 			<TeamColumn
 				maxRank={maxRank}
-				rank={playoffsByConf !== false ? t.rank.conf : t.rank.league}
+				rank={smallRank(t, rankSource, playoffsByConf)}
 				season={season}
 				t={t}
 			/>
 			<td className={getColAlignClass(ptsOrGBCol)}>
 				{usePts
 					? Math.round(t.seasonAttrs.pts)
-					: playoffsByConf !== false
-						? t.gb.conf
-						: t.gb.league}
+					: smallGamesBack(t, gbSource ?? rankSource, playoffsByConf)}
 			</td>
 		</tr>
 	);
 };
 
 const SmallStandings = ({
+	gbSource,
 	maxPlayoffSeed,
 	maxPlayoffSeedNoPlayIn,
+	maxRank: maxRankOverride,
 	playoffsByConf,
 	pointsFormula,
+	rankSource,
+	rowOffset = 0,
 	season,
 	teams,
 	userTid,
@@ -365,12 +498,17 @@ const SmallStandings = ({
 	| "season"
 	| "usePts"
 > & {
+	gbSource?: SmallRankSource;
+	maxRank?: number;
+	rankSource?: SmallRankSource;
+	rowOffset?: number;
 	teams: StandingsTeam[];
 	userTid: number;
 }) => {
-	const maxRank = Math.max(
-		...teams.map((t) => (playoffsByConf ? t.rank.conf : t.rank.league)),
+	const computedMaxRank = Math.max(
+		...teams.map((t) => smallRank(t, rankSource, playoffsByConf)),
 	);
+	const maxRank = maxRankOverride ?? computedMaxRank;
 	const ptsOrGBCol = getPtsOrGBCol({ pointsFormula, usePts });
 
 	return (
@@ -385,12 +523,15 @@ const SmallStandings = ({
 				{teams.map((t, i) => (
 					<SmallStandingsRow
 						key={t.tid}
+						gbSource={gbSource}
 						i={i}
 						maxPlayoffSeed={maxPlayoffSeed}
 						maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
 						maxRank={maxRank}
 						playoffsByConf={playoffsByConf}
 						ptsOrGBCol={ptsOrGBCol}
+						rankSource={rankSource}
+						rowOffset={rowOffset}
 						season={season}
 						t={t}
 						usePts={usePts}
@@ -399,6 +540,262 @@ const SmallStandings = ({
 				))}
 			</tbody>
 		</table>
+	);
+};
+
+const conferenceGridStyle = {
+	display: "grid",
+	gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+	gap: "1rem",
+	alignItems: "start",
+};
+
+const schoolMatchesQuery = (t: StandingsTeam, query: string) => {
+	const needle = query.trim().toLowerCase();
+	if (needle === "") {
+		return true;
+	}
+	const { abbrev, name, region } = t.seasonAttrs;
+	return `${region} ${name ?? ""} ${abbrev}`.toLowerCase().includes(needle);
+};
+
+const playoffPrefixSeparator = (teams: readonly StandingsTeam[]) => {
+	let lastPlayoff = -1;
+	for (const [i, t] of teams.entries()) {
+		if (t.rank.playoffs > 0) {
+			lastPlayoff = i;
+		} else {
+			break;
+		}
+	}
+	if (lastPlayoff >= 0 && lastPlayoff < teams.length - 1) {
+		return [lastPlayoff];
+	}
+	return [];
+};
+
+const NationalStandings = ({
+	gbSource,
+	maxPlayoffSeed,
+	maxPlayoffSeedNoPlayIn,
+	playoffsByConf,
+	pointsFormula,
+	rankSource,
+	season,
+	teams,
+	usePts,
+	userTid,
+}: Pick<
+	View<"standings">,
+	| "maxPlayoffSeed"
+	| "maxPlayoffSeedNoPlayIn"
+	| "playoffsByConf"
+	| "pointsFormula"
+	| "season"
+	| "usePts"
+> & {
+	gbSource?: SmallRankSource;
+	rankSource: SmallRankSource;
+	teams: StandingsTeam[];
+	userTid: number;
+}) => {
+	const capped = teams.length > NATIONAL_STANDINGS_TOP;
+	const shown = capped
+		? takeNationalStandings(teams, userTid, (t) =>
+				smallRank(t, rankSource, playoffsByConf),
+			)
+		: teams;
+	const { leading, trailing } = splitNationalColumns(shown);
+	const maxRank = Math.max(
+		0,
+		...shown.map((t) => smallRank(t, rankSource, playoffsByConf)),
+	);
+	const tableProps = {
+		gbSource,
+		maxPlayoffSeed,
+		maxPlayoffSeedNoPlayIn,
+		maxRank,
+		playoffsByConf,
+		pointsFormula,
+		rankSource,
+		season,
+		usePts,
+		userTid,
+	};
+
+	return (
+		<div className="mb-3">
+			<div className="d-flex align-items-baseline gap-3">
+				<h2 className="mb-2">{capped ? "Top 25" : "National"}</h2>
+				<a href={helpers.leagueUrl(["standings", season, "league"])}>
+					League standings
+				</a>
+			</div>
+			{shown.length === 0 ? (
+				<p>No teams.</p>
+			) : (
+				<div className="row">
+					<div className="col-lg-6">
+						<SmallStandings {...tableProps} rowOffset={0} teams={leading} />
+					</div>
+					{trailing.length > 0 ? (
+						<div className="col-lg-6">
+							<SmallStandings
+								{...tableProps}
+								rowOffset={leading.length}
+								teams={trailing}
+							/>
+						</div>
+					) : null}
+				</div>
+			)}
+		</div>
+	);
+};
+
+const CollegiateConferenceBoard = ({
+	conferenceSeparatorIndexes,
+	confs,
+	otl,
+	pointsFormula,
+	rankingGroups,
+	season,
+	showTiebreakers,
+	ties,
+	type,
+	usePts,
+	userCid,
+	userTid,
+}: Pick<
+	View<"standings">,
+	| "confs"
+	| "otl"
+	| "pointsFormula"
+	| "rankingGroups"
+	| "season"
+	| "showTiebreakers"
+	| "ties"
+	| "type"
+	| "usePts"
+> & {
+	conferenceSeparatorIndexes: number[];
+	userCid: number | undefined;
+	userTid: number;
+}) => {
+	const [query, setQuery] = useState("");
+	const [fullStats, setFullStats] = useState(false);
+	const searching = query.trim() !== "";
+	const confIndex = new Map(confs.map((conf, index) => [conf.cid, index]));
+	const sections = groupConferencesByTier(confs, userCid).flatMap((section) => {
+		const conferences = section.confs.flatMap((conf) => {
+			const index = confIndex.get(conf.cid);
+			const allTeams =
+				index === undefined ? [] : (rankingGroups.conf[index] ?? []);
+			const teams = allTeams.filter((t) => schoolMatchesQuery(t, query));
+			if (teams.length === 0) {
+				return [];
+			}
+			return [{ conf, teams }];
+		});
+		if (conferences.length === 0) {
+			return [];
+		}
+		return [{ tier: section.tier, label: section.label, conferences }];
+	});
+
+	return (
+		<>
+			<div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+				{sections.map((section) => (
+					<button
+						key={section.tier}
+						type="button"
+						className="btn btn-link btn-sm p-0"
+						onClick={() => {
+							document
+								.getElementById(`standings-tier-${section.tier}`)
+								?.scrollIntoView({
+									behavior: "smooth",
+									block: "start",
+								});
+						}}
+					>
+						{section.label}
+					</button>
+				))}
+				<input
+					aria-label="Search schools"
+					className="form-control form-control-sm ms-md-auto"
+					onChange={(event) => {
+						setQuery(event.target.value);
+					}}
+					placeholder="Search schools"
+					style={{ maxWidth: 240 }}
+					type="search"
+					value={query}
+				/>
+				<button
+					type="button"
+					className="btn btn-sm btn-outline-secondary"
+					onClick={() => {
+						setFullStats((value) => !value);
+					}}
+				>
+					{fullStats ? "Compact" : "Full stats"}
+				</button>
+			</div>
+			{sections.length === 0 ? <p>No teams match.</p> : null}
+			{sections.map((section) => (
+				<section
+					key={section.tier}
+					id={`standings-tier-${section.tier}`}
+					className="mb-4"
+				>
+					<h2 className="d-flex align-items-center gap-2">
+						{section.conferences.length === 1 &&
+						section.conferences[0]?.conf.name === section.label &&
+						section.conferences[0].conf.imgURL ? (
+							<TeamLogoInline
+								imgURL={section.conferences[0].conf.imgURL}
+								size={32}
+								alt=""
+							/>
+						) : null}
+						{section.label}
+					</h2>
+					<div style={fullStats ? undefined : conferenceGridStyle}>
+						{section.conferences.map(({ conf, teams }) => (
+							<div key={conf.cid}>
+								{section.conferences.length === 1 &&
+								conf.name === section.label ? null : (
+									<h3 className="h5 d-flex align-items-center gap-2">
+										{conf.imgURL ? (
+											<TeamLogoInline imgURL={conf.imgURL} size={24} alt="" />
+										) : null}
+										{conf.name}
+									</h3>
+								)}
+								<GroupStandings
+									compact={!fullStats}
+									name="Team"
+									otl={otl}
+									pointsFormula={pointsFormula}
+									rankSource="conf"
+									season={season}
+									separatorIndexes={searching ? [] : conferenceSeparatorIndexes}
+									showTiebreakers={showTiebreakers}
+									teams={teams}
+									ties={ties}
+									type={type}
+									usePts={usePts}
+									userTid={userTid}
+								/>
+							</div>
+						))}
+					</div>
+				</section>
+			))}
+		</>
 	);
 };
 
@@ -420,6 +817,31 @@ const Standings = ({
 	type,
 	usePts,
 }: View<"standings">) => {
+	const { collegiateMode, userTid } = useLocal(["collegiateMode", "userTid"]);
+	const leagueTeams = rankingGroups.league[0] ?? [];
+	const userTeam = leagueTeams.find((t) => t.tid === userTid);
+	const {
+		enabled: subdivisionEnabled,
+		selected: subdivision,
+		setSelected: setSubdivision,
+	} = useSubdivision(userTeam?.subdivision);
+	const usingSubdivision = subdivisionEnabled && subdivision !== undefined;
+	const scopedLeagueTeams = usingSubdivision
+		? leagueTeams.filter((t) => t.subdivision === subdivision)
+		: leagueTeams;
+	const nationalRankSource: SmallRankSource = usingSubdivision
+		? "subdivision"
+		: "league";
+	const hideDivision =
+		collegiateMode && everyConferenceHasOneDivision(confs, divs);
+	const standingsTypeOptions = hideDivision
+		? dropdownOptions.standingsType.filter((option) => option.key !== "div")
+		: dropdownOptions.standingsType;
+	const subdivisionToggle =
+		usingSubdivision && subdivision ? (
+			<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+		) : null;
+
 	useTitleBar({
 		title: "Standings",
 		jumpTo: true,
@@ -430,14 +852,13 @@ const Standings = ({
 				{
 					key: "type",
 					label: "Standings type",
-					options: dropdownOptions.standingsType,
+					options: standingsTypeOptions,
 					value: type,
 				},
 			],
 			view: "standings",
 		},
 	});
-	const { userTid } = useLocal(["userTid"]);
 
 	// Show small playoff standings if we're currently viewing the division standings and if the playoff standings differ from the division standings (like multiple divisions get grouped together to determine playoff ranking)
 	const confHasMultipleDivs = confs.some(
@@ -447,6 +868,14 @@ const Standings = ({
 		type === "div" &&
 		((playoffsByConf && confHasMultipleDivs) ||
 			(!playoffsByConf && divs.length > 1));
+
+	const conferenceSeparatorIndexes: number[] = [];
+	if (playoffsByConf || confs.length === 1) {
+		conferenceSeparatorIndexes.push(maxPlayoffSeed - 1);
+		if (maxPlayoffSeed !== maxPlayoffSeedNoPlayIn) {
+			conferenceSeparatorIndexes.push(maxPlayoffSeedNoPlayIn - 1);
+		}
+	}
 
 	let groups: {
 		name?: string;
@@ -459,7 +888,9 @@ const Standings = ({
 	}[];
 	if (type === "league") {
 		const separatorIndexes: number[] = [];
-		if (!playoffsByConf) {
+		if (usingSubdivision) {
+			separatorIndexes.push(...playoffPrefixSeparator(scopedLeagueTeams));
+		} else if (!playoffsByConf) {
 			separatorIndexes.push(maxPlayoffSeed - 1);
 			if (maxPlayoffSeed !== maxPlayoffSeedNoPlayIn) {
 				separatorIndexes.push(maxPlayoffSeedNoPlayIn - 1);
@@ -470,19 +901,13 @@ const Standings = ({
 				subgroups: [
 					{
 						separatorIndexes,
-						teams: rankingGroups.league[0]!,
+						teams: scopedLeagueTeams,
 					},
 				],
 			},
 		];
 	} else if (type === "conf") {
-		const separatorIndexes: number[] = [];
-		if (playoffsByConf || confs.length === 1) {
-			separatorIndexes.push(maxPlayoffSeed - 1);
-			if (maxPlayoffSeed !== maxPlayoffSeedNoPlayIn) {
-				separatorIndexes.push(maxPlayoffSeedNoPlayIn - 1);
-			}
-		}
+		const separatorIndexes = conferenceSeparatorIndexes;
 		groups = confs.map((conf, i) => ({
 			name: conf.name,
 			imgURL: conf.imgURL,
@@ -548,7 +973,10 @@ const Standings = ({
 				<p>
 					The value shown in the "Tiebreaker" column above means "reason this
 					team is ahead of all the tied teams below it, for this level of
-					standings". You can switch between division/conference/league
+					standings". You can switch between{" "}
+					{hideDivision
+						? "conference and league"
+						: "division, conference, and league"}{" "}
 					standings to view the tiebreaker results at different levels.
 				</p>
 			</div>
@@ -569,7 +997,13 @@ const Standings = ({
 				<GroupStandings
 					key={j}
 					{...subgroup}
+					gbKey={
+						usingSubdivision && type === "league" ? "subdivision" : undefined
+					}
 					pointsFormula={pointsFormula}
+					rankSource={
+						usingSubdivision && type === "league" ? "subdivision" : "playoffs"
+					}
 					season={season}
 					showTiebreakers={showTiebreakers}
 					otl={otl}
@@ -583,6 +1017,45 @@ const Standings = ({
 		</Fragment>
 	));
 
+	const nationalStandings = (
+		<NationalStandings
+			gbSource={nationalRankSource}
+			maxPlayoffSeed={maxPlayoffSeed}
+			maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
+			playoffsByConf={playoffsByConf}
+			pointsFormula={pointsFormula}
+			rankSource={nationalRankSource}
+			season={season}
+			teams={scopedLeagueTeams}
+			usePts={usePts}
+			userTid={userTid}
+		/>
+	);
+
+	if (collegiateMode && type === "conf") {
+		return (
+			<>
+				{subdivisionToggle}
+				{nationalStandings}
+				<CollegiateConferenceBoard
+					conferenceSeparatorIndexes={conferenceSeparatorIndexes}
+					confs={confs}
+					otl={otl}
+					pointsFormula={pointsFormula}
+					rankingGroups={rankingGroups}
+					season={season}
+					showTiebreakers={showTiebreakers}
+					ties={ties}
+					type={type}
+					usePts={usePts}
+					userCid={userTeam?.seasonAttrs.cid}
+					userTid={userTid}
+				/>
+				{footer}
+			</>
+		);
+	}
+
 	const SMALL_STANDINGS_WIDTH = 200;
 
 	let allStandings;
@@ -590,9 +1063,12 @@ const Standings = ({
 	if (!showSmallPlayoffStandings) {
 		// No small standings
 		allStandings = (
-			<div className="d-flex">
-				<div style={{ minWidth: 0 }}>{groupStandings}</div>
-			</div>
+			<>
+				{type === "league" ? subdivisionToggle : null}
+				<div className="d-flex">
+					<div style={{ minWidth: 0 }}>{groupStandings}</div>
+				</div>
+			</>
 		);
 	} else if (playoffsByConf !== false) {
 		// Show small standings alongside each conference
@@ -623,28 +1099,41 @@ const Standings = ({
 				})}
 			</Fragment>
 		);
+	} else if (nationalStandingsAreCapped(scopedLeagueTeams.length)) {
+		allStandings = (
+			<>
+				{subdivisionToggle}
+				{nationalStandings}
+				<div style={{ minWidth: 0 }}>{groupStandings}</div>
+			</>
+		);
 	} else {
 		// Show small standings for whole league
 		allStandings = (
-			<div className="d-flex">
-				<div>{groupStandings}</div>
-				<div
-					className="d-none d-md-block ms-3"
-					style={{ minWidth: SMALL_STANDINGS_WIDTH }}
-				>
-					<h2>&nbsp;</h2>
-					<SmallStandings
-						maxPlayoffSeed={maxPlayoffSeed}
-						maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
-						playoffsByConf={playoffsByConf}
-						pointsFormula={pointsFormula}
-						season={season}
-						teams={rankingGroups.league[0]!}
-						userTid={userTid}
-						usePts={usePts}
-					/>
+			<>
+				{subdivisionToggle}
+				<div className="d-flex">
+					<div>{groupStandings}</div>
+					<div
+						className="d-none d-md-block ms-3"
+						style={{ minWidth: SMALL_STANDINGS_WIDTH }}
+					>
+						<h2>&nbsp;</h2>
+						<SmallStandings
+							gbSource={nationalRankSource}
+							maxPlayoffSeed={maxPlayoffSeed}
+							maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
+							playoffsByConf={playoffsByConf}
+							pointsFormula={pointsFormula}
+							rankSource={nationalRankSource}
+							season={season}
+							teams={scopedLeagueTeams}
+							userTid={userTid}
+							usePts={usePts}
+						/>
+					</div>
 				</div>
-			</div>
+			</>
 		);
 	}
 
