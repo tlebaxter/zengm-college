@@ -203,7 +203,7 @@ export const withAllConferenceAwards = (
 		conferenceCopy(
 			awards.find((award) => award.shortName === "ALR"),
 			"ALRCONF",
-			"All-Conference Freshman",
+			"All-Freshman",
 		),
 	].filter(
 		(award): award is AwardSettings[number] =>

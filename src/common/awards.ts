@@ -1,4 +1,8 @@
-import { collegiateSplitAwardName } from "./awardDisplayNames.ts";
+import {
+	collegiateSplitAwardName,
+	CONFERENCE_FRESHMAN_AWARD_NAME,
+	displayConferenceFreshmanAwardName,
+} from "./awardDisplayNames.ts";
 import {
 	subdivisionLabel,
 	type CollegiateSubdivision,
@@ -50,7 +54,8 @@ export const formatPlayerAwardName = (
 
 	if (award.type === undefined) {
 		const prefixWithSpace = groupPrefix !== undefined ? `${groupPrefix} ` : "";
-		const name = awardDisplayText(award.name, subdivision);
+		const awardName = displayConferenceFreshmanAwardName(award.name);
+		const name = awardDisplayText(awardName, subdivision);
 		if (award.numTeams === undefined) {
 			const suffix =
 				includeIndividualRank && award.rank > 1
@@ -60,7 +65,14 @@ export const formatPlayerAwardName = (
 		}
 
 		if (award.numTeams === 1) {
-			if (hideTeamName && groupPrefix !== undefined) {
+			// Other one-team conference honors use the conference abbrev as the
+			// tooltip label. This honor's chip is only "All-Freshman", so the
+			// tooltip has to keep the award name too.
+			if (
+				hideTeamName &&
+				groupPrefix !== undefined &&
+				awardName !== CONFERENCE_FRESHMAN_AWARD_NAME
+			) {
 				return groupPrefix;
 			}
 			return `${prefixWithSpace}${name} Team`;

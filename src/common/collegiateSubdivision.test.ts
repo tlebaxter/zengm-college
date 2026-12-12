@@ -239,7 +239,7 @@ test("each conference gets its own all-conference team from the all-league roste
 			: undefined,
 		"pssYds",
 	);
-	assert.equal(freshman?.name, "All-Conference Freshman");
+	assert.equal(freshman?.name, "All-Freshman");
 	assert.equal(freshman?.group, "conf");
 	assert.equal(
 		freshman && "rookie" in freshman ? freshman.rookie : undefined,

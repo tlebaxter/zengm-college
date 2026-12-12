@@ -1,3 +1,4 @@
+import { displayConferenceFreshmanAwardName } from "../../common/awardDisplayNames.ts";
 import {
 	formatPlayerAwardName,
 	leaderAwardCategories,
@@ -40,7 +41,8 @@ const getName = (
 	}
 
 	if (award.type === undefined) {
-		return award.name.length <= 15 ? award.name : award.shortName;
+		const name = displayConferenceFreshmanAwardName(award.name);
+		return name.length <= 15 ? name : award.shortName;
 	}
 
 	let type = award.type;
@@ -242,7 +244,7 @@ export const groupAwards = (
 
 			const awardGroup: AwardGroup = {
 				type,
-				long: awardsReal[0].name,
+				long: displayConferenceFreshmanAwardName(awardsReal[0].name),
 				count: awardsReal.length,
 				seasons,
 				averageIndex,

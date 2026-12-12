@@ -1,5 +1,6 @@
 import { assert, test } from "vitest";
 import type { PlayerAward } from "../../common/types.ts";
+import type { PlayerAwardBuiltInWithPrefix } from "../../worker/views/player.ts";
 import { groupAwards } from "./groupAwards.ts";
 
 test("works with built-in awards", () => {
@@ -173,6 +174,36 @@ test("works with both combined for custom award type", () => {
 			averageIndex: 0,
 		},
 	]);
+});
+
+test("conference freshman honor chips as All-Freshman", () => {
+	const legacy: PlayerAwardBuiltInWithPrefix = {
+		season: 2026,
+		name: "All-Conference Freshman",
+		shortName: "ALRCONF",
+		index: 2,
+		rank: 1,
+		numTeams: 1,
+		groupPrefix: "MAC",
+	};
+	const current: PlayerAwardBuiltInWithPrefix = {
+		...legacy,
+		name: "All-Freshman",
+	};
+
+	for (const award of [legacy, current]) {
+		const grouped = groupAwards([award], true);
+
+		assert.deepStrictEqual(grouped, [
+			{
+				type: "All-Freshman",
+				long: "All-Freshman",
+				count: 1,
+				seasons: { "MAC All-Freshman Team": ["2026"] },
+				averageIndex: 2,
+			},
+		]);
+	}
 });
 
 test("works with All-Star", () => {
