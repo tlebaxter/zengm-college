@@ -10,7 +10,10 @@ import { getFreeAgencyPhaseText } from "../../../common/constants.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
-import { clampCollegiateContractExp } from "../../../common/collegiateEligibility.ts";
+import {
+	clampCollegiateContractExp,
+	isCollegiateHsRecruit,
+} from "../../../common/collegiateEligibility.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
 import { FREE_AGENCY_DAYS } from "./newPhaseResignPlayers.ts";
 
@@ -24,9 +27,8 @@ const generateCollegiateSigningClass = async () => {
 		await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED)
 	).filter((p) => p.draft.year === season);
 	const alreadyGenerated =
-		freeAgentsNow.some(
-			(p) => p.draft.year === season && season - p.born.year <= 20,
-		) || undraftedProspects.length > 0;
+		freeAgentsNow.some((p) => isCollegiateHsRecruit(p, season)) ||
+		undraftedProspects.length > 0;
 
 	if (!alreadyGenerated) {
 		await draft.genPlayers(season);
