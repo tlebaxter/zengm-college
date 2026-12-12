@@ -577,6 +577,46 @@ describe("bowl assignment", () => {
 		);
 	});
 
+	test("fills the Idaho Potato Bowl from Pac-12 or Sun Belt ahead of ACC and Big Ten", () => {
+		const potato = FBS_BOWLS_2026.find(
+			(definition) => definition.id === "idaho-potato",
+		);
+		assert.ok(potato);
+		const result = assignCollegiateBowls({
+			season: 2026,
+			playoffTids: new Set(),
+			bowls: [potato],
+			teams: [
+				bowlTeam({ tid: 1, conference: "ACC", region: "NC State", rank: 0 }),
+				bowlTeam({
+					tid: 2,
+					conference: "Big Ten",
+					region: "Northwestern",
+					rank: 1,
+				}),
+				bowlTeam({
+					tid: 3,
+					conference: "Pac-12",
+					region: "Texas State",
+					rank: 5,
+					tier: "G6",
+				}),
+				bowlTeam({
+					tid: 4,
+					conference: "Sun Belt",
+					region: "James Madison",
+					rank: 6,
+					tier: "G6",
+				}),
+			],
+		});
+		const game = result.bowls.find(
+			(assigned) => assigned.id === "idaho-potato",
+		);
+		assert.ok(game);
+		assert.deepEqual([game.homeTid, game.awayTid].sort(), [3, 4]);
+	});
+
 	test("pairs the top MEAC team with the top SWAC team", () => {
 		const celebration = assignCelebrationBowl([
 			bowlTeam({

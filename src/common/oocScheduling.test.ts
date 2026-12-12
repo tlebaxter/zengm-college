@@ -7,6 +7,7 @@ import {
 	countableBowlWins,
 	evaluateOffer,
 	fiveConferenceHomeYear,
+	guaranteeForVisit,
 	postGuarantee,
 	type OocSchool,
 	type SeasonAvailability,
@@ -97,6 +98,16 @@ describe("oocScheduling", () => {
 		if (!result.ok) {
 			assert.match(result.reason, /road game/);
 		}
+	});
+
+	test("a richer host pays more for the same visit", () => {
+		assert.strictEqual(guaranteeForVisit("P4", "G6", 95), 2100);
+		assert.strictEqual(guaranteeForVisit("P4", "G6", 78), 1450);
+		assert.strictEqual(guaranteeForVisit("P4", "FCS", 95), 700);
+		assert.strictEqual(guaranteeForVisit("P4", "FCS", 62), 250);
+		assert.strictEqual(guaranteeForVisit("G6", "FCS", 72), 450);
+		assert.strictEqual(guaranteeForVisit("G6", "FCS", 50), 250);
+		assert.strictEqual(guaranteeForVisit("P4", "P4", 95), 0);
 	});
 
 	test("a short guarantee is refused", () => {

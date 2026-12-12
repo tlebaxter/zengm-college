@@ -493,10 +493,16 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 		dateLabel: "Dec 21",
 		payout: 800,
 		payoutSource: "published",
-		tieIn: "MAC vs Mountain West",
+		tieIn: "Mountain West vs Pac-12",
 		sides: [
-			{ primary: [conference(["MAC"])] },
-			{ primary: [conference(["Mountain West"])] },
+			{
+				primary: [conference(["Mountain West"])],
+				backup: [conference(["MAC", "Sun Belt"])],
+			},
+			{
+				primary: [conference(["Pac-12"])],
+				backup: [conference(["MAC", "Sun Belt"])],
+			},
 		],
 	}),
 	bowl({

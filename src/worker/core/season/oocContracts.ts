@@ -324,8 +324,8 @@ export const prepareOocScheduling = async () => {
 					school.tid !== hawaii.tid,
 			)
 			.sort((left, right) => left.abbrev.localeCompare(right.abbrev))[0];
-		if (visitor && hawaii.availableCash >= guaranteeForVisit("G6", "FCS")) {
-			const guarantee = guaranteeForVisit("G6", "FCS");
+		const guarantee = guaranteeForVisit("G6", "FCS", hawaii.prestige);
+		if (visitor && hawaii.availableCash >= guarantee) {
 			const fees = buyoutFees(guarantee);
 			const row: OocContract = {
 				seriesId: `hawaii-${season}`,

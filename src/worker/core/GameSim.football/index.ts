@@ -1285,6 +1285,8 @@ class GameSim extends GameSimBase {
 					defTimeouts: this.timeouts[this.d],
 					ptsDown: this.team[this.d].stat.pts - this.team[this.o].stat.pts,
 					halfEnding: this.kickoffAfterEndOfPeriod(quarter),
+					offenseCanRunOutClock:
+						this.getNumKneelsToRunOutClock({ numTimeouts: 0 }) !== undefined,
 				},
 				nextSnap,
 			);

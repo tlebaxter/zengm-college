@@ -336,7 +336,7 @@ export const buildOfferLegs = (
 				home,
 				away,
 				site: "campus",
-				guarantee: guaranteeForVisit(home.tier, away.tier),
+				guarantee: guaranteeForVisit(home.tier, away.tier, home.prestige),
 				rivalry: false,
 			},
 		];
@@ -392,7 +392,7 @@ export const buildOfferLegs = (
 						? user
 						: opponent;
 	const weak = strong.tid === user.tid ? opponent : user;
-	const paid = guaranteeForVisit(strong.tier, weak.tier);
+	const paid = guaranteeForVisit(strong.tier, weak.tier, strong.prestige);
 	return [
 		{
 			season: firstSeason,

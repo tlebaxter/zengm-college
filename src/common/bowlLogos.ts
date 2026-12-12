@@ -21,7 +21,7 @@ const LOGO_EXT: Record<string, string> = {
 	fiesta: "svg",
 	"first-responder": "svg",
 	frisco: "png",
-	"frisco-classic": "svg",
+	"frisco-classic": "png",
 	gasparilla: "png",
 	gator: "svg",
 	hawaii: "png",

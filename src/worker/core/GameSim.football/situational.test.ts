@@ -299,6 +299,7 @@ describe("timeouts after the play", () => {
 					defTimeouts: 3,
 					ptsDown: 7,
 					halfEnding: true,
+					offenseCanRunOutClock: false,
 				},
 				neutralSnap("pass"),
 			),
@@ -329,6 +330,7 @@ describe("timeouts after the play", () => {
 					defTimeouts: 3,
 					ptsDown: 7,
 					halfEnding: true,
+					offenseCanRunOutClock: false,
 				},
 				next,
 			),
@@ -344,6 +346,7 @@ describe("timeouts after the play", () => {
 			defTimeouts: 1,
 			ptsDown: -21,
 			halfEnding: true,
+			offenseCanRunOutClock: true,
 		};
 		assert.strictEqual(defenseShouldGiveUp(state), true);
 		assert.strictEqual(
@@ -365,6 +368,7 @@ describe("timeouts after the play", () => {
 					defTimeouts: 2,
 					ptsDown: 7,
 					halfEnding: true,
+					offenseCanRunOutClock: false,
 				},
 				{
 					...neutralSnap("pass"),
@@ -374,6 +378,90 @@ describe("timeouts after the play", () => {
 				},
 			),
 			"offense",
+		);
+	});
+
+	test("a milk run at 4:30 does not draw a defensive timeout", () => {
+		assert.strictEqual(
+			choosePostPlayTimeout(
+				{
+					isClockRunning: true,
+					clock: 4.5,
+					offTimeouts: 3,
+					defTimeouts: 3,
+					ptsDown: -7,
+					halfEnding: true,
+					offenseCanRunOutClock: false,
+				},
+				{
+					...neutralSnap("mix"),
+					tempo: "milk",
+				},
+			),
+			undefined,
+		);
+	});
+
+	test("a milk run draws a defensive timeout when this series can end the half", () => {
+		assert.strictEqual(
+			choosePostPlayTimeout(
+				{
+					isClockRunning: true,
+					clock: 1.5,
+					offTimeouts: 3,
+					defTimeouts: 3,
+					ptsDown: -7,
+					halfEnding: true,
+					offenseCanRunOutClock: true,
+				},
+				{
+					...neutralSnap("mix"),
+					tempo: "milk",
+				},
+			),
+			"defense",
+		);
+	});
+
+	test("a milk punt at 4:30 does not draw a defensive timeout", () => {
+		assert.strictEqual(
+			choosePostPlayTimeout(
+				{
+					isClockRunning: true,
+					clock: 4.5,
+					offTimeouts: 3,
+					defTimeouts: 3,
+					ptsDown: -7,
+					halfEnding: true,
+					offenseCanRunOutClock: false,
+				},
+				{
+					...neutralSnap("punt"),
+					tempo: "milk",
+				},
+			),
+			undefined,
+		);
+	});
+
+	test("a milk punt draws a defensive timeout when the huddle would end the half", () => {
+		assert.strictEqual(
+			choosePostPlayTimeout(
+				{
+					isClockRunning: true,
+					clock: 30 / 60,
+					offTimeouts: 3,
+					defTimeouts: 3,
+					ptsDown: -7,
+					halfEnding: true,
+					offenseCanRunOutClock: false,
+				},
+				{
+					...neutralSnap("punt"),
+					tempo: "milk",
+				},
+			),
+			"defense",
 		);
 	});
 });

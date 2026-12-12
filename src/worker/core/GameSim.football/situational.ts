@@ -89,6 +89,8 @@ export type PostPlayTimeoutState = {
 	/** Defense score minus offense score, after the play that just ended. */
 	ptsDown: number;
 	halfEnding: boolean;
+	/** Remaining downs run the clock to 0:00 if the defense spends no timeouts. */
+	offenseCanRunOutClock: boolean;
 };
 
 const clamp = (value: number, min: number, max: number) =>
@@ -516,7 +518,7 @@ export const chooseSnap = (
 };
 
 const clockKillingPlay = (play: SnapPlay) =>
-	play === "run" || play === "kneel" || play === "punt" || play === "mix";
+	play === "run" || play === "kneel" || play === "mix";
 
 const specialTeamsSnap = (play: SnapPlay) =>
 	play === "punt" ||
@@ -570,10 +572,18 @@ export const choosePostPlayTimeout = (
 
 	if (
 		next.tempo === "milk" &&
-		clockKillingPlay(next.play) &&
-		state.halfEnding
+		state.halfEnding &&
+		state.defTimeouts > 0 &&
+		!defenseShouldGiveUp(state)
 	) {
-		if (state.defTimeouts > 0 && !defenseShouldGiveUp(state)) {
+		const runoffEndsTheHalf = state.clock <= minimumHuddleMinutes(next);
+		const seriesEndsTheHalf =
+			clockKillingPlay(next.play) && state.offenseCanRunOutClock;
+		if (
+			seriesEndsTheHalf ||
+			(runoffEndsTheHalf &&
+				(clockKillingPlay(next.play) || next.play === "punt"))
+		) {
 			return "defense";
 		}
 	}
