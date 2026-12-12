@@ -112,13 +112,37 @@ export const updateStadium = async (raw: unknown) => {
 		throw new Error("This school has no stadium");
 	}
 
+	const refuseWhileBuilding = () => {
+		if (stadium.project) {
+			throw new Error("A stadium project is already underway");
+		}
+	};
+	const placedSide = () => {
+		if (
+			raw.side === "west" ||
+			raw.side === "east" ||
+			raw.side === "north" ||
+			raw.side === "south"
+		) {
+			return raw.side;
+		}
+		return undefined;
+	};
+
 	if (raw.type === "brush") {
+		refuseWhileBuilding();
 		if (!isBrush(raw.tool)) {
 			throw new Error("Unknown stadium brush");
 		}
 		const zoneId = typeof raw.zoneId === "string" ? raw.zoneId : null;
 		const undo = pushUndo(stadium);
-		const result = applyBrush(stadium, raw.tool, zoneId, g.get("season"));
+		const result = applyBrush(
+			stadium,
+			raw.tool,
+			zoneId,
+			g.get("season"),
+			placedSide(),
+		);
 		if (!result.ok) {
 			throw new Error(result.error);
 		}
@@ -126,6 +150,7 @@ export const updateStadium = async (raw: unknown) => {
 		stadium.undo = undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "fill") {
+		refuseWhileBuilding();
 		if (typeof raw.tool !== "string" || !isPaintTool(raw.tool)) {
 			throw new Error("Fill needs a seating swatch");
 		}
@@ -149,6 +174,7 @@ export const updateStadium = async (raw: unknown) => {
 		stadium.undo = result.undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "setPrice") {
+		refuseWhileBuilding();
 		if (typeof raw.zoneId !== "string" || typeof raw.price !== "number") {
 			throw new Error("A zone price needs a zone and a number");
 		}
@@ -160,6 +186,7 @@ export const updateStadium = async (raw: unknown) => {
 		stadium.undo = undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "revenueMax") {
+		refuseWhileBuilding();
 		if (typeof raw.zoneId !== "string") {
 			throw new Error("Pick a zone to price");
 		}
@@ -234,6 +261,7 @@ export const updateStadium = async (raw: unknown) => {
 		stadium.draft = null;
 		stadium.undo = [];
 	} else if (raw.type === "startDrive") {
+		refuseWhileBuilding();
 		const seasons = raw.seasons;
 		if (seasons !== 1 && seasons !== 2 && seasons !== 3) {
 			throw new Error("A drive runs one to three seasons");

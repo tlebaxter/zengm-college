@@ -4,6 +4,7 @@ import {
 	type SeatProduct,
 	type Stadium,
 	type StadiumDraft,
+	type StadiumPlace,
 	type StadiumZone,
 	type TailgatePolicy,
 } from "./types.ts";
@@ -83,17 +84,31 @@ const refuse = (message: string) => {
 	return { ok: false as const, error: message };
 };
 
+const placedSide = (place: StadiumPlace | undefined) => {
+	if (
+		place === "west" ||
+		place === "east" ||
+		place === "north" ||
+		place === "south"
+	) {
+		return place;
+	}
+	return null;
+};
+
 export const applyBrush = (
 	stadium: Stadium,
 	tool: BrushTool,
 	zoneId: string | null,
 	season: number,
+	place?: StadiumPlace,
 ) => {
 	const draft = clone(draftOf(stadium));
 	const zone = zoneId
 		? draft.zones.find((item) => item.id === zoneId)
 		: undefined;
 	const capacity = draft.zones.reduce((sum, item) => sum + item.seats, 0);
+	const chosen = placedSide(place);
 
 	if (
 		tool === "bench" ||
@@ -189,7 +204,7 @@ export const applyBrush = (
 	}
 
 	if (tool === "addUpper") {
-		const side = zone?.side ?? "west";
+		const side = chosen ?? zone?.side ?? "west";
 		if (side === "none") {
 			return refuse("Pick a side for the upper deck.");
 		}
@@ -213,7 +228,8 @@ export const applyBrush = (
 	}
 
 	if (tool === "addStand") {
-		const side = zone?.side && zone.side !== "none" ? zone.side : "north";
+		const side =
+			chosen ?? (zone?.side && zone.side !== "none" ? zone.side : "north");
 		draft.zones.push(
 			blank(
 				{
@@ -234,7 +250,12 @@ export const applyBrush = (
 	}
 
 	if (tool === "addTower") {
-		const side = zone?.side === "east" ? "east" : "west";
+		const side =
+			chosen === "east" || chosen === "west"
+				? chosen
+				: zone?.side === "east"
+					? "east"
+					: "west";
 		const seats = capacity >= PRESS_PREMIUM_CUTOFF ? 400 : 0;
 		draft.zones.push(
 			blank(
@@ -273,13 +294,16 @@ export const applyBrush = (
 						: tool === "addLot"
 							? "lot"
 							: "garage";
+		const amenitySide =
+			kind === "endComplex" || kind === "partyDeck" || kind === "berm"
+				? (chosen ?? (kind === "berm" ? "none" : "south"))
+				: "none";
 		draft.zones.push(
 			blank(
 				{
 					id: nextId(draft.zones, kind),
 					kind,
-					side:
-						kind === "endComplex" || kind === "partyDeck" ? "south" : "none",
+					side: amenitySide,
 					layer:
 						kind === "partyDeck" || kind === "endComplex" ? "lower" : "site",
 					overhang: false,

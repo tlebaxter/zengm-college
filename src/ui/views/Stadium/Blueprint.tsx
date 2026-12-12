@@ -6,6 +6,7 @@ import {
 	type Blueprint,
 	type BlueprintSector,
 } from "../../../common/stadium/blueprint.ts";
+import type { GhostSlot } from "../../../common/stadium/slots.ts";
 
 export type SheetCamera = {
 	x: number;
@@ -136,16 +137,21 @@ const SectorShape = ({
 	sector,
 	selected,
 	preview,
+	staged,
+	hatch,
 	onZone,
 	onHover,
 }: {
 	sector: BlueprintSector;
 	selected: boolean;
 	preview: boolean;
+	staged: boolean;
+	hatch: boolean;
 	onZone: ((zoneId: string) => void) | null;
 	onHover: (zoneId: string | null) => void;
 }) => {
 	const clickable = sector.zoneId !== null && onZone !== null;
+	const proposed = staged && !selected;
 	return (
 		<g opacity={sector.closed ? 0.4 : 1}>
 			{sector.rows !== "none" ? (
@@ -157,12 +163,30 @@ const SectorShape = ({
 				d={sector.d}
 				fill={sector.fill}
 				fillRule={sector.evenOdd ? "evenodd" : "nonzero"}
-				stroke={selected ? "#111827" : preview ? "#0f172a" : sector.stroke}
+				stroke={
+					selected
+						? "#111827"
+						: proposed
+							? "#b45309"
+							: preview
+								? "#0f172a"
+								: sector.stroke
+				}
 				strokeWidth={
-					selected ? 3 : preview ? 2.25 : sector.fill === "none" ? 1.25 : 1
+					selected
+						? 3
+						: proposed || preview
+							? 2.4
+							: sector.fill === "none"
+								? 1.25
+								: 1
 				}
 				strokeDasharray={
-					preview && !selected ? "6 4" : sector.dashed ? "7 5" : undefined
+					proposed || (preview && !selected)
+						? "6 4"
+						: sector.dashed
+							? "7 5"
+							: undefined
 				}
 				style={{ cursor: clickable ? "pointer" : "default" }}
 				onMouseEnter={() => {
@@ -179,6 +203,13 @@ const SectorShape = ({
 					}
 				}}
 			/>
+			{hatch ? (
+				<path
+					d={sector.d}
+					fill="url(#stadium-closed-hatch)"
+					pointerEvents="none"
+				/>
+			) : null}
 			{sector.rows !== "none" ? (
 				<g clipPath={`url(#clip-${sector.key})`} pointerEvents="none">
 					{Array.from({ length: 11 }, (_, index) => {
@@ -394,10 +425,14 @@ export const BlueprintSvg = ({
 	grid,
 	selectedId,
 	previewIds,
+	stagedIds,
+	hatchClosed,
+	ghosts,
 	camera,
 	capacityLabel,
 	onZone,
 	onHover,
+	onGhost,
 	onPan,
 }: {
 	plan: Blueprint;
@@ -408,10 +443,14 @@ export const BlueprintSvg = ({
 	grid: boolean;
 	selectedId: string | null;
 	previewIds: readonly string[];
+	stagedIds: readonly string[];
+	hatchClosed: boolean;
+	ghosts: readonly GhostSlot[];
 	camera: SheetCamera;
 	capacityLabel: string;
 	onZone: ((zoneId: string) => void) | null;
 	onHover: (zoneId: string | null) => void;
+	onGhost: ((slot: GhostSlot) => void) | null;
 	onPan: (dx: number, dy: number) => void;
 }) => {
 	const drag = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -469,6 +508,15 @@ export const BlueprintSvg = ({
 						strokeWidth="1"
 					/>
 				</pattern>
+				<pattern
+					id="stadium-closed-hatch"
+					width="8"
+					height="8"
+					patternUnits="userSpaceOnUse"
+					patternTransform="rotate(45)"
+				>
+					<line x1="0" y1="0" x2="0" y2="8" stroke="#1f2937" strokeWidth="2" />
+				</pattern>
 			</defs>
 			<rect width={BLUEPRINT_WIDTH} height={BLUEPRINT_HEIGHT} fill="#e7f2f6" />
 			{grid ? (
@@ -484,6 +532,8 @@ export const BlueprintSvg = ({
 					sector={sector}
 					selected={sector.zoneId !== null && sector.zoneId === selectedId}
 					preview={sector.zoneId !== null && previewIds.includes(sector.zoneId)}
+					staged={sector.zoneId !== null && stagedIds.includes(sector.zoneId)}
+					hatch={hatchClosed && sector.closed}
 					onZone={onZone}
 					onHover={onHover}
 				/>
@@ -498,6 +548,81 @@ export const BlueprintSvg = ({
 					logoURL={logoURL}
 				/>
 			))}
+			{ghosts.map((slot) => {
+				const { x, y, w, h } = slot.bounds;
+				const place =
+					slot.side === "west"
+						? { x: Math.max(x - 6, 36), y: y + h / 2, anchor: "end" as const }
+						: slot.side === "east"
+							? {
+									x: Math.min(x + w + 6, BLUEPRINT_WIDTH - 36),
+									y: y + h / 2,
+									anchor: "start" as const,
+								}
+							: slot.side === "north"
+								? {
+										x: x + w / 2,
+										y: Math.max(36, y + 14),
+										anchor: "middle" as const,
+									}
+								: {
+										x: x + w / 2,
+										y: Math.min(y + h + 14, BLUEPRINT_HEIGHT - 36),
+										anchor: "middle" as const,
+									};
+				const plateWidth = slot.label.length * 8 + 10;
+				const plateX =
+					place.anchor === "end"
+						? place.x - plateWidth
+						: place.anchor === "start"
+							? place.x
+							: place.x - plateWidth / 2;
+				return (
+					<g key={slot.id}>
+						<path
+							d={slot.d}
+							fill="rgba(180, 83, 9, 0.14)"
+							stroke="#b45309"
+							strokeWidth={2}
+							strokeDasharray="5 4"
+							style={{ cursor: onGhost ? "pointer" : "default" }}
+							onClick={() => {
+								if (onGhost) {
+									onGhost(slot);
+								}
+							}}
+						/>
+						<rect
+							x={plateX}
+							y={place.y - 9}
+							width={plateWidth}
+							height={16}
+							rx={3}
+							fill="#fff7ed"
+							stroke="#b45309"
+							pointerEvents="none"
+						/>
+						<text
+							x={
+								place.anchor === "end"
+									? place.x - 5
+									: place.anchor === "start"
+										? place.x + 5
+										: place.x
+							}
+							y={place.y}
+							textAnchor={place.anchor}
+							dominantBaseline="middle"
+							fill="#9a3412"
+							fontSize="11"
+							fontWeight={700}
+							pointerEvents="none"
+						>
+							{slot.label}
+						</text>
+					</g>
+				);
+			})}
 			<SheetFrame title={plan.title} capacityLabel={capacityLabel} />
 		</svg>
 	);

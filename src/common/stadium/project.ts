@@ -118,19 +118,38 @@ export const projectScope = (
 	};
 };
 
-export const diffCostCash = (
+export type CapitalLineKind = "shell" | "fitOut" | "demolition" | "land";
+
+export type CapitalLine = {
+	label: string;
+	kind: CapitalLineKind;
+	cash: number;
+};
+
+type DollarLine = {
+	label: string;
+	kind: CapitalLineKind;
+	dollars: number;
+};
+
+const capitalDollars = (
 	current: Stadium,
 	draftZones: StadiumZone[],
 	draftSite: StadiumSite,
-	season: number,
-	inflationAvg: number,
 ) => {
-	const index = constructionPriceIndex(season, inflationAvg);
-	let dollars = 0;
+	const lines: DollarLine[] = [];
 	for (const zone of draftZones) {
 		const previous = current.zones.find((item) => item.id === zone.id);
+		const name = `${zone.kind} ${zone.side}`;
 		if (!previous) {
-			dollars += shellCost(zone) + fitOutCost(zone);
+			const shell = shellCost(zone);
+			const fit = fitOutCost(zone);
+			if (shell > 0) {
+				lines.push({ label: `New ${name}`, kind: "shell", dollars: shell });
+			}
+			if (fit > 0) {
+				lines.push({ label: `Fit-out ${name}`, kind: "fitOut", dollars: fit });
+			}
 			continue;
 		}
 		if (
@@ -138,15 +157,31 @@ export const diffCostCash = (
 			previous.seats !== zone.seats ||
 			(zone.condition >= 100 && previous.condition < 60)
 		) {
-			dollars += fitOutCost(previous) * 0.15 + fitOutCost(zone);
+			const fit = fitOutCost(previous) * 0.15 + fitOutCost(zone);
+			if (fit > 0) {
+				lines.push({ label: `Fit-out ${name}`, kind: "fitOut", dollars: fit });
+			}
 			if (zone.seats > previous.seats) {
-				dollars += shellCost({ ...zone, seats: zone.seats - previous.seats });
+				const shell = shellCost({
+					...zone,
+					seats: zone.seats - previous.seats,
+				});
+				if (shell > 0) {
+					lines.push({ label: `Shell ${name}`, kind: "shell", dollars: shell });
+				}
 			}
 		}
 	}
 	for (const zone of current.zones) {
 		if (!draftZones.some((item) => item.id === zone.id)) {
-			dollars += shellCost(zone) * 0.25;
+			const demolition = shellCost(zone) * 0.25;
+			if (demolition > 0) {
+				lines.push({
+					label: `Demolish ${zone.kind} ${zone.side}`,
+					kind: "demolition",
+					dollars: demolition,
+				});
+			}
 		}
 	}
 	if (draftSite.parcelId !== current.site.parcelId) {
@@ -154,10 +189,48 @@ export const diffCostCash = (
 			(item) => item.id === draftSite.parcelId,
 		);
 		if (parcel) {
-			dollars += (parcel.landPrice + parcel.demolition) * 1000;
+			const land = (parcel.landPrice + parcel.demolition) * 1000;
+			if (land > 0) {
+				lines.push({
+					label: `Land ${parcel.name}`,
+					kind: "land",
+					dollars: land,
+				});
+			}
 		}
 	}
-	return dollarsToCash(dollars * index);
+	return lines;
+};
+
+export const capitalLines = (
+	current: Stadium,
+	draftZones: StadiumZone[],
+	draftSite: StadiumSite,
+	season: number,
+	inflationAvg: number,
+): CapitalLine[] => {
+	const index = constructionPriceIndex(season, inflationAvg);
+	return capitalDollars(current, draftZones, draftSite).map((line) => ({
+		label: line.label,
+		kind: line.kind,
+		cash: dollarsToCash(line.dollars * index),
+	}));
+};
+
+export const diffCostCash = (
+	current: Stadium,
+	draftZones: StadiumZone[],
+	draftSite: StadiumSite,
+	season: number,
+	inflationAvg: number,
+) => {
+	return capitalLines(
+		current,
+		draftZones,
+		draftSite,
+		season,
+		inflationAvg,
+	).reduce((sum, line) => sum + line.cash, 0);
 };
 
 export const closedIdsForScope = (

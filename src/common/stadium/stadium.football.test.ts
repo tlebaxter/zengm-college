@@ -4,7 +4,13 @@ import { openCapacity, towerMeetsPressRule } from "./capacity.ts";
 import { constructionPriceIndex } from "./costs.ts";
 import { annualBondPayment, bondIsLegal, donorCeilingCash } from "./funding.ts";
 import { revenueMaxPrice } from "./pricing.ts";
-import { projectScope, scopeTimeline } from "./project.ts";
+import {
+	capitalLines,
+	diffCostCash,
+	projectScope,
+	scopeTimeline,
+} from "./project.ts";
+import { ghostSlots, stagedZoneIds } from "./slots.ts";
 import { visitorFill } from "./gameday.ts";
 import { synthesizeStadium } from "./synthesize.ts";
 import { isCollegeFootballStadiumLeague } from "./gate.ts";
@@ -555,6 +561,111 @@ describe("fill and undo", () => {
 		}
 		const again = restored.draft.zones.find((item) => item.id === zone.id);
 		assert.strictEqual(again?.price, before);
+	});
+});
+
+describe("stadium planner", () => {
+	test("capital lines sum to the project cost", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const removed = stadium.zones.find((zone) => zone.kind === "stand");
+		const changed = stadium.zones.find(
+			(zone) => zone.kind === "stand" && zone.id !== removed?.id,
+		);
+		assert.ok(removed);
+		assert.ok(changed);
+		const draft = stadium.zones
+			.filter((zone) => zone.id !== removed.id)
+			.map((zone) =>
+				zone.id === changed.id ? { ...zone, product: "club" as const } : zone,
+			);
+		draft.push({
+			...changed,
+			id: "new-deck",
+			layer: "upper",
+			side: "west",
+			seats: 2000,
+			overhang: true,
+		});
+		const lines = capitalLines(stadium, draft, stadium.site, 2026, 2.5);
+		assert.ok(lines.some((line) => line.kind === "shell"));
+		assert.ok(lines.some((line) => line.kind === "fitOut"));
+		assert.ok(lines.some((line) => line.kind === "demolition"));
+		assert.strictEqual(
+			lines.reduce((sum, line) => sum + line.cash, 0),
+			diffCostCash(stadium, draft, stadium.site, 2026, 2.5),
+		);
+	});
+
+	test("a missing west upper sits outside the west lower stand", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const zones = stadium.zones.filter(
+			(zone) => !(zone.side === "west" && zone.layer === "upper"),
+		);
+		const slots = ghostSlots({
+			zones,
+			track: stadium.track,
+			region: "Michigan",
+			nickname: "Wolverines",
+			enabled: true,
+		});
+		const west = slots.filter(
+			(slot) => slot.tool === "addUpper" && slot.side === "west",
+		);
+		assert.strictEqual(west.length, 1);
+		const plan = layoutBlueprint({
+			zones,
+			track: stadium.track,
+			region: "Michigan",
+			nickname: "Wolverines",
+		});
+		const lower = plan.sectors.find(
+			(sector) =>
+				sector.kind === "stand" &&
+				sector.side === "west" &&
+				sector.layer !== "upper",
+		);
+		assert.ok(lower);
+		const ghost = west[0];
+		assert.ok(ghost);
+		assert.ok(
+			ghost.bounds.x + ghost.bounds.w / 2 < lower.bounds.x + lower.bounds.w / 2,
+		);
+	});
+
+	test("staged ids are the zones that are not built yet", () => {
+		assert.deepStrictEqual(
+			stagedZoneIds([{ id: "built" }], [{ id: "built" }, { id: "new-deck" }]),
+			["new-deck"],
+		);
+	});
+
+	test("an active project yields no ghosts", () => {
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const zones = stadium.zones.filter(
+			(zone) => !(zone.side === "west" && zone.layer === "upper"),
+		);
+		assert.deepStrictEqual(
+			ghostSlots({
+				zones,
+				track: stadium.track,
+				region: "Michigan",
+				nickname: "Wolverines",
+				enabled: false,
+			}),
+			[],
+		);
 	});
 });
 

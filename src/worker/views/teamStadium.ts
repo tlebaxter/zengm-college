@@ -14,6 +14,7 @@ import {
 	visitorSeats,
 } from "../../common/stadium/capacity.ts";
 import {
+	capitalLines,
 	diffCostCash,
 	projectScope,
 	scopeTimeline,
@@ -93,9 +94,25 @@ export default defineView({
 				academy: isServiceAcademy(team.region),
 				tier,
 			});
+			const history = await idb.cache.teamSeasons.indexGetAll(
+				"teamSeasonsByTidSeason",
+				[
+					[team.tid, season - 2],
+					[team.tid, season],
+				],
+			);
+			const trailingRevenue = history.reduce((sum, row) => {
+				return (
+					sum +
+					Object.values(row.revenues).reduce(
+						(inner, value) => inner + (typeof value === "number" ? value : 0),
+						0,
+					)
+				);
+			}, 0);
 			const base =
 				Math.max(8000, team.pop) * (0.35 + 0.65 * (teamSeason?.hype ?? 0.5));
-			const zones = draft.zones.map((zone) => {
+			const decorate = (zone: (typeof draft.zones)[number]) => {
 				const maxPrice =
 					zone.seats > 0 &&
 					(zone.product === "bench" || zone.product === "chair")
@@ -106,7 +123,16 @@ export default defineView({
 				const fill =
 					zone.seats > 0 ? Math.max(0, Math.min(1, demand / zone.seats)) : 0;
 				return { ...zone, revenueMaxPrice: maxPrice, expectedFill: fill };
-			});
+			};
+			const zones = draft.zones.map(decorate);
+			const builtZones = team.stadium.zones.map(decorate);
+			const lines = capitalLines(
+				team.stadium,
+				draft.zones,
+				draft.site,
+				season,
+				g.get("inflationAvg"),
+			);
 			return {
 				missing: false as const,
 				editable: g.get("userTids").includes(team.tid),
@@ -135,11 +161,16 @@ export default defineView({
 					Math.max(openCapacity(team.stadium), 1000),
 				),
 				track: draft.track,
+				builtTrack: team.stadium.track,
 				builtSeason: team.stadium.builtSeason,
 				orientation: draft.site.orientation,
 				parcelId: draft.site.parcelId,
 				parcels: draft.site.parcels,
 				zones,
+				builtZones,
+				capitalLines: lines,
+				trailingRevenue,
+				tier,
 				project: team.stadium.project,
 				drive: team.stadium.drive,
 				debt: team.stadium.debt,

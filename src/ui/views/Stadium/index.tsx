@@ -7,12 +7,19 @@ import type { View } from "../../../common/types.ts";
 import {
 	paintTargets,
 	previewStadium,
-	type BrushTool,
 	type PaintTool,
 } from "../../../common/stadium/brush.ts";
+import { saturdaySeats } from "../../../common/stadium/capacity.ts";
+import {
+	annualBondPayment,
+	bondIsLegal,
+	bondRate,
+} from "../../../common/stadium/funding.ts";
+import { ghostSlots, stagedZoneIds } from "../../../common/stadium/slots.ts";
 import {
 	COHORT_MATURITY_SEASONS,
 	type ProjectMode,
+	type StadiumProject,
 } from "../../../common/stadium/types.ts";
 import {
 	BENCH_ORANGE,
@@ -27,7 +34,8 @@ import {
 import { BlueprintSvg, SiteSvg } from "./Blueprint.tsx";
 
 type StadiumProps = View<"teamStadium">;
-type Mode = "brush" | "select" | "fill" | "zones" | "info";
+type Mode = "brush" | "select" | "fill" | "info";
+type Sheet = "draft" | "built";
 
 const PAINT_GROUPS: {
 	title: string;
@@ -123,18 +131,20 @@ const ZonePriceInput = ({
 	);
 };
 
-const STRUCTURE: { tool: BrushTool; label: string }[] = [
-	{ tool: "addUpper", label: "Add deck" },
-	{ tool: "addStand", label: "Add stand" },
-	{ tool: "addTower", label: "Add tower" },
-	{ tool: "addBerm", label: "Berm" },
-	{ tool: "addParty", label: "Party" },
-	{ tool: "addComplex", label: "Complex" },
-	{ tool: "addLot", label: "Lot" },
-	{ tool: "addGarage", label: "Garage" },
-	{ tool: "erase", label: "Erase" },
-	{ tool: "removeTrack", label: "Remove track" },
-];
+const projectPlaying = (project: StadiumProject) => {
+	const seats = helpers.numberWithCommas(project.temporarySeats);
+	const rent = helpers.formatCurrency(project.rentPerSeason / 1000, "M", 1);
+	if (project.mode === "teardownRent") {
+		return `Playing in a rented ground, ${seats} seats, ${rent} a season`;
+	}
+	if (project.mode === "relocate") {
+		return "Playing in a temporary ground while the new parcel is built";
+	}
+	if (project.mode === "teardownOnParcel") {
+		return `Playing on a temporary ground on this parcel, ${seats} seats`;
+	}
+	return "Playing in the current bowl";
+};
 
 const Compass = () => {
 	return (
@@ -171,8 +181,21 @@ const Stadium = (props: StadiumProps) => {
 		null,
 	);
 	const [bondYears, setBondYears] = useState(25);
-	const [bondProceeds, setBondProceeds] = useState(0);
 	const [error, setError] = useState<string | null>(null);
+	const projectKey =
+		"project" in props && props.project
+			? `${props.project.startedSeason}-${props.project.mode}-${props.project.totalSeasons}`
+			: "";
+	const [sheetChoice, setSheetChoice] = useState<{
+		key: string;
+		sheet: Sheet;
+	} | null>(null);
+	const sheet: Sheet =
+		sheetChoice?.key === projectKey
+			? sheetChoice.sheet
+			: projectKey
+				? "built"
+				: "draft";
 	const tid = "tid" in props ? props.tid : undefined;
 	useTitleBar({
 		title: "Stadium",
@@ -208,12 +231,55 @@ const Stadium = (props: StadiumProps) => {
 		}
 	};
 
+	const canEdit = props.editable && !props.project;
+	const showingBuilt = sheet === "built";
+	const draftZones = props.project ? props.project.nextZones : props.zones;
+	const draftTrack = props.project ? props.project.nextTrack : props.track;
+	const drawZones = showingBuilt ? props.builtZones : draftZones;
+	const drawTrack = showingBuilt ? props.builtTrack : draftTrack;
+	const stagedIds = showingBuilt
+		? []
+		: stagedZoneIds(props.builtZones, draftZones);
 	const plan = layoutBlueprint({
+		zones: drawZones,
+		track: drawTrack,
+		region: props.region,
+		nickname: props.nickname,
+	});
+	const ghosts = ghostSlots({
 		zones: props.zones,
 		track: props.track,
 		region: props.region,
 		nickname: props.nickname,
+		enabled: canEdit && !showingBuilt,
 	});
+	const shownSeats = showingBuilt
+		? props.builtSeats
+		: props.project
+			? saturdaySeats(props.project.nextZones)
+			: props.openSeats;
+	const bondProceeds = Math.max(0, props.cost - props.cash);
+	const bondTerm = bondYears === 20 || bondYears === 30 ? bondYears : 25;
+	const existingPayment = props.debt?.annualPayment ?? 0;
+	const serviceRatio =
+		props.trailingRevenue > 0 ? existingPayment / props.trailingRevenue : 0;
+	const pricedBond =
+		bondProceeds > 0
+			? annualBondPayment(
+					bondProceeds,
+					bondRate(props.tier, props.hype * 100, serviceRatio),
+					bondTerm,
+				)
+			: 0;
+	const bondLegal = bondIsLegal(
+		pricedBond,
+		existingPayment,
+		props.trailingRevenue,
+	);
+	const commitBlockers = [
+		props.pressLegal ? null : "The press tower is short of the rule.",
+		bondLegal ? null : "That bond would push debt service past the cap.",
+	].filter((reason): reason is string => reason !== null);
 	const selected = props.zones.find((zone) => zone.id === selectedId) ?? null;
 	const selectedStand =
 		selected?.kind === "stand" && selected.side !== "none" ? selected : null;
@@ -234,7 +300,8 @@ const Stadium = (props: StadiumProps) => {
 	const preview = (() => {
 		if (
 			!hoveredId ||
-			!props.editable ||
+			!canEdit ||
+			showingBuilt ||
 			(mode !== "brush" && mode !== "fill")
 		) {
 			return { ids: [] as string[], error: null as string | null };
@@ -251,7 +318,10 @@ const Stadium = (props: StadiumProps) => {
 		}
 		return { ids: result.zoneIds, error: null };
 	})();
-	const hovered = props.zones.find((zone) => zone.id === hoveredId) ?? null;
+	const hovered =
+		drawZones.find((zone) => zone.id === hoveredId) ??
+		props.zones.find((zone) => zone.id === hoveredId) ??
+		null;
 	const hoveredSector =
 		plan.sectors.find((sector) => sector.zoneId === hoveredId) ?? null;
 	const hoverPlate =
@@ -287,7 +357,7 @@ const Stadium = (props: StadiumProps) => {
 	};
 	const onZone = (zoneId: string) => {
 		setSelectedId(zoneId);
-		if (!props.editable) {
+		if (!canEdit || showingBuilt) {
 			return;
 		}
 		if (mode === "brush") {
@@ -305,6 +375,14 @@ const Stadium = (props: StadiumProps) => {
 				className="mb-3 p-3"
 				style={{ background: "#e7f2f6", borderRadius: 16 }}
 			>
+				{props.project ? (
+					<div className="alert alert-warning py-2 mb-3" role="status">
+						<strong>Under construction.</strong>{" "}
+						{props.project.seasonsRemaining}{" "}
+						{props.project.seasonsRemaining === 1 ? "season" : "seasons"} left.{" "}
+						{projectPlaying(props.project)}.
+					</div>
+				) : null}
 				<div className="d-flex flex-wrap justify-content-center gap-3 mb-3">
 					<div
 						className="bg-white border rounded-3 px-3 py-2 text-center"
@@ -314,11 +392,8 @@ const Stadium = (props: StadiumProps) => {
 							STADIUM DESIGN OVERLAY · {plan.title.toUpperCase()}
 						</div>
 						<div className="small text-secondary">
-							EDIT MODE:{" "}
-							{mode === "zones"
-								? "SEATING & STRUCTURAL ZONES"
-								: "SEATING & ZONES"}{" "}
-							· CAPACITY: {helpers.numberWithCommas(props.openSeats)} · GRID:{" "}
+							{showingBuilt ? "BUILT STADIUM" : "DRAFT BLUEPRINT"} · CAPACITY:{" "}
+							{helpers.numberWithCommas(shownSeats)} · GRID:{" "}
 							<button
 								type="button"
 								className="btn btn-link btn-sm p-0 align-baseline"
@@ -328,6 +403,24 @@ const Stadium = (props: StadiumProps) => {
 							</button>
 						</div>
 						<div className="d-flex flex-wrap justify-content-center gap-1 mt-2">
+							{(
+								[
+									["draft", "Draft"],
+									["built", "Built"],
+								] as const
+							).map(([id, label]) => (
+								<button
+									key={id}
+									type="button"
+									className={`btn btn-sm ${!site && sheet === id ? "btn-primary" : "btn-outline-secondary"}`}
+									onClick={() => {
+										setSite(false);
+										setSheetChoice({ key: projectKey, sheet: id });
+									}}
+								>
+									{label}
+								</button>
+							))}
 							<button
 								type="button"
 								className={`btn btn-sm ${site ? "btn-primary" : "btn-outline-secondary"}`}
@@ -335,14 +428,13 @@ const Stadium = (props: StadiumProps) => {
 							>
 								Site
 							</button>
-							{props.editable ? (
+							{canEdit ? (
 								<>
 									{(
 										[
 											["brush", "Brush"],
 											["select", "Select"],
 											["fill", "Fill"],
-											["zones", "Zones"],
 											["info", "Info"],
 										] as const
 									).map(([id, label]) => (
@@ -410,7 +502,7 @@ const Stadium = (props: StadiumProps) => {
 									orientation={props.orientation}
 									grid={grid}
 									onParcel={
-										props.editable
+										canEdit
 											? (parcelId) => void run({ type: "parcel", parcelId })
 											: null
 									}
@@ -425,10 +517,24 @@ const Stadium = (props: StadiumProps) => {
 									grid={grid}
 									selectedId={selectedId}
 									previewIds={preview.ids}
+									stagedIds={stagedIds}
+									hatchClosed={showingBuilt}
+									ghosts={ghosts}
 									camera={camera}
-									capacityLabel={`${helpers.numberWithCommas(props.openSeats)} open seats`}
+									capacityLabel={`${helpers.numberWithCommas(shownSeats)} open seats`}
 									onZone={onZone}
 									onHover={setHoveredId}
+									onGhost={
+										canEdit
+											? (slot) =>
+													void run({
+														type: "brush",
+														tool: slot.tool,
+														zoneId: slot.zoneId,
+														side: slot.side,
+													})
+											: null
+									}
 									onPan={(dx, dy) => {
 										setPan((current) => {
 											const next = cameraFor(zoom, {
@@ -441,7 +547,34 @@ const Stadium = (props: StadiumProps) => {
 								/>
 							)}
 						</div>
-						{props.editable &&
+						{site && canEdit ? (
+							<div className="d-flex flex-wrap gap-1 mt-2">
+								<button
+									type="button"
+									className="btn btn-sm btn-outline-secondary"
+									onClick={() =>
+										void run({ type: "brush", tool: "addLot", zoneId: null })
+									}
+								>
+									Add lot
+								</button>
+								<button
+									type="button"
+									className="btn btn-sm btn-outline-secondary"
+									onClick={() =>
+										void run({
+											type: "brush",
+											tool: "addGarage",
+											zoneId: null,
+										})
+									}
+								>
+									Add garage
+								</button>
+							</div>
+						) : null}
+						{canEdit &&
+						!showingBuilt &&
 						(mode === "brush" || mode === "fill" || mode === "select") ? (
 							<div className="d-flex flex-wrap gap-3 mt-2">
 								{PAINT_GROUPS.map((group) => (
@@ -476,35 +609,6 @@ const Stadium = (props: StadiumProps) => {
 										</div>
 									</div>
 								))}
-							</div>
-						) : null}
-						{props.editable && mode === "zones" ? (
-							<div className="d-flex flex-wrap gap-1 mt-2">
-								{STRUCTURE.map((item) => {
-									const needsStand = item.tool !== "removeTrack";
-									const side = selectedStand?.side;
-									const label =
-										needsStand && side
-											? `${item.label} on ${side}`
-											: item.label;
-									return (
-										<button
-											key={item.tool}
-											type="button"
-											className="btn btn-sm btn-outline-secondary"
-											disabled={needsStand && !selectedStand}
-											onClick={() =>
-												void run({
-													type: "brush",
-													tool: item.tool,
-													zoneId: selectedId,
-												})
-											}
-										>
-											{label}
-										</button>
-									);
-								})}
 							</div>
 						) : null}
 						<div
@@ -560,27 +664,30 @@ const Stadium = (props: StadiumProps) => {
 					</aside>
 				</div>
 				<div className="small text-secondary mt-2">
-					{helpers.numberWithCommas(props.openSeats)} open seats
-					{props.track ? " · track" : ""}
 					{props.project ? (
 						<>
-							{" · "}
 							Construction has {props.project.seasonsRemaining}{" "}
 							{props.project.seasonsRemaining === 1 ? "season" : "seasons"}{" "}
 							left. The draft waits until it finishes.
 						</>
 					) : draftChanged ? (
 						<>
+							{showingBuilt ? "Draft · " : null}
+							<strong>
+								{helpers.formatCurrency(props.cost / 1000, "M", 1)}
+							</strong>
 							{" · "}
-							{signed(seatDelta)} seats ·{" "}
-							{helpers.formatCurrency(props.cost / 1000, "M", 1)} ·{" "}
-							{props.timelineSeasons}{" "}
-							{props.timelineSeasons === 1 ? "season" : "seasons"} · students{" "}
+							{signed(seatDelta)} seats · {props.timelineSeasons}{" "}
+							{props.timelineSeasons === 1 ? "season" : "seasons"} ·{" "}
+							{bondProceeds > 0
+								? `Needs ${helpers.formatCurrency(bondProceeds / 1000, "M", 1)} bond`
+								: "Covered by cash"}
+							{" · students "}
 							{signed(studentDelta)} · visitors {signed(visitorDelta)} · press{" "}
 							{props.pressLegal ? "meets the rule" : "is short of the rule"}
 						</>
 					) : (
-						" · draft matches the built stadium"
+						"Draft matches the built stadium"
 					)}
 					{" · "}
 					Cash {helpers.formatCurrency(props.cash / 1000, "M", 1)}
@@ -607,7 +714,7 @@ const Stadium = (props: StadiumProps) => {
 							),
 						)}{" "}
 						· revenue-max {selected.revenueMaxPrice ?? "lease"}
-						{props.editable && selected.revenueMaxPrice !== null ? (
+						{canEdit && selected.revenueMaxPrice !== null ? (
 							<button
 								className="btn btn-link btn-sm"
 								type="button"
@@ -619,6 +726,38 @@ const Stadium = (props: StadiumProps) => {
 							</button>
 						) : null}
 					</div>
+					{canEdit ? (
+						<div className="mt-2">
+							<button
+								className="btn btn-sm btn-outline-secondary me-2"
+								type="button"
+								onClick={() =>
+									void run({
+										type: "brush",
+										tool: "erase",
+										zoneId: selected.id,
+									})
+								}
+							>
+								Erase
+							</button>
+							{props.track ? (
+								<button
+									className="btn btn-sm btn-outline-secondary"
+									type="button"
+									onClick={() =>
+										void run({
+											type: "brush",
+											tool: "removeTrack",
+											zoneId: selected.id,
+										})
+									}
+								>
+									Remove track
+								</button>
+							) : null}
+						</div>
+					) : null}
 				</div>
 			) : null}
 			<div className="table-responsive">
@@ -648,7 +787,7 @@ const Stadium = (props: StadiumProps) => {
 								</td>
 								<td>{helpers.numberWithCommas(zone.seats)}</td>
 								<td>
-									{props.editable ? (
+									{canEdit ? (
 										<ZonePriceInput
 											zoneId={zone.id}
 											price={zone.price}
@@ -668,7 +807,7 @@ const Stadium = (props: StadiumProps) => {
 								<td>{Math.round(zone.expectedFill * 100)}%</td>
 								<td>
 									{zone.revenueMaxPrice ?? "lease"}
-									{props.editable && zone.revenueMaxPrice !== null ? (
+									{canEdit && zone.revenueMaxPrice !== null ? (
 										<button
 											className="btn btn-link btn-sm"
 											type="button"
@@ -774,8 +913,18 @@ const Stadium = (props: StadiumProps) => {
 							left. Confirm stays closed until the project finishes.
 						</p>
 					) : null}
-					{props.editable && !props.project ? (
+					{canEdit ? (
 						<>
+							{props.capitalLines.length > 0 ? (
+								<ul className="list-unstyled small mb-2">
+									{props.capitalLines.map((line, index) => (
+										<li key={`${line.kind}-${line.label}-${index}`}>
+											{line.label}{" "}
+											{helpers.formatCurrency(line.cash / 1000, "M", 1)}
+										</li>
+									))}
+								</ul>
+							) : null}
 							<button
 								className="btn btn-outline-primary btn-sm me-2"
 								type="button"
@@ -784,28 +933,29 @@ const Stadium = (props: StadiumProps) => {
 							>
 								Start a two-year drive
 							</button>
-							<label className="form-label mt-3">
-								Bond proceeds (thousands)
-								<input
-									className="form-control form-control-sm mb-2"
-									type="number"
-									value={bondProceeds}
-									onChange={(event) =>
-										setBondProceeds(Number(event.target.value))
-									}
-								/>
-							</label>
-							<label className="form-label">
-								Bond length
-								<input
-									className="form-control form-control-sm mb-2"
-									type="number"
-									min={20}
-									max={30}
-									value={bondYears}
-									onChange={(event) => setBondYears(Number(event.target.value))}
-								/>
-							</label>
+							{bondProceeds > 0 ? (
+								<div className="mt-3 mb-2">
+									<div className="form-label">Bond length</div>
+									<div className="btn-group btn-group-sm">
+										{([20, 25, 30] as const).map((years) => (
+											<button
+												key={years}
+												type="button"
+												className={`btn ${bondTerm === years ? "btn-primary" : "btn-outline-secondary"}`}
+												onClick={() => setBondYears(years)}
+											>
+												{years}
+											</button>
+										))}
+									</div>
+									<div className="small text-secondary">
+										{helpers.formatCurrency(bondProceeds / 1000, "M", 1)} ·{" "}
+										{helpers.formatCurrency(pricedBond / 1000, "M", 1)} a season
+									</div>
+								</div>
+							) : (
+								<p className="small text-secondary mb-2">Covered by cash.</p>
+							)}
 							<button
 								className="btn btn-outline-secondary btn-sm me-2"
 								type="button"
@@ -813,9 +963,15 @@ const Stadium = (props: StadiumProps) => {
 							>
 								Discard draft
 							</button>
+							{commitBlockers.map((reason) => (
+								<p key={reason} className="text-danger small mb-1">
+									{reason}
+								</p>
+							))}
 							<button
 								className="btn btn-primary btn-sm me-2"
 								type="button"
+								disabled={commitBlockers.length > 0}
 								onClick={() => setPendingConfirm(confirmMode())}
 							>
 								Confirm
@@ -857,7 +1013,7 @@ const Stadium = (props: StadiumProps) => {
 											void run({
 												type: "confirm",
 												mode: modeToSend,
-												bondYears,
+												bondYears: bondProceeds > 0 ? bondTerm : 0,
 												bondProceeds,
 											});
 										}}
