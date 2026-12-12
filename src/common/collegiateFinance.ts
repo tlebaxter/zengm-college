@@ -599,6 +599,9 @@ export type LedgerSnapshot = {
 	sponsor: number;
 	merch: number;
 	bowl: number;
+	premium?: number;
+	concession?: number;
+	parking?: number;
 	salary: number;
 	coaching: number;
 	scouting: number;
@@ -607,6 +610,9 @@ export type LedgerSnapshot = {
 	scholarships: number;
 	otherSports: number;
 	debtService: number;
+	stadiumUpkeep?: number;
+	stadiumDebt?: number;
+	stadiumRent?: number;
 };
 
 export const ledgerRevenue = (row: LedgerSnapshot) =>
@@ -619,7 +625,10 @@ export const ledgerRevenue = (row: LedgerSnapshot) =>
 	row.federal +
 	row.sponsor +
 	row.merch +
-	row.bowl;
+	row.bowl +
+	(row.premium ?? 0) +
+	(row.concession ?? 0) +
+	(row.parking ?? 0);
 
 export const ledgerExpenses = (row: LedgerSnapshot) =>
 	row.salary +
@@ -629,7 +638,10 @@ export const ledgerExpenses = (row: LedgerSnapshot) =>
 	row.facilities +
 	row.scholarships +
 	row.otherSports +
-	row.debtService;
+	row.debtService +
+	(row.stadiumUpkeep ?? 0) +
+	(row.stadiumDebt ?? 0) +
+	(row.stadiumRent ?? 0);
 
 export const ledgerProfit = (row: LedgerSnapshot) =>
 	ledgerRevenue(row) - ledgerExpenses(row);
@@ -684,7 +696,10 @@ export const earnedOperatingRevenue = (row: LedgerSnapshot) =>
 	row.sponsor +
 	row.merch +
 	row.bowl +
-	row.federal;
+	row.federal +
+	(row.premium ?? 0) +
+	(row.concession ?? 0) +
+	(row.parking ?? 0);
 
 export const schoolTimeZone = (region: string): BroadcastTimeZone => {
 	const geo = COLLEGIATE_GEO_MAP[region];

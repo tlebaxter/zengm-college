@@ -6,6 +6,7 @@ import {
 	maturedEngaged,
 } from "../../../common/stadium/year.ts";
 import { openCapacity } from "../../../common/stadium/capacity.ts";
+import { totalBondDebt } from "../../../common/stadium/funding.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
@@ -95,7 +96,6 @@ export const applyStadiumSeasonEnd = async () => {
 		if (!teamSeason) {
 			continue;
 		}
-		const pledgedBefore = team.stadium.drive?.pledged ?? 0;
 		const revenue = await trailingRevenue(team.tid, season);
 		const played = teamSeason.won + teamSeason.lost;
 		const { stadium, charges } = advanceStadiumYear({
@@ -109,7 +109,6 @@ export const applyStadiumSeasonEnd = async () => {
 			cash: teamSeason.cash,
 		});
 		team.stadium = stadium;
-		const pledge = (stadium.drive?.pledged ?? 0) - pledgedBefore;
 		teamSeason.revenues.premium =
 			(teamSeason.revenues.premium ?? 0) + charges.leaseCash;
 		teamSeason.expenses.stadiumUpkeep =
@@ -120,10 +119,11 @@ export const applyStadiumSeasonEnd = async () => {
 			(teamSeason.expenses.stadiumRent ?? 0) + charges.rentCash;
 		teamSeason.cash +=
 			charges.leaseCash +
-			pledge -
+			charges.creditLineDelta -
 			charges.upkeepCash -
 			charges.debtCash -
 			charges.rentCash;
+		teamSeason.stadiumDebt = totalBondDebt(team.stadium);
 		if (charges.hypeBoost > 0) {
 			teamSeason.hype = Math.min(1, teamSeason.hype + charges.hypeBoost);
 		}
