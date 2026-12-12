@@ -161,13 +161,30 @@ const CONFERENCE_SCHEDULE_CONVENTIONS: Record<
 
 const DEFAULT_SPEC: CollegiateConferenceScheduleSpec = { games: "default" };
 
+export type ConferenceSchedulePolicyOverride = {
+	conferenceGames?: number | "roundRobin";
+	minimumPowerGames?: number;
+	useDivisions?: boolean;
+};
+
 export const getCollegiateConferenceScheduleSpec = (
 	confName: string | undefined,
+	policyOverride?: ConferenceSchedulePolicyOverride,
 ): CollegiateConferenceScheduleSpec => {
-	if (confName === undefined) {
-		return DEFAULT_SPEC;
+	const base =
+		confName === undefined
+			? DEFAULT_SPEC
+			: (CONFERENCE_SCHEDULE_CONVENTIONS[confName] ?? DEFAULT_SPEC);
+	if (!policyOverride) {
+		return base;
 	}
-	return CONFERENCE_SCHEDULE_CONVENTIONS[confName] ?? DEFAULT_SPEC;
+	return {
+		...base,
+		games: policyOverride.conferenceGames ?? base.games,
+		minimumPowerGames:
+			policyOverride.minimumPowerGames ?? base.minimumPowerGames,
+		pods: policyOverride.useDivisions === false ? undefined : base.pods,
+	};
 };
 
 export const conferenceGameTarget = (

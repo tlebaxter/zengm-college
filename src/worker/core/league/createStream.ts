@@ -1016,12 +1016,19 @@ const processTeamInfos = async ({
 				};
 			}
 		} else if (!t.disabled) {
+			const profileInitialPrestige = collegiateProgramProfiles.get(
+				t.tid,
+			)?.initialPrestige;
+			if (t.collegiateTier !== undefined) {
+				t.initialPrestige ??= profileInitialPrestige;
+				t.conferenceJoinedSeason ??= g.get("season");
+			}
 			const row = team.genSeasonRow(
 				t,
 				undefined,
 				undefined,
 				undefined,
-				collegiateProgramProfiles.get(t.tid)?.initialPrestige,
+				t.initialPrestige ?? profileInitialPrestige,
 			);
 			row.pop = teamInfo.pop;
 			row.stadiumCapacity = teamInfo.stadiumCapacity;

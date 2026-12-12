@@ -100,6 +100,7 @@ export { default as SavedTrades } from "./SavedTrades.tsx";
 export { default as Schedule } from "./Schedule.tsx";
 export { default as ScheduleEditor } from "./ScheduleEditor/index.tsx";
 export { default as OocScheduling } from "./OocScheduling.tsx";
+export { default as Realignment } from "./Realignment.tsx";
 export { default as ScheduledEvents } from "./ScheduledEvents/index.tsx";
 export { default as SeasonPreview } from "./SeasonPreview.tsx";
 export { default as Settings } from "./Settings/index.tsx";

@@ -953,7 +953,8 @@ const generateCollegiateSchedule = (
 		}
 
 		const conf = confByCid.get(cid);
-		const spec = getCollegiateConferenceScheduleSpec(conf?.name);
+		const policy = g.get("collegiateConferencePolicies")?.[cid];
+		const spec = getCollegiateConferenceScheduleSpec(conf?.name, policy);
 		const ordered = [...confTeams].sort((a, b) => a.tid - b.tid);
 		const baseTarget = conferenceGameTarget(spec, ordered.length);
 		const targetsByIndex = conferenceGameTargetsByIndex(
