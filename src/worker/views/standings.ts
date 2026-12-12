@@ -11,9 +11,26 @@ import { season, team } from "../core/index.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { validateSeason } from "../util/processInputs.ts";
+import {
+	assignSubdivisionStandings,
+	everyConferenceHasOneDivision,
+	resolveStandingsType,
+	type StandingsType,
+} from "../../common/collegiateStandings.ts";
+import { loadSubdivisionByTid } from "../util/collegiateSubdivision.ts";
+
+const requestedStandingsType = (
+	type: string | undefined,
+): StandingsType | undefined => {
+	if (type === "conf" || type === "div" || type === "league") {
+		return type;
+	}
+	return undefined;
+};
 
 const processInputs = (params: RouteParams<"standings">) => {
-	let type: "conf" | "div" | "league" =
+	const season = validateSeason(params.season);
+	const sportDefault: StandingsType =
 		g.get("numGamesPlayoffSeries").length === 0
 			? "league"
 			: bySport({
@@ -22,17 +39,18 @@ const processInputs = (params: RouteParams<"standings">) => {
 					football: "div",
 					hockey: "div",
 				});
-	if (
-		params.type === "conf" ||
-		params.type === "div" ||
-		params.type === "league"
-	) {
-		type = params.type;
-	}
 
 	return {
-		season: validateSeason(params.season),
-		type,
+		season,
+		type: resolveStandingsType({
+			collegiateMode: g.get("collegiateMode"),
+			singleDivisionConferences: everyConferenceHasOneDivision(
+				g.get("confs", season),
+				g.get("divs", season),
+			),
+			requestedType: requestedStandingsType(params.type),
+			sportDefault,
+		}),
 	};
 };
 
@@ -86,6 +104,7 @@ export default defineView({
 			const pointsFormula = g.get("pointsFormula", inputs.season);
 			const usePts = pointsFormula !== "";
 
+			const subdivisionByTid = await loadSubdivisionByTid();
 			const teams = (
 				await team.getFormattedAll({
 					attrs: ["tid"],
@@ -115,16 +134,19 @@ export default defineView({
 				})
 			).map((t) => ({
 				...t,
+				subdivision: subdivisionByTid?.get(t.tid),
 				gb: {
 					league: 0,
 					conf: 0,
 					div: 0,
+					subdivision: 0,
 				},
 				rank: {
 					playoffs: 0,
 					league: 0,
 					conf: 0,
 					div: 0,
+					subdivision: 0,
 				},
 			}));
 
@@ -172,6 +194,11 @@ export default defineView({
 				if (t.rank.playoffs > maxPlayoffSeed) {
 					t.rank.playoffs = -1;
 				}
+			}
+
+			const leagueStandings = rankingGroups.league[0];
+			if (leagueStandings) {
+				assignSubdivisionStandings(leagueStandings, subdivisionByTid, usePts);
 			}
 
 			// Don't show tiebreakers when everyone is tied 0-0
