@@ -13,6 +13,7 @@ import {
 } from "../index.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import { prepareOocScheduling } from "../season/oocContracts.ts";
+import { executePendingRealignment } from "../collegiate/realignment.ts";
 import { idb } from "../../db/index.ts";
 import {
 	g,
@@ -30,8 +31,8 @@ import type {
 	FlatContractInfo,
 	TeamSeason,
 } from "../../../common/types.ts";
-import { groupByUnique, last, maxBy } from "../../../common/utils.ts";
-import { sameJerseyNumberPool } from "../player/genJerseyNumber.ts";
+import { groupByUnique } from "../../../common/utils.ts";
+import { resolvePreseasonJerseyNumbers } from "../player/collegeJerseyNumbers.ts";
 import { applyRealTeamInfo } from "../../../common/applyRealTeamInfo.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { choice, randInt, uniform } from "../../../common/random.ts";
@@ -181,6 +182,10 @@ const newPhasePreseason = async (
 			games: [],
 		},
 	]);
+
+	if (g.get("collegiateMode") && isSport("football")) {
+		await executePendingRealignment(newSeason);
+	}
 
 	const teams = await idb.cache.teams.getAll();
 	const teamsByTid = groupByUnique(teams, "tid");
@@ -576,64 +581,13 @@ const newPhasePreseason = async (
 
 	local.minFractionDiffs = undefined;
 
-	// Handle jersey number conflicts
-	const playersByTeam = Map.groupBy(
-		players.filter((p) => p.tid >= 0),
-		(p) => p.tid,
-	);
-	for (const roster of playersByTeam.values()) {
-		if (!roster[0]) {
-			continue;
-		}
-		const retiredJerseyNumbers = new Set(
-			teamsByTid[roster[0].tid]?.retiredJerseyNumbers?.map((row) => row.number),
+	// Pro leagues settle number conflicts now. College waits until the first game
+	// after preseason cuts, when the camp roster is down to the players who dress.
+	await resolvePreseasonJerseyNumbers(players, (tid) => {
+		return (
+			teamsByTid[tid]?.retiredJerseyNumbers?.map((row) => row.number) ?? []
 		);
-
-		for (const p of roster) {
-			const jerseyNumber = p.jerseyNumber;
-			if (jerseyNumber === undefined) {
-				continue;
-			}
-
-			// Conflicts with retired numbers
-			if (retiredJerseyNumbers.has(jerseyNumber)) {
-				player.setJerseyNumber(p, await player.genJerseyNumber(p), {
-					phase: PHASE.PRESEASON,
-				});
-			} else {
-				// Conflicts with teammates
-				const conflicts = roster.filter(
-					(p2) =>
-						p2.jerseyNumber === jerseyNumber &&
-						sameJerseyNumberPool(last(p.ratings).pos, last(p2.ratings).pos),
-				);
-				if (conflicts.length > 1) {
-					// Conflict! Who gets to keep the number? The one with the highest career peak ovr!
-					const playerWhoKeepsIt = maxBy(
-						conflicts,
-						(p) => maxBy(p.ratings, "ovr")!.ovr,
-					);
-
-					for (const p of conflicts) {
-						if (p !== playerWhoKeepsIt) {
-							player.setJerseyNumber(p, await player.genJerseyNumber(p), {
-								phase: PHASE.PRESEASON,
-							});
-						}
-					}
-				}
-			}
-		}
-
-		// One more pass, for players without jersey numbers at all (draft picks)
-		for (const p of roster) {
-			if (p.jerseyNumber === undefined) {
-				player.setJerseyNumber(p, await player.genJerseyNumber(p), {
-					phase: PHASE.PRESEASON,
-				});
-			}
-		}
-	}
+	});
 
 	await idb.cache.players.putAll(players);
 

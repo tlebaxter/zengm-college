@@ -1,4 +1,22 @@
+import { COLLEGIATE_GEO_MAP } from "./collegeTeamGeo.ts";
+import { haversineMiles } from "./haversine.ts";
+
 export type CollegiateTier = "P4" | "G6" | "FCS";
+
+export type MediaRevenueSplit = "equal" | "performance" | "brand";
+export type GorStrength = "low" | "standard" | "ironclad";
+export type BroadcastTimeZone = "ET" | "CT" | "MT" | "PT";
+
+export type MemberShareOverride = {
+	tid: number;
+	/** Share multiplier in [0, 1], e.g. 0 for SMU revenue waiver, 0.5 for ramp-in. */
+	shareFactor: number;
+	startSeason: number;
+	/** Last season (inclusive) this override applies. */
+	untilSeason: number;
+	/** Optional annual step-up after startSeason (e.g. 0.25/yr). */
+	annualStep?: number;
+};
 
 const SERVICE_ACADEMIES = new Set(["Air Force", "Army", "Navy"]);
 
@@ -12,6 +30,10 @@ export type MediaDeal = {
 	endSeason: number;
 	kind: "conference" | "school";
 	tier: CollegiateTier;
+	gorStrength?: GorStrength;
+	revenueSplit?: MediaRevenueSplit;
+	proRata?: boolean;
+	memberOverrides?: MemberShareOverride[];
 };
 
 export type CfpShare = {
@@ -379,11 +401,83 @@ export const buildSchoolMediaDeals = ({
 	return deals;
 };
 
+export const memberShareMultiplier = (
+	deal: Pick<MediaDeal, "memberOverrides"> | undefined,
+	tid: number | undefined,
+	season: number | undefined,
+): number => {
+	if (!deal?.memberOverrides || tid === undefined || season === undefined) {
+		return 1;
+	}
+	const override = deal.memberOverrides.find(
+		(row) =>
+			row.tid === tid && season >= row.startSeason && season <= row.untilSeason,
+	);
+	if (!override) {
+		return 1;
+	}
+	const elapsed = Math.max(0, season - override.startSeason);
+	const stepped = override.shareFactor + elapsed * (override.annualStep ?? 0);
+	return bound(stepped, 0, 1);
+};
+
+export type DistributionOptions = {
+	tid?: number;
+	season?: number;
+	memberTids?: readonly number[];
+	weightsByTid?: ReadonlyMap<number, number>;
+};
+
+const conferenceMemberPayout = (
+	annualPayout: number,
+	deal: Pick<MediaDeal, "memberOverrides" | "revenueSplit"> | undefined,
+	memberCount: number,
+	options?: DistributionOptions,
+): number => {
+	if (memberCount <= 0 || annualPayout <= 0) {
+		return 0;
+	}
+	const tid = options?.tid;
+	const season = options?.season;
+	const selfMult = memberShareMultiplier(deal, tid, season);
+	if (selfMult <= 0) {
+		return 0;
+	}
+	if (
+		!options?.memberTids ||
+		options.memberTids.length === 0 ||
+		tid === undefined
+	) {
+		return (annualPayout / memberCount) * selfMult;
+	}
+
+	const split = deal?.revenueSplit ?? "equal";
+	const rawWeights = options.memberTids.map((memberTid) => {
+		const mult = memberShareMultiplier(deal, memberTid, season);
+		if (mult <= 0) {
+			return 0;
+		}
+		if (split === "equal" || !options.weightsByTid) {
+			return mult;
+		}
+		const baseWeight = Math.max(0.25, options.weightsByTid.get(memberTid) ?? 1);
+		return mult * baseWeight;
+	});
+	const totalWeight = rawWeights.reduce((sum, w) => sum + w, 0);
+	if (totalWeight <= 0) {
+		return 0;
+	}
+	const selfIndex = options.memberTids.indexOf(tid);
+	const selfWeight = selfIndex >= 0 ? rawWeights[selfIndex]! : selfMult;
+	return Math.round((annualPayout * selfWeight) / totalWeight);
+};
+
 export const mediaForSchool = (
 	deals: readonly MediaDeal[],
 	cid: number,
 	region: string,
 	memberCount: number,
+	options?: DistributionOptions,
 ) => {
 	const school = deals.find((deal) => deal.id === schoolDealId(region));
 	if (school) {
@@ -393,7 +487,7 @@ export const mediaForSchool = (
 	if (!conf || memberCount <= 0) {
 		return 0;
 	}
-	return conf.annualPayout / memberCount;
+	return conferenceMemberPayout(conf.annualPayout, conf, memberCount, options);
 };
 
 export const cfpPerSchoolAmount = (
@@ -456,6 +550,9 @@ export const cfpForSchool = (
 	cid: number,
 	region: string,
 	memberCount: number,
+	options?: DistributionOptions & {
+		confMediaDeal?: Pick<MediaDeal, "memberOverrides" | "revenueSplit">;
+	},
 ) => {
 	if (!deal) {
 		return 0;
@@ -468,7 +565,12 @@ export const cfpForSchool = (
 	if (!conf || memberCount <= 0) {
 		return 0;
 	}
-	return conf.annualPayout / memberCount;
+	return conferenceMemberPayout(
+		conf.annualPayout,
+		options?.confMediaDeal,
+		memberCount,
+		options,
+	);
 };
 
 export const collegiateMoneyDelta = (profit: number, tier: CollegiateTier) => {
@@ -598,3 +700,330 @@ export const earnedOperatingRevenue = (row: LedgerSnapshot) =>
 	(row.premium ?? 0) +
 	(row.concession ?? 0) +
 	(row.parking ?? 0);
+
+export const schoolTimeZone = (region: string): BroadcastTimeZone => {
+	const geo = COLLEGIATE_GEO_MAP[region];
+	if (!geo) {
+		return "CT";
+	}
+	if (geo.lon >= -85) {
+		return "ET";
+	}
+	if (geo.lon >= -102) {
+		return "CT";
+	}
+	if (geo.lon >= -114) {
+		return "MT";
+	}
+	return "PT";
+};
+
+export const schoolState = (region: string): string | undefined =>
+	COLLEGIATE_GEO_MAP[region]?.state;
+
+export type ConferenceMarketMember = {
+	tid: number;
+	region: string;
+	prestige: number;
+	initialPrestige: number;
+	alumniWealth: number;
+	pop: number;
+	tier: CollegiateTier;
+};
+
+export type ConferenceMarketValuation = {
+	totalAnnualPayout: number;
+	perSchoolPayout: number;
+	parityMultiplier: number;
+	tvWindowMultiplier: number;
+	footprintMultiplier: number;
+	timeZones: BroadcastTimeZone[];
+	uniqueStates: number;
+	avgPrestige: number;
+};
+
+const schoolBroadcastValue = (member: ConferenceMarketMember): number => {
+	const effectivePrestige =
+		0.65 * member.prestige + 0.35 * member.initialPrestige;
+	const prestigeCurve = Math.pow(bound(effectivePrestige, 15, 99) / 75, 3.1);
+	const alumniFactor = 0.8 + (bound(member.alumniWealth, 10, 100) / 100) * 0.45;
+	const popFactor =
+		0.85 +
+		marketFactor(effectivePop(member.pop, member.tier, member.prestige)) * 0.35;
+	const tierAnchor =
+		member.tier === "P4" ? 46_000 : member.tier === "G6" ? 7_500 : 800;
+	return tierAnchor * prestigeCurve * alumniFactor * popFactor;
+};
+
+export const estimateConferenceMarketValue = (
+	members: readonly ConferenceMarketMember[],
+	tier: CollegiateTier,
+): ConferenceMarketValuation => {
+	if (members.length === 0) {
+		return {
+			totalAnnualPayout: 0,
+			perSchoolPayout: 0,
+			parityMultiplier: 1,
+			tvWindowMultiplier: 1,
+			footprintMultiplier: 1,
+			timeZones: [],
+			uniqueStates: 0,
+			avgPrestige: 0,
+		};
+	}
+
+	const rawSum = members.reduce(
+		(sum, member) => sum + schoolBroadcastValue(member),
+		0,
+	);
+	const prestiges = members.map((m) => m.prestige);
+	const avgPrestige =
+		prestiges.reduce((sum, p) => sum + p, 0) / prestiges.length;
+	const variance =
+		prestiges.reduce((sum, p) => sum + (p - avgPrestige) ** 2, 0) /
+		prestiges.length;
+	const stdDev = Math.sqrt(variance);
+
+	const relevanceThreshold = tier === "P4" ? 68 : tier === "G6" ? 52 : 34;
+	const relevantRatio =
+		members.filter((m) => m.prestige >= relevanceThreshold).length /
+		members.length;
+	// Top-heavy conferences (high spread + low depth) take a network discount;
+	// deep, balanced conferences with multiple ranked matchups earn a premium.
+	const spreadPenalty = bound((stdDev - 9) * 0.015, -0.06, 0.18);
+	const depthBonus = (relevantRatio - 0.45) * 0.28;
+	const parityMultiplier = bound(1 + depthBonus - spreadPenalty, 0.8, 1.18);
+
+	// Broadcast TV window coverage across Noon ET, 3:30 ET, Prime Time, and Late Night PT.
+	const relevantZones = new Set<BroadcastTimeZone>();
+	const allZones = new Set<BroadcastTimeZone>();
+	const stateCounts = new Map<string, number>();
+	for (const member of members) {
+		const tz = schoolTimeZone(member.region);
+		allZones.add(tz);
+		if (member.prestige >= relevanceThreshold - 10) {
+			relevantZones.add(tz);
+		}
+		const state = schoolState(member.region);
+		if (state) {
+			stateCounts.set(state, (stateCounts.get(state) ?? 0) + 1);
+		}
+	}
+	const zoneCount = Math.max(relevantZones.size, Math.min(allZones.size, 2));
+	const tvWindowMultiplier =
+		zoneCount >= 4
+			? 1.12
+			: zoneCount === 3
+				? 1.06
+				: zoneCount === 2
+					? 1.0
+					: 0.93;
+
+	// Reward entering distinct states; apply diminishing returns for same-state saturation.
+	let effectiveStateReach = 0;
+	for (const count of stateCounts.values()) {
+		effectiveStateReach += 1 + Math.log2(count) * 0.45;
+	}
+	const stateRatio =
+		stateCounts.size > 0 ? effectiveStateReach / members.length : 0.75;
+	const footprintMultiplier = bound(0.88 + stateRatio * 0.2, 0.88, 1.1);
+
+	const totalAnnualPayout = Math.max(
+		members.length * (tier === "P4" ? 18_000 : tier === "G6" ? 1_200 : 250),
+		Math.round(
+			rawSum * parityMultiplier * tvWindowMultiplier * footprintMultiplier,
+		),
+	);
+	return {
+		totalAnnualPayout,
+		perSchoolPayout: Math.round(totalAnnualPayout / members.length),
+		parityMultiplier,
+		tvWindowMultiplier,
+		footprintMultiplier,
+		timeZones: [...allZones],
+		uniqueStates: stateCounts.size,
+		avgPrestige,
+	};
+};
+
+export const estimateIndependentMediaValue = (
+	member: ConferenceMarketMember,
+): number => {
+	const override = schoolMediaOverride(member.region);
+	if (override !== undefined) {
+		return override;
+	}
+	// Solo independent deals earn less than a top Power conference share unless
+	// the school is a genuine national brand.
+	const base = schoolBroadcastValue(member);
+	const discount =
+		member.tier === "P4" ? 0.62 : member.tier === "G6" ? 0.55 : 0.5;
+	return Math.max(500, Math.round(base * discount));
+};
+
+export const estimateIndependentCfpShare = (
+	member: Pick<ConferenceMarketMember, "region" | "prestige" | "tier">,
+): number => {
+	if (member.region === "Notre Dame") {
+		return 18_000;
+	}
+	if (member.region === "UConn") {
+		return 1_000;
+	}
+	if (member.tier === "FCS") {
+		return 0;
+	}
+	if (member.tier === "P4") {
+		return Math.round(bound((member.prestige / 90) * 9_000, 3_000, 12_000));
+	}
+	return 1_000;
+};
+
+const GOR_MULTIPLIER: Record<GorStrength, number> = {
+	low: 0.35,
+	standard: 0.75,
+	ironclad: 1.25,
+};
+
+export const computeExitBuyout = (
+	deal: MediaDeal | undefined,
+	memberCount: number,
+	leaveSeason: number,
+): number => {
+	if (!deal || deal.kind !== "conference" || memberCount <= 0) {
+		return 0;
+	}
+	const remainingYears = Math.max(0, deal.endSeason - leaveSeason + 1);
+	if (remainingYears <= 0) {
+		return 0;
+	}
+	const perSchool = deal.annualPayout / memberCount;
+	const gor = GOR_MULTIPLIER[deal.gorStrength ?? "standard"];
+	const cappedFactor = Math.min(3.5, remainingYears * gor);
+	return Math.round(perSchool * cappedFactor);
+};
+
+export const applyProRataExpansion = (
+	deal: MediaDeal,
+	oldMemberCount: number,
+	addingPeerTier: boolean,
+	newcomerOverride?: MemberShareOverride,
+): MediaDeal => {
+	const shouldProRata = (deal.proRata ?? deal.tier === "P4") && addingPeerTier;
+	const perSchool = oldMemberCount > 0 ? deal.annualPayout / oldMemberCount : 0;
+	const nextPayout = shouldProRata
+		? Math.round(deal.annualPayout + perSchool)
+		: deal.annualPayout;
+	const overrides = [...(deal.memberOverrides ?? [])];
+	if (newcomerOverride) {
+		const filtered = overrides.filter((o) => o.tid !== newcomerOverride.tid);
+		filtered.push(newcomerOverride);
+		return {
+			...deal,
+			annualPayout: nextPayout,
+			memberOverrides: filtered,
+		};
+	}
+	return {
+		...deal,
+		annualPayout: nextPayout,
+	};
+};
+
+export const conferenceTravelExpense = (
+	region: string,
+	conferenceRegions: readonly string[],
+	tier: CollegiateTier,
+): number => {
+	const home = COLLEGIATE_GEO_MAP[region];
+	if (!home || conferenceRegions.length <= 1) {
+		return 0;
+	}
+	let totalMiles = 0;
+	let count = 0;
+	for (const other of conferenceRegions) {
+		if (other === region) {
+			continue;
+		}
+		const target = COLLEGIATE_GEO_MAP[other];
+		if (!target) {
+			continue;
+		}
+		totalMiles += haversineMiles(home, target);
+		count += 1;
+	}
+	if (count === 0) {
+		return 0;
+	}
+	const avgMiles = totalMiles / count;
+	// Regional leagues (~350 mi) pay minimal extra travel; coast-to-coast leagues
+	// (~1,400+ mi) incur a meaningful multi-sport travel drag.
+	const excessMiles = Math.max(0, avgMiles - 350);
+	const ratePerMile = tier === "P4" ? 3.2 : tier === "G6" ? 1.5 : 0.6;
+	return Math.round(excessMiles * ratePerMile);
+};
+
+export type MediaContractOffer = {
+	id: "short" | "standard" | "long";
+	label: string;
+	termYears: number;
+	annualPayout: number;
+	perSchoolPayout: number;
+	gorStrength: GorStrength;
+	proRata: boolean;
+	revenueSplit: MediaRevenueSplit;
+	description: string;
+};
+
+export const generateMediaContractOffers = (
+	valuation: ConferenceMarketValuation,
+	tier: CollegiateTier,
+	preferredSplit: MediaRevenueSplit = "equal",
+): MediaContractOffer[] => {
+	const base = valuation.totalAnnualPayout;
+	const perSchool = valuation.perSchoolPayout;
+	const shortYears = tier === "P4" ? 5 : tier === "G6" ? 4 : 3;
+	const stdYears = tier === "P4" ? 8 : tier === "G6" ? 6 : 4;
+	const longYears = tier === "P4" ? 12 : tier === "G6" ? 8 : 6;
+	const shortPayout = Math.round(base * 0.92);
+	const stdPayout = Math.round(base);
+	const longPayout = Math.round(base * 1.07);
+	return [
+		{
+			id: "short",
+			label: `Short & Flexible (${shortYears} yrs)`,
+			termYears: shortYears,
+			annualPayout: shortPayout,
+			perSchoolPayout: Math.round(perSchool * 0.92),
+			gorStrength: "low",
+			proRata: tier === "P4",
+			revenueSplit: preferredSplit,
+			description:
+				"Lower annual guarantee and light exit fees; opens the next realignment window quickly.",
+		},
+		{
+			id: "standard",
+			label: `Balanced Market (${stdYears} yrs)`,
+			termYears: stdYears,
+			annualPayout: stdPayout,
+			perSchoolPayout: perSchool,
+			gorStrength: "standard",
+			proRata: tier === "P4",
+			revenueSplit: preferredSplit,
+			description:
+				"Full market valuation with standard Grant of Rights protection.",
+		},
+		{
+			id: "long",
+			label: `Long Lock-In (${longYears} yrs)`,
+			termYears: longYears,
+			annualPayout: longPayout,
+			perSchoolPayout: Math.round(perSchool * 1.07),
+			gorStrength: "ironclad",
+			proRata: tier === "P4",
+			revenueSplit: preferredSplit,
+			description:
+				"Highest annual payout with an ironclad Grant of Rights that deters poaching and locks in the league.",
+		},
+	];
+};

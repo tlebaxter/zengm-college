@@ -4,6 +4,7 @@ import {
 	buyoutDue,
 	buyoutFees,
 	campusConferenceHomes,
+	campusHomeFloor,
 	contractsFromLegs,
 	evaluateOffer,
 	guaranteeForVisit,
@@ -227,6 +228,7 @@ export const prepareOocScheduling = async () => {
 				contract.seriesId.startsWith("slate-"),
 		)
 	) {
+		await backfillOpenHoles(season);
 		return;
 	}
 	const { schools, contracts } = await loadSchedulingSchools(season);
@@ -287,7 +289,8 @@ export const prepareOocScheduling = async () => {
 				const ndHome = (year + index) % 2 === 0;
 				const home = ndHome ? notreDame : opponent;
 				const away = ndHome ? opponent : notreDame;
-				const fees = buyoutFees(0);
+				const guarantee = guaranteeForVisit(home, away);
+				const fees = buyoutFees(guarantee);
 				const row: OocContract = {
 					seriesId: `nd-acc-${year}-${abbrev}`,
 					season: year,
@@ -295,7 +298,7 @@ export const prepareOocScheduling = async () => {
 					awayTid: away.tid,
 					site: "campus",
 					designatedHomeTid: home.tid,
-					guarantee: 0,
+					guarantee,
 					buyoutWithinTwoYears: fees.withinTwoYears,
 					buyoutWithinOneYear: fees.withinOneYear,
 					rivalry: false,
@@ -324,7 +327,7 @@ export const prepareOocScheduling = async () => {
 					school.tid !== hawaii.tid,
 			)
 			.sort((left, right) => left.abbrev.localeCompare(right.abbrev))[0];
-		const guarantee = guaranteeForVisit("G6", "FCS", hawaii.prestige);
+		const guarantee = visitor ? guaranteeForVisit(hawaii, visitor) : 0;
 		if (visitor && hawaii.availableCash >= guarantee) {
 			const fees = buyoutFees(guarantee);
 			const row: OocContract = {
@@ -418,6 +421,7 @@ export const prepareOocScheduling = async () => {
 								signedOoc: oocSlots(0),
 								fcsOpponents: 1,
 								roadOoc: 1,
+								neutralOoc: 0,
 								playsAtHawaii: false,
 							};
 						}
@@ -441,6 +445,9 @@ export const prepareOocScheduling = async () => {
 							roadOoc: games.filter(
 								(contract) =>
 									contract.awayTid === tid && contract.site === "campus",
+							).length,
+							neutralOoc: games.filter(
+								(contract) => contract.site === "neutral",
 							).length,
 							playsAtHawaii: seen.some(
 								(contract) =>
@@ -713,6 +720,121 @@ export const seatSignedGame = async (contract: OocContract) => {
 			},
 		]);
 	}
+	await backfillOpenHoles(contract.season);
+};
+
+export const backfillOpenHoles = async (season: number) => {
+	const rows = await idb.cache.oocContracts.getAll();
+	const seasonRows = rows.filter(
+		(row) =>
+			active(row) &&
+			row.season === season &&
+			row.week !== undefined &&
+			row.week >= 1 &&
+			row.week <= 13,
+	);
+	if (!seasonRows.some((row) => row.seriesId.startsWith("slate-"))) {
+		return;
+	}
+	const teams = (await idb.cache.teams.getAll()).filter(
+		(team) => !team.disabled,
+	);
+	const teamByTid = new Map(teams.map((team) => [team.tid, team]));
+	const busyWeeks = new Map<number, Set<number>>();
+	const opponents = new Map<number, Set<number>>();
+	for (const team of teams) {
+		busyWeeks.set(team.tid, new Set());
+		opponents.set(team.tid, new Set());
+	}
+	for (const row of seasonRows) {
+		busyWeeks.get(row.homeTid)?.add(row.week!);
+		busyWeeks.get(row.awayTid)?.add(row.week!);
+		opponents.get(row.homeTid)?.add(row.awayTid);
+		opponents.get(row.awayTid)?.add(row.homeTid);
+	}
+
+	const isShort = (tid: number) => (busyWeeks.get(tid)?.size ?? 12) < 12;
+	const adjacentEmpty = (tid: number, week: number) => {
+		const busy = busyWeeks.get(tid);
+		if (!busy) {
+			return false;
+		}
+		return (
+			(week > 1 && !busy.has(week - 1)) || (week < 13 && !busy.has(week + 1))
+		);
+	};
+	const canPair = (leftTid: number, rightTid: number) => {
+		if (leftTid === rightTid) {
+			return false;
+		}
+		if (opponents.get(leftTid)?.has(rightTid)) {
+			return false;
+		}
+		const left = teamByTid.get(leftTid);
+		const right = teamByTid.get(rightTid);
+		if (!left || !right) {
+			return false;
+		}
+		if (
+			left.cid === right.cid &&
+			conferenceName(left.cid) !== "FBS Independents"
+		) {
+			return false;
+		}
+		return true;
+	};
+
+	const created: OocContract[] = [];
+	const fees = buyoutFees(0);
+	let paired = true;
+	while (paired) {
+		paired = false;
+		let best:
+			| { week: number; left: number; right: number; score: number }
+			| undefined;
+		for (let week = 1; week <= 13; week++) {
+			const openTids = teams
+				.map((team) => team.tid)
+				.filter((tid) => isShort(tid) && !busyWeeks.get(tid)?.has(week));
+			for (let i = 0; i < openTids.length; i++) {
+				for (let j = i + 1; j < openTids.length; j++) {
+					const left = openTids[i]!;
+					const right = openTids[j]!;
+					if (!canPair(left, right)) {
+						continue;
+					}
+					const score =
+						Number(adjacentEmpty(left, week)) +
+						Number(adjacentEmpty(right, week));
+					if (!best || score > best.score) {
+						best = { week, left, right, score };
+					}
+				}
+			}
+		}
+		if (!best) {
+			break;
+		}
+		busyWeeks.get(best.left)!.add(best.week);
+		busyWeeks.get(best.right)!.add(best.week);
+		opponents.get(best.left)!.add(best.right);
+		opponents.get(best.right)!.add(best.left);
+		created.push({
+			seriesId: `${slateId(season)}-open`,
+			season,
+			homeTid: best.left,
+			awayTid: best.right,
+			site: "campus",
+			designatedHomeTid: best.left,
+			guarantee: 0,
+			buyoutWithinTwoYears: fees.withinTwoYears,
+			buyoutWithinOneYear: fees.withinOneYear,
+			rivalry: false,
+			week: best.week,
+		});
+		paired = true;
+	}
+	await addRows(created);
 };
 
 const teamSeason = async (season: number, tid: number) => {
@@ -817,6 +939,8 @@ export const signOocContract = async (input: {
 				roadOoc: games.filter(
 					(contract) => contract.awayTid === tid && contract.site === "campus",
 				).length,
+				neutralOoc: games.filter((contract) => contract.site === "neutral")
+					.length,
 				playsAtHawaii: contracts.some(
 					(contract) =>
 						active(contract) &&
@@ -1017,17 +1141,26 @@ export const schedulingSummary = (
 		(contract) =>
 			contract.homeTid === school.tid && contract.site !== "neutral",
 	).length;
+	const neutralOoc = games.filter(
+		(contract) => contract.site === "neutral",
+	).length;
+	const hasNeutral = school.neutralConference || neutralOoc > 0;
 	const promised = games
 		.filter((contract) => contract.homeTid === school.tid)
 		.reduce((sum, contract) => sum + contract.guarantee, 0);
 	return {
 		conferenceHomes,
 		campusHomes: conferenceHomes + oocHomes,
-		campusTarget: school.neutralConference ? 6 : 7,
+		campusTarget: campusHomeFloor(hasNeutral),
 		openDates: Math.max(0, oocSlots(school.conferenceGames) - games.length),
 		roadDatesLeft: Math.max(
 			0,
-			roadOocAllowed(school, season, school.abbrev === HAWAII_ABBREV) -
+			roadOocAllowed(
+				school,
+				season,
+				school.abbrev === HAWAII_ABBREV,
+				neutralOoc,
+			) -
 				games.filter(
 					(contract) =>
 						contract.awayTid === school.tid && contract.site === "campus",

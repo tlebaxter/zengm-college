@@ -63,12 +63,28 @@ export type CfpSeed = {
 export const buildCfpField = (
 	teams: CfpCandidate[],
 	powerChampionTids: ReadonlySet<number>,
+	conferenceTiers?: ReadonlyMap<string, "P4" | "G6" | "FCS">,
 ): CfpSeed[] => {
 	const ranked = [...teams].sort((a, b) => a.rank - b.rank || a.tid - b.tid);
 	const chosen = new Set<number>();
 	const autoBid = new Map<number, CfpAutoBid>();
 
-	for (const conference of P4_CONFERENCES) {
+	const powerConferences: string[] = conferenceTiers
+		? [...conferenceTiers.entries()]
+				.filter(([name, tier]) => tier === "P4" && name !== "FBS Independents")
+				.map(([name]) => name)
+		: [...P4_CONFERENCES];
+	const g6Set = conferenceTiers
+		? new Set(
+				[...conferenceTiers.entries()]
+					.filter(
+						([name, tier]) => tier === "G6" && name !== "FBS Independents",
+					)
+					.map(([name]) => name),
+			)
+		: G6_CONFERENCE_SET;
+
+	for (const conference of powerConferences) {
 		const champ = ranked.find(
 			(team) =>
 				team.conference === conference && powerChampionTids.has(team.tid),
@@ -80,7 +96,7 @@ export const buildCfpField = (
 	}
 
 	const groupOfSix = ranked.find(
-		(team) => G6_CONFERENCE_SET.has(team.conference) && !chosen.has(team.tid),
+		(team) => g6Set.has(team.conference) && !chosen.has(team.tid),
 	);
 	if (groupOfSix) {
 		chosen.add(groupOfSix.tid);
@@ -750,8 +766,17 @@ const isUConn = (team: AssignableBowlTeam) => team.region === "UConn";
 const conferenceOf = (team: AssignableBowlTeam) =>
 	BOWL_CONFERENCES.find((name) => name === team.conference);
 
-const poolMatches = (team: AssignableBowlTeam, pool: BowlPool) => {
+export const PAC12_LEGACY_EXPIRY_SEASON = 2031;
+
+const poolMatches = (
+	team: AssignableBowlTeam,
+	pool: BowlPool,
+	season?: number,
+) => {
 	if (pool.legacy) {
+		if (season !== undefined && season > PAC12_LEGACY_EXPIRY_SEASON) {
+			return team.tier === "P4";
+		}
 		return isPac12LegacyRegion(team.region);
 	}
 	if (pool.anyGroupOfSix) {
@@ -773,6 +798,17 @@ const poolMatches = (team: AssignableBowlTeam, pool: BowlPool) => {
 		pool.conferences?.some((name) => G6_CONFERENCE_SET.has(name))
 	) {
 		return true;
+	}
+	// Fallback for newly chartered or renamed conferences matching the bowl pool's tier.
+	if (!conference && pool.conferences && pool.conferences.length > 0) {
+		const poolIsP4 = pool.conferences.some((c) => P4_CONFERENCE_SET.has(c));
+		const poolIsG6 = pool.conferences.some((c) => G6_CONFERENCE_SET.has(c));
+		if (poolIsP4 && team.tier === "P4") {
+			return true;
+		}
+		if (poolIsG6 && team.tier === "G6") {
+			return true;
+		}
 	}
 	return false;
 };
@@ -820,8 +856,13 @@ const pickSide = (
 	const pools = [...sidePools(side, season), ...(side.backup ?? [])];
 	const eligible = (pool: BowlPool) => (team: AssignableBowlTeam) =>
 		team.won >= winsNeeded &&
-		poolMatches(team, pool) &&
-		!(holdLegacy && isPac12LegacyRegion(team.region) && !pool.legacy);
+		poolMatches(team, pool, season) &&
+		!(
+			holdLegacy &&
+			season <= PAC12_LEGACY_EXPIRY_SEASON &&
+			isPac12LegacyRegion(team.region) &&
+			!pool.legacy
+		);
 	for (const pool of pools) {
 		const team = bestTeam(teams, taken, eligible(pool), avoidConference);
 		if (team) {

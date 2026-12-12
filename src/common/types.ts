@@ -598,6 +598,22 @@ type FootballOvertime = "suddenDeath" | "exceptFg" | "bothPossess";
 export type GameAttributesLeague = {
 	collegiateMode: boolean;
 	collegiateIncludeFcs: boolean;
+	collegiateRealignmentPace: import("./collegiateRealignment.ts").CollegiateRealignmentPace;
+	collegiateRealignmentPending:
+		| import("./collegiateRealignment.ts").CollegiateRealignmentPendingMove[]
+		| undefined;
+	collegiateRealignmentHistory:
+		| import("./collegiateRealignment.ts").CollegiateRealignmentHistoryEntry[]
+		| undefined;
+	collegiateConferencePolicies:
+		| Record<
+				number,
+				import("./collegiateRealignment.ts").CollegiateConferencePolicy
+		  >
+		| undefined;
+	collegiateConferencePhase:
+		| import("./collegiateRealignment.ts").CollegiateConferencePhaseState
+		| undefined;
 	collegiateMediaDeals:
 		| import("./collegiateFinance.ts").MediaDeal[]
 		| undefined;
@@ -990,6 +1006,7 @@ export type LogEventType =
 	| "teamLogo"
 	| "teamRelocation"
 	| "teamRename"
+	| "realignment"
 	| "trade"
 	| "tragedy"
 	| "upgrade"
@@ -2379,6 +2396,8 @@ export type SuperCol = {
 
 export type Team = {
 	collegiateTier?: "P4" | "G6" | "FCS";
+	initialPrestige?: number;
+	conferenceJoinedSeason?: number;
 	schoolSize?: number;
 	alumniSize?: number;
 	tid: number;
@@ -2583,6 +2602,8 @@ export type TeamBasic = {
 	colors: [string, string, string];
 	jersey?: string;
 	collegiateTier?: "P4" | "G6" | "FCS";
+	initialPrestige?: number;
+	conferenceJoinedSeason?: number;
 };
 
 export type TeamStatType = "perGame" | "totals";
@@ -2641,6 +2662,7 @@ export type TeamSeasonWithoutKey = {
 	pop: number;
 	stadiumCapacity: number;
 	stadiumDebt?: number;
+	realignmentDebt?: number;
 	collegiateAnnualPosted?: boolean;
 	nilCashPosted?: number;
 	revenues: {

@@ -478,9 +478,13 @@ const tryLayout = (
 		byeRemaining.set(tid, byes);
 	}
 
+	const openerBye = new Set(teams.filter((tid) => !openerMatched.has(tid)));
 	const middleWeeks = COLLEGIATE_SEASON_WEEKS - 2;
 	const middleBudget = { left: 80 };
-	const placeMiddle = (offset: number): boolean => {
+	const placeMiddle = (
+		offset: number,
+		prevBye: ReadonlySet<number>,
+	): boolean => {
 		if (offset === middleWeeks) {
 			return Array.from(graph.values()).every(
 				(opponents) => opponents.size === 0,
@@ -490,8 +494,14 @@ const tryLayout = (
 			(sum, tid) => sum + (byeRemaining.get(tid) ?? 0),
 			0,
 		);
+		const isLastMiddle = offset === middleWeeks - 1;
 		const required = new Set(
-			teams.filter((tid) => byeRemaining.get(tid) === 0),
+			teams.filter(
+				(tid) =>
+					byeRemaining.get(tid) === 0 ||
+					prevBye.has(tid) ||
+					(isLastMiddle && rivalryBye.has(tid)),
+			),
 		);
 		const targets = spreadByes(byeSlots, middleWeeks - offset, parity);
 		if (!targets) {
@@ -521,7 +531,11 @@ const tryLayout = (
 			seen.add(signature);
 			if (
 				teams.some(
-					(tid) => !matched.has(tid) && (byeRemaining.get(tid) ?? 0) < 1,
+					(tid) =>
+						!matched.has(tid) &&
+						((byeRemaining.get(tid) ?? 0) < 1 ||
+							prevBye.has(tid) ||
+							(isLastMiddle && rivalryBye.has(tid))),
 				)
 			) {
 				continue;
@@ -530,13 +544,15 @@ const tryLayout = (
 				Array.from(graph, ([tid, opponents]) => [tid, new Set(opponents)]),
 			);
 			const savedByes = new Map(byeRemaining);
+			const curBye = new Set<number>();
 			for (const tid of teams) {
 				if (!matched.has(tid)) {
 					byeRemaining.set(tid, (byeRemaining.get(tid) ?? 0) - 1);
+					curBye.add(tid);
 				}
 			}
 			weeks[offset + 1] = commitWeek(graph, matched, directed);
-			if (placeMiddle(offset + 1)) {
+			if (placeMiddle(offset + 1, curBye)) {
 				return true;
 			}
 			for (const [tid, opponents] of savedGraph) {
@@ -549,7 +565,7 @@ const tryLayout = (
 		}
 		return false;
 	};
-	if (!placeMiddle(0)) {
+	if (!placeMiddle(0, openerBye)) {
 		return { reason: "middle weeks" };
 	}
 

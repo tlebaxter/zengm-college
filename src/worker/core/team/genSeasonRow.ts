@@ -12,24 +12,15 @@ import {
 	projectNextNilPoolLimit,
 } from "../../../common/collegiateNilPool.ts";
 import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
-import { getCollegiateProgramProfiles } from "../../../common/collegiateProgramProfile.ts";
-import { randInt } from "../../../common/random.ts";
+import {
+	getCollegiateProgramProfiles,
+	getInitialAlumniWealth,
+} from "../../../common/collegiateProgramProfile.ts";
 import {
 	blendHypeToPrestige,
 	initialHype,
 	startingCash,
 } from "../../../common/collegiateFinance.ts";
-
-const getInitialAlumniWealth = (collegiateTier: Team["collegiateTier"]) => {
-	if (collegiateTier === "P4") {
-		return randInt(65, 90);
-	}
-	if (collegiateTier === "G6") {
-		return randInt(40, 60);
-	}
-
-	return randInt(20, 45);
-};
 
 const genSeasonRow = (
 	t: Team | TeamBasic,
@@ -171,13 +162,14 @@ const genSeasonRow = (
 	}
 
 	if (t.collegiateTier !== undefined && newSeason.nilPoolLimit === undefined) {
-		newSeason.alumniWealth ??= getInitialAlumniWealth(t.collegiateTier);
+		newSeason.alumniWealth ??= getInitialAlumniWealth(t);
 		newSeason.alumniWealthBaseline ??= newSeason.alumniWealth;
 		newSeason.boosterStrength ??= 0;
 		newSeason.historyAlumniSuccess ??= [];
 		newSeason.nilPoolBase ??= getTeamNilPoolBase(t);
 		newSeason.prestige ??=
 			initialPrestige ??
+			t.initialPrestige ??
 			getCollegiateProgramProfiles([t]).get(t.tid)?.initialPrestige ??
 			50;
 		newSeason.nilPoolLimit = computeNilPoolLimit({
@@ -202,8 +194,22 @@ const genSeasonRow = (
 			: initialHype(prestige);
 		if (!prevSeason) {
 			newSeason.cash = startingCash(t.collegiateTier, prestige);
-		} else if (prevSeason.stadiumDebt !== undefined) {
-			newSeason.stadiumDebt = prevSeason.stadiumDebt;
+		} else {
+			if (prevSeason.stadiumDebt !== undefined) {
+				newSeason.stadiumDebt = prevSeason.stadiumDebt;
+			}
+			if (
+				prevSeason.realignmentDebt !== undefined &&
+				prevSeason.realignmentDebt > 0
+			) {
+				const remaining = Math.max(
+					0,
+					Math.round(prevSeason.realignmentDebt * 0.85),
+				);
+				if (remaining > 50) {
+					newSeason.realignmentDebt = remaining;
+				}
+			}
 		}
 	}
 

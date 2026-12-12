@@ -168,6 +168,7 @@ const gameAttributeKeys = [
 	"autoRelocateGeo",
 	"autoRelocateRealign",
 	"autoRelocateRebrand",
+	"collegiateRealignmentPace",
 	"alwaysShowCountry",
 	"neutralSite",
 	"rpdPot",
