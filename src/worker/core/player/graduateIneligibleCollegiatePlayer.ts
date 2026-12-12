@@ -1,6 +1,11 @@
 import { PLAYER } from "../../../common/constants.ts";
-import { getLastCollegeTid } from "../../../common/collegeToProRatings.ts";
+import {
+	getLastCollegeTid,
+	playerClearsNflCamp,
+	type CollegiateTier,
+} from "../../../common/collegeToProRatings.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import type { Conditions, Phase, Player } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
@@ -37,13 +42,45 @@ export type GraduateIneligibleResult = {
 	feederPlayer?: Player;
 };
 
+const collegeTierForPlayer = async (
+	p: Player,
+): Promise<CollegiateTier | undefined> => {
+	const lastTid = getLastCollegeTid(p.stats, p.tid);
+	if (lastTid === undefined) {
+		return undefined;
+	}
+	try {
+		const team = await idb.cache.teams.get(lastTid);
+		return team?.collegiateTier;
+	} catch {
+		return undefined;
+	}
+};
+
+const declaresForProDraft = async (p: Player) => {
+	if (!isSport("football")) {
+		return true;
+	}
+	const season = g.get("season");
+	const { collegiateClass } = getCollegiateEligibilityInfo(p, season);
+	return playerClearsNflCamp(
+		{ ...p, collegiateClass },
+		season,
+		await collegeTierForPlayer(p),
+	);
+};
+
 export const graduateIneligibleCollegiatePlayer = async (
 	p: Player,
 	conditions?: Conditions,
 ): Promise<GraduateIneligibleResult> => {
 	const collegeTid = getCollegiateCollegeTid(p);
 	const feederProLid = g.get("feederProLid");
-	if (hasLinkedProAttributes() && feederProLid !== undefined) {
+	if (
+		hasLinkedProAttributes() &&
+		feederProLid !== undefined &&
+		(await declaresForProDraft(p))
+	) {
 		preparePlayerForFeederRetire(p, feederProLid);
 		await retire(p, conditions, { logRetiredEvent: false });
 		return { collegeTid, feederPlayer: p };
@@ -144,7 +181,11 @@ export const logCollegiateGraduationList = (
 				(p) =>
 					`<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${
 						p.lastName
-					}</a> ${feederEnabled ? "declared for the pro draft." : "retired."}`,
+					}</a> ${
+						feederEnabled && p.feederCareer !== undefined
+							? "declared for the pro draft."
+							: "retired."
+					}`,
 			)
 			.join("<br>");
 		logEvent(

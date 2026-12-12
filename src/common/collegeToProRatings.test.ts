@@ -1,8 +1,11 @@
 import { assert, test } from "vitest";
 import {
+	NFL_CAMP_STOCK_FLOOR,
 	PRO_FOOTBALL_DRAFT_PICKS,
+	clearsNflCamp,
 	compressCampusOvr,
 	declareProbability,
+	getCollegiateDraftStock,
 	getProductionScore,
 	proFootballRookieDeal,
 	projectCollegiateDraftSlots,
@@ -156,6 +159,93 @@ test("Heisman adds to the production grade", () => {
 	);
 	assert.ok(withAward.proOvr > without.proOvr);
 	assert.ok(withAward.proOvr < 90);
+});
+
+const campAge = (bornYear: number, season: number) => season - bornYear;
+
+test("a low-ceiling backup with no production does not clear an NFL camp", () => {
+	const season = 2025;
+	const player = {
+		born: { year: 2001 },
+		collegiateClass: "Grad" as const,
+		pid: 11,
+		proCeiling: 42,
+		ratings: [ratings({ ovr: 52, pos: "WR", hgt: 40, spd: 40, stre: 40 })],
+	};
+	const translated = translateCollegeToPro(player, { season, tier: "P4" });
+	assert.equal(
+		clearsNflCamp(translated, campAge(player.born.year, season)),
+		false,
+	);
+});
+
+test("a high ceiling with no production still clears an NFL camp", () => {
+	const season = 2025;
+	const player = {
+		born: { year: 2001 },
+		collegiateClass: "Sr" as const,
+		pid: 12,
+		proCeiling: 80,
+		ratings: [ratings({ ovr: 55, pos: "WR", hgt: 48, spd: 48, stre: 48 })],
+	};
+	const translated = translateCollegeToPro(player, { season, tier: "P4" });
+	const age = campAge(player.born.year, season);
+	assert.ok(
+		getCollegiateDraftStock(translated.proOvr, translated.proPot, age) <
+			NFL_CAMP_STOCK_FLOOR,
+	);
+	assert.equal(clearsNflCamp(translated, age), true);
+});
+
+test("ordinary traits and a high production score still clear an NFL camp", () => {
+	const season = 2025;
+	const player = {
+		born: { year: 2002 },
+		collegiateClass: "Sr" as const,
+		pid: 13,
+		proCeiling: 64,
+		ratings: [ratings({ ovr: 70, pos: "RB", hgt: 45, spd: 45, stre: 45 })],
+		stats: [{ season: 2025, gp: 12, rusYds: 1600, rusTD: 16 }],
+	};
+	const translated = translateCollegeToPro(player, { season, tier: "P4" });
+	assert.ok(translated.production >= 60);
+	assert.equal(
+		clearsNflCamp(translated, campAge(player.born.year, season)),
+		true,
+	);
+});
+
+test("a bottom-ceiling stat compiler does not clear an NFL camp", () => {
+	const season = 2025;
+	const player = {
+		born: { year: 2001 },
+		collegiateClass: "Grad" as const,
+		pid: 14,
+		proCeiling: 40,
+		ratings: [ratings({ ovr: 60, pos: "RB", hgt: 35, spd: 35, stre: 35 })],
+		stats: [{ season: 2025, gp: 12, rusYds: 1800, rusTD: 20 }],
+	};
+	const translated = translateCollegeToPro(player, { season, tier: "P4" });
+	assert.equal(
+		clearsNflCamp(translated, campAge(player.born.year, season)),
+		false,
+	);
+});
+
+test("a quiet campus 90 with a high ceiling still clears an NFL camp", () => {
+	const season = 2025;
+	const player = {
+		born: { year: 2004 },
+		collegiateClass: "Sr" as const,
+		pid: 1,
+		proCeiling: 80,
+		ratings: [ratings()],
+	};
+	const translated = translateCollegeToPro(player, { season, tier: "P4" });
+	assert.equal(
+		clearsNflCamp(translated, campAge(player.born.year, season)),
+		true,
+	);
 });
 
 test("a first-round deal usually beats NIL and a minimum deal does not", () => {

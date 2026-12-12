@@ -5,8 +5,12 @@ import { collegiateDeclareRandom } from "../../../common/collegeToProRatings.ts"
 import { resetCache, resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
 import type { Player } from "../../../common/types.ts";
+import type { PlayerRatings } from "../../../common/types.football.ts";
 import { player, team } from "../index.ts";
-import { setCollegiateDraftSlots } from "./collegiateDraftClass.ts";
+import {
+	buildCollegiateDraftSlots,
+	setCollegiateDraftSlots,
+} from "./collegiateDraftClass.ts";
 import shouldRetire from "./shouldRetire.ts";
 
 const makeCollegeTeam = () => {
@@ -218,4 +222,67 @@ test("a junior at a minimum or undrafted slot stays when NIL is larger", async (
 	p.pid = 41;
 	assert.equal(await shouldRetire(p as Player), false);
 	setCollegiateDraftSlots(undefined);
+});
+
+test("a junior below camp grade is not slotted and stays in school", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const season = g.get("season");
+	const t = makeCollegeTeam();
+	await resetCache({ teams: [t] });
+
+	const p = player.generate(t.tid, 20, season - 2, false, DEFAULT_LEVEL);
+	p.pid = 70;
+	p.tid = t.tid;
+	p.draft.year = season - 2;
+	p.highSchoolClassYear = season - 2;
+	p.collegiateSeasonsUsed = undefined;
+	p.proCeiling = 42;
+	p.awards = [];
+	p.stats = [
+		{ season: season - 2, tid: t.tid, gp: 10, playoffs: false },
+		{ season: season - 1, tid: t.tid, gp: 10, playoffs: false },
+	] as typeof p.stats;
+	const ratings = p.ratings[0] as PlayerRatings;
+	ratings.ovr = 48;
+	ratings.pos = "WR";
+	ratings.hgt = 40;
+	ratings.spd = 40;
+	ratings.stre = 40;
+
+	const slots = buildCollegiateDraftSlots([p as Player], [t], season);
+	assert.equal(slots.has(p.pid), false);
+	setCollegiateDraftSlots(slots);
+	assert.equal(await shouldRetire(p as Player), false);
+	setCollegiateDraftSlots(undefined);
+});
+
+test("a high-ceiling junior with no production is still slotted", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const season = g.get("season");
+	const t = makeCollegeTeam();
+	await resetCache({ teams: [t] });
+
+	const p = player.generate(t.tid, 20, season - 2, false, DEFAULT_LEVEL);
+	p.pid = 71;
+	p.tid = t.tid;
+	p.draft.year = season - 2;
+	p.highSchoolClassYear = season - 2;
+	p.collegiateSeasonsUsed = undefined;
+	p.proCeiling = 82;
+	p.awards = [];
+	p.stats = [
+		{ season: season - 2, tid: t.tid, gp: 10, playoffs: false },
+		{ season: season - 1, tid: t.tid, gp: 10, playoffs: false },
+	] as typeof p.stats;
+	const ratings = p.ratings[0] as PlayerRatings;
+	ratings.ovr = 58;
+	ratings.pos = "WR";
+	ratings.hgt = 55;
+	ratings.spd = 55;
+	ratings.stre = 55;
+
+	const slots = buildCollegiateDraftSlots([p as Player], [t], season);
+	assert.equal(typeof slots.get(p.pid), "number");
 });

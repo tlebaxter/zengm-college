@@ -2,6 +2,7 @@ import { PLAYER } from "../../../common/constants.ts";
 import { getCollegiateMarketAsk } from "../../../common/collegiateNilAsk.ts";
 import { getCollegiateEligibilityInfo } from "../../../common/collegiateEligibility.ts";
 import {
+	clearsNflCamp,
 	getCollegiateDraftStock,
 	getLastCollegeTid,
 	projectCollegiateDraftSlots,
@@ -48,7 +49,14 @@ export const buildCollegiateDraftSlots = (
 
 		const lastTid = getLastCollegeTid(p.stats, p.tid);
 		const tier = lastTid === undefined ? undefined : tierByTid.get(lastTid);
-		const { proOvr, proPot } = translateCollegeToPro(p, { season, tier });
+		const translated = translateCollegeToPro(
+			{ ...p, collegiateClass: eligibility.collegiateClass },
+			{ season, tier },
+		);
+		if (!clearsNflCamp(translated, season - p.born.year)) {
+			continue;
+		}
+		const { proOvr, proPot } = translated;
 		const campus = last(p.ratings);
 		entrants.push({
 			mustLeave,

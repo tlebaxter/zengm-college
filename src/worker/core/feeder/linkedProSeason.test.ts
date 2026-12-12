@@ -360,6 +360,16 @@ test("college and pro both produce results, college feeds the draft, and pro sta
 	// the only way to find this player on the pro draft board.
 	prospect.firstName = "Ada";
 	prospect.lastName = "FeederProspect";
+	prospect.proCeiling = 80;
+	const prospectRatings = prospect.ratings.at(-1);
+	if (prospectRatings) {
+		prospectRatings.ovr = 90;
+		prospectRatings.pot = 92;
+	}
+	const prospectSeason = prospect.stats.findLast((row) => !row.playoffs);
+	if (prospectSeason) {
+		prospectSeason.gp = Math.max(prospectSeason.gp ?? 0, 12);
+	}
 	const userTeam = g.get("teamInfoCache")[g.get("userTid")];
 	assert.ok(userTeam);
 	const userCollege = `${userTeam.region} ${userTeam.name}`;
