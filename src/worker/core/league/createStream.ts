@@ -36,6 +36,8 @@ import type {
 } from "../../../common/types.ts";
 import type { NewLeagueTeam } from "../../../ui/views/NewLeague/types.ts";
 import { CUMULATIVE_OBJECTS } from "./leagueFileObjects.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
+import { synthesizeStadium } from "../../../common/stadium/synthesize.ts";
 import { Cache, connectLeague, idb } from "../../db/index.ts";
 import {
 	helpers,
@@ -1938,10 +1940,21 @@ const afterDBStream = async ({
 
 	{
 		const teams = await idb.cache.teams.getAll();
+		const collegeFootball = isCollegeFootballStadiumLeague(
+			g.get("collegiateMode"),
+		);
 		for (const t of teams) {
 			if (!t.disabled && t.autoTicketPrice !== false) {
 				t.budget.ticketPrice = await getAutoTicketPriceByTid(t.tid);
 			}
+			if (collegeFootball && !t.stadium) {
+				t.stadium = synthesizeStadium({
+					region: t.region,
+					capacity: t.stadiumCapacity,
+					season: g.get("season"),
+				});
+			}
+			await idb.cache.teams.put(t);
 		}
 	}
 

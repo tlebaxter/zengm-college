@@ -830,6 +830,11 @@ const teamFinances = (params: Params) => {
 	return { abbrev, show, tid };
 };
 
+const teamStadium = (params: Params) => {
+	const [tid, abbrev] = validateAbbrev(params.team ?? params.abbrev);
+	return { abbrev, tid };
+};
+
 const teamHistory = (params: Params) => {
 	const show = params.show ?? "10";
 	const [tid, abbrev] = validateAbbrev(params.abbrev);
@@ -1140,6 +1145,7 @@ export default {
 	seasonPreview: validateSeasonOnly,
 	standings,
 	teamFinances,
+	teamStadium,
 	teamGraphs,
 	teamHistory,
 	teamRecords,

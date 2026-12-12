@@ -74,6 +74,7 @@ import {
 } from "../util/index.ts";
 // After util/index. Importing the ledger earlier starts worker helpers while the core barrel is still loading.
 import { expandStadium as expandCollegiateStadium } from "../core/finances/collegiateLedger.ts";
+import { updateStadium } from "./updateStadium.ts";
 import * as views from "../views/index.ts";
 import {
 	type Conditions,
@@ -184,6 +185,7 @@ import { getNumPlayersTradedAwayNormalizedAll } from "../core/player/getNumPlaye
 import { getAdjustedTicketPrice } from "../../common/getAdjustedTicketPrice.ts";
 import { gameAttributesArrayToObject } from "../../common/gameAttributesArrayToObject.ts";
 import { bySport } from "../../common/sportFunctions.ts";
+import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
 import { generateContractOptions } from "../core/contractNegotiation/generateContractOptions.ts";
 import { convertLegacyContracts } from "../core/contract/convertLegacyContracts.ts";
 import { randomizeContracts as randomizeContractsCore } from "../core/contract/randomizeContracts.ts";
@@ -4371,6 +4373,9 @@ const updateBudget = async ({
 };
 
 const expandStadium = async ({ seats }: { seats: number }) => {
+	if (isCollegeFootballStadiumLeague(g.get("collegiateMode"))) {
+		throw new Error("College football builds the stadium from the blueprint");
+	}
 	await expandCollegiateStadium(seats);
 	await toUI("realtimeUpdate", [["teamFinances"]]);
 };
@@ -5947,6 +5952,7 @@ const api = {
 		updateAwards,
 		updateBudget,
 		expandStadium,
+		updateStadium,
 		updateConfsDivs,
 		updateDefaultSettingsOverrides,
 		updateGameAttributes,

@@ -608,6 +608,7 @@ export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 	numDraftRounds: 2,
 	draftAges: [19, 22],
 	defaultStadiumCapacity: DEFAULT_STADIUM_CAPACITY,
+	stadiumAi: true,
 	playersRefuseToNegotiate: true,
 	allStarGame: 0.7,
 	allStarNum: 12,

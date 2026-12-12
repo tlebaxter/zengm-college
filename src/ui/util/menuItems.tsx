@@ -316,6 +316,22 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 				path: ["team_finances"],
 				text: "Finances",
 			},
+			...bySport<MenuItemLink[]>({
+				baseball: [],
+				basketball: [],
+				football: [
+					{
+						type: "link",
+						active: (pageID): boolean => pageID === "teamStadium",
+						league: true,
+						commandPalette: true,
+						showOnlyIfCollegiate: true,
+						path: ["team_stadium"],
+						text: "Stadium",
+					},
+				],
+				hockey: [],
+			}),
 			{
 				type: "link",
 				active: (pageID) => pageID === "teamHistory",

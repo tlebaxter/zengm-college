@@ -5,6 +5,7 @@ import helpers from "../../util/helpers.ts";
 import local from "../../util/local.ts";
 import type { OwnerMood } from "../../../common/types.ts";
 import { COURT } from "../../../common/constants.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
 
 const moodTexts = ["Horrible!", "Bad.", "Pretty good.", "Good.", "Excellent!"];
 
@@ -194,6 +195,13 @@ export const genMessage = async (
 			} else {
 				m += "<p>You're fired.</p>";
 			}
+		}
+	}
+
+	if (isCollegeFootballStadiumLeague(g.get("collegiateMode"))) {
+		const userTeam = await idb.cache.teams.get(g.get("userTid"));
+		if (userTeam?.stadium && userTeam.stadium.distressSeasons >= 2) {
+			m += "<p>The stadium debt is part of why the books look like this.</p>";
 		}
 	}
 

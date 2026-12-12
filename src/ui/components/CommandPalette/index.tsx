@@ -135,6 +135,14 @@ const getResultsGroupedDefault = ({
 			return false;
 		}
 
+		if (
+			!collegiateMode &&
+			menuItem.type === "link" &&
+			menuItem.showOnlyIfCollegiate
+		) {
+			return false;
+		}
+
 		if (feederViewOnly) {
 			const label = getText(menuItem.text);
 			if (typeof label === "string" && isFeederViewOnlyMenuHidden(label)) {

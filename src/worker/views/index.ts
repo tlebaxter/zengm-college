@@ -97,6 +97,7 @@ export { default as seasonPreview } from "./seasonPreview.ts";
 export { default as settings } from "./settings.ts";
 export { default as standings } from "./standings.ts";
 export { default as teamFinances } from "./teamFinances.ts";
+export { default as teamStadium } from "./teamStadium.ts";
 export { default as teamGraphs } from "./teamGraphs.ts";
 export { default as teamHistory } from "./teamHistory.ts";
 export { default as teamRecords } from "./teamRecords.ts";

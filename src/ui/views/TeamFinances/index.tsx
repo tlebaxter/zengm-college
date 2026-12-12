@@ -623,7 +623,7 @@ const FinancesForm = ({
 							</li>
 						</ul>
 					) : null}
-					{tid === userTid && !spectator ? (
+					{tid === userTid && !spectator && __SPORT !== "football" ? (
 						<div className="mt-3">
 							<h2>Stadium</h2>
 							<p>
@@ -1100,6 +1100,13 @@ const TeamFinances = ({
 												"revenuesMerch",
 												"revenuesBowl",
 												"revenuesGuarantee",
+												...(__SPORT === "football"
+													? ([
+															"revenuesPremium",
+															"revenuesConcession",
+															"revenuesParking",
+														] as const)
+													: []),
 											]
 										: [
 												"revenuesNationalTv",
@@ -1111,7 +1118,7 @@ const TeamFinances = ({
 											]
 								}
 								tooltip={(row, y) => {
-									const text = {
+									const text: Record<string, string> = {
 										revenuesNationalTv: "national TV revenue",
 										revenuesLocalTv: "local TV revenue",
 										revenuesConferenceTv: "conference media revenue",
@@ -1126,9 +1133,12 @@ const TeamFinances = ({
 										revenuesFederal: "federal support",
 										revenuesBowl: "bowl payout",
 										revenuesGuarantee: "game guarantee",
+										revenuesPremium: "premium lease revenue",
+										revenuesConcession: "concession revenue",
+										revenuesParking: "parking revenue",
 									};
 
-									return `${row.season} ${text[y]}: ${helpers.formatCurrency(
+									return `${row.season} ${text[y] ?? y}: ${helpers.formatCurrency(
 										row[y] / 1000,
 										"M",
 										1,
@@ -1155,6 +1165,13 @@ const TeamFinances = ({
 												"expensesDebtService",
 												"expensesNilUnused",
 												"expensesGuarantee",
+												...(__SPORT === "football"
+													? ([
+															"expensesStadiumUpkeep",
+															"expensesStadiumDebt",
+															"expensesStadiumRent",
+														] as const)
+													: []),
 											]
 										: [
 												"expensesSalary",
@@ -1167,7 +1184,7 @@ const TeamFinances = ({
 											]
 								}
 								tooltip={(row, y) => {
-									const text = {
+									const text: Record<string, string> = {
 										expensesSalary: collegiateMode
 											? "player NIL"
 											: "player salaries",
@@ -1184,6 +1201,9 @@ const TeamFinances = ({
 										expensesDebtService: "debt service",
 										expensesNilUnused: "unused donor NIL",
 										expensesGuarantee: "game guarantee",
+										expensesStadiumUpkeep: "stadium upkeep",
+										expensesStadiumDebt: "stadium debt",
+										expensesStadiumRent: "venue rent",
 									};
 
 									return `${row.season} ${text[y]}: ${helpers.formatCurrency(

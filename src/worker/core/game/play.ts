@@ -22,6 +22,7 @@ import writePlayerStats, {
 	P_FATIGUE_DAILY_REDUCTION,
 } from "./writePlayerStats.ts";
 import writeTeamStats from "./writeTeamStats.ts";
+import { collegeGameHomeCourtFactor } from "../stadium/homeCourt.ts";
 import { idb } from "../../db/index.ts";
 import {
 	g,
@@ -534,7 +535,14 @@ const playDays = async (
 		return undefined;
 	};
 
-	const simulateNormalGame = (
+	const homeCourtFor = async (game: ScheduleGame) => {
+		if (neutralSiteFor(game)) {
+			return 1;
+		}
+		return await collegeGameHomeCourtFactor(game.homeTid, game.awayTid);
+	};
+
+	const simulateNormalGame = async (
 		game: ScheduleGame,
 		teamsInput: [GameSimTeamInput, GameSimTeamInput],
 	) => {
@@ -544,6 +552,7 @@ const playDays = async (
 			teams: teamsInput,
 			doPlayByPlay: gidOneGame === game.gid && playByPlay === true,
 			neutralSite: neutralSiteFor(game),
+			homeCourtFactor: await homeCourtFor(game),
 		});
 		if (game.bowlId) {
 			(result as { bowlId?: string }).bowlId = game.bowlId;
@@ -557,7 +566,7 @@ const playDays = async (
 		teams: Record<number, unknown>,
 		dayOver: boolean,
 	) => {
-		const simulateScheduleSerially = () => {
+		const simulateScheduleSerially = async () => {
 			const serialResults = [];
 			for (const game of schedule) {
 				const teamsInput = teamInputs(game, teams);
@@ -567,7 +576,7 @@ const playDays = async (
 						serialResults.push(result);
 					}
 				} else {
-					serialResults.push(simulateNormalGame(game, teamsInput));
+					serialResults.push(await simulateNormalGame(game, teamsInput));
 				}
 			}
 			return serialResults;
@@ -612,7 +621,7 @@ const playDays = async (
 						awayTid: game.awayTid,
 						neutralSite: neutralSiteFor(game),
 						doPlayByPlay: false,
-						homeCourtFactor: 1,
+						homeCourtFactor: await homeCourtFor(game),
 					});
 				}
 
@@ -651,7 +660,7 @@ const playDays = async (
 			}
 		}
 
-		await cbSaveResults(simulateScheduleSerially(), dayOver);
+		await cbSaveResults(await simulateScheduleSerially(), dayOver);
 	};
 
 	// Simulates a day of games. If there are no games left, it calls cbNoGames.

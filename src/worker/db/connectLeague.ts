@@ -8,6 +8,8 @@ import {
 	PHASE,
 	PLAYER,
 } from "../../common/constants.ts";
+import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
+import { synthesizeStadium } from "../../common/stadium/synthesize.ts";
 import { player, season } from "../core/index.ts";
 import { idb } from "./index.ts";
 import { helpers, logEvent } from "../util/index.ts";
@@ -1783,6 +1785,40 @@ const migrate = async ({
 			autoIncrement: true,
 		});
 		oocContractsStore.createIndex("season", "season");
+	}
+
+	if (oldVersion < 77) {
+		if (!db.objectStoreNames.contains("oocContracts")) {
+			const oocContractsStore = db.createObjectStore("oocContracts", {
+				keyPath: "id",
+				autoIncrement: true,
+			});
+			oocContractsStore.createIndex("season", "season");
+		}
+		const collegiateMode = (
+			await transaction.objectStore("gameAttributes").get("collegiateMode")
+		)?.value;
+		if (isCollegeFootballStadiumLeague(collegiateMode === true)) {
+			const seasonValue = (
+				await transaction.objectStore("gameAttributes").get("season")
+			)?.value;
+			const season =
+				typeof seasonValue === "number"
+					? seasonValue
+					: new Date().getFullYear();
+			for await (const cursor of transaction.objectStore("teams")) {
+				const t = cursor.value;
+				if (t.stadium) {
+					continue;
+				}
+				t.stadium = synthesizeStadium({
+					region: t.region,
+					capacity: t.stadiumCapacity,
+					season,
+				});
+				await cursor.update(t);
+			}
+		}
 	}
 
 	// Next update - do similar to `oldVersion < 71` above for numPlayoffRounds and draftType, from loadGameAttributes

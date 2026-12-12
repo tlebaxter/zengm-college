@@ -28,6 +28,7 @@ import {
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateOption, validateTeam } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
+import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
 
 const processInputs = (params: RouteParams<"teamFinances">) => {
 	const show = validateOption(params.show, dropdownKeys.shows, "10");
@@ -132,6 +133,9 @@ export default defineView({
 					};
 				});
 
+			const collegeFootball = isCollegeFootballStadiumLeague(
+				g.get("collegiateMode"),
+			);
 			const formatRevenueExpenses = (teamSeason: TeamSeason) => {
 				const output = {} as Record<
 					| `expenses${Capitalize<keyof TeamSeason["expenses"]>}`
@@ -159,6 +163,13 @@ export default defineView({
 					revenuesFederal: teamSeason.revenues.federal ?? 0,
 					revenuesBowl: teamSeason.revenues.bowl ?? 0,
 					revenuesGuarantee: teamSeason.revenues.guarantee ?? 0,
+					...(collegeFootball
+						? {
+								revenuesPremium: teamSeason.revenues.premium ?? 0,
+								revenuesConcession: teamSeason.revenues.concession ?? 0,
+								revenuesParking: teamSeason.revenues.parking ?? 0,
+							}
+						: {}),
 				};
 				const expenseDefaults = {
 					expensesScholarships: teamSeason.expenses.scholarships ?? 0,
@@ -166,6 +177,13 @@ export default defineView({
 					expensesDebtService: teamSeason.expenses.debtService ?? 0,
 					expensesNilUnused: teamSeason.expenses.nilUnused ?? 0,
 					expensesGuarantee: teamSeason.expenses.guarantee ?? 0,
+					...(collegeFootball
+						? {
+								expensesStadiumUpkeep: teamSeason.expenses.stadiumUpkeep ?? 0,
+								expensesStadiumDebt: teamSeason.expenses.stadiumDebt ?? 0,
+								expensesStadiumRent: teamSeason.expenses.stadiumRent ?? 0,
+							}
+						: {}),
 				};
 				return { ...output, ...revenueDefaults, ...expenseDefaults };
 			};
