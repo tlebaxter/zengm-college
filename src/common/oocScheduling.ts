@@ -43,28 +43,39 @@ export type SeasonAvailability = {
 	signedOoc: number;
 	fcsOpponents: number;
 	roadOoc: number;
+	neutralOoc: number;
 	playsAtHawaii: boolean;
 };
 
 export type OfferKind = "homeAndHome" | "twoForOne" | "buy" | "neutral";
 
-// Prestige span of each tier, low bucket floor to high bucket ceiling.
-const HOST_PRESTIGE: Record<CollegiateTier, readonly [number, number]> = {
-	P4: [62, 95],
-	G6: [38, 72],
-	FCS: [18, 48],
+// Prestige and stadium capacity spans of each tier.
+const TIER_PRESTIGE: Record<CollegiateTier, readonly [number, number]> = {
+	P4: [55, 96],
+	G6: [32, 74],
+	FCS: [15, 50],
 };
 
-// Guarantee at the bottom and top of the host's prestige band, in thousands.
-const GUARANTEE_RANGE: Partial<
-	Record<`${CollegiateTier}-${CollegiateTier}`, readonly [number, number]>
+const HOST_STADIUM: Record<CollegiateTier, readonly [number, number]> = {
+	P4: [30000, 105000],
+	G6: [18000, 55000],
+	FCS: [4000, 25000],
+};
+
+// Base guarantee range (in thousands) for hostTier-visitorTier before visitor prestige scaling.
+const GUARANTEE_RANGE: Record<
+	`${CollegiateTier}-${CollegiateTier}`,
+	readonly [number, number]
 > = {
-	"P4-G6": [800, 2100],
-	"P4-FCS": [250, 700],
-	"G6-FCS": [150, 450],
-	"G6-P4": [800, 1800],
-	"FCS-G6": [100, 300],
-	"FCS-P4": [400, 1200],
+	"P4-P4": [800, 2400],
+	"P4-G6": [600, 2200],
+	"P4-FCS": [200, 800],
+	"G6-P4": [700, 2000],
+	"G6-G6": [250, 900],
+	"G6-FCS": [100, 500],
+	"FCS-P4": [350, 1300],
+	"FCS-G6": [100, 350],
+	"FCS-FCS": [50, 250],
 };
 
 export const STANDING_RIVALRIES: readonly (readonly [string, string])[] = [
@@ -89,7 +100,10 @@ export const GEORGETOWN_ABBREV = "GTWN";
 export const NOTRE_DAME_ACC_GAMES = 5;
 export const G6_HOST_PRESTIGE = 60;
 export const G6_HOST_STADIUM = 25000;
-export const CAMPUS_HOME_TARGET = 7;
+export const CAMPUS_HOME_FLOOR = 6;
+
+export const campusHomeFloor = (hasNeutral: boolean) =>
+	hasNeutral ? CAMPUS_HOME_FLOOR - 1 : CAMPUS_HOME_FLOOR;
 
 export const pairKey = (a: number, b: number) =>
 	a < b ? `${a}-${b}` : `${b}-${a}`;
@@ -145,6 +159,7 @@ export const roadOocAllowed = (
 	school: Pick<OocSchool, "abbrev" | "conferenceGames" | "neutralConference">,
 	season: number,
 	playsAtHawaii: boolean,
+	neutralOoc = 0,
 ) => {
 	const campus = campusConferenceHomes(
 		school.abbrev,
@@ -153,7 +168,8 @@ export const roadOocAllowed = (
 		school.neutralConference,
 	);
 	const slots = oocSlots(school.conferenceGames);
-	const allowed = Math.max(0, campus + slots - CAMPUS_HOME_TARGET);
+	const floor = campusHomeFloor(school.neutralConference || neutralOoc > 0);
+	const allowed = Math.max(0, campus + slots - floor - neutralOoc);
 	return allowed + (playsAtHawaii ? 1 : 0);
 };
 
@@ -196,21 +212,41 @@ export const buyoutDue = (
 
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 
+export type GuaranteeSchool = Pick<
+	OocSchool,
+	"tier" | "prestige" | "stadiumCapacity"
+>;
+
 export const guaranteeForVisit = (
-	home: CollegiateTier,
-	away: CollegiateTier,
-	homePrestige: number,
+	host: GuaranteeSchool,
+	visitor: GuaranteeSchool,
 ) => {
-	const range = GUARANTEE_RANGE[`${home}-${away}`];
-	if (!range) {
-		return 0;
-	}
-	const [low, high] = HOST_PRESTIGE[home];
-	const span = high - low;
-	const t = span <= 0 ? 0 : clampUnit((homePrestige - low) / span);
-	const [floor, ceiling] = range;
-	return Math.round((floor + (ceiling - floor) * t) / 50) * 50;
+	const [floor, ceiling] = GUARANTEE_RANGE[`${host.tier}-${visitor.tier}`];
+	const [hostPLow, hostPHigh] = TIER_PRESTIGE[host.tier];
+	const [hostSLow, hostSHigh] = HOST_STADIUM[host.tier];
+	const hostPrestige = clampUnit(
+		(host.prestige - hostPLow) / (hostPHigh - hostPLow),
+	);
+	const hostStadium = clampUnit(
+		(host.stadiumCapacity - hostSLow) / (hostSHigh - hostSLow),
+	);
+	const hostCurve = (hostPrestige * 0.55 + hostStadium * 0.45) ** 1.45;
+	const hostAmount = floor + (ceiling - floor) * hostCurve;
+
+	const [visPLow, visPHigh] = TIER_PRESTIGE[visitor.tier];
+	const visitorPrestige = clampUnit(
+		(visitor.prestige - visPLow) / (visPHigh - visPLow),
+	);
+	const visitorMult = 0.75 + 0.6 * visitorPrestige;
+
+	return Math.max(50, Math.round((hostAmount * visitorMult) / 50) * 50);
 };
+
+export const twoForOneGuarantee = (
+	strong: GuaranteeSchool,
+	weak: GuaranteeSchool,
+) =>
+	Math.max(50, Math.round((guaranteeForVisit(strong, weak) * 0.75) / 50) * 50);
 
 const hostableG6 = (school: OocSchool) =>
 	school.tier === "G6" &&
@@ -259,7 +295,11 @@ const canTravelForSeries = (
 		traveler,
 		season,
 		availability.playsAtHawaii || traveler.abbrev === HAWAII_ABBREV,
+		availability.neutralOoc,
 	);
+	if (allowed <= 0) {
+		return `${traveler.abbrev} has no road date in ${season}`;
+	}
 	if (availability.roadOoc >= allowed) {
 		return `${traveler.abbrev} already has its road game in ${season}`;
 	}
@@ -283,6 +323,7 @@ const legRefusal = (
 	home: OocSchool,
 	away: OocSchool,
 	season: number,
+	currentSeason: number,
 	availabilityFor: (school: OocSchool, season: number) => SeasonAvailability,
 	guarantee: number,
 	site: OocSite,
@@ -302,8 +343,23 @@ const legRefusal = (
 		if (road) {
 			return road;
 		}
+	} else {
+		for (const [school, avail] of [
+			[home, homeAvailability],
+			[away, awayAvailability],
+		] as const) {
+			const nextAllowed = roadOocAllowed(
+				school,
+				season,
+				avail.playsAtHawaii || school.abbrev === HAWAII_ABBREV,
+				avail.neutralOoc + 1,
+			);
+			if (avail.roadOoc > nextAllowed) {
+				return `${school.abbrev} needs a campus home date in ${season}`;
+			}
+		}
 	}
-	if (guarantee > 0 && season === availabilityFor(home, season).season) {
+	if (guarantee > 0 && season === currentSeason) {
 		if (home.availableCash < guarantee) {
 			return `${home.abbrev} cannot cover the $${guarantee * 1000} guarantee`;
 		}
@@ -317,6 +373,23 @@ const legRefusal = (
 	return undefined;
 };
 
+const twoForOneSides = (user: OocSchool, opponent: OocSchool) => {
+	const strong =
+		user.tier === opponent.tier
+			? user.prestige >= opponent.prestige
+				? user
+				: opponent
+			: user.tier === "P4"
+				? user
+				: opponent.tier === "P4"
+					? opponent
+					: user.prestige >= opponent.prestige
+						? user
+						: opponent;
+	const weak = strong.tid === user.tid ? opponent : user;
+	return { strong, weak };
+};
+
 export const buildOfferLegs = (
 	user: OocSchool,
 	opponent: OocSchool,
@@ -325,6 +398,7 @@ export const buildOfferLegs = (
 	options: {
 		userHomeFirst?: boolean;
 		designatedHomeTid?: number;
+		twoForOneReturnOffset?: 0 | 1 | 2;
 	},
 ): BuiltLeg[] => {
 	if (kind === "buy") {
@@ -336,7 +410,7 @@ export const buildOfferLegs = (
 				home,
 				away,
 				site: "campus",
-				guarantee: guaranteeForVisit(home.tier, away.tier, home.prestige),
+				guarantee: guaranteeForVisit(home, away),
 				rivalry: false,
 			},
 		];
@@ -351,7 +425,7 @@ export const buildOfferLegs = (
 				home: designated,
 				away: other,
 				site: "neutral",
-				guarantee: 0,
+				guarantee: guaranteeForVisit(designated, other),
 				rivalry: false,
 			},
 		];
@@ -379,46 +453,28 @@ export const buildOfferLegs = (
 			},
 		];
 	}
-	const strong =
-		user.tier === opponent.tier
-			? user.prestige >= opponent.prestige
-				? user
-				: opponent
-			: user.tier === "P4"
-				? user
-				: opponent.tier === "P4"
-					? opponent
-					: user.prestige >= opponent.prestige
-						? user
-						: opponent;
-	const weak = strong.tid === user.tid ? opponent : user;
-	const paid = guaranteeForVisit(strong.tier, weak.tier, strong.prestige);
-	return [
-		{
-			season: firstSeason,
-			home: strong,
-			away: weak,
-			site: "campus",
-			guarantee: paid,
-			rivalry: false,
-		},
-		{
-			season: firstSeason + 1,
-			home: weak,
-			away: strong,
-			site: "campus",
-			guarantee: 0,
-			rivalry: false,
-		},
-		{
-			season: firstSeason + 2,
-			home: strong,
-			away: weak,
-			site: "campus",
-			guarantee: paid,
-			rivalry: false,
-		},
-	];
+	const { strong, weak } = twoForOneSides(user, opponent);
+	const paid = twoForOneGuarantee(strong, weak);
+	const returnOffset = options.twoForOneReturnOffset ?? 1;
+	return ([0, 1, 2] as const).map((offset) =>
+		offset === returnOffset
+			? {
+					season: firstSeason + offset,
+					home: weak,
+					away: strong,
+					site: "campus",
+					guarantee: 0,
+					rivalry: false,
+				}
+			: {
+					season: firstSeason + offset,
+					home: strong,
+					away: weak,
+					site: "campus",
+					guarantee: paid,
+					rivalry: false,
+				},
+	);
 };
 
 export const evaluateOffer = (input: {
@@ -432,16 +488,6 @@ export const evaluateOffer = (input: {
 	cpu: boolean;
 	availability: (tid: number, season: number) => SeasonAvailability;
 }): { ok: true; legs: BuiltLeg[] } | { ok: false; reason: string } => {
-	const legs = buildOfferLegs(
-		input.user,
-		input.opponent,
-		input.kind,
-		input.firstSeason,
-		{
-			userHomeFirst: input.userHomeFirst,
-			designatedHomeTid: input.designatedHomeTid,
-		},
-	);
 	if (
 		input.kind === "homeAndHome" &&
 		!peerHomeAndHome(input.user, input.opponent)
@@ -457,13 +503,10 @@ export const evaluateOffer = (input: {
 		}
 	}
 	if (input.kind === "twoForOne") {
-		const strong = legs[0]!.home;
-		const weak = legs[0]!.away;
-		if (refusesToVisit(strong, weak)) {
-			return {
-				ok: false,
-				reason: refusesToVisit(strong, weak)!,
-			};
+		const { strong, weak } = twoForOneSides(input.user, input.opponent);
+		const refusal = refusesToVisit(strong, weak);
+		if (refusal) {
+			return { ok: false, reason: refusal };
 		}
 	}
 	if (input.kind === "neutral") {
@@ -473,69 +516,107 @@ export const evaluateOffer = (input: {
 			return { ok: false, reason: visit };
 		}
 	}
-	const spent = new Map<number, number>();
-	for (const leg of legs) {
-		const reason = legRefusal(
-			leg.home,
-			leg.away,
-			leg.season,
-			(school, season) => {
-				const base = input.availability(school.tid, season);
-				return {
-					...base,
-					signedOoc: base.signedOoc + (spent.get(school.tid) ?? 0),
-					roadOoc:
-						base.roadOoc +
-						(leg.away.tid === school.tid && leg.site === "campus" ? 0 : 0),
-				};
-			},
-			leg.guarantee,
-			leg.site,
-			input.kind,
-			input.cpu,
-		);
-		if (reason) {
-			return { ok: false, reason };
-		}
-		// Road dates already taken, including earlier legs of this offer.
-		const awayAvailability = input.availability(leg.away.tid, leg.season);
-		if (leg.site === "campus") {
-			const roadsBefore = legs.filter(
-				(earlier) =>
-					earlier.season < leg.season &&
-					earlier.away.tid === leg.away.tid &&
-					earlier.site === "campus",
-			).length;
-			const allowed = roadOocAllowed(
+
+	const validateLegs = (
+		legs: BuiltLeg[],
+	): { ok: true; legs: BuiltLeg[] } | { ok: false; reason: string } => {
+		const spentCash = new Map<number, number>();
+		for (let i = 0; i < legs.length; i++) {
+			const leg = legs[i]!;
+			const prior = legs.slice(0, i);
+			const reason = legRefusal(
+				leg.home,
 				leg.away,
 				leg.season,
-				awayAvailability.playsAtHawaii || leg.away.abbrev === HAWAII_ABBREV,
+				input.currentSeason,
+				(school, season) => {
+					const base = input.availability(school.tid, season);
+					const sameSeasonPrior = prior.filter(
+						(earlier) =>
+							earlier.season === season &&
+							(earlier.home.tid === school.tid ||
+								earlier.away.tid === school.tid),
+					);
+					return {
+						...base,
+						signedOoc: base.signedOoc + sameSeasonPrior.length,
+						roadOoc:
+							base.roadOoc +
+							sameSeasonPrior.filter(
+								(earlier) =>
+									earlier.away.tid === school.tid && earlier.site === "campus",
+							).length,
+						neutralOoc:
+							base.neutralOoc +
+							sameSeasonPrior.filter((earlier) => earlier.site === "neutral")
+								.length,
+					};
+				},
+				leg.guarantee,
+				leg.site,
+				input.kind,
+				input.cpu,
 			);
-			if (awayAvailability.roadOoc + roadsBefore >= allowed) {
+			if (reason) {
+				return { ok: false, reason };
+			}
+			if (
+				leg.guarantee > 0 &&
+				leg.season === input.currentSeason &&
+				leg.home.availableCash - (spentCash.get(leg.home.tid) ?? 0) <
+					leg.guarantee
+			) {
 				return {
 					ok: false,
-					reason: `${leg.away.abbrev} already has its road game in ${leg.season}`,
+					reason: `${leg.home.abbrev} cannot cover the $${leg.guarantee * 1000} guarantee`,
 				};
 			}
+			if (leg.season === input.currentSeason && leg.guarantee > 0) {
+				spentCash.set(
+					leg.home.tid,
+					(spentCash.get(leg.home.tid) ?? 0) + leg.guarantee,
+				);
+			}
 		}
-		if (
-			leg.guarantee > 0 &&
-			leg.season === input.currentSeason &&
-			leg.home.availableCash - (spent.get(leg.home.tid) ?? 0) < leg.guarantee
-		) {
-			return {
-				ok: false,
-				reason: `${leg.home.abbrev} cannot cover the $${leg.guarantee * 1000} guarantee`,
-			};
+		return { ok: true, legs };
+	};
+
+	if (input.kind === "twoForOne") {
+		let preferredFailure: { ok: false; reason: string } | undefined;
+		for (const returnOffset of [1, 0, 2] as const) {
+			const legs = buildOfferLegs(
+				input.user,
+				input.opponent,
+				input.kind,
+				input.firstSeason,
+				{
+					userHomeFirst: input.userHomeFirst,
+					designatedHomeTid: input.designatedHomeTid,
+					twoForOneReturnOffset: returnOffset,
+				},
+			);
+			const result = validateLegs(legs);
+			if (result.ok) {
+				return result;
+			}
+			if (preferredFailure === undefined) {
+				preferredFailure = result;
+			}
 		}
-		spent.set(
-			leg.home.tid,
-			(spent.get(leg.home.tid) ?? 0) +
-				(leg.season === input.currentSeason ? leg.guarantee : 0),
-		);
-		spent.set(leg.home.tid, spent.get(leg.home.tid)!); // keep cash separate below
+		return preferredFailure!;
 	}
-	return { ok: true, legs };
+
+	const legs = buildOfferLegs(
+		input.user,
+		input.opponent,
+		input.kind,
+		input.firstSeason,
+		{
+			userHomeFirst: input.userHomeFirst,
+			designatedHomeTid: input.designatedHomeTid,
+		},
+	);
+	return validateLegs(legs);
 };
 
 export const contractsFromLegs = (
@@ -653,7 +734,7 @@ export type DirectedGame = {
 const deficit = (target: number, homes: number) => target - homes;
 
 // Conference games hit the 5/4 campus split. A neutral conference game is a
-// home date for neither school. Non-conference games then fill toward 7 campus dates.
+// home date for neither school. Non-conference games then fill toward the home floor.
 export const assignCollegiateHomes = (
 	edges: readonly { a: number; b: number }[],
 	schools: readonly HomeSchool[],
@@ -668,21 +749,30 @@ export const assignCollegiateHomes = (
 	const campus = new Map<number, number>(
 		schools.map((school) => [school.tid, 0]),
 	);
+	const neutrals = new Map<number, number>(
+		schools.map((school) => [school.tid, 0]),
+	);
 	const directed: DirectedGame[] = [];
 	const used = new Set<string>();
+	const lockedPairs = new Set<string>();
 
 	const place = (homeTid: number, awayTid: number, neutral: boolean) => {
 		directed.push({ homeTid, awayTid, neutral });
 		used.add(pairKey(homeTid, awayTid));
-		if (!neutral) {
+		if (neutral) {
+			neutrals.set(homeTid, (neutrals.get(homeTid) ?? 0) + 1);
+			neutrals.set(awayTid, (neutrals.get(awayTid) ?? 0) + 1);
+		} else {
 			campus.set(homeTid, (campus.get(homeTid) ?? 0) + 1);
 		}
 	};
 
 	for (const game of locked) {
-		if (used.has(pairKey(game.homeTid, game.awayTid))) {
+		const key = pairKey(game.homeTid, game.awayTid);
+		if (used.has(key)) {
 			continue;
 		}
+		lockedPairs.add(key);
 		place(game.homeTid, game.awayTid, game.neutral);
 	}
 
@@ -706,9 +796,9 @@ export const assignCollegiateHomes = (
 		if (!school) {
 			return 0;
 		}
-		return school.neutralConference
-			? CAMPUS_HOME_TARGET - 1
-			: CAMPUS_HOME_TARGET;
+		return campusHomeFloor(
+			school.neutralConference || (neutrals.get(tid) ?? 0) > 0,
+		);
 	};
 
 	const opponentsLeft = new Map<number, Set<number>>();
@@ -806,34 +896,82 @@ export const assignCollegiateHomes = (
 		}
 	};
 
+	const flipGame = (game: DirectedGame) => {
+		campus.set(game.homeTid, (campus.get(game.homeTid) ?? 0) - 1);
+		campus.set(game.awayTid, (campus.get(game.awayTid) ?? 0) + 1);
+		const previousHome = game.homeTid;
+		game.homeTid = game.awayTid;
+		game.awayTid = previousHome;
+	};
+	const repairFloor = (
+		pool: readonly DirectedGame[],
+		targetOf: (tid: number) => number,
+	) => {
+		let repaired = true;
+		while (repaired) {
+			repaired = false;
+			const shortTids = schools
+				.map((school) => school.tid)
+				.filter((tid) => (campus.get(tid) ?? 0) < targetOf(tid));
+			for (const start of shortTids) {
+				const parent = new Map<number, { prev: number; game: DirectedGame }>();
+				const queue: number[] = [start];
+				const visited = new Set<number>([start]);
+				let donor: number | undefined;
+				while (queue.length > 0 && donor === undefined) {
+					const current = queue.shift()!;
+					for (const game of pool) {
+						if (game.awayTid !== current || visited.has(game.homeTid)) {
+							continue;
+						}
+						visited.add(game.homeTid);
+						parent.set(game.homeTid, { prev: current, game });
+						if ((campus.get(game.homeTid) ?? 0) > targetOf(game.homeTid)) {
+							donor = game.homeTid;
+							break;
+						}
+						queue.push(game.homeTid);
+					}
+				}
+				if (donor !== undefined) {
+					let node = donor;
+					while (node !== start) {
+						const step = parent.get(node)!;
+						flipGame(step.game);
+						node = step.prev;
+					}
+					repaired = true;
+					break;
+				}
+			}
+		}
+	};
+
 	claimHomes(conferenceTarget);
 	const conferenceCampus = directed.filter(
 		(game) =>
-			!game.neutral && sameConference({ a: game.homeTid, b: game.awayTid }),
+			!game.neutral &&
+			sameConference({ a: game.homeTid, b: game.awayTid }) &&
+			!lockedPairs.has(pairKey(game.homeTid, game.awayTid)),
 	);
-	let flipped = true;
-	while (flipped) {
-		flipped = false;
-		for (const game of conferenceCampus) {
-			const hostOver =
-				(campus.get(game.homeTid) ?? 0) > conferenceTarget(game.homeTid);
-			const visitorShort =
-				(campus.get(game.awayTid) ?? 0) < conferenceTarget(game.awayTid);
-			if (!hostOver || !visitorShort) {
-				continue;
-			}
-			campus.set(game.homeTid, (campus.get(game.homeTid) ?? 0) - 1);
-			campus.set(game.awayTid, (campus.get(game.awayTid) ?? 0) + 1);
-			const previousHome = game.homeTid;
-			game.homeTid = game.awayTid;
-			game.awayTid = previousHome;
-			flipped = true;
-		}
-	}
+	repairFloor(conferenceCampus, conferenceTarget);
 	for (const edge of open.filter((edge) => !sameConference(edge))) {
 		rememberEdge(edge);
 	}
 	claimHomes(seasonTarget);
+
+	const oocCampus = directed.filter(
+		(game) =>
+			!game.neutral &&
+			!sameConference({ a: game.homeTid, b: game.awayTid }) &&
+			!lockedPairs.has(pairKey(game.homeTid, game.awayTid)),
+	);
+	repairFloor(oocCampus, seasonTarget);
+	const allUnlockedCampus = directed.filter(
+		(game) =>
+			!game.neutral && !lockedPairs.has(pairKey(game.homeTid, game.awayTid)),
+	);
+	repairFloor(allUnlockedCampus, seasonTarget);
 	return directed;
 };
 
