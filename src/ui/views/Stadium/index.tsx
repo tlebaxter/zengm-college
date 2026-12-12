@@ -149,19 +149,49 @@ const projectPlaying = (project: StadiumProject) => {
 const Compass = () => {
 	return (
 		<svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
-			<circle cx="60" cy="60" r="46" fill="#f8fafc" stroke="#94a3b8" />
+			<circle
+				cx="60"
+				cy="60"
+				r="46"
+				fill="var(--stadium-plate)"
+				stroke="var(--stadium-line)"
+			/>
 			<polygon points="60,22 68,60 60,54 52,60" fill="#1d4ed8" />
-			<polygon points="60,98 68,60 60,66 52,60" fill="#94a3b8" />
-			<text x="60" y="16" textAnchor="middle" fontSize="11" fill="#1f2937">
+			<polygon points="60,98 68,60 60,66 52,60" fill="var(--stadium-line)" />
+			<text
+				x="60"
+				y="16"
+				textAnchor="middle"
+				fontSize="11"
+				fill="var(--stadium-ink-strong)"
+			>
 				N
 			</text>
-			<text x="108" y="64" textAnchor="middle" fontSize="11" fill="#1f2937">
+			<text
+				x="108"
+				y="64"
+				textAnchor="middle"
+				fontSize="11"
+				fill="var(--stadium-ink-strong)"
+			>
 				E
 			</text>
-			<text x="60" y="114" textAnchor="middle" fontSize="11" fill="#1f2937">
+			<text
+				x="60"
+				y="114"
+				textAnchor="middle"
+				fontSize="11"
+				fill="var(--stadium-ink-strong)"
+			>
 				S
 			</text>
-			<text x="12" y="64" textAnchor="middle" fontSize="11" fill="#1f2937">
+			<text
+				x="12"
+				y="64"
+				textAnchor="middle"
+				fontSize="11"
+				fill="var(--stadium-ink-strong)"
+			>
 				W
 			</text>
 		</svg>
@@ -373,7 +403,7 @@ const Stadium = (props: StadiumProps) => {
 			{error ? <div className="alert alert-danger">{error}</div> : null}
 			<div
 				className="mb-3 p-3"
-				style={{ background: "#e7f2f6", borderRadius: 16 }}
+				style={{ background: "var(--stadium-paper)", borderRadius: 16 }}
 			>
 				{props.project ? (
 					<div className="alert alert-warning py-2 mb-3" role="status">
@@ -484,7 +514,7 @@ const Stadium = (props: StadiumProps) => {
 										width: 18,
 										height: 14,
 										background: entry.fill,
-										border: "1px solid #94a3b8",
+										border: "1px solid var(--stadium-line)",
 										borderStyle: entry.dashed ? "dashed" : "solid",
 										display: "inline-block",
 									}}
@@ -598,7 +628,7 @@ const Stadium = (props: StadiumProps) => {
 																width: 12,
 																height: 12,
 																background: paint.fill,
-																border: "1px solid #94a3b8",
+																border: "1px solid var(--stadium-line)",
 																display: "inline-block",
 															}}
 														/>
@@ -614,8 +644,12 @@ const Stadium = (props: StadiumProps) => {
 						<div
 							className="small mt-2 px-2 py-1 rounded-1 d-inline-block"
 							style={{
-								background: hoverPlate ? "#0f172a" : "transparent",
-								color: hoverPlate ? "#f8fafc" : "#64748b",
+								background: hoverPlate
+									? "var(--stadium-hover-bg)"
+									: "transparent",
+								color: hoverPlate
+									? "var(--stadium-hover-fg)"
+									: "var(--stadium-hover-idle)",
 							}}
 						>
 							{hoverPlate ? (

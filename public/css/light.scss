@@ -1434,6 +1434,28 @@ button.fast-forward {
 :root {
 	--gradient-base-danger: #{derive-rgb-values-from-hex(lighten($danger, 20%))};
 	--gradient-base-success: #{derive-rgb-values-from-hex(lighten($success, 20%))};
+	--stadium-paper: #e7f2f6;
+	--stadium-ink: #1e3a4c;
+	--stadium-ink-strong: #0f172a;
+	--stadium-ink-muted: #334155;
+	--stadium-rule: #1e3a4c;
+	--stadium-grid: #d5e3ec;
+	--stadium-grid-site: #c5d7e2;
+	--stadium-plate: #f8fafc;
+	--stadium-plate-muted: #334155;
+	--stadium-line: #94a3b8;
+	--stadium-parcel: #ffffff;
+	--stadium-parcel-ink: #1f2937;
+	--stadium-parcel-muted: #475569;
+	--stadium-parcel-stroke: #334155;
+	--stadium-parcel-current: #dbeafe;
+	--stadium-parcel-current-stroke: #1d4ed8;
+	--stadium-hover-bg: #0f172a;
+	--stadium-hover-fg: #f8fafc;
+	--stadium-hover-idle: #64748b;
+	--stadium-ghost-fill: #fff7ed;
+	--stadium-ghost-ink: #9a3412;
+	--stadium-hatch: #1f2937;
 }
 
 @include media-breakpoint-up(sm) {

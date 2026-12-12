@@ -10,55 +10,57 @@ import {
 	type OocSchool,
 } from "../../common/oocScheduling.ts";
 
-const KINDS: {
+const DEALS: {
 	kind: OfferKind;
-	userHomeFirst?: boolean;
-	neutralHome?: "user" | "opponent";
 	label: string;
-	blurb: string;
+	years: number;
+	sides: {
+		label: string;
+		userHomeFirst?: boolean;
+		neutralHome?: "user" | "opponent";
+	}[];
 }[] = [
 	{
-		kind: "homeAndHome",
-		userHomeFirst: true,
-		label: "Home-and-home",
-		blurb: "You host the first year",
+		kind: "buy",
+		label: "Buy game",
+		years: 1,
+		sides: [
+			{ label: "Home", userHomeFirst: true },
+			{ label: "Away", userHomeFirst: false },
+		],
 	},
 	{
 		kind: "homeAndHome",
-		userHomeFirst: false,
 		label: "Home-and-home",
-		blurb: "You travel the first year",
+		years: 2,
+		sides: [
+			{ label: "Home", userHomeFirst: true },
+			{ label: "Away", userHomeFirst: false },
+		],
 	},
 	{
 		kind: "twoForOne",
 		label: "Two-for-one",
-		blurb: "The stronger school hosts twice",
-	},
-	{
-		kind: "buy",
-		userHomeFirst: true,
-		label: "Buy game",
-		blurb: "They visit your stadium",
-	},
-	{
-		kind: "buy",
-		userHomeFirst: false,
-		label: "Reverse buy",
-		blurb: "You visit their stadium",
+		years: 3,
+		sides: [{ label: "Series" }],
 	},
 	{
 		kind: "neutral",
-		neutralHome: "user",
-		label: "Neutral site",
-		blurb: "You spend the home date",
-	},
-	{
-		kind: "neutral",
-		neutralHome: "opponent",
-		label: "Neutral site",
-		blurb: "They spend the home date",
+		label: "Neutral",
+		years: 1,
+		sides: [
+			{ label: "Your date", neutralHome: "user" },
+			{ label: "Their date", neutralHome: "opponent" },
+		],
 	},
 ];
+
+const homeSides = (): Record<OfferKind, number> => ({
+	buy: 0,
+	homeAndHome: 0,
+	twoForOne: 0,
+	neutral: 0,
+});
 
 const dollars = (thousands: number) =>
 	`$${(thousands * 1000).toLocaleString("en-US")}`;
@@ -143,8 +145,10 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 	const [year, setYear] = useState(0);
 	const [week, setWeek] = useState<number | undefined>(undefined);
 	const [opponentTid, setOpponentTid] = useState<number | undefined>(undefined);
+	const [dealSide, setDealSide] = useState(homeSides);
 	const [query, setQuery] = useState("");
 	const [tier, setTier] = useState<"all" | "P4" | "G6" | "FCS">("all");
+	const [freeOnly, setFreeOnly] = useState(true);
 	const [error, setError] = useState<string | undefined>(undefined);
 	const [warning, setWarning] = useState<string | undefined>(undefined);
 	const [pending, setPending] = useState(false);
@@ -236,6 +240,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 			setWarning(result.warning);
 			setOpponentTid(undefined);
 			setWeek(undefined);
+			setFreeOnly(true);
 		} catch (error_) {
 			setError(error_ instanceof Error ? error_.message : "The school said no");
 		} finally {
@@ -285,10 +290,9 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 		.sort((left, right) => left.region.localeCompare(right.region));
 	const takenThatWeek = (school: School) =>
 		week !== undefined && week > 0 && school.busyWeeks.includes(week);
+	const freeCut = freeOnly && week !== undefined && week > 0;
 	const available = candidates.filter((school) => !takenThatWeek(school));
-	const busyOnSearch = query.trim()
-		? candidates.filter((school) => takenThatWeek(school))
-		: [];
+	const listed = freeCut ? available : candidates;
 
 	return (
 		<div
@@ -460,6 +464,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 						onClick={() => {
 							setYear(index);
 							setWeek(undefined);
+							setFreeOnly(true);
 							setOpponentTid(undefined);
 						}}
 						type="button"
@@ -545,6 +550,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 											className="btn btn-sm btn-primary"
 											onClick={() => {
 												setWeek(week === row.week ? undefined : row.week);
+												setFreeOnly(true);
 												setOpponentTid(undefined);
 											}}
 											type="button"
@@ -625,7 +631,10 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 					{props.canEdit ? (
 						<button
 							className="btn btn-primary mt-3"
-							onClick={() => setWeek(0)}
+							onClick={() => {
+								setWeek(0);
+								setFreeOnly(true);
+							}}
 							type="button"
 						>
 							Add a future game
@@ -645,6 +654,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 							className="btn btn-sm btn-link"
 							onClick={() => {
 								setWeek(undefined);
+								setFreeOnly(true);
 								setOpponentTid(undefined);
 							}}
 							type="button"
@@ -662,7 +672,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 						/>
 						{(["all", "P4", "G6", "FCS"] as const).map((choice) => (
 							<button
-								className={`btn btn-sm ${tier === choice ? "btn-dark" : "btn-outline-secondary"}`}
+								className={`btn btn-sm ${tier === choice ? "btn-primary" : "btn-outline-secondary"}`}
 								key={choice}
 								onClick={() => setTier(choice)}
 								type="button"
@@ -670,52 +680,52 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 								{choice === "all" ? "All" : choice}
 							</button>
 						))}
+						{week > 0 ? (
+							<button
+								className={`btn btn-sm ${freeOnly ? "btn-primary" : "btn-outline-secondary"}`}
+								onClick={() => setFreeOnly((on) => !on)}
+								type="button"
+							>
+								Free
+							</button>
+						) : null}
 					</div>
 					<div className="ooc-schools">
-						{available.slice(0, 48).map((school) => (
-							<button
-								className={`ooc-school${opponentTid === school.tid ? " is-selected" : ""}`}
-								key={school.tid}
-								onClick={() => setOpponentTid(school.tid)}
-								type="button"
-							>
-								<Mark school={school} size={36} />
-								<span>
-									<span className="fw-semibold d-block">{school.region}</span>
-									<span className="small text-body-secondary">
-										{school.abbrev} · {school.conference} · {school.tier}
+						{listed.slice(0, 48).map((school) => {
+							const taken = takenThatWeek(school);
+							return (
+								<button
+									className={`ooc-school${opponentTid === school.tid ? " is-selected" : ""}`}
+									disabled={taken}
+									key={school.tid}
+									onClick={() => {
+										setOpponentTid(school.tid);
+										setDealSide(homeSides());
+									}}
+									type="button"
+								>
+									<Mark school={school} size={36} />
+									<span>
+										<span className="fw-semibold d-block">{school.region}</span>
+										<span className="small text-body-secondary">
+											{taken
+												? "Already playing that Saturday"
+												: `${school.abbrev} · ${school.conference} · ${school.tier}`}
+										</span>
 									</span>
-								</span>
-							</button>
-						))}
-						{busyOnSearch.map((school) => (
-							<button
-								className="ooc-school"
-								disabled
-								key={school.tid}
-								type="button"
-							>
-								<Mark school={school} size={36} />
-								<span>
-									<span className="fw-semibold d-block">{school.region}</span>
-									<span className="small text-body-secondary">
-										Already playing that Saturday
-									</span>
-								</span>
-							</button>
-						))}
+								</button>
+							);
+						})}
 					</div>
-					{week !== undefined &&
-					week > 0 &&
-					candidates.length > available.length ? (
+					{freeCut && candidates.length > available.length ? (
 						<p className="small text-body-secondary mt-2 mb-0">
 							{candidates.length - available.length} schools already play that
 							Saturday.
 						</p>
 					) : null}
-					{available.length > 48 ? (
+					{listed.length > 48 ? (
 						<p className="small text-body-secondary mt-2 mb-0">
-							Showing 48 of {available.length}. Search to narrow the list.
+							Showing 48 of {listed.length}. Search to narrow the list.
 						</p>
 					) : null}
 					{opponent && takenThatWeek(opponent) ? (
@@ -731,91 +741,117 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 								<Side align="end" school={opponent} />
 							</div>
 							<div className="ooc-offers">
-								{KINDS.map((offer) => {
-									const designated =
-										offer.neutralHome === "opponent" ? opponent.tid : user.tid;
-									const result = evaluateOffer({
-										user: asSchool(user),
-										opponent: asSchool(opponent),
-										kind: offer.kind,
-										firstSeason: selectedYear.season,
-										currentSeason: props.season,
-										userHomeFirst: offer.userHomeFirst,
-										designatedHomeTid: designated,
-										cpu: false,
-										availability,
+								{DEALS.map((deal) => {
+									const quotes = deal.sides.map((side) => {
+										const designated =
+											side.neutralHome === "opponent" ? opponent.tid : user.tid;
+										return {
+											side,
+											designated,
+											result: evaluateOffer({
+												user: asSchool(user),
+												opponent: asSchool(opponent),
+												kind: deal.kind,
+												firstSeason: selectedYear.season,
+												currentSeason: props.season,
+												userHomeFirst: side.userHomeFirst,
+												designatedHomeTid: designated,
+												cpu: false,
+												availability,
+											}),
+										};
 									});
-									if (!result.ok) {
+									const picked = quotes[dealSide[deal.kind]] ?? quotes[0];
+									if (!picked) {
 										return null;
 									}
-									const price = result.legs.reduce(
-										(sum, leg) => sum + leg.guarantee,
-										0,
-									);
+									const price = picked.result.ok
+										? picked.result.legs.reduce(
+												(sum, leg) => sum + leg.guarantee,
+												0,
+											)
+										: 0;
 									return (
-										<div className="ooc-offer" key={offer.label + offer.blurb}>
-											<div className="fw-semibold">{offer.label}</div>
-											<div className="small text-body-secondary mb-2">
-												{offer.blurb}
+										<div className="ooc-offer" key={deal.kind}>
+											<div className="d-flex justify-content-between gap-2">
+												<div className="fw-semibold">{deal.label}</div>
+												<div className="small text-body-secondary">
+													{deal.years} {deal.years === 1 ? "year" : "years"}
+												</div>
 											</div>
-											<div className="d-flex gap-2 mb-2">
-												{result.legs.map((leg) => (
-													<div
-														className="text-center"
-														key={`${leg.season}-${leg.home.tid}`}
-													>
-														<Mark school={byTid.get(leg.home.tid)} size={28} />
-														<div className="small">{leg.season}</div>
+											{quotes.length > 1 ? (
+												<div className="d-flex flex-wrap gap-2 my-2">
+													{quotes.map((quote, index) => (
+														<button
+															className={`btn btn-sm ${dealSide[deal.kind] === index ? "btn-primary" : "btn-outline-secondary"}`}
+															key={quote.side.label}
+															onClick={() =>
+																setDealSide((current) => ({
+																	...current,
+																	[deal.kind]: index,
+																}))
+															}
+															type="button"
+														>
+															{quote.side.label}
+															{" · "}
+															{quote.result.ok
+																? dollars(
+																		quote.result.legs.reduce(
+																			(sum, leg) => sum + leg.guarantee,
+																			0,
+																		),
+																	)
+																: "Unavailable"}
+														</button>
+													))}
+												</div>
+											) : null}
+											{picked.result.ok ? (
+												<>
+													<div className="d-flex gap-2 mb-2">
+														{picked.result.legs.map((leg) => (
+															<div
+																className="text-center"
+																key={`${leg.season}-${leg.home.tid}`}
+															>
+																<Mark
+																	school={byTid.get(leg.home.tid)}
+																	size={28}
+																/>
+																<div className="small">{leg.season}</div>
+																<div className="small">
+																	{dollars(leg.guarantee)}
+																</div>
+															</div>
+														))}
 													</div>
-												))}
-											</div>
-											<button
-												className="btn btn-sm btn-success"
-												disabled={pending}
-												onClick={() =>
-													sign(
-														offer.kind,
-														offer.userHomeFirst,
-														offer.kind === "neutral" ? designated : undefined,
-													)
-												}
-												type="button"
-											>
-												Sign{price > 0 ? ` · ${dollars(price)}` : ""}
-											</button>
+													<button
+														className="btn btn-sm btn-success"
+														disabled={pending}
+														onClick={() =>
+															sign(
+																deal.kind,
+																picked.side.userHomeFirst,
+																deal.kind === "neutral"
+																	? picked.designated
+																	: undefined,
+															)
+														}
+														type="button"
+													>
+														Sign · {dollars(price)}
+													</button>
+												</>
+											) : (
+												<p className="small text-body-secondary mb-0 mt-2">
+													{picked.result.reason}
+												</p>
+											)}
 										</div>
 									);
 								})}
 							</div>
-							<details className="mt-3">
-								<summary>Why the other deals are refused</summary>
-								{KINDS.map((offer) => {
-									const designated =
-										offer.neutralHome === "opponent" ? opponent.tid : user.tid;
-									const result = evaluateOffer({
-										user: asSchool(user),
-										opponent: asSchool(opponent),
-										kind: offer.kind,
-										firstSeason: selectedYear.season,
-										currentSeason: props.season,
-										userHomeFirst: offer.userHomeFirst,
-										designatedHomeTid: designated,
-										cpu: false,
-										availability,
-									});
-									if (result.ok) {
-										return null;
-									}
-									return (
-										<p
-											className="small text-body-secondary mb-1"
-											key={offer.blurb + offer.label}
-										>
-											{offer.label}, {offer.blurb}: {result.reason}
-										</p>
-									);
-								})}
-							</details>
 							{props.deals
 								.filter(
 									(deal) =>

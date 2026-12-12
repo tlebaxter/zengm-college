@@ -369,7 +369,7 @@ const SheetFrame = ({
 				width={BLUEPRINT_WIDTH - 32}
 				height={BLUEPRINT_HEIGHT - 32}
 				fill="none"
-				stroke="#1e3a4c"
+				stroke="var(--stadium-rule)"
 				strokeWidth={1.4}
 			/>
 			<rect
@@ -378,13 +378,13 @@ const SheetFrame = ({
 				width={BLUEPRINT_WIDTH - 44}
 				height={BLUEPRINT_HEIGHT - 44}
 				fill="none"
-				stroke="#1e3a4c"
+				stroke="var(--stadium-rule)"
 				strokeWidth={0.4}
 			/>
 			<path
 				d="M16 44 V16 H44 M956 16 H984 V44 M16 776 V804 H44 M984 776 V804 H956"
 				fill="none"
-				stroke="#1e3a4c"
+				stroke="var(--stadium-rule)"
 				strokeWidth={1.4}
 			/>
 			<rect
@@ -392,24 +392,30 @@ const SheetFrame = ({
 				y={748}
 				width={280}
 				height={54}
-				fill="#f8fafc"
-				stroke="#1e3a4c"
+				fill="var(--stadium-plate)"
+				stroke="var(--stadium-rule)"
 			/>
 			<text
 				x={40}
 				y={770}
-				fill="#0f172a"
+				fill="var(--stadium-ink-strong)"
 				fontSize={11}
 				fontWeight={700}
 				letterSpacing="0.04em"
 			>
 				{title.toUpperCase()}
 			</text>
-			<text x={40} y={788} fill="#334155" fontSize={11}>
+			<text x={40} y={788} fill="var(--stadium-plate-muted)" fontSize={11}>
 				{capacityLabel}
 			</text>
 			<polygon points="274,778 280,792 268,792" fill="#1d4ed8" />
-			<text x={286} y={790} fill="#1e3a4c" fontSize={10} fontWeight={700}>
+			<text
+				x={286}
+				y={790}
+				fill="var(--stadium-ink)"
+				fontSize={10}
+				fontWeight={700}
+			>
 				N
 			</text>
 		</g>
@@ -504,7 +510,7 @@ export const BlueprintSvg = ({
 					<path
 						d="M 20 0 L 0 0 0 20"
 						fill="none"
-						stroke="#d5e3ec"
+						stroke="var(--stadium-grid)"
 						strokeWidth="1"
 					/>
 				</pattern>
@@ -515,10 +521,21 @@ export const BlueprintSvg = ({
 					patternUnits="userSpaceOnUse"
 					patternTransform="rotate(45)"
 				>
-					<line x1="0" y1="0" x2="0" y2="8" stroke="#1f2937" strokeWidth="2" />
+					<line
+						x1="0"
+						y1="0"
+						x2="0"
+						y2="8"
+						stroke="var(--stadium-hatch)"
+						strokeWidth="2"
+					/>
 				</pattern>
 			</defs>
-			<rect width={BLUEPRINT_WIDTH} height={BLUEPRINT_HEIGHT} fill="#e7f2f6" />
+			<rect
+				width={BLUEPRINT_WIDTH}
+				height={BLUEPRINT_HEIGHT}
+				fill="var(--stadium-paper)"
+			/>
 			{grid ? (
 				<rect
 					width={BLUEPRINT_WIDTH}
@@ -598,7 +615,7 @@ export const BlueprintSvg = ({
 							width={plateWidth}
 							height={16}
 							rx={3}
-							fill="#fff7ed"
+							fill="var(--stadium-ghost-fill)"
 							stroke="#b45309"
 							pointerEvents="none"
 						/>
@@ -613,7 +630,7 @@ export const BlueprintSvg = ({
 							y={place.y}
 							textAnchor={place.anchor}
 							dominantBaseline="middle"
-							fill="#9a3412"
+							fill="var(--stadium-ghost-ink)"
 							fontSize="11"
 							fontWeight={700}
 							pointerEvents="none"
@@ -658,12 +675,16 @@ export const SiteSvg = ({
 					<path
 						d="M 24 0 L 0 0 0 24"
 						fill="none"
-						stroke="#c5d7e2"
+						stroke="var(--stadium-grid-site)"
 						strokeWidth="1"
 					/>
 				</pattern>
 			</defs>
-			<rect width={BLUEPRINT_WIDTH} height={BLUEPRINT_HEIGHT} fill="#e7f2f6" />
+			<rect
+				width={BLUEPRINT_WIDTH}
+				height={BLUEPRINT_HEIGHT}
+				fill="var(--stadium-paper)"
+			/>
 			{grid ? (
 				<rect
 					width={BLUEPRINT_WIDTH}
@@ -711,15 +732,23 @@ export const SiteSvg = ({
 							width="280"
 							height="120"
 							rx="14"
-							fill={current ? "#dbeafe" : "#ffffff"}
-							stroke={current ? "#1d4ed8" : "#334155"}
+							fill={
+								current
+									? "var(--stadium-parcel-current)"
+									: "var(--stadium-parcel)"
+							}
+							stroke={
+								current
+									? "var(--stadium-parcel-current-stroke)"
+									: "var(--stadium-parcel-stroke)"
+							}
 							strokeWidth={current ? 3 : 1}
 						/>
 						<text
 							x="780"
 							y={y + 48}
 							textAnchor="middle"
-							fill="#1f2937"
+							fill="var(--stadium-parcel-ink)"
 							fontSize="16"
 							fontWeight={700}
 						>
@@ -729,7 +758,7 @@ export const SiteSvg = ({
 							x="780"
 							y={y + 76}
 							textAnchor="middle"
-							fill="#475569"
+							fill="var(--stadium-parcel-muted)"
 							fontSize="13"
 						>
 							{Math.round(parcel.acres)} acres

@@ -412,6 +412,28 @@ table.table thead .sorting::after {
 :root {
 	--gradient-base-danger: #{derive-rgb-values-from-hex(darken($danger, 25%))};
 	--gradient-base-success: #{derive-rgb-values-from-hex(darken($success, 25%))};
+	--stadium-paper: #152028;
+	--stadium-ink: #d5e3ec;
+	--stadium-ink-strong: #f8fafc;
+	--stadium-ink-muted: #94a3b8;
+	--stadium-rule: #8eb4c8;
+	--stadium-grid: #243848;
+	--stadium-grid-site: #243848;
+	--stadium-plate: #0f172a;
+	--stadium-plate-muted: #94a3b8;
+	--stadium-line: #64748b;
+	--stadium-parcel: #1e293b;
+	--stadium-parcel-ink: #f8fafc;
+	--stadium-parcel-muted: #94a3b8;
+	--stadium-parcel-stroke: #64748b;
+	--stadium-parcel-current: #1e3a5f;
+	--stadium-parcel-current-stroke: #60a5fa;
+	--stadium-hover-bg: #0f172a;
+	--stadium-hover-fg: #f8fafc;
+	--stadium-hover-idle: #94a3b8;
+	--stadium-ghost-fill: #3f2a14;
+	--stadium-ghost-ink: #fdba74;
+	--stadium-hatch: #94a3b8;
 }
 
 #basketball-gm_mobile_leaderboard,
