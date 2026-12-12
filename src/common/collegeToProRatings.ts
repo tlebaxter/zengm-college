@@ -52,6 +52,7 @@ export type CollegeToProPlayer = {
 export type CollegeToProResult = {
 	proOvr: number;
 	proPot: number;
+	production: number;
 	ratings: CollegeRatings;
 };
 
@@ -296,6 +297,34 @@ export const getCollegiateDraftStock = (
 		score -= 3;
 	}
 	return score;
+};
+
+// Camp stock is the blended grade. Potential and production are separate
+// escapes so a high ceiling or a real producer is not retired by that blend.
+export const NFL_CAMP_STOCK_FLOOR = 40;
+export const NFL_CAMP_POT_FLOOR = 48;
+export const NFL_CAMP_PRODUCTION_FLOOR = 60;
+// A producer still has to come out of the translation above the backup basement.
+// Bottom-ceiling compilers can post a big season and stay under this.
+export const NFL_CAMP_PRODUCER_OVR = 40;
+
+export const clearsNflCamp = (
+	translated: Pick<CollegeToProResult, "proOvr" | "proPot" | "production">,
+	age: number,
+): boolean => {
+	if (
+		getCollegiateDraftStock(translated.proOvr, translated.proPot, age) >=
+		NFL_CAMP_STOCK_FLOOR
+	) {
+		return true;
+	}
+	if (translated.proPot >= NFL_CAMP_POT_FLOOR) {
+		return true;
+	}
+	return (
+		translated.production >= NFL_CAMP_PRODUCTION_FLOOR &&
+		translated.proOvr >= NFL_CAMP_PRODUCER_OVR
+	);
 };
 
 const PRO_TEAMS = 32;
@@ -591,6 +620,16 @@ export const translateCollegeToPro = (
 	return {
 		proOvr,
 		proPot,
+		production,
 		ratings,
 	};
+};
+
+export const playerClearsNflCamp = (
+	p: CollegeToProPlayer,
+	season: number,
+	tier?: CollegiateTier,
+): boolean => {
+	const translated = translateCollegeToPro(p, { season, tier });
+	return clearsNflCamp(translated, season - p.born.year);
 };
