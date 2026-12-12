@@ -245,6 +245,7 @@ const PRIMARY_KEYS_TO_DELETE: Record<string, string> = {
 	messages: "mid",
 	playerFeats: "fid",
 	scheduledEvents: "id",
+	oocContracts: "id",
 	teamSeasons: "rid",
 	teamStats: "rid",
 };

@@ -162,6 +162,7 @@ export default defineView({
 					revenuesSubsidy: teamSeason.revenues.subsidy ?? 0,
 					revenuesFederal: teamSeason.revenues.federal ?? 0,
 					revenuesBowl: teamSeason.revenues.bowl ?? 0,
+					revenuesGuarantee: teamSeason.revenues.guarantee ?? 0,
 					...(collegeFootball
 						? {
 								revenuesPremium: teamSeason.revenues.premium ?? 0,
@@ -175,6 +176,7 @@ export default defineView({
 					expensesOtherSports: teamSeason.expenses.otherSports ?? 0,
 					expensesDebtService: teamSeason.expenses.debtService ?? 0,
 					expensesNilUnused: teamSeason.expenses.nilUnused ?? 0,
+					expensesGuarantee: teamSeason.expenses.guarantee ?? 0,
 					...(collegeFootball
 						? {
 								expensesStadiumUpkeep: teamSeason.expenses.stadiumUpkeep ?? 0,

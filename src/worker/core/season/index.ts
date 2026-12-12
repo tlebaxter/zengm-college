@@ -14,6 +14,11 @@ import hasTies from "./hasTies.ts";
 import newSchedule from "./newSchedule.ts";
 import newSchedulePlayoffsDay from "./newSchedulePlayoffsDay.ts";
 import setSchedule from "./setSchedule.ts";
+import {
+	cancelOoc,
+	prepareOocScheduling,
+	signOocContract,
+} from "./oocContracts.ts";
 import updateOwnerMood from "./updateOwnerMood.ts";
 import validatePlayoffSettings from "./validatePlayoffSettings.ts";
 
@@ -34,6 +39,9 @@ export default {
 	newSchedule,
 	newSchedulePlayoffsDay,
 	setSchedule,
+	cancelOoc,
+	prepareOocScheduling,
+	signOocContract,
 	updateOwnerMood,
 	validatePlayoffSettings,
 };

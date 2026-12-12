@@ -11,6 +11,8 @@ import {
 	realRosters,
 	team,
 } from "../index.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
+import { prepareOocScheduling } from "../season/oocContracts.ts";
 import { idb } from "../../db/index.ts";
 import {
 	g,
@@ -633,8 +635,20 @@ const newPhasePreseason = async (
 		toUIWithoutWaiting("showModal", [], conditions);
 	}
 
+	if (g.get("collegiateMode") && isSport("football")) {
+		await prepareOocScheduling();
+	}
+
 	return {
 		updateEvents: ["playerMovement"],
+		...(g.get("collegiateMode") && isSport("football") && !local.autoPlayUntil
+			? {
+					redirect: {
+						url: helpers.leagueUrl(["ooc_scheduling"]),
+						text: "Set the out-of-conference schedule",
+					},
+				}
+			: {}),
 	};
 };
 

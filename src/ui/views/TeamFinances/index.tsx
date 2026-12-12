@@ -1099,6 +1099,7 @@ const TeamFinances = ({
 												"revenuesSponsor",
 												"revenuesMerch",
 												"revenuesBowl",
+												"revenuesGuarantee",
 												...(__SPORT === "football"
 													? ([
 															"revenuesPremium",
@@ -1131,6 +1132,7 @@ const TeamFinances = ({
 										revenuesSubsidy: "institutional subsidy",
 										revenuesFederal: "federal support",
 										revenuesBowl: "bowl payout",
+										revenuesGuarantee: "game guarantee",
 										revenuesPremium: "premium lease revenue",
 										revenuesConcession: "concession revenue",
 										revenuesParking: "parking revenue",
@@ -1162,6 +1164,7 @@ const TeamFinances = ({
 												"expensesOtherSports",
 												"expensesDebtService",
 												"expensesNilUnused",
+												"expensesGuarantee",
 												...(__SPORT === "football"
 													? ([
 															"expensesStadiumUpkeep",
@@ -1197,6 +1200,7 @@ const TeamFinances = ({
 										expensesOtherSports: "rest of department",
 										expensesDebtService: "debt service",
 										expensesNilUnused: "unused donor NIL",
+										expensesGuarantee: "game guarantee",
 										expensesStadiumUpkeep: "stadium upkeep",
 										expensesStadiumDebt: "stadium debt",
 										expensesStadiumRent: "venue rent",

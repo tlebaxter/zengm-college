@@ -3473,6 +3473,35 @@ const regenerateSchedule = async (param: unknown, conditions: Conditions) => {
 	return formatScheduleForEditor(schedule, teams, []);
 };
 
+const signOocContract = async (
+	input: {
+		opponentTid: number;
+		kind: "homeAndHome" | "twoForOne" | "buy" | "neutral";
+		firstSeason: number;
+		userHomeFirst?: boolean;
+		designatedHomeTid?: number;
+		week?: number;
+	},
+	conditions: Conditions,
+) => {
+	const signed = await season.signOocContract(input);
+	await toUI("realtimeUpdate", [["playerMovement"]], conditions);
+	return signed;
+};
+
+const cancelOocContract = async (
+	input: {
+		contractId?: number;
+		seriesId?: string;
+		keepTid?: number;
+	},
+	conditions: Conditions,
+) => {
+	const cancelled = await season.cancelOoc(input);
+	await toUI("realtimeUpdate", [["playerMovement"]], conditions);
+	return cancelled;
+};
+
 const releasePlayer = async ({ pids }: { pids: number[] }) => {
 	if (pids.length === 0) {
 		return;
@@ -4569,6 +4598,34 @@ const updateOptions = async (
 		{ units: options.units, fullNames: options.fullNames },
 	]);
 	await toUI("realtimeUpdate", [["options"]]);
+};
+
+const isFourthDownAggressiveness = (
+	value: number,
+): value is -2 | -1 | 0 | 1 | 2 =>
+	value === -2 || value === -1 || value === 0 || value === 1 || value === 2;
+
+const updateFourthDownAggressiveness = async ({
+	tid,
+	value,
+}: {
+	tid: number;
+	value: number;
+}) => {
+	if (!isFourthDownAggressiveness(value)) {
+		throw new Error(
+			"Fourth down aggressiveness must be an integer from -2 to 2.",
+		);
+	}
+
+	const t = await idb.cache.teams.get(tid);
+	if (!t) {
+		throw new Error("Team not found.");
+	}
+
+	t.fourthDownAggressiveness = value;
+	await idb.cache.teams.put(t);
+	await toUI("realtimeUpdate", [["playerMovement"]]);
 };
 
 const updatePlayThroughInjuries = async ({
@@ -5854,6 +5911,8 @@ const api = {
 		realtimeUpdate,
 		regenerateDraftClass,
 		regenerateSchedule,
+		signOocContract,
+		cancelOocContract,
 		releasePlayer,
 		expandVote,
 		relocateVote,
@@ -5904,6 +5963,7 @@ const api = {
 		updateLeague,
 		updateMultiTeamMode,
 		updateOptions,
+		updateFourthDownAggressiveness,
 		updatePlayThroughInjuries,
 		updatePlayerWatch,
 		updatePlayersWatch,

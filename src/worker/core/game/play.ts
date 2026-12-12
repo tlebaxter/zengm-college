@@ -1,6 +1,5 @@
 import { ALL_STAR_GAME_ONLY, PHASE } from "../../../common/constants.ts";
 import {
-	GameSim,
 	allStar,
 	freeAgents,
 	phase,
@@ -10,6 +9,13 @@ import {
 	trade,
 } from "../index.ts";
 import loadTeams from "./loadTeams.ts";
+import { getGameResult, type GameSimTeamInput } from "./getGameResult.ts";
+import { GameSimPoolUnavailable, simulateGamesInPool } from "./gameSimPool.ts";
+import {
+	assembleDayResults,
+	selectParallelIndexes,
+	type ParallelGameInput,
+} from "./simDayGames.ts";
 import updatePlayoffSeries from "./updatePlayoffSeries.ts";
 import writeGameStats from "./writeGameStats.ts";
 import writePlayerStats, {
@@ -56,66 +62,6 @@ import {
 	isAllStarGame,
 	isTradeDeadline,
 } from "../../../common/specialGames.ts";
-
-// Simulates one game, with the same settings as a real game in the league
-export const getGameResult = ({
-	gid,
-	day,
-	teams,
-	doPlayByPlay = false,
-	homeCourtFactor = 1,
-	neutralSite = false,
-}: {
-	gid: number;
-	day: number | undefined;
-	teams: [any, any];
-	doPlayByPlay?: boolean;
-	homeCourtFactor?: number;
-	neutralSite?: boolean;
-}) => {
-	let dh;
-	if (__SPORT === "baseball") {
-		const dhSetting = g.get("dh");
-		const cidHome = teams[0].cid;
-		dh =
-			dhSetting === "all" ||
-			(Array.isArray(dhSetting) && dhSetting.includes(cidHome));
-	}
-
-	// In FBGM, need to do depth chart generation here (after deepCopy in forceWin case) to maintain referential integrity of players (same object in depth and team).
-	for (const t of teams) {
-		if (t.depth !== undefined) {
-			t.depth = team.getDepthPlayers(t.depth, t.player, dh);
-		}
-	}
-
-	let baseInjuryRate;
-	const allStarGame = isAllStarGame(teams[0].id, teams[1].id);
-	if (allStarGame) {
-		// Fewer injuries in All-Star Game, and no injuries in playoffs All-Star Game
-		if (g.get("phase") === PHASE.PLAYOFFS) {
-			baseInjuryRate = 0;
-		} else {
-			baseInjuryRate = g.get("injuryRate") / 4;
-		}
-	} else {
-		baseInjuryRate = g.get("injuryRate");
-	}
-
-	return new GameSim({
-		gid,
-		day,
-		teams,
-		doPlayByPlay,
-		homeCourtFactor,
-		neutralSite: neutralSite || allStarGame,
-		allStarGame,
-		baseInjuryRate,
-
-		// @ts-expect-error
-		dh,
-	}).run();
-};
 
 // Plays one day, then calls itself for the next day, until run is finished
 const playDays = async (
@@ -442,165 +388,279 @@ const playDays = async (
 		}
 	};
 
+	const teamInputs = (
+		game: ScheduleGame,
+		roster: Record<number, unknown>,
+	): [GameSimTeamInput, GameSimTeamInput] => {
+		return [roster[game.homeTid], roster[game.awayTid]] as [
+			GameSimTeamInput,
+			GameSimTeamInput,
+		];
+	};
+
+	const neutralSiteFor = (game: ScheduleGame) => {
+		// Only do neutralSite when not forcing a win, since forcing a win uses homeCourtFactor and I don't want to worry about how that interacts with neutralSite
+		return (
+			game.neutralSite === true ||
+			(g.get("phase") === PHASE.PLAYOFFS &&
+				(g.get("neutralSite") === "playoffs" ||
+					(g.get("neutralSite") === "finals" && game.finals === true)))
+		);
+	};
+
+	const isForceWinGame = (game: ScheduleGame) => {
+		const forceTie = game.forceWin === "tie";
+		const invalidForceTie =
+			forceTie &&
+			!allowForceTie({
+				homeTid: game.homeTid,
+				awayTid: game.awayTid,
+				ties: season.hasTies("current"),
+				phase: g.get("phase"),
+				elam: g.get("elam"),
+				elamASG: g.get("elamASG"),
+			});
+		return Boolean(
+			g.get("godMode") && game.forceWin !== undefined && !invalidForceTie,
+		);
+	};
+
+	const simulateForcedGame = (
+		game: ScheduleGame,
+		teamsInput: [GameSimTeamInput, GameSimTeamInput],
+	) => {
+		const forced = game.forceWin;
+		if (forced === undefined) {
+			return undefined;
+		}
+		const doPlayByPlay = gidOneGame === game.gid && playByPlay === true;
+		const forceTie = forced === "tie";
+		const NUM_TRIES = 2000;
+		const START_CHANGING_HOME_COURT_ADVANTAGE = NUM_TRIES / 4;
+
+		const forceWinHome = forced === game.homeTid;
+		let homeCourtFactor = 1;
+
+		let homeWonLastGame = false;
+		let homeWonCounter = 0;
+		for (let i = 0; i < NUM_TRIES; i++) {
+			if (i >= START_CHANGING_HOME_COURT_ADVANTAGE) {
+				if (!forceTie) {
+					// Scale from 1x to 3x linearly, after staying at 1x for some time
+					homeCourtFactor =
+						1 +
+						(2 * (i - START_CHANGING_HOME_COURT_ADVANTAGE)) /
+							(NUM_TRIES - START_CHANGING_HOME_COURT_ADVANTAGE);
+
+					if (!forceWinHome) {
+						homeCourtFactor = 1 / homeCourtFactor;
+					}
+				} else {
+					// Keep track of homeWonCounter only after START_CHANGING_HOME_COURT_ADVANTAGE
+					if (homeWonLastGame) {
+						homeWonCounter += 1;
+					} else {
+						homeWonCounter -= 1;
+					}
+
+					// Scale from 1 to 3, where 3 happens when homeWonCounter is 1000
+					homeCourtFactor =
+						1 + Math.min(2, (Math.abs(homeWonCounter) * 2) / 1000);
+
+					if (homeWonCounter > 0) {
+						homeCourtFactor = 1 / homeCourtFactor;
+					}
+				}
+			}
+
+			const result = getGameResult({
+				gid: game.gid,
+				day: game.day,
+				teams: helpers.deepCopy(teamsInput), // So stats start at 0 each time
+				doPlayByPlay,
+				homeCourtFactor,
+			});
+
+			const winner = getWinner([result.team[0].stat, result.team[1].stat]);
+			let wonTid: number | undefined;
+			if (winner === 0) {
+				wonTid = result.team[0].id;
+				homeWonLastGame = true;
+			} else if (winner === 1) {
+				wonTid = result.team[1].id;
+				homeWonLastGame = false;
+			}
+
+			if (
+				(forceTie && wonTid === undefined) ||
+				(!forceTie && wonTid === forced)
+			) {
+				(result as { forceWin?: number; bowlId?: string }).forceWin = i + 1;
+				if (game.bowlId) {
+					(result as { bowlId?: string }).bowlId = game.bowlId;
+				}
+				return result;
+			}
+		}
+
+		const teamInfoCache = g.get("teamInfoCache");
+
+		let suffix: string;
+		if (forced === "tie") {
+			const t = teamInfoCache[game.homeTid]!;
+			const t2 = teamInfoCache[game.awayTid]!;
+
+			suffix = `the ${t.region} ${t.name} tied the ${t2.region} ${t2.name}`;
+		} else {
+			const otherTid = forceWinHome ? game.awayTid : game.homeTid;
+			const t = teamInfoCache[forced]!;
+			const t2 = teamInfoCache[otherTid]!;
+
+			suffix = `the ${t.region} ${t.name} beat the ${t2.region} ${t2.name}`;
+		}
+
+		logEvent(
+			{
+				type: "error",
+				text: `Could not find a simulation in ${helpers.numberWithCommas(
+					NUM_TRIES,
+				)} tries where ${suffix}.`,
+				showNotification: true,
+				persistent: true,
+				saveToDb: false,
+			},
+			conditions,
+		);
+		sim.requestStop();
+		return undefined;
+	};
+
+	const homeCourtFor = async (game: ScheduleGame) => {
+		if (neutralSiteFor(game)) {
+			return 1;
+		}
+		return await collegeGameHomeCourtFactor(game.homeTid, game.awayTid);
+	};
+
+	const simulateNormalGame = async (
+		game: ScheduleGame,
+		teamsInput: [GameSimTeamInput, GameSimTeamInput],
+	) => {
+		const result = getGameResult({
+			gid: game.gid,
+			day: game.day,
+			teams: teamsInput,
+			doPlayByPlay: gidOneGame === game.gid && playByPlay === true,
+			neutralSite: neutralSiteFor(game),
+			homeCourtFactor: await homeCourtFor(game),
+		});
+		if (game.bowlId) {
+			(result as { bowlId?: string }).bowlId = game.bowlId;
+		}
+		return result;
+	};
+
 	// Simulates a day of games (whatever is in schedule) and passes the results to cbSaveResults
 	const cbSimGames = async (
 		schedule: ScheduleGame[],
 		teams: Record<number, unknown>,
 		dayOver: boolean,
 	) => {
-		const results = [];
+		const simulateScheduleSerially = async () => {
+			const serialResults = [];
+			for (const game of schedule) {
+				const teamsInput = teamInputs(game, teams);
+				if (isForceWinGame(game)) {
+					const result = simulateForcedGame(game, teamsInput);
+					if (result) {
+						serialResults.push(result);
+					}
+				} else {
+					serialResults.push(await simulateNormalGame(game, teamsInput));
+				}
+			}
+			return serialResults;
+		};
 
-		for (const game of schedule) {
-			const doPlayByPlay = gidOneGame === game.gid && playByPlay;
-
-			const teamsInput = [teams[game.homeTid], teams[game.awayTid]] as any;
-
-			const forceTie = game.forceWin === "tie";
-			const invalidForceTie =
-				forceTie &&
-				!allowForceTie({
+		const parallelIndexes = new Set(
+			selectParallelIndexes({
+				games: schedule.map((game, index) => ({
+					index,
 					homeTid: game.homeTid,
 					awayTid: game.awayTid,
-					ties: season.hasTies("current"),
-					phase: g.get("phase"),
-					elam: g.get("elam"),
-					elamASG: g.get("elamASG"),
-				});
+					forceWin: isForceWinGame(game),
+				})),
+				playByPlay: playByPlay === true,
+				singleGame: gidOneGame !== undefined,
+			}),
+		);
 
-			if (g.get("godMode") && game.forceWin !== undefined && !invalidForceTie) {
-				const NUM_TRIES = 2000;
-				const START_CHANGING_HOME_COURT_ADVANTAGE = NUM_TRIES / 4;
+		if (parallelIndexes.size >= 2) {
+			// Copy force-win rosters before parallel games mutate any shared team object.
+			const forceCopies = new Map<
+				number,
+				[GameSimTeamInput, GameSimTeamInput]
+			>();
+			for (const [index, game] of schedule.entries()) {
+				if (!parallelIndexes.has(index)) {
+					forceCopies.set(index, helpers.deepCopy(teamInputs(game, teams)));
+				}
+			}
 
-				const forceWinHome = game.forceWin === game.homeTid;
-				let homeCourtFactor = 1;
-
-				let found = false;
-				let homeWonLastGame = false;
-				let homeWonCounter = 0;
-				for (let i = 0; i < NUM_TRIES; i++) {
-					if (i >= START_CHANGING_HOME_COURT_ADVANTAGE) {
-						if (!forceTie) {
-							// Scale from 1x to 3x linearly, after staying at 1x for some time
-							homeCourtFactor =
-								1 +
-								(2 * (i - START_CHANGING_HOME_COURT_ADVANTAGE)) /
-									(NUM_TRIES - START_CHANGING_HOME_COURT_ADVANTAGE);
-
-							if (!forceWinHome) {
-								homeCourtFactor = 1 / homeCourtFactor;
-							}
-						} else {
-							// Keep track of homeWonCounter only after START_CHANGING_HOME_COURT_ADVANTAGE
-							if (homeWonLastGame) {
-								homeWonCounter += 1;
-							} else {
-								homeWonCounter -= 1;
-							}
-
-							// Scale from 1 to 3, where 3 happens when homeWonCounter is 1000
-							homeCourtFactor =
-								1 + Math.min(2, (Math.abs(homeWonCounter) * 2) / 1000);
-
-							if (homeWonCounter > 0) {
-								homeCourtFactor = 1 / homeCourtFactor;
-							}
-						}
+			try {
+				const parallelGames: ParallelGameInput[] = [];
+				for (const [index, game] of schedule.entries()) {
+					if (!parallelIndexes.has(index)) {
+						continue;
 					}
-
-					const result = getGameResult({
+					parallelGames.push({
+						index,
 						gid: game.gid,
 						day: game.day,
-						teams: helpers.deepCopy(teamsInput), // So stats start at 0 each time
-						doPlayByPlay,
-						homeCourtFactor,
+						homeTid: game.homeTid,
+						awayTid: game.awayTid,
+						neutralSite: neutralSiteFor(game),
+						doPlayByPlay: false,
+						homeCourtFactor: await homeCourtFor(game),
 					});
-
-					const winner = getWinner([result.team[0].stat, result.team[1].stat]);
-					let wonTid: number | undefined;
-					if (winner === 0) {
-						wonTid = result.team[0].id;
-						homeWonLastGame = true;
-					} else if (winner === 1) {
-						wonTid = result.team[1].id;
-						homeWonLastGame = false;
-					}
-
-					if (
-						(forceTie && wonTid === undefined) ||
-						(!forceTie && wonTid === game.forceWin)
-					) {
-						found = true;
-						(result as { forceWin?: number; bowlId?: string }).forceWin = i + 1;
-						if (game.bowlId) {
-							(result as { bowlId?: string }).bowlId = game.bowlId;
-						}
-						results.push(result);
-						break;
-					}
 				}
 
-				if (!found) {
-					const teamInfoCache = g.get("teamInfoCache");
-
-					let suffix: string;
-					if (game.forceWin === "tie") {
-						const t = teamInfoCache[game.homeTid]!;
-						const t2 = teamInfoCache[game.awayTid]!;
-
-						suffix = `the ${t.region} ${t.name} tied the ${t2.region} ${
-							t2.name
-						}`;
-					} else {
-						const otherTid = forceWinHome ? game.awayTid : game.homeTid;
-						const t = teamInfoCache[game.forceWin]!;
-						const t2 = teamInfoCache[otherTid]!;
-
-						suffix = `the ${t.region} ${t.name} beat the ${t2.region} ${
-							t2.name
-						}`;
+				const parallelResults = await simulateGamesInPool(parallelGames, teams);
+				const resultsByIndex = new Map<number, GameResults>();
+				for (const [i, game] of parallelGames.entries()) {
+					const result = parallelResults[i] as GameResults;
+					const bowlId = schedule[game.index]?.bowlId;
+					if (bowlId) {
+						(result as { bowlId?: string }).bowlId = bowlId;
 					}
-
-					logEvent(
-						{
-							type: "error",
-							text: `Could not find a simulation in ${helpers.numberWithCommas(
-								NUM_TRIES,
-							)} tries where ${suffix}.`,
-							showNotification: true,
-							persistent: true,
-							saveToDb: false,
-						},
-						conditions,
-					);
-					sim.requestStop();
+					resultsByIndex.set(game.index, result);
 				}
-			} else {
-				// Only do neutralSite when not forcing a win, since forcing a win uses homeCourtFactor and I don't want to worry about how that interacts with neutralSite
-				const neutralSite =
-					game.neutralSite === true ||
-					(g.get("phase") === PHASE.PLAYOFFS &&
-						(g.get("neutralSite") === "playoffs" ||
-							(g.get("neutralSite") === "finals" && game.finals)));
-				const homeCourtFactor = neutralSite
-					? 1
-					: await collegeGameHomeCourtFactor(game.homeTid, game.awayTid);
-
-				const result = getGameResult({
-					gid: game.gid,
-					day: game.day,
-					teams: teamsInput,
-					doPlayByPlay,
-					neutralSite,
-					homeCourtFactor,
-				});
-				if (game.bowlId) {
-					(result as { bowlId?: string }).bowlId = game.bowlId;
+				for (const [index, game] of schedule.entries()) {
+					if (resultsByIndex.has(index)) {
+						continue;
+					}
+					const copied = forceCopies.get(index);
+					if (!copied || !isForceWinGame(game)) {
+						throw new Error(`Missing parallel result for game ${game.gid}`);
+					}
+					const result = simulateForcedGame(game, copied);
+					if (result) {
+						resultsByIndex.set(index, result);
+					}
 				}
-				results.push(result);
+				await cbSaveResults(
+					assembleDayResults(schedule.length, resultsByIndex),
+					dayOver,
+				);
+				return;
+			} catch (error) {
+				if (!(error instanceof GameSimPoolUnavailable)) {
+					throw error;
+				}
 			}
 		}
 
-		await cbSaveResults(results, dayOver);
+		await cbSaveResults(await simulateScheduleSerially(), dayOver);
 	};
 
 	// Simulates a day of games. If there are no games left, it calls cbNoGames.

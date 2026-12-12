@@ -57,6 +57,8 @@ export type TeamGameSim = {
 	player: PlayerGameSim[];
 	compositeRating: any;
 	depth: Record<Position, PlayerGameSim[]>;
+	/** -2 very conservative through 2 very aggressive. Missing means standard. */
+	fourthDownAggressiveness?: -2 | -1 | 0 | 1 | 2;
 };
 
 export type Formation = {

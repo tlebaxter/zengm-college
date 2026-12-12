@@ -33,9 +33,9 @@ export const modulepreload = (
 				}
 			};
 
-			// Start from all entry chunks
+			// Start from the page and main worker entries. The sim worker is loaded on demand.
 			for (const chunk of Object.values(chunks)) {
-				if (chunk.isEntry) {
+				if (chunk.isEntry && chunk.name !== "gameSimWorker") {
 					visit(chunk.fileName);
 				}
 			}

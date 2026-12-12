@@ -850,6 +850,18 @@ export const menuItems: (MenuItemLink | MenuItemHeader)[] = [
 				path: ["schedule_editor"],
 				text: "Schedule Editor",
 			},
+			...(__SPORT === "football"
+				? ([
+						{
+							type: "link",
+							active: (pageID?: string) => pageID === "oocScheduling",
+							league: true,
+							commandPalette: true,
+							path: ["ooc_scheduling"],
+							text: "OOC Scheduling",
+						},
+					] satisfies MenuItemLink[])
+				: []),
 			{
 				type: "link",
 				active: (pageID) => pageID === "scheduledEvents",

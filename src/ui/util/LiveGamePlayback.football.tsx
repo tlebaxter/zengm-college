@@ -247,6 +247,31 @@ const descriptionYdsTD = (
 	return `${yds} yards`;
 };
 
+const fourthDownExplanation = (
+	reason: string | undefined,
+	action: "go" | "kick" | "punt",
+) => {
+	if (reason === "fourthAndShort" && action === "go") {
+		return "Fourth and short. They stay on the field and run it.";
+	}
+	if (reason === "badKick" && action === "go") {
+		return "This kick is unlikely, so they go for it.";
+	}
+	if (reason === "badKick" && action === "punt") {
+		return "This kick is unlikely, so the punt team takes the field.";
+	}
+	if (reason === "puntWorthLittle" && action === "kick") {
+		return "A punt from here is worth little, so they kick.";
+	}
+	if (reason === "puntWorthLittle" && action === "go") {
+		return "A punt from here is worth little, so they go for it.";
+	}
+	if (reason === "needScore" && action === "go") {
+		return "They have to score, so they go for it.";
+	}
+	return undefined;
+};
+
 export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 	// Handle touchdowns, 2 point conversions, and 2 point conversion returns by the defense
 	let touchdownText = "a touchdown";
@@ -381,7 +406,9 @@ export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 			event.safety ? "safety!" : `${Math.abs(event.yds)} yard loss`
 		}${formatLiveGameStat(event.totalDefSk, "DefSk", true)}`;
 	} else if (event.type === "dropback") {
-		text = `${event.names[0]} drops back to pass`;
+		text = event.hailMary
+			? `${event.names[0]} drops back to throw a Hail Mary`
+			: `${event.names[0]} drops back to pass`;
 	} else if (event.type === "passComplete") {
 		if (event.safety) {
 			text = `${event.names[0]} completed a pass to ${
@@ -402,9 +429,14 @@ export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 					: undefined,
 			);
 			text = `${event.names[0]} completed a pass to ${event.names[1]} for ${result}`;
+			if (event.outOfBounds && !event.td) {
+				text += " and stepped out of bounds";
+			}
 		}
 	} else if (event.type === "passIncomplete") {
-		text = `Incomplete pass to ${event.names[1]}`;
+		text = event.hailMary
+			? `Hail Mary incomplete to ${event.names[1]}`
+			: `Incomplete pass to ${event.names[1]}`;
 	} else if (event.type === "handoff") {
 		if (event.names.length > 1) {
 			// If names.length is 1, its a QB keeper, no need to log the handoff
@@ -423,7 +455,12 @@ export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 				event.totalRusTD !== undefined ? [event.totalRusTD] : undefined,
 			);
 			text = `${event.names[0]} rushed for ${result}`;
+			if (event.outOfBounds && !event.td) {
+				text += " and stepped out of bounds";
+			}
 		}
+	} else if (event.type === "spike") {
+		text = `${event.names[0]} spiked the ball to stop the clock`;
 	} else if (event.type === "penaltyCount") {
 		text = `There are ${event.count} ${
 			event.offsetStatus === "offset" ? "offsetting " : ""
@@ -485,7 +522,7 @@ export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 			event.numLeft
 		} remaining)${event.toStopClock ? " to stop the clock" : ""}`;
 	} else if (event.type === "twoMinuteWarning") {
-		text = "Two minute warning";
+		text = event.college ? "Two-minute timeout" : "Two minute warning";
 	} else if (event.type === "kneel") {
 		text = `${event.names[0]} kneels`;
 	} else if (event.type === "flag") {
@@ -498,15 +535,21 @@ export const getText = (event: PlayByPlayEventOutput, numPeriods: number) => {
 	} else if (event.type === "extraPointAttempt") {
 		text = `${event.names[0]} comes on for an extra point attempt`;
 	} else if (event.type === "fieldGoalAttempt") {
-		text = `${event.names[0]} comes on for a ${
-			event.yds
-		} yard field goal attempt`;
+		const because = fourthDownExplanation(event.reason, "kick");
+		text = `${event.names[0]} comes on for a ${event.yds} yard field goal attempt`;
+		if (because) {
+			text = `${because} ${text}`;
+		}
 	} else if (event.type === "twoPointConversion") {
 		text = "Two-point conversion attempt";
 	} else if (event.type === "goingForItOn4th") {
-		text = "The offense stays on the field, they're going for it on 4th down!";
+		text =
+			fourthDownExplanation(event.reason, "go") ??
+			"The offense stays on the field, they're going for it on 4th down!";
 	} else if (event.type === "puntTeam") {
-		text = "The punt team takes the field";
+		text =
+			fourthDownExplanation(event.reason, "punt") ??
+			"The punt team takes the field";
 	} else if (event.type === "twoPointConversionFailed") {
 		text = "Two-point conversion failed";
 	} else if (event.type === "turnoverOnDowns") {
@@ -969,7 +1012,8 @@ export class LiveGamePlaybackFootball extends LiveGamePlaybackBase<
 		} else if (
 			e.type === "dropback" ||
 			e.type === "handoff" ||
-			e.type === "kneel"
+			e.type === "kneel" ||
+			e.type === "spike"
 		) {
 			if (!sportState.awaitingAfterTouchdown) {
 				this.currentPlay.countsTowardsNumPlays = true;

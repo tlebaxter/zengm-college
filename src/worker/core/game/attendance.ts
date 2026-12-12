@@ -75,6 +75,7 @@ export const getActualAttendance = async ({
 	teamSeasons,
 	tid,
 	adjustedTicketPrice,
+	fillMultiplier = 1,
 }: {
 	baseAttendance: number;
 	randomize: boolean;
@@ -82,6 +83,7 @@ export const getActualAttendance = async ({
 	teamSeasons: TeamSeason[];
 	tid: number;
 	adjustedTicketPrice: number;
+	fillMultiplier?: number;
 }) => {
 	if (g.get("collegiateMode")) {
 		const school = await idb.cache.teams.get(tid);
@@ -98,7 +100,7 @@ export const getActualAttendance = async ({
 			const price = adjustedTicketPrice > 0 ? adjustedTicketPrice : autoPrice;
 			const ratio = autoPrice > 0 ? price / autoPrice : 1;
 			const fill =
-				collegiateFill(tier, hype, pop, prestige) /
+				(collegiateFill(tier, hype, pop, prestige) * fillMultiplier) /
 				Math.max(0.25, ratio ** 1.2);
 			let collegiateAttendance =
 				stadiumCapacity * Math.max(0.05, Math.min(0.99, fill));

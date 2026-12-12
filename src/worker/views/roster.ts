@@ -374,6 +374,7 @@ export default defineView({
 					"name",
 					"keepRosterSorted",
 					"playThroughInjuries",
+					"fourthDownAggressiveness",
 					"collegiateTier",
 				],
 				seasonAttrs,

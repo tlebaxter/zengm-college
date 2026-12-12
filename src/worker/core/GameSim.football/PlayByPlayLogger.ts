@@ -66,6 +66,8 @@ export type PlayByPlayEventInputScore =
 			td: boolean;
 			twoPointConversionTeam: TeamNum | undefined;
 			yds: number;
+			hailMary?: boolean;
+			outOfBounds?: boolean;
 	  }
 	| {
 			type: "run";
@@ -77,6 +79,7 @@ export type PlayByPlayEventInputScore =
 			td: boolean;
 			twoPointConversionTeam: TeamNum | undefined;
 			yds: number;
+			outOfBounds?: boolean;
 	  }
 	| {
 			type: "onsideKickRecovery";
@@ -92,6 +95,7 @@ export type PlayByPlayEventInputScore =
 			names: string[];
 			t: TeamNum;
 			yds: number;
+			reason?: string;
 	  }
 	| {
 			type: "extraPoint" | "fieldGoal";
@@ -179,6 +183,7 @@ export type PlayByPlayEventInput =
 			clock: number;
 			names: string[];
 			t: TeamNum;
+			hailMary?: boolean;
 	  }
 	| {
 			type: "passIncomplete";
@@ -186,6 +191,13 @@ export type PlayByPlayEventInput =
 			names: string[];
 			t: TeamNum;
 			yds: number;
+			hailMary?: boolean;
+	  }
+	| {
+			type: "spike";
+			clock: number;
+			names: string[];
+			t: TeamNum;
 	  }
 	| {
 			type: "handoff";
@@ -233,6 +245,8 @@ export type PlayByPlayEventInput =
 	| {
 			type: "twoMinuteWarning";
 			clock: number;
+			/** College logs this stop as a two-minute timeout. Omitted on older games and in the pros. */
+			college?: boolean;
 	  }
 	| {
 			type: "kneel";
@@ -254,11 +268,13 @@ export type PlayByPlayEventInput =
 			type: "goingForItOn4th";
 			clock: number;
 			t: TeamNum;
+			reason?: string;
 	  }
 	| {
 			type: "puntTeam";
 			clock: number;
 			t: TeamNum;
+			reason?: string;
 	  }
 	| {
 			type: "turnoverOnDowns";

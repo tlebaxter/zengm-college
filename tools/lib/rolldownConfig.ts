@@ -36,6 +36,21 @@ export const rolldownConfig = (
 		name,
 		`index.${name === "ui" ? "tsx" : "ts"}`,
 	);
+	const input =
+		name === "worker"
+			? {
+					worker: infile,
+					gameSimWorker: path.join("src", "worker", "gameSimWorker.ts"),
+				}
+			: infile;
+	const entryFileNames =
+		name === "worker"
+			? envOptions.nodeEnv === "production"
+				? `[name]-${envOptions.versionNumber}.js`
+				: "[name].js"
+			: envOptions.nodeEnv === "production"
+				? `${name}-${envOptions.versionNumber}.js`
+				: `${name}.js`;
 
 	const plugins: BuildOptions["plugins"] = [
 		sportFunctions(envOptions.nodeEnv, sport),
@@ -66,12 +81,9 @@ export const rolldownConfig = (
 	}
 
 	return {
-		input: infile,
+		input,
 		output: {
-			entryFileNames:
-				envOptions.nodeEnv === "production"
-					? `${name}-${envOptions.versionNumber}.js`
-					: `${name}.js`,
+			entryFileNames,
 			chunkFileNames: `${name}-chunk-[hash].js`,
 			dir: path.join("build", FOLDER),
 			sourcemap: true,

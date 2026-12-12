@@ -10,7 +10,7 @@ import { TOO_MANY_TEAMS_TOO_SLOW } from "./getInitialNumGamesConfDivSettings.ts"
 import groupScheduleSeries from "./groupScheduleSeries.ts";
 import groupCollegiateFootballWeeks from "./groupCollegiateFootballWeeks.ts";
 import groupScheduleCompact from "./groupScheduleCompact.ts";
-import { shuffle } from "../../../common/random.ts";
+import { makeSeededRandom, shuffle } from "../../../common/random.ts";
 import { COLLEGIATE_CONFS } from "../../../common/collegeDefaultData.ts";
 import {
 	COLLEGIATE_REGULAR_SEASON_GAMES,
@@ -26,6 +26,13 @@ import {
 	applyServiceAcademyRegularSeason,
 	serviceAcademyRegion,
 } from "./serviceAcademySchedule.ts";
+import {
+	assignCollegiateHomes,
+	isNeutralConferencePair,
+	notreDameAccSlice,
+	STANDING_RIVALRIES,
+	type OocContract,
+} from "../../../common/oocScheduling.ts";
 
 type MyTeam = {
 	abbrev?: string;
@@ -898,7 +905,11 @@ const newScheduleGood = (
 const generateCollegiateSchedule = (
 	teams: MyTeam[],
 	fcsCids: Set<number>,
-): [number, number][] => {
+	locked: readonly OocContract[] = [],
+): {
+	matchups: [number, number][];
+	protectedPairs: Set<string>;
+} => {
 	const fbsTeams = teams.filter((t) => !fcsCids.has(t.seasonAttrs.cid));
 	const fcsTeams = teams.filter((t) => fcsCids.has(t.seasonAttrs.cid));
 
@@ -1077,6 +1088,70 @@ const generateCollegiateSchedule = (
 		}
 	}
 
+	const abbrevToTeam = new Map<string, MyTeam>();
+	for (const team of teams) {
+		const abbrev = abbrevOf(team);
+		if (abbrev !== undefined) {
+			abbrevToTeam.set(abbrev, team);
+		}
+	}
+	const protectedPairs = new Set<string>();
+	const remember = (left: number, right: number) => {
+		protectedPairs.add(left < right ? `${left}-${right}` : `${right}-${left}`);
+	};
+	const addIfRoom = (left: MyTeam, right: MyTeam, force: boolean) => {
+		if (left.tid === right.tid || adj.get(left.tid)!.has(right.tid)) {
+			remember(left.tid, right.tid);
+			return;
+		}
+		if (isArmyNavy(left, right)) {
+			return;
+		}
+		if (
+			!force &&
+			(adj.get(left.tid)!.size >= COLLEGIATE_REGULAR_SEASON_GAMES ||
+				adj.get(right.tid)!.size >= COLLEGIATE_REGULAR_SEASON_GAMES)
+		) {
+			return;
+		}
+		addMatch(left.tid, right.tid);
+		remember(left.tid, right.tid);
+	};
+	const teamByTid = new Map(teams.map((team) => [team.tid, team]));
+	for (const contract of locked) {
+		if (contract.season !== season || contract.week === 0) {
+			continue;
+		}
+		const home = teamByTid.get(contract.homeTid);
+		const away = teamByTid.get(contract.awayTid);
+		if (home && away) {
+			addIfRoom(home, away, false);
+		}
+	}
+	for (const [leftAbbrev, rightAbbrev] of STANDING_RIVALRIES) {
+		const left = abbrevToTeam.get(leftAbbrev);
+		const right = abbrevToTeam.get(rightAbbrev);
+		if (left && right) {
+			addIfRoom(left, right, false);
+		}
+	}
+	const notreDame = abbrevToTeam.get("ND");
+	if (notreDame) {
+		const accAbbrevs = teams.flatMap((team) => {
+			if (confByCid.get(team.seasonAttrs.cid)?.name !== "ACC") {
+				return [];
+			}
+			const abbrev = abbrevOf(team);
+			return abbrev ? [abbrev] : [];
+		});
+		for (const abbrev of notreDameAccSlice(accAbbrevs, season)) {
+			const opponent = abbrevToTeam.get(abbrev);
+			if (opponent) {
+				addIfRoom(notreDame, opponent, false);
+			}
+		}
+	}
+
 	const isPowerOpponent = (team: MyTeam, opponent: MyTeam) => {
 		if (team.tid === opponent.tid) {
 			return false;
@@ -1208,12 +1283,29 @@ const generateCollegiateSchedule = (
 	// Pair FBS and FCS teams for exactly one cross-subdivision non-conference game. Every team plays
 	// an even number of games, so pairing an odd number of teams within a subdivision leaves an odd
 	// number of open slots there, which the remaining non-conference games can never fill exactly.
+	const alreadyPlaysFcs = (tid: number) => {
+		for (const opponent of adj.get(tid) ?? []) {
+			const other = teamByTid.get(opponent);
+			if (
+				other &&
+				fcsCids.has(other.seasonAttrs.cid) !==
+					fcsCids.has(teamByTid.get(tid)!.seasonAttrs.cid)
+			) {
+				return true;
+			}
+		}
+		return false;
+	};
 	const shuffledFbs = [...fbsTeams].filter(
-		(t) => adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES,
+		(t) =>
+			adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES &&
+			!alreadyPlaysFcs(t.tid),
 	);
 	shuffle(shuffledFbs);
 	const shuffledFcs = [...fcsTeams].filter(
-		(t) => adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES,
+		(t) =>
+			adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES &&
+			!alreadyPlaysFcs(t.tid),
 	);
 	shuffle(shuffledFcs);
 	const maxPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
@@ -1332,90 +1424,137 @@ const generateCollegiateSchedule = (
 	solveNonConfForSubdivision(fbsTeams);
 	solveNonConfForSubdivision(fcsTeams);
 
-	const homeCount = new Map<number, number>();
-	for (const t of teams) {
-		homeCount.set(t.tid, 0);
+	const conferenceGames = new Map<number, number>();
+	for (const team of teams) {
+		let count = 0;
+		for (const opponent of adj.get(team.tid) ?? []) {
+			if (teamByTid.get(opponent)?.seasonAttrs.cid === team.seasonAttrs.cid) {
+				count += 1;
+			}
+		}
+		conferenceGames.set(team.tid, count);
 	}
-
-	const finalMatches: [number, number][] = [];
-	for (const [u, v] of matches) {
-		const hu = homeCount.get(u)!;
-		const hv = homeCount.get(v)!;
-		if (hu <= hv) {
-			finalMatches.push([u, v]);
-			homeCount.set(u, hu + 1);
-		} else {
-			finalMatches.push([v, u]);
-			homeCount.set(v, hv + 1);
+	const neutralSchools = new Set<number>();
+	for (const [left, right] of matches) {
+		const a = teamByTid.get(left);
+		const b = teamByTid.get(right);
+		if (!a || !b || a.seasonAttrs.cid !== b.seasonAttrs.cid) {
+			continue;
+		}
+		const leftAbbrev = abbrevOf(a);
+		const rightAbbrev = abbrevOf(b);
+		if (
+			leftAbbrev &&
+			rightAbbrev &&
+			isNeutralConferencePair(leftAbbrev, rightAbbrev)
+		) {
+			neutralSchools.add(a.tid);
+			neutralSchools.add(b.tid);
 		}
 	}
+	const directed = assignCollegiateHomes(
+		matches.map(([a, b]) => ({ a, b })),
+		teams.map((team) => ({
+			tid: team.tid,
+			abbrev: abbrevOf(team) ?? "",
+			cid: team.seasonAttrs.cid,
+			conferenceGames: conferenceGames.get(team.tid) ?? 0,
+			neutralConference: neutralSchools.has(team.tid),
+		})),
+		season,
+		locked
+			.filter((contract) => contract.season === season && contract.week !== 0)
+			.map((contract) => ({
+				homeTid: contract.homeTid,
+				awayTid: contract.awayTid,
+				neutral: contract.site === "neutral",
+			})),
+	);
 
-	return finalMatches;
+	return {
+		matchups: directed.map(
+			(game) => [game.homeTid, game.awayTid] as [number, number],
+		),
+		protectedPairs,
+	};
 };
 
 const newSchedule = (
 	teams: MyTeam[],
 	settingsInput?: NewScheduleGoodSettings,
+	locked: readonly OocContract[] = [],
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
-		const fcsCids = getFcsCids(g.get("confs"));
-		let tids = generateCollegiateSchedule(teams, fcsCids);
-		if (isSport("football")) {
-			const tidRegion = new Map<number, string>();
-			for (const team of teams) {
-				const region = serviceAcademyRegion(team.tid, team.region);
-				if (region) {
-					tidRegion.set(team.tid, region);
-				}
-			}
-			tids = applyServiceAcademyRegularSeason(
-				tids,
-				tidRegion,
-				g.get("season"),
-				new Map(teams.map((team) => [team.tid, team.seasonAttrs.cid])),
-			);
-			const fcsTids = new Set(
-				teams
-					.filter((team) => fcsCids.has(team.seasonAttrs.cid))
-					.map((team) => team.tid),
-			);
-			const rivalryPairs = new Set<string>();
-			const seenCids = new Set<number>();
-			for (const team of teams) {
-				const cid = team.seasonAttrs.cid;
-				if (seenCids.has(cid)) {
-					continue;
-				}
-				seenCids.add(cid);
-				const abbrevToTid = new Map<string, number>();
-				for (const mate of teams) {
-					if (mate.seasonAttrs.cid !== cid) {
-						continue;
-					}
-					const abbrev = abbrevOf(mate);
-					if (abbrev !== undefined) {
-						abbrevToTid.set(abbrev, mate.tid);
+		const random = Math.random;
+		Math.random = makeSeededRandom(
+			(g.get("season") * 9973 + teams.length * 17) >>> 0,
+		);
+		try {
+			const fcsCids = getFcsCids(g.get("confs"));
+			const generated = generateCollegiateSchedule(teams, fcsCids, locked);
+			let tids = generated.matchups;
+			if (isSport("football")) {
+				const tidRegion = new Map<number, string>();
+				for (const team of teams) {
+					const region = serviceAcademyRegion(team.tid, team.region);
+					if (region) {
+						tidRegion.set(team.tid, region);
 					}
 				}
-				const spec = getCollegiateConferenceScheduleSpec(
-					resolveCollegiateConf(cid)?.name,
+				tids = applyServiceAcademyRegularSeason(
+					tids,
+					tidRegion,
+					g.get("season"),
+					new Map(teams.map((team) => [team.tid, team.seasonAttrs.cid])),
+					generated.protectedPairs,
 				);
-				for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
-					const home = abbrevToTid.get(left);
-					const away = abbrevToTid.get(right);
-					if (home === undefined || away === undefined) {
+				const fcsTids = new Set(
+					teams
+						.filter((team) => fcsCids.has(team.seasonAttrs.cid))
+						.map((team) => team.tid),
+				);
+				const rivalryPairs = new Set<string>();
+				const seenCids = new Set<number>();
+				for (const team of teams) {
+					const cid = team.seasonAttrs.cid;
+					if (seenCids.has(cid)) {
 						continue;
 					}
-					rivalryPairs.add(home < away ? `${home}-${away}` : `${away}-${home}`);
+					seenCids.add(cid);
+					const abbrevToTid = new Map<string, number>();
+					for (const mate of teams) {
+						if (mate.seasonAttrs.cid !== cid) {
+							continue;
+						}
+						const abbrev = abbrevOf(mate);
+						if (abbrev !== undefined) {
+							abbrevToTid.set(abbrev, mate.tid);
+						}
+					}
+					const spec = getCollegiateConferenceScheduleSpec(
+						resolveCollegiateConf(cid)?.name,
+					);
+					for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+						const home = abbrevToTid.get(left);
+						const away = abbrevToTid.get(right);
+						if (home === undefined || away === undefined) {
+							continue;
+						}
+						rivalryPairs.add(
+							home < away ? `${home}-${away}` : `${away}-${home}`,
+						);
+					}
 				}
+				tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
 			}
-			tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
-		}
 
-		return {
-			tids,
-			warning: undefined,
-		};
+			return {
+				tids,
+				warning: undefined,
+			};
+		} finally {
+			Math.random = random;
+		}
 	}
 
 	const settings = settingsInput ?? {

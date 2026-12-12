@@ -83,13 +83,12 @@ inbox links are not work for this repo, so they are gone. The guide is
 
 ## College priorities
 
-- [ ] User-scheduled out-of-conference games
-  - User picks the non-conference slate, including buy games in both directions
-    (a bigger school paying a smaller one to visit, and a smaller school buying
-    a game against a bigger opponent)
-  - Multi-year agreements and buyouts
-  - Guarantees and buyouts move real money on each school's finances
-  - The automatic slate above stays the default until this exists
+- [x] User-scheduled out-of-conference games
+  - Preseason Saturday board for this year and eight years out
+  - Home-and-home, two-for-one, single buy, and neutral templates
+  - The other school can refuse on cash, tier, stadium, or a four-home road year
+  - Future series stay locked unless the buyout is paid
+  - Guarantees and buyouts post to cash, not the NIL pool
 
 - [ ] Conference realignment
   - Prestige, alumni wealth, and conference TV deals move schools between conferences

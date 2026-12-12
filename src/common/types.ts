@@ -2442,6 +2442,9 @@ export type Team = {
 	// [regular season, playoffs]
 	playThroughInjuries: [number, number];
 
+	/** Football only. -2 very conservative through 2 very aggressive. Missing means standard. */
+	fourthDownAggressiveness?: -2 | -1 | 0 | 1 | 2;
+
 	// Optional because no upgrade
 	autoTicketPrice?: boolean;
 
@@ -2650,6 +2653,7 @@ export type TeamSeasonWithoutKey = {
 		subsidy?: number;
 		federal?: number;
 		bowl?: number;
+		guarantee?: number;
 		premium?: number;
 		concession?: number;
 		parking?: number;
@@ -2666,6 +2670,7 @@ export type TeamSeasonWithoutKey = {
 		otherSports?: number;
 		debtService?: number;
 		nilUnused?: number;
+		guarantee?: number;
 		stadiumUpkeep?: number;
 		stadiumDebt?: number;
 		stadiumRent?: number;

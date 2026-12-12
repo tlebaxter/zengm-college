@@ -42,6 +42,7 @@ export const parseJSON = () => {
 		savedTradingBlock: undefined,
 		schedule: undefined,
 		scheduledEvents: undefined,
+		oocContracts: undefined,
 		seasonLeaders: undefined,
 		teamSeasons: undefined,
 		teamStats: undefined,

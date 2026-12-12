@@ -96,6 +96,39 @@ const g: GameAttributes & {
 	},
 };
 
+const G_METHOD_KEYS = new Set(["get", "getRaw", "setWithoutSavingToDB"]);
+
+// Data fields currently stored on g, for a sim worker that does not share this isolate.
+export const snapshotGameAttributes = (): Record<string, unknown> => {
+	const snapshot: Record<string, unknown> = {};
+	for (const key of Object.keys(g)) {
+		if (G_METHOD_KEYS.has(key)) {
+			continue;
+		}
+		snapshot[key] = (g as Record<string, unknown>)[key];
+	}
+	return snapshot;
+};
+
+export const installGameAttributes = (
+	snapshot: Readonly<Record<string, unknown>>,
+) => {
+	const record = g as Record<string, unknown>;
+	for (const key of Object.keys(record)) {
+		if (G_METHOD_KEYS.has(key) || Object.hasOwn(snapshot, key)) {
+			continue;
+		}
+		delete record[key];
+	}
+	for (const [key, value] of Object.entries(snapshot)) {
+		g.setWithoutSavingToDB(
+			// @ts-expect-error snapshot keys are g's own data fields
+			key,
+			value,
+		);
+	}
+};
+
 export const wrapNewValueIfCurrentlyWrapped = <
 	T extends keyof GameAttributesLeague,
 >(

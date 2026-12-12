@@ -2,7 +2,7 @@ import { realGauss, shuffle } from "../../../common/random.ts";
 import type { GameAttributesLeague } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
-import { getGameResult } from "../game/play.ts";
+import { getGameResult } from "../game/getGameResult.ts";
 import GameSim from "../GameSim.ts";
 import loadTeams from "../game/loadTeams.ts";
 import { team } from "../index.ts";
