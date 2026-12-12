@@ -15,7 +15,7 @@ import { wrappedStatWithChange } from "../components/StatWithChange.tsx";
 import { wrappedTeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
 import { useLocal } from "../util/local.ts";
 import { getCol } from "../../common/getCol.ts";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { formatPlayerAwardName } from "../../common/awards.ts";
 import clsx from "clsx";
 import type { getAwardCandidates } from "../../worker/core/awards/getAwardCandidates.ts";
@@ -24,8 +24,17 @@ import {
 	SubdivisionToggle,
 	useSubdivision,
 } from "../components/SubdivisionToggle.tsx";
+import { PlayerChip } from "../components/PlayerChip.tsx";
 import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
-import { footballAwardOpenToBothSubdivisions } from "../../common/awardDisplayNames.ts";
+import { getHonorTeamSectionTitle } from "../../common/awardDisplayNames.ts";
+import {
+	conferenceSectionsForAwards,
+	filterAwardsForSubdivision,
+	groupConferenceAwards,
+	showCollegiateAwardsLayout,
+	splitAwardsByLayout,
+	splitIndividualAwards,
+} from "../../common/collegiateAwardsLayout.ts";
 
 const MARGIN = 14;
 
@@ -66,6 +75,18 @@ const Title = ({
 	);
 };
 
+type AwardRaceTeams = Record<
+	number,
+	{
+		seasonAttrs: {
+			lost: number;
+			otl: number;
+			tied: number;
+			won: number;
+		};
+	}
+>;
+
 const getRows = ({
 	award,
 	challengeNoRatings,
@@ -77,8 +98,9 @@ const getRows = ({
 	award: InputAward;
 	challengeNoRatings: boolean;
 	currentSeason: number;
+	teams: AwardRaceTeams;
 	userTid: number;
-} & Pick<View<"awardRaces">, "season" | "teams">) => {
+} & Pick<View<"awardRaces">, "season">) => {
 	const { mip, rookie, players, stats } = award;
 
 	const rows: DataTableRow<"player">[] = players.map((p, j) => {
@@ -321,29 +343,302 @@ export const AwardRaceTable = ({
 	);
 };
 
-const awardInSubdivision = (
-	award: View<"awardRaces">["awardCandidates"][number],
-	selected: CollegiateSubdivision,
-	confs: View<"awardRaces">["confs"],
-	divs: View<"awardRaces">["divs"],
+const conferenceGridStyle = {
+	display: "grid",
+	gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+	gap: "1rem",
+	alignItems: "start",
+} as const;
+
+const AwardRaceColumns = ({
+	awards,
+	confs,
+	divs,
+	season,
+	teams,
+}: {
+	awards: InputAward[];
+} & Pick<View<"awardRaces">, "confs" | "divs" | "season" | "teams">) => (
+	<div className="row" style={{ marginTop: -MARGIN }}>
+		{awards.map((award) => (
+			<Fragment key={getAwardKey(award)}>
+				<div
+					className={clsx(award.mip ? "col-12 col-lg-9" : "col-12 col-lg-6")}
+					style={{ marginTop: MARGIN }}
+				>
+					<AwardRaceTable
+						confs={confs}
+						divs={divs}
+						rowsInfo={{ award, season, teams }}
+					/>
+				</div>
+			</Fragment>
+		))}
+	</div>
+);
+
+const racePlayerText = (
+	player: InputAward["players"][number],
+	teams: View<"awardRaces">["teams"],
 ) => {
-	if (award.subdivision) {
-		return award.subdivision === selected;
+	const team = teams[player.currentStats?.tid];
+	return `${player.firstName} ${player.lastName} ${player.pos} ${player.currentStats?.abbrev ?? ""} ${team?.seasonAttrs.region ?? ""} ${team?.seasonAttrs.name ?? ""}`.toLowerCase();
+};
+
+const firstTeamAwards = (awards: readonly InputAward[]) => {
+	const first = awards.filter((award) => award.rank === 1 && !award.rookie);
+	if (first.length > 0) {
+		return first;
 	}
-	if (footballAwardOpenToBothSubdivisions(award)) {
-		return true;
-	}
-	const group = award.group;
-	if (group?.type === "conf") {
-		const tier = confs.find((conf) => conf.cid === group.cid)?.collegiateTier;
-		return selected === "fcs" ? tier === "FCS" : tier !== "FCS";
-	}
-	if (group?.type === "div") {
-		const div = divs.find((row) => row.did === group.did);
-		const tier = confs.find((conf) => conf.cid === div?.cid)?.collegiateTier;
-		return selected === "fcs" ? tier === "FCS" : tier !== "FCS";
-	}
-	return selected === "fbs";
+	return awards.filter((award) => award.rank === 1);
+};
+
+const CollegiateAwardRaces = ({
+	awards,
+	confs,
+	divs,
+	season,
+	teams,
+	userCid,
+	userTid,
+}: {
+	awards: InputAward[];
+	userCid: number | undefined;
+	userTid: number;
+} & Pick<View<"awardRaces">, "confs" | "divs" | "season" | "teams">) => {
+	const [query, setQuery] = useState("");
+	const [fullStats, setFullStats] = useState(false);
+	const needle = query.trim().toLowerCase();
+	const { individual, allLeague, allConference } = splitAwardsByLayout(awards);
+	const { major, positional } = splitIndividualAwards(individual);
+	const awardsByCid = groupConferenceAwards(allConference);
+	const sections = conferenceSectionsForAwards(
+		confs,
+		[...awardsByCid.keys()],
+		userCid,
+		undefined,
+	).flatMap((section) => {
+		const conferences = section.confs.flatMap((conf) => {
+			const conferenceAwards = awardsByCid.get(conf.cid) ?? [];
+			const nameMatches =
+				needle === "" ||
+				conf.name.toLowerCase().includes(needle) ||
+				(conf.abbrev ?? "").toLowerCase().includes(needle);
+			const playerMatches = conferenceAwards.some((award) =>
+				award.players.some((player) =>
+					racePlayerText(player, teams).includes(needle),
+				),
+			);
+			if (needle !== "" && !nameMatches && !playerMatches) {
+				return [];
+			}
+			return [{ conf, conferenceAwards }];
+		});
+		if (conferences.length === 0) {
+			return [];
+		}
+		return [{ ...section, conferences }];
+	});
+	const nationalTeams = allLeague.filter((award) => !award.rookie);
+	const freshmanTeams = allLeague.filter((award) => award.rookie === true);
+
+	const nationalIndividuals = positional.length === 0 ? individual : major;
+
+	return (
+		<>
+			{nationalIndividuals.length > 0 ? (
+				<>
+					<h2>
+						{positional.length === 0 ? "National awards" : "Player of the Year"}
+					</h2>
+					<AwardRaceColumns
+						awards={nationalIndividuals}
+						confs={confs}
+						divs={divs}
+						season={season}
+						teams={teams}
+					/>
+				</>
+			) : null}
+			{positional.length > 0 ? (
+				<>
+					<h2>Positional awards</h2>
+					<AwardRaceColumns
+						awards={positional}
+						confs={confs}
+						divs={divs}
+						season={season}
+						teams={teams}
+					/>
+				</>
+			) : null}
+			{nationalTeams.length > 0 ? (
+				<>
+					<h2>{getHonorTeamSectionTitle("allLeague", true)}</h2>
+					<AwardRaceColumns
+						awards={nationalTeams}
+						confs={confs}
+						divs={divs}
+						season={season}
+						teams={teams}
+					/>
+				</>
+			) : null}
+			{freshmanTeams.length > 0 ? (
+				<>
+					<h2>{getHonorTeamSectionTitle("allRookie", true)}</h2>
+					<AwardRaceColumns
+						awards={freshmanTeams}
+						confs={confs}
+						divs={divs}
+						season={season}
+						teams={teams}
+					/>
+				</>
+			) : null}
+
+			<div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+				{sections.map((section) => (
+					<button
+						key={section.tier}
+						type="button"
+						className="btn btn-link btn-sm p-0"
+						onClick={() => {
+							document
+								.getElementById(`award-races-tier-${section.tier}`)
+								?.scrollIntoView({
+									behavior: "smooth",
+									block: "start",
+								});
+						}}
+					>
+						{section.label}
+					</button>
+				))}
+				<input
+					aria-label="Search schools or players"
+					className="form-control form-control-sm ms-md-auto"
+					onChange={(event) => {
+						setQuery(event.target.value);
+					}}
+					placeholder="Search schools or players"
+					style={{ maxWidth: 240 }}
+					type="search"
+					value={query}
+				/>
+				<button
+					type="button"
+					className="btn btn-sm btn-outline-secondary"
+					onClick={() => {
+						setFullStats((value) => !value);
+					}}
+				>
+					{fullStats ? "Compact" : "Full stats"}
+				</button>
+			</div>
+			{sections.length === 0 && needle !== "" ? <p>No teams match.</p> : null}
+			{sections.map((section) => (
+				<section
+					key={section.tier}
+					id={`award-races-tier-${section.tier}`}
+					className="mb-4"
+				>
+					<h2>{section.label}</h2>
+					<div style={fullStats ? undefined : conferenceGridStyle}>
+						{section.conferences.map(({ conf, conferenceAwards }) => {
+							const hideTitle =
+								section.conferences.length === 1 && conf.name === section.label;
+							const leaders = firstTeamAwards(conferenceAwards);
+							const nameMatches =
+								needle === "" ||
+								conf.name.toLowerCase().includes(needle) ||
+								(conf.abbrev ?? "").toLowerCase().includes(needle);
+							const compactAwards =
+								needle === "" || nameMatches
+									? leaders
+									: conferenceAwards.flatMap((award) => {
+											const players = award.players.filter((player) =>
+												racePlayerText(player, teams).includes(needle),
+											);
+											return players.length === 0
+												? []
+												: [{ ...award, players }];
+										});
+							return (
+								<div key={conf.cid}>
+									{hideTitle ? null : <h3 className="h5">{conf.name}</h3>}
+									{fullStats
+										? conferenceAwards.map((award) => (
+												<AwardRaceTable
+													key={getAwardKey(award)}
+													confs={confs}
+													divs={divs}
+													rowsInfo={{ award, season, teams }}
+													titleOverride={
+														<h3 className="h6">
+															{formatPlayerAwardName({
+																name: award.name,
+																numTeams: award.numTeams,
+																rank: award.rank ?? 1,
+																type: undefined,
+																subdivision: award.subdivision,
+															})}
+														</h3>
+													}
+												/>
+											))
+										: compactAwards.map((award) => {
+												const players = award.players;
+												return (
+													<div key={getAwardKey(award)} className="mb-3">
+														{compactAwards.length > 1 ||
+														(needle !== "" && !nameMatches) ? (
+															<h4 className="h6">
+																{formatPlayerAwardName({
+																	name: award.name,
+																	numTeams: award.numTeams,
+																	rank: award.rank ?? 1,
+																	type: undefined,
+																	subdivision: award.subdivision,
+																})}
+															</h4>
+														) : null}
+														{players.length === 0 ? (
+															<p className="mt-2">No candidates yet...</p>
+														) : (
+															players.map((player) => {
+																const team =
+																	player.currentStats?.tid === undefined
+																		? undefined
+																		: teams[player.currentStats.tid];
+																return (
+																	<PlayerChip
+																		key={player.pid}
+																		abbrev={player.currentStats?.abbrev}
+																		colors={team?.seasonAttrs.colors}
+																		imgURL={team?.seasonAttrs.imgURL}
+																		imgURLSmall={team?.seasonAttrs.imgURLSmall}
+																		name={`${player.firstName} ${player.lastName}`}
+																		pid={player.pid}
+																		pos={player.pos}
+																		season={season}
+																		tid={player.currentStats?.tid}
+																		userTid={userTid}
+																	/>
+																);
+															})
+														)}
+													</div>
+												);
+											})}
+								</div>
+							);
+						})}
+					</div>
+				</section>
+			))}
+		</>
+	);
 };
 
 const AwardRaces = ({
@@ -364,6 +659,7 @@ const AwardRaces = ({
 		},
 	});
 
+	const { collegiateMode, userTid } = useLocal(["collegiateMode", "userTid"]);
 	const {
 		enabled: subdivisionEnabled,
 		selected: subdivision,
@@ -371,9 +667,7 @@ const AwardRaces = ({
 	} = useSubdivision(userSubdivision);
 	const shownAwards =
 		subdivisionEnabled && subdivision
-			? awardCandidates.filter((award) =>
-					awardInSubdivision(award, subdivision, confs, divs),
-				)
+			? filterAwardsForSubdivision(awardCandidates, subdivision, confs, divs)
 			: awardCandidates;
 
 	return (
@@ -382,29 +676,25 @@ const AwardRaces = ({
 			{subdivisionEnabled && subdivision ? (
 				<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
 			) : null}
-
-			<div className="row" style={{ marginTop: -MARGIN }}>
-				{shownAwards.map((award) => {
-					const key = getAwardKey(award);
-
-					return (
-						<Fragment key={key}>
-							<div
-								className={clsx(
-									award.mip ? "col-12 col-lg-9" : "col-12 col-lg-6",
-								)}
-								style={{ marginTop: MARGIN }}
-							>
-								<AwardRaceTable
-									confs={confs}
-									divs={divs}
-									rowsInfo={{ award, season, teams }}
-								/>
-							</div>
-						</Fragment>
-					);
-				})}
-			</div>
+			{showCollegiateAwardsLayout(collegiateMode) ? (
+				<CollegiateAwardRaces
+					awards={shownAwards}
+					confs={confs}
+					divs={divs}
+					season={season}
+					teams={teams}
+					userCid={teams[userTid]?.seasonAttrs.cid}
+					userTid={userTid}
+				/>
+			) : (
+				<AwardRaceColumns
+					awards={shownAwards}
+					confs={confs}
+					divs={divs}
+					season={season}
+					teams={teams}
+				/>
+			)}
 		</>
 	);
 };

@@ -25,7 +25,19 @@ export default defineView({
 
 			const teams = await team.getFormattedAll({
 				attrs: ["tid"],
-				seasonAttrs: ["won", "lost", "tied", "otl"],
+				seasonAttrs: [
+					"won",
+					"lost",
+					"tied",
+					"otl",
+					"cid",
+					"abbrev",
+					"region",
+					"name",
+					"colors",
+					"imgURL",
+					"imgURLSmall",
+				],
 				season: inputs.season,
 			});
 

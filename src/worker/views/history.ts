@@ -71,12 +71,16 @@ export default defineView({
 				seasonAttrs: [
 					"playoffRoundsWon",
 					"abbrev",
+					"cid",
 					"region",
 					"name",
 					"won",
 					"lost",
 					"tied",
 					"otl",
+					"colors",
+					"imgURL",
+					"imgURLSmall",
 				],
 				season,
 			});
@@ -162,6 +166,11 @@ export default defineView({
 						...p2.stats,
 						tid,
 						abbrev: t?.seasonAttrs.abbrev ?? "???",
+						region: t?.seasonAttrs.region ?? "",
+						teamName: t?.seasonAttrs.name ?? "",
+						colors: t?.seasonAttrs.colors,
+						imgURL: t?.seasonAttrs.imgURL,
+						imgURLSmall: t?.seasonAttrs.imgURLSmall,
 					},
 				};
 			};
@@ -172,6 +181,7 @@ export default defineView({
 			})[] = [];
 			const individualAwardsPlayoffs: typeof individualAwards = [];
 			const teamAwards: (Omit<AwardInfoTeam, "winner"> & {
+				subdivision?: CollegiateSubdivision;
 				winner: (
 					| Awaited<ReturnType<typeof augmentPlayer>>
 					| { pos?: string }
@@ -307,6 +317,7 @@ export default defineView({
 				awards.bestRecordFcs !== undefined
 					? teamsByTid[awards.bestRecordFcs]
 					: undefined;
+			const userTeam = teams.find((t) => t.tid === g.get("userTid"));
 
 			return {
 				awards: awardsAugmented,
@@ -319,6 +330,10 @@ export default defineView({
 				retiredPlayers,
 				retiredStat,
 				season,
+				userCid: userTeam?.seasonAttrs.cid,
+				userSubdivision: getHonorsSplit()
+					? teamSubdivision(userTeam ?? {})
+					: undefined,
 			};
 		}
 	},
