@@ -78,6 +78,9 @@ export default defineView({
 					"lost",
 					"tied",
 					"otl",
+					"colors",
+					"imgURL",
+					"imgURLSmall",
 				],
 				season,
 			});
@@ -165,6 +168,9 @@ export default defineView({
 						abbrev: t?.seasonAttrs.abbrev ?? "???",
 						region: t?.seasonAttrs.region ?? "",
 						teamName: t?.seasonAttrs.name ?? "",
+						colors: t?.seasonAttrs.colors,
+						imgURL: t?.seasonAttrs.imgURL,
+						imgURLSmall: t?.seasonAttrs.imgURLSmall,
 					},
 				};
 			};

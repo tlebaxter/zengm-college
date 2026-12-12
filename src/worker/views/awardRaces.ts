@@ -34,6 +34,9 @@ export default defineView({
 					"abbrev",
 					"region",
 					"name",
+					"colors",
+					"imgURL",
+					"imgURLSmall",
 				],
 				season: inputs.season,
 			});

@@ -24,7 +24,7 @@ import {
 	SubdivisionToggle,
 	useSubdivision,
 } from "../components/SubdivisionToggle.tsx";
-import { TeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
+import { PlayerChip } from "../components/PlayerChip.tsx";
 import type { CollegiateSubdivision } from "../../common/collegiateSubdivision.ts";
 import { getHonorTeamSectionTitle } from "../../common/awardDisplayNames.ts";
 import {
@@ -606,36 +606,27 @@ const CollegiateAwardRaces = ({
 														{players.length === 0 ? (
 															<p className="mt-2">No candidates yet...</p>
 														) : (
-															players.map((player) => (
-																<div key={player.pid}>
-																	<span
-																		className={
-																			player.currentStats?.tid === userTid
-																				? "table-info"
-																				: undefined
-																		}
-																	>
-																		{player.pos}{" "}
-																		<b>
-																			<a
-																				href={helpers.leagueUrl([
-																					"player",
-																					player.pid,
-																				])}
-																			>
-																				{player.firstName} {player.lastName}
-																			</a>
-																		</b>{" "}
-																		(
-																		<TeamAbbrevLink
-																			abbrev={player.currentStats?.abbrev}
-																			season={season}
-																			tid={player.currentStats?.tid}
-																		/>
-																		)
-																	</span>
-																</div>
-															))
+															players.map((player) => {
+																const team =
+																	player.currentStats?.tid === undefined
+																		? undefined
+																		: teams[player.currentStats.tid];
+																return (
+																	<PlayerChip
+																		key={player.pid}
+																		abbrev={player.currentStats?.abbrev}
+																		colors={team?.seasonAttrs.colors}
+																		imgURL={team?.seasonAttrs.imgURL}
+																		imgURLSmall={team?.seasonAttrs.imgURLSmall}
+																		name={`${player.firstName} ${player.lastName}`}
+																		pid={player.pid}
+																		pos={player.pos}
+																		season={season}
+																		tid={player.currentStats?.tid}
+																		userTid={userTid}
+																	/>
+																);
+															})
 														)}
 													</div>
 												);

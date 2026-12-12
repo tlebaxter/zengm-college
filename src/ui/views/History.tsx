@@ -1,4 +1,5 @@
 import { MoreLinks } from "../components/MoreLinks.tsx";
+import { PlayerChip } from "../components/PlayerChip.tsx";
 import { RetiredPlayers } from "../components/RetiredPlayers.tsx";
 import { TeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
 import {
@@ -32,6 +33,7 @@ const NO_WINNER = "No winner";
 
 const Winner = ({
 	award,
+	chip,
 	indentStats,
 	p,
 	season,
@@ -40,6 +42,7 @@ const Winner = ({
 	award:
 		| ActualProps["awards"]["individualAwards"][number]
 		| ActualProps["awards"]["teamAwards"][number];
+	chip?: boolean;
 	indentStats?: boolean;
 	p:
 		| ActualProps["awards"]["individualAwards"][number]["winner"]
@@ -68,21 +71,36 @@ const Winner = ({
 
 	return (
 		<>
-			<div>
-				<span className={p.stats.tid === userTid ? "table-info" : undefined}>
-					{p.pos}{" "}
-					<b>
-						<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a>
-					</b>{" "}
-					(
-					<TeamAbbrevLink
-						tid={p.stats.tid}
-						abbrev={p.stats.abbrev}
-						season={season}
-					/>
-					)
-				</span>
-			</div>
+			{chip ? (
+				<PlayerChip
+					abbrev={p.stats.abbrev}
+					colors={p.stats.colors}
+					imgURL={p.stats.imgURL}
+					imgURLSmall={p.stats.imgURLSmall}
+					name={p.name}
+					pid={p.pid}
+					pos={p.pos}
+					season={season}
+					tid={p.stats.tid}
+					userTid={userTid}
+				/>
+			) : (
+				<div>
+					<span className={p.stats.tid === userTid ? "table-info" : undefined}>
+						{p.pos}{" "}
+						<b>
+							<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a>
+						</b>{" "}
+						(
+						<TeamAbbrevLink
+							tid={p.stats.tid}
+							abbrev={p.stats.abbrev}
+							season={season}
+						/>
+						)
+					</span>
+				</div>
+			)}
 			<div className={indentStats ? "ms-3" : undefined}>
 				{stats
 					.map(
@@ -184,28 +202,26 @@ const CompactWinner = ({
 }) => {
 	if (!isNamedPlayer(p)) {
 		return p?.pos ? (
-			<div>
-				{p.pos} {NO_WINNER}
+			<div className="rounded px-2 py-1 mb-1 text-body-secondary border">
+				<span className="fw-bold me-2">{p.pos}</span>
+				{NO_WINNER}
 			</div>
 		) : null;
 	}
 
 	return (
-		<div>
-			<span className={p.stats.tid === userTid ? "table-info" : undefined}>
-				{p.pos}{" "}
-				<b>
-					<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a>
-				</b>{" "}
-				(
-				<TeamAbbrevLink
-					tid={p.stats.tid}
-					abbrev={p.stats.abbrev}
-					season={season}
-				/>
-				)
-			</span>
-		</div>
+		<PlayerChip
+			abbrev={p.stats.abbrev}
+			colors={p.stats.colors}
+			imgURL={p.stats.imgURL}
+			imgURLSmall={p.stats.imgURLSmall}
+			name={p.name}
+			pid={p.pid}
+			pos={p.pos}
+			season={season}
+			tid={p.stats.tid}
+			userTid={userTid}
+		/>
 	);
 };
 
@@ -246,6 +262,7 @@ const AwardRoster = ({
 								) : p ? (
 									<Winner
 										award={award}
+										chip
 										indentStats
 										p={p}
 										season={season}
@@ -318,6 +335,7 @@ const IndividualAwardCard = ({
 		{award.winner ? (
 			<Winner
 				award={award}
+				chip
 				p={award.winner}
 				season={season}
 				userTid={userTid}
@@ -530,13 +548,15 @@ const CollegiateSeasonSummary = ({
 						}
 						return (
 							<div key={i} className="mb-3">
-								{helpers.plural(firstAward.name, groupedAwards.length)}
-								{": "}
+								<div className="fw-semibold mb-1">
+									{helpers.plural(firstAward.name, groupedAwards.length)}
+								</div>
 								{groupedAwards.map((award, j) =>
 									award.winner ? (
 										<Winner
 											key={j}
 											award={award}
+											chip
 											p={award.winner}
 											season={awards.season}
 											userTid={userTid}
