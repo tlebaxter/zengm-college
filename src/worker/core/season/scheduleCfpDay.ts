@@ -356,18 +356,24 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 		bowlId?: string;
 	}[] = [];
 	const round = fbs[roundToPlay] ?? [];
-	for (const game of round) {
-		if (
-			game.away &&
+	// A round is one game week. Once its earliest date is up, every unfinished
+	// game in that round is played together, even when sites list later dates.
+	const roundIsThisWeek = round.some(
+		(game) =>
+			game.away !== undefined &&
 			seriesWinner(game.home, game.away) === undefined &&
-			game.postseasonOrder === choice.order
-		) {
-			gamesToday.push({
-				homeTid: game.home.tid,
-				awayTid: game.away.tid,
-				neutralSite: game.neutralSite === true,
-				...(game.bowlId ? { bowlId: game.bowlId } : {}),
-			});
+			game.postseasonOrder === choice.order,
+	);
+	if (roundIsThisWeek) {
+		for (const game of round) {
+			if (game.away && seriesWinner(game.home, game.away) === undefined) {
+				gamesToday.push({
+					homeTid: game.home.tid,
+					awayTid: game.away.tid,
+					neutralSite: game.neutralSite === true,
+					...(game.bowlId ? { bowlId: game.bowlId } : {}),
+				});
+			}
 		}
 	}
 	for (const bowl of playoffSeries.bowls ?? []) {
@@ -384,13 +390,7 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 		}
 	}
 
-	const playingPlayoffRound = (fbs[roundToPlay] ?? []).some(
-		(game) =>
-			game.away !== undefined &&
-			seriesWinner(game.home, game.away) === undefined &&
-			game.postseasonOrder === choice.order,
-	);
-	if (playingPlayoffRound && fcs?.[roundToPlay]) {
+	if (roundIsThisWeek && fcs?.[roundToPlay]) {
 		for (const game of fcs[roundToPlay]!) {
 			if (game.away && seriesWinner(game.home, game.away) === undefined) {
 				gamesToday.push({

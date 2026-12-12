@@ -1,6 +1,9 @@
 import { assert, beforeAll, beforeEach, describe, test } from "vitest";
 import { PHASE } from "../../../common/constants.ts";
-import { BOWL_WEEK_ORDER } from "../../../common/collegiateBowls2026.ts";
+import {
+	BOWL_WEEK_ORDER,
+	postseasonOrder,
+} from "../../../common/collegiateBowls2026.ts";
 import type { PlayoffSeries } from "../../../common/types.ts";
 import { mockIDBLeague, resetCache, resetG } from "../../../test/helpers.ts";
 import { idb } from "../../db/index.ts";
@@ -316,5 +319,64 @@ describe("2027 CFP schedule and selection payouts", () => {
 		assert.strictEqual(scheduled[0]?.awayTid, 25);
 		assert.strictEqual(scheduled[0]?.neutralSite, true);
 		assert.strictEqual(scheduled[0]?.bowlId, "reliaquest");
+	});
+
+	test("plays every game in a split-date round during that one week", async () => {
+		await newSchedulePlayoffsDay();
+		const stored = await idb.cache.playoffSeries.get(season);
+		if (!stored) {
+			throw new Error("missing playoff series");
+		}
+		for (const [index, game] of (stored.series[0] ?? []).entries()) {
+			if (index >= 4) {
+				game.postseasonOrder = postseasonOrder(12, 14);
+			}
+		}
+		await idb.cache.playoffSeries.put(stored);
+		await newSchedulePlayoffsDay();
+		const scheduled = await idb.cache.schedule.getAll();
+		assert.strictEqual(scheduled.length, 8);
+		assert.ok(scheduled.some((game) => game.homeTid === 0));
+		assert.ok(scheduled.some((game) => game.homeTid === 7));
+		assert.ok(scheduled.every((game) => game.homeTid !== 24));
+	});
+
+	test("plays every quarterfinal in one week after the bowl week", async () => {
+		await newSchedulePlayoffsDay();
+		const first = await idb.cache.playoffSeries.get(season);
+		if (!first) {
+			throw new Error("missing playoff series");
+		}
+		for (const game of first.series[0] ?? []) {
+			game.home.won = 1;
+		}
+		await idb.cache.playoffSeries.put(first);
+		await newSchedulePlayoffsDay();
+		const second = await idb.cache.playoffSeries.get(season);
+		if (!second) {
+			throw new Error("missing playoff series");
+		}
+		for (const game of second.series[1] ?? []) {
+			game.home.won = 1;
+		}
+		for (const bowl of second.bowls ?? []) {
+			bowl.done = true;
+		}
+		await idb.cache.playoffSeries.put(second);
+		await newSchedulePlayoffsDay();
+		const scheduled = await idb.cache.schedule.getAll();
+		const stored = await idb.cache.playoffSeries.get(season);
+		const quarterfinals = stored?.series[2] ?? [];
+		assert.strictEqual(quarterfinals.length, 4);
+		assert.strictEqual(scheduled.length, 4);
+		assert.strictEqual(
+			new Set(quarterfinals.map((game) => game.postseasonOrder)).size,
+			1,
+		);
+		assert.ok(
+			new Set(quarterfinals.map((game) => game.dateLabel)).size > 1,
+			quarterfinals.map((game) => game.dateLabel).join(", "),
+		);
+		assert.ok(scheduled.every((game) => game.neutralSite === true));
 	});
 });

@@ -23,6 +23,7 @@ import {
 	buildFirstRound,
 	buildQuarterfinals,
 	buildSecondRound,
+	buildSemifinals,
 	buildSelectionCards,
 	choosePostseasonDay,
 	fcsSeedsFromTeams,
@@ -771,5 +772,44 @@ describe("quarterfinal sites follow the paths", () => {
 		assert.strictEqual(games[0]?.name, "Allstate Sugar Bowl");
 		assert.strictEqual(games[0]?.neutralSite, true);
 		assert.strictEqual(games[3]?.name, "Vrbo Fiesta Bowl");
+	});
+
+	test("plays a round on one sim week and keeps each site's date", () => {
+		const winners = SECOND_ROUND_HOME_SEEDS.map((seed) => ({
+			tid: seed,
+			cid: 0,
+			seed,
+		}));
+		const paths = {
+			quarterfinalBySeed: ["fiesta", "cotton", "peach", "rose"] as [
+				string,
+				string,
+				string,
+				string,
+			],
+			semifinalForSeed1: "orange",
+			semifinalOther: "sugar",
+		};
+		const quarterfinals = buildQuarterfinals(2026, paths, winners);
+		assert.strictEqual(quarterfinals.length, 4);
+		assert.deepEqual(
+			[...new Set(quarterfinals.map((game) => game.postseasonOrder))],
+			[postseasonOrder(12, 30)],
+		);
+		assert.ok(quarterfinals.some((game) => game.dateLabel === "Dec 30"));
+		assert.ok(quarterfinals.some((game) => game.dateLabel === "Jan 1"));
+		assert.strictEqual(quarterfinals[0]?.bowlId, "fiesta");
+		assert.strictEqual(quarterfinals[3]?.bowlId, "cotton");
+
+		const semifinals = buildSemifinals(2026, paths, winners.slice(0, 4));
+		assert.strictEqual(semifinals.length, 2);
+		assert.deepEqual(
+			[...new Set(semifinals.map((game) => game.postseasonOrder))],
+			[postseasonOrder(1, 14)],
+		);
+		assert.deepEqual(semifinals.map((game) => game.dateLabel).sort(), [
+			"Jan 14",
+			"Jan 15",
+		]);
 	});
 });
