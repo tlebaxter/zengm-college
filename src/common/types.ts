@@ -1322,6 +1322,8 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	developmentWeight?: number;
 	recruitStars?: 2 | 3 | 4 | 5;
 	proCeiling?: number;
+	frameWeight?: number;
+	physicalOutlier?: boolean;
 	collegeGrowthArchetype?: "bust" | "normal" | "boom" | "earlyStar";
 	collegePeakOvr?: number;
 	lastCollegeOvrDelta?: number;
@@ -1485,6 +1487,8 @@ export type FeederDraftExportPlayer = {
 	srID?: string;
 	tid: number;
 	weight: number;
+	frameWeight?: number;
+	physicalOutlier?: boolean;
 	crossLeagueKey: string;
 	collegePid: number;
 	proCeiling?: number;

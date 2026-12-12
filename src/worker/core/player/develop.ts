@@ -18,8 +18,9 @@ import type {
 	MinimalPlayerRatings,
 	NonEmptyArray,
 } from "../../../common/types.ts";
-import genWeight from "./genWeight.ts";
 import potEstimator from "./potEstimator.ts";
+import { heightToInches } from "./heightToInches.ts";
+import { advanceFootballWeight, deriveFrameWeight } from "./footballFrame.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSettings.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
@@ -222,7 +223,9 @@ type DevelopPlayer = {
 	pos?: string;
 	ratings: NonEmptyArray<MinimalPlayerRatings>;
 	tid: number;
+	hgt?: number;
 	weight: number;
+	frameWeight?: number;
 	srID?: string;
 	highSchoolClassYear?: number;
 	collegiateSeasonsUsed?: number;
@@ -234,6 +237,29 @@ type DevelopPlayer = {
 	collegeGrowthArchetype?: CollegeGrowthArchetype;
 	collegePeakOvr?: number;
 	lastCollegeOvrDelta?: number;
+	injuries?: {
+		season: number;
+		games: number;
+	}[];
+};
+
+const ratingStrength = (ratings: MinimalPlayerRatings) => {
+	if ("stre" in ratings && typeof ratings.stre === "number") {
+		return ratings.stre;
+	}
+	return 0;
+};
+
+const missedFootballSeason = (p: DevelopPlayer, season: number) => {
+	if (
+		p.injuries?.some(
+			(injury) => injury.season === season - 1 && injury.games >= 6,
+		)
+	) {
+		return true;
+	}
+	const gamesPlayed = getLastSeasonGamesPlayed(p.stats, season);
+	return gamesPlayed !== undefined && gamesPlayed <= 2;
 };
 
 const develop = async (
@@ -242,6 +268,7 @@ const develop = async (
 	newPlayer: boolean = false,
 	coachingLevel: number = DEFAULT_LEVEL,
 	skipPot: boolean = false, // Only for making testing or core/debug faster
+	facilitiesLevel: number = DEFAULT_LEVEL,
 ) => {
 	const ratings = last(p.ratings);
 	// A manual position is the one this player develops at. Apply it before growth so the season uses that position, not the previous label.
@@ -260,6 +287,8 @@ const develop = async (
 		}
 
 		if (!ratings.locked) {
+			const heightRatingBefore = ratings.hgt;
+			const strengthBefore = ratingStrength(ratings);
 			if (collegeFootball) {
 				const ovrBefore = ratings.ovr;
 				const collegiateClass =
@@ -303,6 +332,34 @@ const develop = async (
 				);
 			} else {
 				await developSeason(ratings, age, p.srID, coachingLevel, false);
+			}
+
+			if (__SPORT === "football") {
+				if (typeof p.hgt === "number" && ratings.hgt !== heightRatingBefore) {
+					const nextHeight = heightToInches(ratings.hgt);
+					const grew = nextHeight - p.hgt;
+					p.hgt = nextHeight;
+					if (grew > 0) {
+						p.frameWeight =
+							(p.frameWeight ?? deriveFrameWeight(ratings.pos, nextHeight)) +
+							Math.round(grew * 5);
+					}
+				}
+				if (p.frameWeight === undefined) {
+					p.frameWeight = deriveFrameWeight(
+						ratings.pos,
+						typeof p.hgt === "number" ? p.hgt : heightToInches(ratings.hgt),
+					);
+				}
+				p.weight = advanceFootballWeight({
+					pos: ratings.pos,
+					age,
+					weight: p.weight,
+					frameWeight: p.frameWeight,
+					strengthGain: ratingStrength(ratings) - strengthBefore,
+					missedSeason: missedFootballSeason(p, ratings.season),
+					facilitiesLevel,
+				});
 			}
 		}
 	}
@@ -357,30 +414,6 @@ const develop = async (
 
 	if (collegeFootball && p.collegePeakOvr === undefined) {
 		p.collegePeakOvr = ratings.ovr;
-	}
-
-	if (!ratings.locked && years > 0) {
-		// In the NBA displayed weights seem to never change and seem inaccurate
-		if (__SPORT === "football") {
-			const newWeight = genWeight(
-				ratings.hgt,
-				(ratings as any).stre,
-				ratings.pos,
-			);
-			if (p.ratings.length <= 1) {
-				p.weight = newWeight;
-			} else {
-				// Not a new player? Don't adjust too much.
-				const oldWeight = p.weight;
-				if (newWeight - oldWeight > 10) {
-					p.weight = oldWeight + 10;
-				} else if (newWeight - oldWeight < -10) {
-					p.weight = oldWeight - 10;
-				} else {
-					p.weight = newWeight;
-				}
-			}
-		}
 	}
 
 	ratings.skills = skills(ratings);

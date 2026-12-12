@@ -63,6 +63,12 @@ export const facilitiesEffectAttendance = (level: number) => {
 	// -0.0375 to 0.0375
 	return 0.0375 * effect;
 };
+
+// Speeds body-composition moves toward a player's frame. Neutral at DEFAULT_LEVEL.
+// About 0.5x at a neglected budget and about 1.5x at a maxed one.
+export const facilitiesEffectWeight = (level: number) => {
+	return 1 + 0.45 * levelToEffect(level);
+};
 export const healthEffect = (level: number) => {
 	const effect = levelToEffect(level);
 	return -0.12 * effect;

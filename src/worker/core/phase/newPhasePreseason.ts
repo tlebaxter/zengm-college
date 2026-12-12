@@ -375,12 +375,17 @@ const newPhasePreseason = async (
 	}
 
 	const coachingLevels: Record<number, number> = {};
+	const facilitiesLevels: Record<number, number> = {};
 	for (const t of teams) {
 		const teamSeasons = await idb.merged.teamSeasons.getAll({
 			tid: t.tid,
 			seasons: [newSeason - 3, newSeason - 1],
 		});
 		coachingLevels[t.tid] = await finances.getLevelLastThree("coaching", {
+			t,
+			teamSeasons,
+		});
+		facilitiesLevels[t.tid] = await finances.getLevelLastThree("facilities", {
 			t,
 			teamSeasons,
 		});
@@ -513,7 +518,14 @@ const newPhasePreseason = async (
 		} else {
 			// Update ratings
 			player.addRatingsRow(p, scoutingLevel);
-			await player.develop(p, 1, false, coachingLevels[p.tid]);
+			await player.develop(
+				p,
+				1,
+				false,
+				coachingLevels[p.tid],
+				false,
+				facilitiesLevels[p.tid],
+			);
 		}
 
 		if (

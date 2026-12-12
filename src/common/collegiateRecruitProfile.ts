@@ -30,18 +30,48 @@ export const getStateAbbrevFromLoc = (bornLoc: string | undefined) => {
 	return /^[A-Z]{2}$/.test(state) ? state : undefined;
 };
 
-export const rollRecruitStars = (random: () => number): RecruitStars => {
+const starBands = (frameFit: number | undefined) => {
+	if (frameFit === undefined || (frameFit >= 0.55 && frameFit <= 0.85)) {
+		return { five: 0.01, four: 0.11, three: 0.51 };
+	}
+	if (frameFit < 0.4) {
+		return { five: 0.0005, four: 0.03, three: 0.4 };
+	}
+	if (frameFit < 0.55) {
+		return { five: 0.004, four: 0.06, three: 0.46 };
+	}
+	return { five: 0.02, four: 0.15, three: 0.55 };
+};
+
+export const rollRecruitStars = (
+	random: () => number,
+	frameFit?: number,
+): RecruitStars => {
 	const roll = random();
-	if (roll < 0.01) {
+	const bands = starBands(frameFit);
+	if (roll < bands.five) {
 		return 5;
 	}
-	if (roll < 0.11) {
+	if (roll < bands.four) {
 		return 4;
 	}
-	if (roll < 0.51) {
+	if (roll < bands.three) {
 		return 3;
 	}
 	return 2;
+};
+
+export const effectiveFrameFit = (
+	frameFit: number | undefined,
+	physicalOutlier: boolean | undefined,
+) => {
+	if (frameFit === undefined) {
+		return undefined;
+	}
+	if (physicalOutlier) {
+		return Math.max(frameFit, 0.65);
+	}
+	return frameFit;
 };
 
 const rollBetween = (
@@ -144,15 +174,31 @@ export const getDisplayedPotFromStars = (
 export const rollCollegiateRecruitProfile = ({
 	bornLoc,
 	random = Math.random,
+	frameFit,
+	physicalOutlier,
 }: {
 	bornLoc?: string;
 	random?: () => number;
+	frameFit?: number;
+	physicalOutlier?: boolean;
 } = {}): CollegiateRecruitProfile => {
-	const recruitStars = rollRecruitStars(random);
+	const fit = effectiveFrameFit(frameFit, physicalOutlier);
+	const recruitStars = rollRecruitStars(random, fit);
+	const shift = fit === undefined ? 0 : (fit - 0.65) * 12;
 	return {
 		recruitStars,
-		proCeiling: rollProCeiling(recruitStars, bornLoc, random),
+		proCeiling: helpers.bound(
+			Math.round(
+				rollProCeiling(recruitStars, bornLoc, random) + shift * (16 / 12),
+			),
+			40,
+			88,
+		),
 		collegeGrowthArchetype: rollCollegeGrowthArchetype(recruitStars, random),
-		displayedPot: getDisplayedPotFromStars(recruitStars, random),
+		displayedPot: helpers.bound(
+			Math.round(getDisplayedPotFromStars(recruitStars, random) + shift),
+			50,
+			92,
+		),
 	};
 };

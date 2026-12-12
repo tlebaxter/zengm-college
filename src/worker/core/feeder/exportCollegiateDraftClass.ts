@@ -91,6 +91,8 @@ export const playerToFeederDraftExport = (
 		stats: p.stats,
 		tid: PLAYER.UNDRAFTED,
 		weight: p.weight,
+		...(p.frameWeight !== undefined ? { frameWeight: p.frameWeight } : {}),
+		...(p.physicalOutlier ? { physicalOutlier: true } : {}),
 	};
 };
 

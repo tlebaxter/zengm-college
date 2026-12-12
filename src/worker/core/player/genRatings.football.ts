@@ -1,7 +1,7 @@
 import genFuzz from "./genFuzz.ts";
 import limitRating from "./limitRating.ts";
-import { heightToInches } from "./heightToInches.ts";
 import { g, helpers } from "../../util/index.ts";
+import { sampleFootballBody, type FootballBody } from "./footballFrame.ts";
 //import posFootball from "./pos.football";
 import {
 	COLLEGIATE_POSITION_COUNTS,
@@ -22,8 +22,6 @@ const getRatingsToBoost = (pos: string) => {
 		// Running QB
 		if (Math.random() < 0.15) {
 			return {
-				hgt: 0.9,
-				spd: 1.25,
 				thv: 0.85,
 				thp: 2,
 				tha: 1.5,
@@ -37,8 +35,6 @@ const getRatingsToBoost = (pos: string) => {
 		}
 
 		return {
-			hgt: 1,
-			spd: 0.5,
 			thv: 1,
 			thp: 2,
 			tha: 2,
@@ -53,8 +49,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "RB") {
 		return {
-			stre: 0.25,
-			spd: 1.3,
 			bsc: 1,
 			elu: 1,
 			rtr: 0.5,
@@ -67,8 +61,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "WR") {
 		return {
-			hgt: 1,
-			spd: 1,
 			elu: 0.5,
 			rtr: 1,
 			hnd: 1,
@@ -82,9 +74,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "TE") {
 		return {
-			hgt: 1,
-			stre: 0.7,
-			spd: 0.5,
 			elu: -0.5,
 			rtr: 0.8,
 			hnd: 0.8,
@@ -98,9 +87,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "OL") {
 		return {
-			spd: -1.5,
-			hgt: 1,
-			stre: 1.25,
 			rbk: 1.1,
 			pbk: 1.1,
 			elu: -1,
@@ -115,9 +101,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "DL") {
 		return {
-			spd: -0.5,
-			hgt: 1.5,
-			stre: 1.25,
 			tck: 0.25,
 			prs: 1.1,
 			rns: 1.1,
@@ -132,9 +115,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "LB") {
 		return {
-			hgt: 0.5,
-			stre: 0.5,
-			spd: 0.25,
 			pcv: 0.25,
 			tck: 1,
 			prs: 0.75,
@@ -150,8 +130,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "CB") {
 		return {
-			hgt: -0.5,
-			spd: 1.2,
 			pcv: 1.2,
 			tck: -0.5,
 			hnd: -0.5,
@@ -167,9 +145,6 @@ const getRatingsToBoost = (pos: string) => {
 
 	if (pos === "S") {
 		return {
-			hgt: -0.5,
-			stre: 0.5,
-			spd: 1,
 			pcv: 0.75,
 			tck: 0.75,
 			prs: -0.5,
@@ -250,6 +225,7 @@ const genRatings = (
 ): {
 	heightInInches: number;
 	ratings: PlayerRatings;
+	footballBody: FootballBody;
 } => {
 	const pos = getPos();
 
@@ -304,18 +280,15 @@ const genRatings = (
 	}
 
 	if (pos === "TE") {
-		rawRatings.stre = helpers.bound(rawRatings.stre, 40, Infinity);
 		rawRatings.rbk = helpers.bound(rawRatings.rbk, 30, Infinity);
 	}
 
 	if (pos === "OL") {
-		rawRatings.stre = helpers.bound(rawRatings.stre, 60, Infinity);
 		rawRatings.rbk = helpers.bound(rawRatings.rbk, 40, Infinity);
 		rawRatings.pbk = helpers.bound(rawRatings.pbk, 40, Infinity);
 	}
 
 	if (pos === "DL") {
-		rawRatings.stre = helpers.bound(rawRatings.stre, 60, Infinity);
 		rawRatings.prs = helpers.bound(rawRatings.prs, 40, Infinity);
 		rawRatings.rns = helpers.bound(rawRatings.rns, 40, Infinity);
 	}
@@ -324,19 +297,10 @@ const genRatings = (
 		rawRatings.tck = helpers.bound(rawRatings.tck, 50, Infinity);
 	}
 
-	if (pos === "CB") {
-		rawRatings.spd = helpers.bound(rawRatings.spd, 60, Infinity);
-	}
-
-	if (pos === "S") {
-		rawRatings.spd = helpers.bound(rawRatings.spd, 50, Infinity);
-	}
-
-	for (const rating of ["hgt", "spd"] as const) {
-		rawRatings[rating] = limitRating(
-			rawRatings[rating] + truncGauss(20, 10, 0, 40),
-		);
-	}
+	const body = sampleFootballBody(pos);
+	rawRatings.hgt = body.hgt;
+	rawRatings.stre = body.stre;
+	rawRatings.spd = body.spd;
 
 	rawRatings.endu = limitRating(rawRatings.endu + truncGauss(12.5, 10, 0, 25));
 	rawRatings.bsc = limitRating(rawRatings.bsc + truncGauss(10, 10, 0, 20));
@@ -388,8 +352,9 @@ const genRatings = (
 	}, 1000);*/
 
 	return {
-		heightInInches: heightToInches(ratings.hgt),
+		heightInInches: body.heightInInches,
 		ratings,
+		footballBody: body,
 	};
 };
 
