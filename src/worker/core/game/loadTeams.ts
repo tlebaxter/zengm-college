@@ -269,9 +269,16 @@ export const processTeam = async (
 	for (const p of players) {
 		const injuryFactor = playThroughInjuriesFactor(p.injury.gamesRemaining);
 
-		// p.jerseyNumber fallback is for exhibition game players for the current season with no stats
-		const jerseyNumber =
-			p.stats.length > 0 ? p.stats.at(-1)!.jerseyNumber : p.jerseyNumber;
+		// A stats row from this season is the number he has already dressed in. Before
+		// that row exists, the root number is current. Last season's row is not.
+		const lastStats = p.stats.at(-1);
+		const dressedNumber =
+			lastStats !== undefined &&
+			lastStats.season === g.get("season") &&
+			(playoffs ? !!lastStats.playoffs : !lastStats.playoffs)
+				? lastStats.jerseyNumber
+				: undefined;
+		const jerseyNumber = dressedNumber ?? helpers.getJerseyNumber(p);
 
 		const rating = last(p.ratings);
 		const playerCompositeRatings: any = {};
