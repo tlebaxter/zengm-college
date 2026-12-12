@@ -75,6 +75,17 @@ export const getAllConferenceTierLabel = (
 	confName: string,
 ) => `${levelTitle} All-${confName}`;
 
+export const CONFERENCE_FRESHMAN_AWARD_NAME = "All-Freshman";
+
+const LEGACY_CONFERENCE_FRESHMAN_AWARD_NAME = "All-Conference Freshman";
+
+// Leagues already store the old name on player and season awards. Display
+// keeps the short code ALRCONF, which stats and formulas still key off.
+export const displayConferenceFreshmanAwardName = (name: string) =>
+	name === LEGACY_CONFERENCE_FRESHMAN_AWARD_NAME
+		? CONFERENCE_FRESHMAN_AWARD_NAME
+		: name;
+
 export function getCollegiateAwardName(type: string): string {
 	let mapped = type;
 
@@ -104,6 +115,7 @@ export function getCollegiateAwardName(type: string): string {
 		} else if (type === "All-Rookie" || type === "All-Rookie Team") {
 			mapped = type === "All-Rookie" ? "All-Freshman" : "All-Freshman Team";
 		}
+		mapped = displayConferenceFreshmanAwardName(mapped);
 	} else if (isSport("basketball")) {
 		if (type === "Most Valuable Player") {
 			mapped = "Naismith Trophy";

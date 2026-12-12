@@ -31,4 +31,8 @@ test("college football trophy names match the award they describe", () => {
 		getCollegiateAwardName("All-Rookie Team"),
 		"All-Freshman Team",
 	);
+	assert.strictEqual(
+		getCollegiateAwardName("All-Conference Freshman"),
+		"All-Freshman",
+	);
 });
