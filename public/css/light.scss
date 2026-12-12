@@ -1456,6 +1456,15 @@ button.fast-forward {
 	--stadium-ghost-fill: #fff7ed;
 	--stadium-ghost-ink: #9a3412;
 	--stadium-hatch: #1f2937;
+	--stadium-bg: #f4f7fb;
+	--stadium-panel: #ffffff;
+	--stadium-card: #f8fafc;
+	--stadium-border: #cbd5e1;
+	--stadium-accent: #0284c7;
+	--stadium-pos: #047857;
+	--stadium-warn: #b45309;
+	--stadium-neg: #b91c1c;
+	--stadium-grid-major: rgba(2, 132, 199, 0.18);
 }
 
 @include media-breakpoint-up(sm) {

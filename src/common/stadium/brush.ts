@@ -1,5 +1,7 @@
 import {
+	DEFAULT_FIELD_LAYOUT,
 	PRESS_PREMIUM_CUTOFF,
+	type FieldLayout,
 	type SeatDesignation,
 	type SeatProduct,
 	type Stadium,
@@ -33,14 +35,57 @@ export type BrushTool =
 
 const clone = <T>(value: T): T => structuredClone(value);
 
+export const clampFieldLayout = (
+	layout: Partial<FieldLayout>,
+	zones: readonly StadiumZone[],
+	track: boolean,
+): FieldLayout => {
+	if (track) {
+		return { ...DEFAULT_FIELD_LAYOUT };
+	}
+	const hasWestSuite = zones.some(
+		(z) => z.product === "onFieldSuite" && z.side === "west",
+	);
+	const hasEastSuite = zones.some(
+		(z) => z.product === "onFieldSuite" && z.side === "east",
+	);
+	const minX = hasWestSuite ? -12 : -54;
+	const maxX = hasEastSuite ? 12 : 54;
+	const rawX = Number.isFinite(layout.offsetX)
+		? Math.round(layout.offsetX!)
+		: 0;
+	const rawY = Number.isFinite(layout.offsetY)
+		? Math.round(layout.offsetY!)
+		: 0;
+	return {
+		offsetX: Math.max(minX, Math.min(maxX, rawX)),
+		offsetY: Math.max(-40, Math.min(40, rawY)),
+		snapEastTight: Boolean(layout.snapEastTight),
+	};
+};
+
 export const draftOf = (stadium: Stadium): StadiumDraft => {
 	if (stadium.draft) {
-		return stadium.draft;
+		return {
+			...stadium.draft,
+			fieldLayout: clampFieldLayout(
+				stadium.draft.fieldLayout ??
+					stadium.fieldLayout ??
+					DEFAULT_FIELD_LAYOUT,
+				stadium.draft.zones,
+				stadium.draft.track,
+			),
+		};
 	}
 	return {
 		zones: clone(stadium.zones),
 		track: stadium.track,
 		site: clone(stadium.site),
+		fieldLayout: clampFieldLayout(
+			stadium.fieldLayout ?? DEFAULT_FIELD_LAYOUT,
+			stadium.zones,
+			stadium.track,
+		),
 	};
 };
 
@@ -520,5 +565,26 @@ export const setTailgate = (
 		return refuse("Tailgating is painted on lots, berms, and lawns.");
 	}
 	zone.tailgatePolicy = policy;
+	return { ok: true as const, draft };
+};
+
+export const setFieldLayout = (
+	stadium: Stadium,
+	next: Partial<FieldLayout>,
+) => {
+	const draft = clone(draftOf(stadium));
+	if (draft.track) {
+		return refuse("Remove the running track before shifting the field.");
+	}
+	const current = draft.fieldLayout ?? DEFAULT_FIELD_LAYOUT;
+	draft.fieldLayout = clampFieldLayout(
+		{
+			offsetX: next.offsetX ?? current.offsetX,
+			offsetY: next.offsetY ?? current.offsetY,
+			snapEastTight: next.snapEastTight ?? current.snapEastTight,
+		},
+		draft.zones,
+		draft.track,
+	);
 	return { ok: true as const, draft };
 };

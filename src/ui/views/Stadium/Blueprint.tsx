@@ -161,6 +161,7 @@ const SectorShape = ({
 			) : null}
 			<path
 				d={sector.d}
+				data-kind={sector.kind}
 				fill={sector.fill}
 				fillRule={sector.evenOdd ? "evenodd" : "nonzero"}
 				stroke={
@@ -440,6 +441,7 @@ export const BlueprintSvg = ({
 	onHover,
 	onGhost,
 	onPan,
+	onFieldDrag,
 }: {
 	plan: Blueprint;
 	region: string;
@@ -458,8 +460,14 @@ export const BlueprintSvg = ({
 	onHover: (zoneId: string | null) => void;
 	onGhost: ((slot: GhostSlot) => void) | null;
 	onPan: (dx: number, dy: number) => void;
+	onFieldDrag: ((dx: number, dy: number, done: boolean) => void) | null;
 }) => {
-	const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+	const drag = useRef<{
+		id: number;
+		x: number;
+		y: number;
+		field: boolean;
+	} | null>(null);
 	return (
 		<svg
 			viewBox={`${camera.x} ${camera.y} ${camera.w} ${camera.h}`}
@@ -469,6 +477,20 @@ export const BlueprintSvg = ({
 			style={{ cursor: "grab", touchAction: "none", userSelect: "none" }}
 			onPointerDown={(event) => {
 				const target = event.target;
+				if (
+					onFieldDrag &&
+					target instanceof SVGElement &&
+					target.dataset.kind === "field"
+				) {
+					drag.current = {
+						id: event.pointerId,
+						x: event.clientX,
+						y: event.clientY,
+						field: true,
+					};
+					event.currentTarget.setPointerCapture(event.pointerId);
+					return;
+				}
 				if (target instanceof SVGElement && target.tagName === "path") {
 					return;
 				}
@@ -476,6 +498,7 @@ export const BlueprintSvg = ({
 					id: event.pointerId,
 					x: event.clientX,
 					y: event.clientY,
+					field: false,
 				};
 				event.currentTarget.setPointerCapture(event.pointerId);
 			}}
@@ -493,10 +516,17 @@ export const BlueprintSvg = ({
 				active.x = event.clientX;
 				active.y = event.clientY;
 				if (dx !== 0 || dy !== 0) {
-					onPan(dx, dy);
+					if (active.field && onFieldDrag) {
+						onFieldDrag(dx, dy, false);
+					} else if (!active.field) {
+						onPan(dx, dy);
+					}
 				}
 			}}
 			onPointerUp={() => {
+				if (drag.current?.field && onFieldDrag) {
+					onFieldDrag(0, 0, true);
+				}
 				drag.current = null;
 			}}
 		>

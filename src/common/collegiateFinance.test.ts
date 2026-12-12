@@ -10,8 +10,10 @@ import {
 	collegiateMoneyDelta,
 	collegiateTicketPrice,
 	cpuNilBudget,
+	earnedOperatingRevenue,
 	effectivePop,
 	hypeTargetFromRank,
+	ledgerProfit,
 	initialHype,
 	mediaForSchool,
 	projectedTicketRevenue,
@@ -191,5 +193,47 @@ describe("Sideline name matching", () => {
 			);
 		}
 		assert.equal(COLLEGIATE_BUDGET_MAP.Washington?.football, 7.5);
+	});
+});
+
+describe("stadium ledger lines", () => {
+	test("premium, concessions, parking, upkeep, and rent change operating profit", () => {
+		const base = {
+			conferenceTv: 1000,
+			cfp: 0,
+			tickets: 2000,
+			donations: 0,
+			nilFunding: 0,
+			subsidy: 0,
+			federal: 0,
+			sponsor: 0,
+			merch: 0,
+			bowl: 0,
+			salary: 500,
+			coaching: 0,
+			scouting: 0,
+			health: 0,
+			facilities: 0,
+			scholarships: 0,
+			otherSports: 0,
+			debtService: 0,
+		};
+		const withStadium = {
+			...base,
+			premium: 400,
+			concession: 150,
+			parking: 80,
+			stadiumUpkeep: 200,
+			stadiumDebt: 100,
+			stadiumRent: 50,
+		};
+		assert.equal(
+			earnedOperatingRevenue(withStadium),
+			1000 + 2000 + 400 + 150 + 80,
+		);
+		assert.ok(
+			ledgerProfit(withStadium) <
+				ledgerProfit({ ...base, premium: 400, concession: 150, parking: 80 }),
+		);
 	});
 });

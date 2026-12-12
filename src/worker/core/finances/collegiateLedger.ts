@@ -30,6 +30,7 @@ import {
 	type MediaDeal,
 } from "../../../common/collegiateFinance.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
+import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
@@ -194,6 +195,9 @@ const moneyRow = (teamSeason: TeamSeason): LedgerSnapshot => ({
 	sponsor: teamSeason.revenues.sponsor ?? 0,
 	merch: teamSeason.revenues.merch ?? 0,
 	bowl: teamSeason.revenues.bowl ?? 0,
+	premium: teamSeason.revenues.premium ?? 0,
+	concession: teamSeason.revenues.concession ?? 0,
+	parking: teamSeason.revenues.parking ?? 0,
 	salary: teamSeason.expenses.salary ?? 0,
 	coaching: teamSeason.expenses.coaching ?? 0,
 	scouting: teamSeason.expenses.scouting ?? 0,
@@ -202,6 +206,9 @@ const moneyRow = (teamSeason: TeamSeason): LedgerSnapshot => ({
 	scholarships: teamSeason.expenses.scholarships ?? 0,
 	otherSports: teamSeason.expenses.otherSports ?? 0,
 	debtService: teamSeason.expenses.debtService ?? 0,
+	stadiumUpkeep: teamSeason.expenses.stadiumUpkeep ?? 0,
+	stadiumDebt: teamSeason.expenses.stadiumDebt ?? 0,
+	stadiumRent: teamSeason.expenses.stadiumRent ?? 0,
 });
 
 export const postCollegiateAnnual = async (season: number) => {
@@ -468,7 +475,10 @@ const tierDebtRoom = (tier: CollegiateTier) =>
 	tier === "P4" ? 8000 : tier === "G6" ? 2000 : 500;
 
 export const maybeExpandStadiums = async (season: number) => {
-	if (!g.get("collegiateMode")) {
+	if (
+		!g.get("collegiateMode") ||
+		isCollegeFootballStadiumLeague(g.get("collegiateMode"))
+	) {
 		return;
 	}
 	const teams = await activeTeams();

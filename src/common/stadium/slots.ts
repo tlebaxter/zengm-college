@@ -222,6 +222,33 @@ export const ghostSlots = (input: {
 		}
 	}
 
+	if (!input.track) {
+		for (const side of ["west", "east"] as const) {
+			const host = standsOn(side).find((zone) => zone.layer !== "upper");
+			if (!host || host.product === "onFieldSuite") {
+				continue;
+			}
+			proposals.push({
+				tool: "onFieldSuite",
+				side,
+				label: side === "west" ? "+ W SUITE" : "+ E SUITE",
+				zoneId: host.id,
+				zone: ghostZone({
+					id: `__ghost-suite-${side}`,
+					kind: "stand",
+					side,
+					layer: "lower",
+					overhang: false,
+					seats: 420,
+					product: "onFieldSuite",
+					designation: "none",
+					price: 240,
+					pressSeats: 0,
+				}),
+			});
+		}
+	}
+
 	if (!zones.some((zone) => zone.kind === "tower")) {
 		const press = requiredPressSeats(Math.max(capacity, 8000));
 		const seats = capacity >= PRESS_PREMIUM_CUTOFF ? 400 : 0;

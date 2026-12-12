@@ -147,26 +147,101 @@ export const splitSaturdayCrowd = (input: {
 	const wantedStudents = studentDemand(input.schoolSize, walk, input.hype);
 	const studentAttendance = Math.min(crowd, studentsAvailable, wantedStudents);
 	const generalAttendance = Math.max(0, crowd - studentAttendance);
-	const studentPrice =
-		zones.find((zone) => zone.designation === "student" && zone.price > 0)
-			?.price ?? 15;
-	const generalPrice = input.generalPrice > 0 ? input.generalPrice : 45;
-	const ticketDollars =
-		studentAttendance * studentPrice + generalAttendance * generalPrice;
+	const fallbackGeneralPrice = input.generalPrice > 0 ? input.generalPrice : 45;
+
+	const openGeneralStands = zones.filter(
+		(zone) =>
+			!zone.closed &&
+			zone.kind === "stand" &&
+			zone.seats > 0 &&
+			(zone.product === "bench" || zone.product === "chair") &&
+			zone.designation !== "student" &&
+			zone.designation !== "visitor" &&
+			zone.designation !== "band",
+	);
+	const openStudentStands = zones.filter(
+		(zone) =>
+			!zone.closed &&
+			zone.kind === "stand" &&
+			zone.seats > 0 &&
+			(zone.product === "bench" || zone.product === "chair") &&
+			zone.designation === "student",
+	);
+
+	let ticketDollars = 0;
+	let actualGeneralAttendance = 0;
+	let actualStudentAttendance = 0;
 	let concessionDollars = 0;
-	const people = studentAttendance + generalAttendance + filledVisitors.sold;
-	if (input.stadium.concessionInHouse) {
-		concessionDollars +=
-			studentAttendance *
-			concessionPerPerson("bench", input.stadium.concessionTier);
-		concessionDollars +=
-			generalAttendance *
-			concessionPerPerson("chair", input.stadium.concessionTier);
+
+	const generalCap = openGeneralStands.reduce((sum, z) => sum + z.seats, 0);
+	if (generalCap > 0) {
+		for (const zone of openGeneralStands) {
+			const share = zone.seats / generalCap;
+			const zonePrice = zone.price > 0 ? zone.price : fallbackGeneralPrice;
+			const fairPrice =
+				zone.product === "chair"
+					? fallbackGeneralPrice * 1.15
+					: fallbackGeneralPrice * 0.85;
+			const ratio = fairPrice > 0 ? zonePrice / fairPrice : 1;
+			const elasticity =
+				ratio <= 1 ? 1 + (1 - ratio) * 0.2 : Math.max(0.15, ratio ** -1.25);
+			const att = Math.min(
+				zone.seats,
+				Math.max(0, generalAttendance * share * elasticity),
+			);
+			actualGeneralAttendance += att;
+			ticketDollars += att * zonePrice;
+			if (input.stadium.concessionInHouse) {
+				concessionDollars +=
+					att * concessionPerPerson(zone.product, input.stadium.concessionTier);
+			}
+		}
 	} else {
+		actualGeneralAttendance = generalAttendance;
+		ticketDollars += generalAttendance * fallbackGeneralPrice;
+		if (input.stadium.concessionInHouse) {
+			concessionDollars +=
+				generalAttendance *
+				concessionPerPerson("chair", input.stadium.concessionTier);
+		}
+	}
+
+	const studentCap = openStudentStands.reduce((sum, z) => sum + z.seats, 0);
+	if (studentCap > 0) {
+		for (const zone of openStudentStands) {
+			const share = zone.seats / studentCap;
+			const zonePrice = zone.price > 0 ? zone.price : 15;
+			const ratio = zonePrice / 15;
+			const elasticity =
+				ratio <= 1 ? 1 + (1 - ratio) * 0.1 : Math.max(0.25, ratio ** -1.1);
+			const att = Math.min(
+				zone.seats,
+				Math.max(0, studentAttendance * share * elasticity),
+			);
+			actualStudentAttendance += att;
+			ticketDollars += att * zonePrice;
+			if (input.stadium.concessionInHouse) {
+				concessionDollars +=
+					att * concessionPerPerson(zone.product, input.stadium.concessionTier);
+			}
+		}
+	} else {
+		actualStudentAttendance = studentAttendance;
+		ticketDollars += studentAttendance * 15;
+		if (input.stadium.concessionInHouse) {
+			concessionDollars +=
+				studentAttendance *
+				concessionPerPerson("bench", input.stadium.concessionTier);
+		}
+	}
+
+	const people =
+		actualStudentAttendance + actualGeneralAttendance + filledVisitors.sold;
+	if (!input.stadium.concessionInHouse) {
 		concessionDollars +=
 			people * concessionPerPerson("chair", input.stadium.concessionTier) * 0.4;
 	}
-	const drivers = Math.max(0, people - studentAttendance);
+	const drivers = Math.max(0, people - actualStudentAttendance);
 	const spaces = parkingSpaces(zones);
 	const parked = Math.min(spaces, Math.round(drivers * 0.72));
 	const parkingDollars = parked * Math.max(0, input.stadium.parkingPrice);
@@ -197,9 +272,11 @@ export const splitSaturdayCrowd = (input: {
 		}
 	}
 	return {
-		attendance: Math.round(studentAttendance + generalAttendance),
-		studentAttendance: Math.round(studentAttendance),
+		attendance: Math.round(actualStudentAttendance + actualGeneralAttendance),
+		studentAttendance: Math.round(actualStudentAttendance),
 		visitorFilled: filledVisitors.sold,
+		parkingSpaces: spaces,
+		parkedCars: parked,
 		ticketCash: dollarsToCash(ticketDollars),
 		concessionCash: dollarsToCash(concessionDollars),
 		parkingCash: dollarsToCash(parkingDollars + tailgateDollars),
@@ -257,6 +334,7 @@ export const collegeHomeCourtFactor = (input: {
 		studentAttendance: input.studentAttendance,
 		visitorFilled: input.visitorFilled,
 		rentAway: input.stadium.project?.mode === "teardownRent",
+		fieldLayout: input.stadium.fieldLayout,
 	});
 	return {
 		delta,

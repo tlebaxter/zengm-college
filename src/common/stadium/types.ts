@@ -5,6 +5,12 @@ export const FOOTBALL_HOME_COURT_OVR = 9.15;
 export const DEBT_SERVICE_CAP = 0.38;
 export const AI_DEBT_RISK = 0.25;
 export const COHORT_MATURITY_SEASONS = 20;
+export const CONSTRUCTION_CONTINGENCY_RATE = 0.1;
+export const BOND_ISSUANCE_FEE_RATE = 0.02;
+export const MIN_DSCR = 1.25;
+export const CREDIT_LINE_RATE = 0.0975;
+export const FIELD_SHIFT_COST_DOLLARS = 550000;
+export const TRACK_REMOVAL_COST_DOLLARS = 1850000;
 
 export type StadiumSide = "west" | "east" | "north" | "south";
 export type StadiumCorner = "nw" | "ne" | "sw" | "se";
@@ -75,6 +81,28 @@ export type StadiumDebt = {
 	rate: number;
 };
 
+export type StadiumBond = {
+	id: string;
+	issuedSeason: number;
+	principal: number;
+	remainingYears: number;
+	totalYears: number;
+	rate: number;
+	annualPayment: number;
+};
+
+export type FieldLayout = {
+	offsetX: number;
+	offsetY: number;
+	snapEastTight: boolean;
+};
+
+export const DEFAULT_FIELD_LAYOUT: FieldLayout = {
+	offsetX: 0,
+	offsetY: 0,
+	snapEastTight: false,
+};
+
 export type ProjectMode =
 	| "fitOut"
 	| "phased"
@@ -91,6 +119,7 @@ export type StadiumProject = {
 	nextZones: StadiumZone[];
 	nextSite: StadiumSite | null;
 	nextTrack: boolean;
+	nextFieldLayout?: FieldLayout;
 	rentPerSeason: number;
 	temporarySeats: number;
 };
@@ -104,6 +133,7 @@ export type DonorDrive = {
 	draftZones: StadiumZone[];
 	draftTrack: boolean;
 	draftSite: StadiumSite;
+	draftFieldLayout?: FieldLayout;
 	mode: ProjectMode;
 };
 
@@ -111,6 +141,7 @@ export type StadiumDraft = {
 	zones: StadiumZone[];
 	track: boolean;
 	site: StadiumSite;
+	fieldLayout?: FieldLayout;
 };
 
 export type StadiumCohort = {
@@ -124,6 +155,10 @@ export type Stadium = {
 	zones: StadiumZone[];
 	site: StadiumSite;
 	debt: StadiumDebt | null;
+	bonds?: StadiumBond[];
+	donorEscrow?: number;
+	creditLineBalance?: number;
+	fieldLayout?: FieldLayout;
 	project: StadiumProject | null;
 	drive: DonorDrive | null;
 	draft: StadiumDraft | null;

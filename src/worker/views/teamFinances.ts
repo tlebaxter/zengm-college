@@ -29,6 +29,7 @@ import type { RouteParams } from "../../ui/router/types.ts";
 import { validateOption, validateTeam } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
 import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
+import { totalBondDebt } from "../../common/stadium/funding.ts";
 
 const processInputs = (params: RouteParams<"teamFinances">) => {
 	const show = validateOption(params.show, dropdownKeys.shows, "10");
@@ -383,6 +384,9 @@ export default defineView({
 						sponsor: seasonRow.revenues.sponsor ?? 0,
 						merch: seasonRow.revenues.merch ?? 0,
 						bowl: seasonRow.revenues.bowl ?? 0,
+						premium: seasonRow.revenues.premium ?? 0,
+						concession: seasonRow.revenues.concession ?? 0,
+						parking: seasonRow.revenues.parking ?? 0,
 						salary: payrollThousands,
 						coaching: sliderAnnualCost(
 							tier,
@@ -407,7 +411,14 @@ export default defineView({
 							seasonRow.expenses.otherSports ??
 							otherSportsExpense(tier, media, cfpShare),
 						debtService: seasonRow.expenses.debtService ?? 0,
+						stadiumUpkeep: seasonRow.expenses.stadiumUpkeep ?? 0,
+						stadiumDebt: seasonRow.expenses.stadiumDebt ?? 0,
+						stadiumRent: seasonRow.expenses.stadiumRent ?? 0,
 					};
+					const stadiumDebtValue =
+						collegeFootball && school.stadium
+							? totalBondDebt(school.stadium)
+							: (seasonRow.stadiumDebt ?? 0);
 					nilSummary = {
 						funding: funding / 1000,
 						budget: budgetAmount / 1000,
@@ -418,7 +429,7 @@ export default defineView({
 							ledgerProfit({ ...snapshot, salary: budgetAmount }) / 1000,
 						cash: seasonRow.cash / 1000,
 						stadiumCapacity: seasonRow.stadiumCapacity,
-						stadiumDebt: (seasonRow.stadiumDebt ?? 0) / 1000,
+						stadiumDebt: stadiumDebtValue / 1000,
 						tier,
 					};
 				}

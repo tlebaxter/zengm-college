@@ -14,7 +14,7 @@ import { ghostSlots, stagedZoneIds } from "./slots.ts";
 import { visitorFill } from "./gameday.ts";
 import { synthesizeStadium } from "./synthesize.ts";
 import { isCollegeFootballStadiumLeague } from "./gate.ts";
-import { BENCH_ORANGE, STUDENT_ORANGE, layoutBlueprint } from "./blueprint.ts";
+import { GENERAL_SLATE, STUDENT_ORANGE, layoutBlueprint } from "./blueprint.ts";
 import {
 	fillSide,
 	paintTargets,
@@ -183,6 +183,7 @@ describe("project timeline", () => {
 				newGarage: false,
 				newComplex: false,
 				removeTrack: false,
+				fieldShift: false,
 				teardown: true,
 				relocate: false,
 			}).seasons,
@@ -197,6 +198,7 @@ describe("project timeline", () => {
 				newGarage: false,
 				newComplex: false,
 				removeTrack: false,
+				fieldShift: false,
 				teardown: false,
 				relocate: true,
 			}).seasons,
@@ -211,6 +213,7 @@ describe("project timeline", () => {
 				newGarage: false,
 				newComplex: false,
 				removeTrack: false,
+				fieldShift: false,
 				teardown: false,
 				relocate: false,
 			}).mode,
@@ -433,7 +436,18 @@ describe("blueprint silhouettes", () => {
 	});
 
 	test("student benches use a darker orange than general benches", () => {
-		const plan = draw("Michigan", 107601);
+		const stadium = synthesizeStadium({
+			region: "Michigan",
+			capacity: 107601,
+			season: 2026,
+		});
+		const plan = layoutBlueprint({
+			zones: stadium.zones,
+			track: stadium.track,
+			region: "Michigan",
+			nickname: "Team",
+			colorMode: "occupant",
+		});
 		const student = plan.sectors.find(
 			(sector) => sector.designation === "student",
 		);
@@ -447,7 +461,7 @@ describe("blueprint silhouettes", () => {
 		assert.ok(student);
 		assert.ok(general);
 		assert.strictEqual(student.fill, STUDENT_ORANGE);
-		assert.strictEqual(general.fill, BENCH_ORANGE);
+		assert.strictEqual(general.fill, GENERAL_SLATE);
 		assert.notStrictEqual(student.fill, general.fill);
 	});
 
@@ -687,5 +701,138 @@ describe("cohort", () => {
 		stadium.studentGames = 6;
 		const cohorts = recordCohort(stadium, 2026);
 		assert.strictEqual(cohorts.length, 0);
+	});
+});
+
+describe("capital underwriting", () => {
+	test("a shortfall adds a 2 percent issuance fee and can fail the DSCR covenant", async () => {
+		const { underwriteCapitalPlan } = await import("./funding.ts");
+		const refused = underwriteCapitalPlan({
+			totalCapitalCost: 80000,
+			hasConstruction: true,
+			cash: 1000,
+			donorEscrow: 0,
+			creditLineBalance: 0,
+			existingDebt: 0,
+			existingDebtService: 0,
+			tier: "FCS",
+			prestige: 40,
+			bondTerm: 25,
+			projectedNoi: 1000,
+			trailingRevenue: 20000,
+			pressLegal: true,
+			inConstruction: false,
+		});
+		assert.ok(refused.bondPrincipal > refused.rawShortfall);
+		assert.strictEqual(refused.passesDscr, false);
+		assert.ok(refused.blockers.some((reason) => reason.includes("DSCR")));
+
+		const covered = underwriteCapitalPlan({
+			...refused,
+			totalCapitalCost: 500,
+			hasConstruction: false,
+			cash: 5000,
+			projectedNoi: 4000,
+			pressLegal: true,
+			inConstruction: false,
+			tier: "P4",
+			prestige: 80,
+			bondTerm: 25,
+			existingDebt: 0,
+			existingDebtService: 0,
+			donorEscrow: 0,
+			creditLineBalance: 0,
+			trailingRevenue: 20000,
+		});
+		assert.strictEqual(covered.bondPrincipal, 0);
+		assert.strictEqual(covered.blockers.length, 0);
+	});
+
+	test("donor pledges land in escrow and a credit-line draw covers a cash hole", async () => {
+		const { advanceStadiumYear } = await import("./year.ts");
+		const stadium = synthesizeStadium({
+			region: "Boise State",
+			capacity: 36000,
+			season: 2026,
+		});
+		stadium.drive = {
+			goal: 10000,
+			pledged: 0,
+			seasonsLeft: 2,
+			seasonsTotal: 2,
+			startedSeason: 2025,
+			draftZones: stadium.zones,
+			draftTrack: stadium.track,
+			draftSite: stadium.site,
+			mode: "phased",
+		};
+		const first = advanceStadiumYear({
+			stadium,
+			season: 2026,
+			donor: {
+				alumniSize: 80000,
+				alumniWealth: 60,
+				boosterStrength: 0,
+				prestige: 70,
+				winPct: 0.5,
+				maturedEngaged: 0,
+				fatigue: false,
+				academy: false,
+				tier: "G6",
+			},
+			hype: 0.6,
+			winPct: 0.5,
+			alumniWealth: 60,
+			trailingRevenue: 40000,
+			cash: 2000,
+		});
+		assert.ok((first.stadium.donorEscrow ?? 0) > 0);
+		assert.strictEqual(first.charges.escrowInflow, first.stadium.donorEscrow);
+
+		const broke = advanceStadiumYear({
+			stadium,
+			season: 2026,
+			donor: {
+				alumniSize: 1000,
+				alumniWealth: 10,
+				boosterStrength: 0,
+				prestige: 20,
+				winPct: 0.2,
+				maturedEngaged: 0,
+				fatigue: false,
+				academy: false,
+				tier: "FCS",
+			},
+			hype: 0.2,
+			winPct: 0.2,
+			alumniWealth: 10,
+			trailingRevenue: 1000,
+			cash: -100,
+		});
+		assert.ok((broke.stadium.creditLineBalance ?? 0) > 0);
+		assert.ok(broke.charges.creditLineDelta > 0);
+	});
+
+	test("removing the track and shifting the field is a priced construction line", async () => {
+		const { capitalLines } = await import("./project.ts");
+		const stadium = synthesizeStadium({
+			region: "William & Mary",
+			capacity: 12500,
+			season: 2026,
+		});
+		assert.strictEqual(stadium.track, true);
+		const lines = capitalLines(
+			stadium,
+			stadium.zones,
+			stadium.site,
+			2026,
+			0,
+			false,
+			{ offsetX: 40, offsetY: 0, snapEastTight: true },
+		);
+		assert.ok(lines.some((line) => line.label.includes("track")));
+		assert.ok(
+			lines.some((line) => line.kind === "contingency" && line.cash > 0),
+		);
 	});
 });
