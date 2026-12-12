@@ -61,16 +61,33 @@ export default defineView({
 					!contract.seriesId.startsWith("slate-") &&
 					mine(contract.homeTid, contract.awayTid),
 			);
+			const emptyDays: number[] = [];
+			for (let day = 1; day <= 13; day++) {
+				const hasGame =
+					signed.some((row) => row.week === day) ||
+					slate.some((row) => row.week === day);
+				if (!hasGame) {
+					emptyDays.push(day);
+				}
+			}
+			const byeDay = emptyDays.at(-1);
 			const weeks = Array.from({ length: 13 }, (_, index) => {
 				const day = index + 1;
 				const contract = signed.find((row) => row.week === day);
 				const stored = slate.find((row) => row.week === day);
 				const game = contract ?? stored;
 				if (!game) {
+					if (day === byeDay) {
+						return {
+							week: day,
+							kind: "bye" as const,
+							locked: true,
+						};
+					}
 					return {
 						week: day,
-						kind: "bye" as const,
-						locked: true,
+						kind: "open" as const,
+						locked: false,
 					};
 				}
 				if (game.seriesId.endsWith("-open")) {

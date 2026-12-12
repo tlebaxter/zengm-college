@@ -1424,21 +1424,55 @@ const generateCollegiateSchedule = (
 	solveNonConfForSubdivision(fbsTeams);
 	solveNonConfForSubdivision(fcsTeams);
 
+	const finalMatches = isSport("football")
+		? applyServiceAcademyRegularSeason(
+				matches,
+				new Map(
+					teams.flatMap((team) => {
+						const region = serviceAcademyRegion(team.tid, team.region);
+						return region ? [[team.tid, region] as const] : [];
+					}),
+				),
+				season,
+				new Map(teams.map((team) => [team.tid, team.seasonAttrs.cid])),
+				protectedPairs,
+			)
+		: matches;
+
 	const conferenceGames = new Map<number, number>();
-	for (const team of teams) {
-		let count = 0;
-		for (const opponent of adj.get(team.tid) ?? []) {
-			if (teamByTid.get(opponent)?.seasonAttrs.cid === team.seasonAttrs.cid) {
-				count += 1;
-			}
-		}
-		conferenceGames.set(team.tid, count);
-	}
-	const neutralSchools = new Set<number>();
-	for (const [left, right] of matches) {
+	for (const [left, right] of finalMatches) {
 		const a = teamByTid.get(left);
 		const b = teamByTid.get(right);
-		if (!a || !b || a.seasonAttrs.cid !== b.seasonAttrs.cid) {
+		if (a && b && a.seasonAttrs.cid === b.seasonAttrs.cid) {
+			conferenceGames.set(left, (conferenceGames.get(left) ?? 0) + 1);
+			conferenceGames.set(right, (conferenceGames.get(right) ?? 0) + 1);
+		}
+	}
+	const neutralSchools = new Set<number>();
+	const academyLocked: {
+		homeTid: number;
+		awayTid: number;
+		neutral: boolean;
+	}[] = [];
+	for (const [left, right] of finalMatches) {
+		const a = teamByTid.get(left);
+		const b = teamByTid.get(right);
+		if (!a || !b) {
+			continue;
+		}
+		if (isSport("football")) {
+			const leftRegion = serviceAcademyRegion(a.tid, a.region);
+			const rightRegion = serviceAcademyRegion(b.tid, b.region);
+			if (
+				(leftRegion === "Air Force" &&
+					(rightRegion === "Army" || rightRegion === "Navy")) ||
+				(rightRegion === "Air Force" &&
+					(leftRegion === "Army" || leftRegion === "Navy"))
+			) {
+				academyLocked.push({ homeTid: left, awayTid: right, neutral: false });
+			}
+		}
+		if (a.seasonAttrs.cid !== b.seasonAttrs.cid) {
 			continue;
 		}
 		const leftAbbrev = abbrevOf(a);
@@ -1453,7 +1487,7 @@ const generateCollegiateSchedule = (
 		}
 	}
 	const directed = assignCollegiateHomes(
-		matches.map(([a, b]) => ({ a, b })),
+		finalMatches.map(([a, b]) => ({ a, b })),
 		teams.map((team) => ({
 			tid: team.tid,
 			abbrev: abbrevOf(team) ?? "",
@@ -1462,13 +1496,16 @@ const generateCollegiateSchedule = (
 			neutralConference: neutralSchools.has(team.tid),
 		})),
 		season,
-		locked
-			.filter((contract) => contract.season === season && contract.week !== 0)
-			.map((contract) => ({
-				homeTid: contract.homeTid,
-				awayTid: contract.awayTid,
-				neutral: contract.site === "neutral",
-			})),
+		[
+			...locked
+				.filter((contract) => contract.season === season && contract.week !== 0)
+				.map((contract) => ({
+					homeTid: contract.homeTid,
+					awayTid: contract.awayTid,
+					neutral: contract.site === "neutral",
+				})),
+			...academyLocked,
+		],
 	);
 
 	return {
@@ -1494,20 +1531,6 @@ const newSchedule = (
 			const generated = generateCollegiateSchedule(teams, fcsCids, locked);
 			let tids = generated.matchups;
 			if (isSport("football")) {
-				const tidRegion = new Map<number, string>();
-				for (const team of teams) {
-					const region = serviceAcademyRegion(team.tid, team.region);
-					if (region) {
-						tidRegion.set(team.tid, region);
-					}
-				}
-				tids = applyServiceAcademyRegularSeason(
-					tids,
-					tidRegion,
-					g.get("season"),
-					new Map(teams.map((team) => [team.tid, team.seasonAttrs.cid])),
-					generated.protectedPairs,
-				);
 				const fcsTids = new Set(
 					teams
 						.filter((team) => fcsCids.has(team.seasonAttrs.cid))

@@ -524,6 +524,32 @@ const assertConferenceConventions = (season: number, includeFcs: boolean) => {
 		);
 	}
 
+	for (const team of teams) {
+		let campusHomes = 0;
+		let neutralGames = 0;
+		for (const [homeTid, awayTid] of tids) {
+			if (homeTid !== team.tid && awayTid !== team.tid) {
+				continue;
+			}
+			const otherTid = homeTid === team.tid ? awayTid : homeTid;
+			const other = teamByTid.get(otherTid)!;
+			const isNeutral =
+				other.seasonAttrs.cid === team.seasonAttrs.cid &&
+				isNeutralConferencePair(team.abbrev, other.abbrev);
+			if (isNeutral) {
+				neutralGames += 1;
+			} else if (homeTid === team.tid) {
+				campusHomes += 1;
+			}
+		}
+		const minCampusHomes = neutralGames > 0 ? 5 : 6;
+		assert.isAtLeast(
+			campusHomes,
+			minCampusHomes,
+			`${team.abbrev} has ${campusHomes} campus homes (${neutralGames} neutral), expected at least ${minCampusHomes}`,
+		);
+	}
+
 	assertCollegeCalendar(
 		teams.map((team) => team.tid),
 		tids,
@@ -631,6 +657,13 @@ const assertCollegeCalendar = (
 		);
 		for (const byeWeek of missing) {
 			byeCounts[byeWeek] = (byeCounts[byeWeek] ?? 0) + 1;
+		}
+		for (let i = 1; i < missing.length; i++) {
+			assert.isAbove(
+				missing[i]! - missing[i - 1]!,
+				1,
+				`tid ${tid} has adjacent bye weeks ${missing[i - 1]} and ${missing[i]}`,
+			);
 		}
 	}
 

@@ -1,5 +1,6 @@
 import { assert, describe, test } from "vitest";
 import {
+	assignCollegiateHomes,
 	assignWeeks,
 	buyoutDue,
 	buyoutFees,
@@ -9,6 +10,8 @@ import {
 	fiveConferenceHomeYear,
 	guaranteeForVisit,
 	postGuarantee,
+	roadOocAllowed,
+	twoForOneGuarantee,
 	type OocSchool,
 	type SeasonAvailability,
 } from "./oocScheduling.ts";
@@ -31,12 +34,17 @@ const school = (
 	...overrides,
 });
 
-const openYear = (season: number): SeasonAvailability => ({
+const openYear = (
+	season: number,
+	overrides: Partial<SeasonAvailability> = {},
+): SeasonAvailability => ({
 	season,
 	signedOoc: 0,
 	fcsOpponents: 0,
 	roadOoc: 0,
+	neutralOoc: 0,
 	playsAtHawaii: false,
+	...overrides,
 });
 
 describe("oocScheduling", () => {
@@ -78,36 +86,349 @@ describe("oocScheduling", () => {
 		}
 	});
 
-	test("a road power game is refused in a four-home year", () => {
-		const left = school({ tid: 1, abbrev: "OSU", tier: "P4" });
-		const right = school({ tid: 2, abbrev: "MICH", tier: "P4" });
-		const roadSeason = [2026, 2027, 2028, 2029].find(
-			(season) => !fiveConferenceHomeYear(right.abbrev, season, 9),
+	test("road cap allows two road games for MAC and one in a P4 four-home year", () => {
+		const osu = school({
+			tid: 1,
+			abbrev: "OSU",
+			tier: "P4",
+			prestige: 95,
+			stadiumCapacity: 102780,
+		});
+		const toledo = school({
+			tid: 2,
+			abbrev: "TOL",
+			tier: "G6",
+			prestige: 65,
+			stadiumCapacity: 26000,
+			conferenceGames: 8,
+		});
+		assert.strictEqual(roadOocAllowed(toledo, 2027, false, 0), 2);
+		assert.strictEqual(roadOocAllowed(toledo, 2027, false, 1), 2);
+
+		// A MAC school with one road game already signed can still sign a two-for-one.
+		const macOffer = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			cpu: false,
+			availability: (tid, season) =>
+				tid === toledo.tid && season === 2027
+					? openYear(season, { signedOoc: 1, roadOoc: 1 })
+					: openYear(season),
+		});
+		assert.strictEqual(macOffer.ok, true);
+
+		// In a four-home P4 year, a single road game is allowed and a second is refused.
+		const mich = school({ tid: 3, abbrev: "MICH", tier: "P4" });
+		const fourHomeSeason = [2026, 2027, 2028, 2029].find(
+			(season) => !fiveConferenceHomeYear(mich.abbrev, season, 9),
 		)!;
-		const result = evaluateOffer({
-			user: left,
-			opponent: right,
+		assert.strictEqual(roadOocAllowed(mich, fourHomeSeason, false, 0), 1);
+
+		const refused = evaluateOffer({
+			user: osu,
+			opponent: mich,
 			kind: "homeAndHome",
-			firstSeason: roadSeason,
-			currentSeason: roadSeason,
+			firstSeason: fourHomeSeason,
+			currentSeason: fourHomeSeason,
 			userHomeFirst: true,
 			cpu: true,
-			availability: (_tid, season) => openYear(season),
+			availability: (tid, season) =>
+				tid === mich.tid && season === fourHomeSeason
+					? openYear(season, { signedOoc: 1, roadOoc: 1 })
+					: openYear(season),
 		});
-		assert.strictEqual(result.ok, false);
-		if (!result.ok) {
-			assert.match(result.reason, /road game/);
+		assert.strictEqual(refused.ok, false);
+		if (!refused.ok) {
+			assert.match(refused.reason, /already has its road game/);
+		}
+
+		// When the cap is literally 0, the refusal says there is no road date that year.
+		const noRoadDate = evaluateOffer({
+			user: osu,
+			opponent: mich,
+			kind: "homeAndHome",
+			firstSeason: fourHomeSeason,
+			currentSeason: fourHomeSeason,
+			userHomeFirst: true,
+			cpu: false,
+			availability: (tid, season) =>
+				tid === mich.tid && season === fourHomeSeason
+					? openYear(season, { signedOoc: 2, neutralOoc: 2 })
+					: openYear(season),
+		});
+		assert.strictEqual(noRoadDate.ok, false);
+		if (!noRoadDate.ok) {
+			assert.match(noRoadDate.reason, /no road date/);
 		}
 	});
 
-	test("a richer host pays more for the same visit", () => {
-		assert.strictEqual(guaranteeForVisit("P4", "G6", 95), 2100);
-		assert.strictEqual(guaranteeForVisit("P4", "G6", 78), 1450);
-		assert.strictEqual(guaranteeForVisit("P4", "FCS", 95), 700);
-		assert.strictEqual(guaranteeForVisit("P4", "FCS", 62), 250);
-		assert.strictEqual(guaranteeForVisit("G6", "FCS", 72), 450);
-		assert.strictEqual(guaranteeForVisit("G6", "FCS", 50), 250);
-		assert.strictEqual(guaranteeForVisit("P4", "P4", 95), 0);
+	test("guarantees vary by host prestige, host stadium, visitor prestige, and tier pair", () => {
+		const bigHost = school({
+			tid: 1,
+			abbrev: "OSU",
+			tier: "P4",
+			prestige: 90,
+			stadiumCapacity: 102000,
+		});
+		const smallHost = school({
+			tid: 2,
+			abbrev: "WAKE",
+			tier: "P4",
+			prestige: 90,
+			stadiumCapacity: 31500,
+		});
+		const strongG6 = school({
+			tid: 3,
+			abbrev: "BSU",
+			tier: "G6",
+			prestige: 70,
+			stadiumCapacity: 36000,
+		});
+		const weakG6 = school({
+			tid: 4,
+			abbrev: "AKR",
+			tier: "G6",
+			prestige: 35,
+			stadiumCapacity: 25000,
+		});
+		const peerP4 = school({
+			tid: 5,
+			abbrev: "MICH",
+			tier: "P4",
+			prestige: 88,
+			stadiumCapacity: 107000,
+		});
+		const fcs = school({
+			tid: 6,
+			abbrev: "MONM",
+			tier: "FCS",
+			prestige: 30,
+			stadiumCapacity: 5000,
+		});
+
+		// Bigger stadium pays more than a smaller stadium at the same prestige.
+		assert.isAbove(
+			guaranteeForVisit(bigHost, strongG6),
+			guaranteeForVisit(smallHost, strongG6),
+		);
+		// Same host pays a stronger visitor more than a weaker visitor.
+		assert.isAbove(
+			guaranteeForVisit(bigHost, strongG6),
+			guaranteeForVisit(bigHost, weakG6),
+		);
+		// Same-tier one-offs are paid, not $0.
+		assert.isAbove(guaranteeForVisit(bigHost, peerP4), 0);
+		assert.isAbove(guaranteeForVisit(strongG6, weakG6), 0);
+		assert.isAbove(guaranteeForVisit(fcs, fcs), 0);
+	});
+
+	test("two-for-one discounts the two big-school legs, keeps return at 0, and shifts return year", () => {
+		const osu = school({
+			tid: 1,
+			abbrev: "OSU",
+			tier: "P4",
+			prestige: 94,
+			stadiumCapacity: 102780,
+		});
+		const toledo = school({
+			tid: 2,
+			abbrev: "TOL",
+			tier: "G6",
+			prestige: 66,
+			stadiumCapacity: 26000,
+			conferenceGames: 8,
+		});
+
+		const standard = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			cpu: false,
+			availability: (_tid, season) => openYear(season),
+		});
+		assert.strictEqual(standard.ok, true);
+		if (standard.ok) {
+			const buy = guaranteeForVisit(osu, toledo);
+			const expected = twoForOneGuarantee(osu, toledo);
+			assert.isBelow(expected, buy);
+			assert.strictEqual(standard.legs[0]!.home.tid, osu.tid);
+			assert.strictEqual(standard.legs[0]!.guarantee, expected);
+			assert.strictEqual(standard.legs[1]!.home.tid, toledo.tid);
+			assert.strictEqual(standard.legs[1]!.guarantee, 0);
+			assert.strictEqual(standard.legs[2]!.home.tid, osu.tid);
+			assert.strictEqual(standard.legs[2]!.guarantee, expected);
+		}
+
+		// When Toledo already used both 2027 road dates, the return shifts to 2027.
+		const shifted = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			cpu: false,
+			availability: (tid, season) =>
+				tid === toledo.tid && season === 2027
+					? openYear(season, { signedOoc: 2, roadOoc: 2 })
+					: openYear(season),
+		});
+		assert.strictEqual(shifted.ok, true);
+		if (shifted.ok) {
+			assert.strictEqual(shifted.legs[0]!.home.tid, toledo.tid);
+			assert.strictEqual(shifted.legs[0]!.guarantee, 0);
+			assert.strictEqual(shifted.legs[1]!.home.tid, osu.tid);
+			assert.strictEqual(shifted.legs[2]!.home.tid, osu.tid);
+		}
+
+		// Home-and-home stays $0 on both legs.
+		const hah = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "homeAndHome",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			userHomeFirst: true,
+			cpu: false,
+			availability: (_tid, season) => openYear(season),
+		});
+		assert.strictEqual(hah.ok, true);
+		if (hah.ok) {
+			assert.strictEqual(hah.legs[0]!.guarantee, 0);
+			assert.strictEqual(hah.legs[1]!.guarantee, 0);
+		}
+	});
+
+	test("neutral site uses guaranteeForVisit for the designated home", () => {
+		const osu = school({
+			tid: 1,
+			abbrev: "OSU",
+			tier: "P4",
+			prestige: 94,
+			stadiumCapacity: 102780,
+		});
+		const toledo = school({
+			tid: 2,
+			abbrev: "TOL",
+			tier: "G6",
+			prestige: 64,
+			stadiumCapacity: 26000,
+			conferenceGames: 8,
+		});
+
+		const yourDate = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "neutral",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			designatedHomeTid: toledo.tid,
+			cpu: false,
+			availability: (_tid, season) => openYear(season),
+		});
+		const theirDate = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "neutral",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			designatedHomeTid: osu.tid,
+			cpu: false,
+			availability: (_tid, season) => openYear(season),
+		});
+		assert.strictEqual(yourDate.ok, true);
+		assert.strictEqual(theirDate.ok, true);
+		if (yourDate.ok && theirDate.ok) {
+			assert.strictEqual(
+				yourDate.legs[0]!.guarantee,
+				guaranteeForVisit(toledo, osu),
+			);
+			assert.strictEqual(
+				theirDate.legs[0]!.guarantee,
+				guaranteeForVisit(osu, toledo),
+			);
+			assert.isAbove(yourDate.legs[0]!.guarantee, 0);
+			assert.isAbove(theirDate.legs[0]!.guarantee, 0);
+		}
+	});
+
+	test("assignCollegiateHomes repairs a team under the 6-home floor by flipping an OOC road game", () => {
+		const schools = [
+			{
+				tid: 1,
+				abbrev: "A",
+				cid: 0,
+				conferenceGames: 0,
+				neutralConference: false,
+			},
+			{
+				tid: 2,
+				abbrev: "B",
+				cid: 1,
+				conferenceGames: 0,
+				neutralConference: false,
+			},
+			{
+				tid: 3,
+				abbrev: "C",
+				cid: 2,
+				conferenceGames: 0,
+				neutralConference: false,
+			},
+			{
+				tid: 4,
+				abbrev: "D",
+				cid: 3,
+				conferenceGames: 0,
+				neutralConference: false,
+			},
+		];
+		// Lock 5 campus homes for team 2 and 1 campus home for team 1, leaving an unlocked edge 1-2.
+		// Team 1 has 5 locked homes (via synthetic extra locked opponents 10..14) and team 2 has 7.
+		const extra = [10, 11, 12, 13, 14, 15, 16].map((tid) => ({
+			tid,
+			abbrev: `X${tid}`,
+			cid: tid,
+			conferenceGames: 0,
+			neutralConference: false,
+		}));
+		const locked = [
+			// Team 1 gets 5 locked homes (under floor of 6)
+			{ homeTid: 1, awayTid: 10, neutral: false },
+			{ homeTid: 1, awayTid: 11, neutral: false },
+			{ homeTid: 1, awayTid: 12, neutral: false },
+			{ homeTid: 1, awayTid: 13, neutral: false },
+			{ homeTid: 1, awayTid: 14, neutral: false },
+			// Team 2 gets 7 locked homes (over floor of 6)
+			{ homeTid: 2, awayTid: 10, neutral: false },
+			{ homeTid: 2, awayTid: 11, neutral: false },
+			{ homeTid: 2, awayTid: 12, neutral: false },
+			{ homeTid: 2, awayTid: 13, neutral: false },
+			{ homeTid: 2, awayTid: 14, neutral: false },
+			{ homeTid: 2, awayTid: 15, neutral: false },
+			{ homeTid: 2, awayTid: 16, neutral: false },
+		];
+		const edges = [
+			...locked.map((g) => ({ a: g.homeTid, b: g.awayTid })),
+			{ a: 1, b: 2 },
+		];
+		const directed = assignCollegiateHomes(
+			edges,
+			[...schools, ...extra],
+			2027,
+			locked,
+		);
+		const game12 = directed.find(
+			(g) =>
+				(g.homeTid === 1 && g.awayTid === 2) ||
+				(g.homeTid === 2 && g.awayTid === 1),
+		);
+		assert.ok(game12);
+		assert.strictEqual(game12!.homeTid, 1);
 	});
 
 	test("a short guarantee is refused", () => {
