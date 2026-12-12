@@ -235,7 +235,13 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				firstSeason: selectedYear.season,
 				userHomeFirst,
 				designatedHomeTid,
-				week: selectedYear.season === props.season ? week : undefined,
+				week:
+					selectedYear.season === props.season &&
+					week !== undefined &&
+					week >= 1 &&
+					week <= 13
+						? week
+						: undefined,
 			});
 			setWarning(result.warning);
 			setOpponentTid(undefined);
@@ -446,6 +452,20 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 					</div>
 				</div>
 			) : null}
+			{props.international.length > 0 ? (
+				<div className="alert alert-info mt-3 mb-0">
+					<div className="fw-semibold mb-1">Week 0 international</div>
+					{props.international.map((game) => (
+						<div key={game.seriesId}>
+							{game.awayAbbrev} vs {game.homeAbbrev} in {game.site}.
+							{game.appearanceFee > 0
+								? ` Each school receives ${dollars(game.appearanceFee)}.`
+								: ""}
+							{game.userInGame ? " You are invited." : ""}
+						</div>
+					))}
+				</div>
+			) : null}
 			{!props.canEdit ? (
 				<p className="mt-3 mb-0">
 					The schedule is locked. Buyouts and new series wait until next
@@ -609,13 +629,23 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 									{game.rivalry ? (
 										<span className="badge text-bg-danger">Rivalry</span>
 									) : null}
+									{game.internationalSite ? (
+										<span className="badge text-bg-info">
+											Week 0 · {game.internationalSite}
+										</span>
+									) : null}
+									{game.appearanceFee ? (
+										<span className="badge text-bg-warning">
+											{dollars(game.appearanceFee)} each
+										</span>
+									) : null}
 									{game.guarantee ? (
 										<span className="badge text-bg-warning">
 											{dollars(game.guarantee)}
 										</span>
 									) : null}
 								</div>
-								{props.canEdit ? (
+								{props.canEdit && !game.internationalSite ? (
 									<button
 										className="btn btn-sm btn-outline-danger"
 										disabled={pending}

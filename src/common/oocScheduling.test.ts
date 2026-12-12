@@ -1,14 +1,18 @@
 import { assert, describe, test } from "vitest";
+import { makeSeededRandom } from "./random.ts";
 import {
 	assignWeeks,
 	buyoutDue,
 	buyoutFees,
 	campusConferenceHomes,
 	countableBowlWins,
+	appearanceFeeForInvite,
 	evaluateOffer,
 	fiveConferenceHomeYear,
 	guaranteeForVisit,
+	pickInternationalInvites,
 	postGuarantee,
+	weekZeroContractAllowed,
 	type OocSchool,
 	type SeasonAvailability,
 } from "./oocScheduling.ts";
@@ -215,5 +219,108 @@ describe("oocScheduling", () => {
 			placed?.find((game) => game.homeTid === 1 && game.awayTid === 2)?.week,
 			13,
 		);
+	});
+
+	test("appearance fee stays in the large-guarantee band", () => {
+		assert.strictEqual(appearanceFeeForInvite(40, 40), 800);
+		assert.strictEqual(appearanceFeeForInvite(90, 90), 2100);
+		const mid = appearanceFeeForInvite(70, 60);
+		assert.ok(mid >= 800 && mid <= 2100);
+		assert.strictEqual(mid % 50, 0);
+	});
+
+	test("week 0 allows Hawaii at home and a neutral international invite", () => {
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "campus",
+					buyoutWithinOneYear: 1000,
+					buyoutWithinTwoYears: 500,
+				},
+				"HAW",
+			),
+			true,
+		);
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "campus",
+					buyoutWithinOneYear: 0,
+					buyoutWithinTwoYears: 0,
+				},
+				"OSU",
+			),
+			false,
+		);
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "neutral",
+					internationalSite: "Dublin",
+					appearanceFee: 1500,
+					buyoutWithinOneYear: 0,
+					buyoutWithinTwoYears: 0,
+				},
+				"OSU",
+			),
+			true,
+		);
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "neutral",
+					buyoutWithinOneYear: 0,
+					buyoutWithinTwoYears: 0,
+				},
+				"OSU",
+			),
+			false,
+		);
+	});
+
+	test("international invites are one or two cross-conference FBS games", () => {
+		const schools = [
+			{ tid: 1, conference: "SEC", tier: "P4" as const, prestige: 90 },
+			{ tid: 2, conference: "Big Ten", tier: "P4" as const, prestige: 85 },
+			{ tid: 3, conference: "MAC", tier: "G6" as const, prestige: 50 },
+			{ tid: 4, conference: "MAC", tier: "G6" as const, prestige: 48 },
+			{ tid: 5, conference: "CAA", tier: "FCS" as const, prestige: 20 },
+			{ tid: 6, conference: "Big 12", tier: "P4" as const, prestige: 80 },
+		];
+		const excluded = new Set([4]);
+		const first = pickInternationalInvites(
+			schools,
+			excluded,
+			makeSeededRandom(2026),
+		);
+		const again = pickInternationalInvites(
+			schools,
+			excluded,
+			makeSeededRandom(2026),
+		);
+		assert.deepStrictEqual(first, again);
+		assert.ok(first.length === 1 || first.length === 2);
+		const used = new Set<number>();
+		const sites = new Set<string>();
+		for (const invite of first) {
+			assert.ok(!excluded.has(invite.homeTid));
+			assert.ok(!excluded.has(invite.awayTid));
+			assert.notStrictEqual(invite.homeTid, 5);
+			assert.notStrictEqual(invite.awayTid, 5);
+			assert.ok(!used.has(invite.homeTid));
+			assert.ok(!used.has(invite.awayTid));
+			used.add(invite.homeTid);
+			used.add(invite.awayTid);
+			const home = schools.find((school) => school.tid === invite.homeTid);
+			const away = schools.find((school) => school.tid === invite.awayTid);
+			assert.notStrictEqual(home?.conference, away?.conference);
+			assert.ok(!sites.has(invite.site));
+			sites.add(invite.site);
+			assert.ok(invite.appearanceFee >= 800 && invite.appearanceFee <= 2100);
+		}
 	});
 });

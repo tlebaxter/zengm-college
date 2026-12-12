@@ -2,7 +2,35 @@ import clsx from "clsx";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocal, localActions } from "../../util/local.ts";
 import { ScoreBox } from "../ScoreBox/index.tsx";
+import { TeamLogoInline } from "../TeamLogoInline.tsx";
 import { isAllStarGame } from "../../../common/specialGames.ts";
+import type { LocalStateUI } from "../../../common/types.ts";
+
+const ByeChip = ({ tid }: { tid: number }) => {
+	const { teamInfoCache } = useLocal(["teamInfoCache"]);
+	const branding = teamInfoCache[tid];
+	return (
+		<div
+			className="d-flex align-items-center align-self-center border border-light me-2 px-2"
+			title="Bye week"
+		>
+			<TeamLogoInline
+				alt=""
+				imgURL={branding?.imgURL}
+				imgURLSmall={branding?.imgURLSmall}
+				size={18}
+			/>
+			<span className="ms-1 fw-bold">BYE</span>
+		</div>
+	);
+};
+
+const stopsTheStrip = (game: LocalStateUI["games"][number]) => {
+	if (game.bye) {
+		return game.byePlayed !== true;
+	}
+	return game.teams[0].pts === undefined;
+};
 
 const Toggle = ({ show, toggle }: { show: boolean; toggle: () => void }) => {
 	// container-fluid is needed to make this account for scrollbar width when modal is open
@@ -115,10 +143,17 @@ export const LeagueTopBar = memo(() => {
 	}
 
 	if (showLeagueTopBar) {
-		// Show only the first upcoming game
-		for (const game of prevGames.current) {
+		const ordered = prevGames.current.some((game) => game.bye)
+			? [...prevGames.current].sort(
+					(left, right) =>
+						(left.day ?? Number.MAX_SAFE_INTEGER) -
+						(right.day ?? Number.MAX_SAFE_INTEGER),
+				)
+			: prevGames.current;
+		// Show history through the current bye, or the first upcoming game
+		for (const game of ordered) {
 			games2.push(game);
-			if (game.teams[0].pts === undefined) {
+			if (stopsTheStrip(game)) {
 				break;
 			}
 		}
@@ -138,9 +173,13 @@ export const LeagueTopBar = memo(() => {
 			/>
 			<div className="d-flex flex-shrink-0 ps-1" ref={contentRef}>
 				{showLeagueTopBar
-					? games2.map((game) => (
-							<ScoreBox key={game.gid} className="me-2" game={game} small />
-						))
+					? games2.map((game) =>
+							game.bye ? (
+								<ByeChip key={game.gid} tid={game.teams[0].tid} />
+							) : (
+								<ScoreBox key={game.gid} className="me-2" game={game} small />
+							),
+						)
 					: null}
 			</div>
 		</div>

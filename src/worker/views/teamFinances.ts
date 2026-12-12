@@ -163,6 +163,7 @@ export default defineView({
 					revenuesFederal: teamSeason.revenues.federal ?? 0,
 					revenuesBowl: teamSeason.revenues.bowl ?? 0,
 					revenuesGuarantee: teamSeason.revenues.guarantee ?? 0,
+					revenuesAppearance: teamSeason.revenues.appearance ?? 0,
 					...(collegeFootball
 						? {
 								revenuesPremium: teamSeason.revenues.premium ?? 0,

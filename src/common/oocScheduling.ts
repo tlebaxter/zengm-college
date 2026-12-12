@@ -19,8 +19,12 @@ export type OocContract = {
 	rivalry: boolean;
 	// A bought-out leg stays so it is not signed again. It is not a game.
 	cancelled?: boolean;
-	// 0 is the Hawaii extra Saturday. Unset means the week layout may place it.
+	// 0 is the Hawaii home game or a neutral-site international invite.
+	// Unset means the week layout may place it.
 	week?: number;
+	// Paid to both schools when a Week 0 international game is played, in thousands.
+	appearanceFee?: number;
+	internationalSite?: string;
 };
 
 export type OocSchool = {
@@ -85,6 +89,133 @@ export const NEUTRAL_CONFERENCE_PAIRS: readonly (readonly [string, string])[] =
 const NON_SCHOLARSHIP_CONFERENCES = new Set(["Ivy League", "Pioneer League"]);
 
 export const HAWAII_ABBREV = "HAW";
+
+export const INTERNATIONAL_SITES = [
+	"Dublin",
+	"London",
+	"Tokyo",
+	"Sydney",
+	"Mexico City",
+	"Frankfurt",
+] as const;
+
+export type InternationalSite = (typeof INTERNATIONAL_SITES)[number];
+
+// Same band as a large campus guarantee: $800k at the bottom, $2.1M at the top.
+export const appearanceFeeForInvite = (
+	leftPrestige: number,
+	rightPrestige: number,
+) => {
+	const prestige = (leftPrestige + rightPrestige) / 2;
+	const t = Math.min(1, Math.max(0, (prestige - 40) / 50));
+	return Math.round((800 + 1300 * t) / 50) * 50;
+};
+
+export const weekZeroContractAllowed = (
+	contract: Pick<
+		OocContract,
+		| "week"
+		| "site"
+		| "internationalSite"
+		| "appearanceFee"
+		| "buyoutWithinOneYear"
+		| "buyoutWithinTwoYears"
+	>,
+	homeAbbrev: string | undefined,
+) => {
+	if (contract.week !== 0) {
+		return true;
+	}
+	if (contract.site === "campus" && homeAbbrev === HAWAII_ABBREV) {
+		return true;
+	}
+	return (
+		contract.site === "neutral" &&
+		contract.internationalSite !== undefined &&
+		(contract.appearanceFee ?? 0) > 0 &&
+		contract.buyoutWithinOneYear === 0 &&
+		contract.buyoutWithinTwoYears === 0
+	);
+};
+
+export type InviteSchool = {
+	tid: number;
+	conference: string;
+	tier: CollegiateTier;
+	prestige: number;
+};
+
+const drawIndex = (length: number, random: () => number) => {
+	if (length <= 0) {
+		return undefined;
+	}
+	return Math.floor(random() * length);
+};
+
+// One neutral-site Week 0 game, plus a second when the season seed says so.
+export const pickInternationalInvites = (
+	schools: readonly InviteSchool[],
+	excludedTids: ReadonlySet<number>,
+	random: () => number,
+): {
+	homeTid: number;
+	awayTid: number;
+	site: InternationalSite;
+	appearanceFee: number;
+}[] => {
+	const pool = schools.filter(
+		(school) => school.tier !== "FCS" && !excludedTids.has(school.tid),
+	);
+	const count = 1 + (random() < 0.5 ? 1 : 0);
+	const sites: InternationalSite[] = [...INTERNATIONAL_SITES];
+	const invites: {
+		homeTid: number;
+		awayTid: number;
+		site: InternationalSite;
+		appearanceFee: number;
+	}[] = [];
+	for (let i = 0; i < count; i++) {
+		const homeAt = drawIndex(pool.length, random);
+		if (homeAt === undefined) {
+			break;
+		}
+		const home = pool.splice(homeAt, 1)[0];
+		if (!home) {
+			break;
+		}
+		const awayChoices = pool
+			.map((school, index) => ({ school, index }))
+			.filter((choice) => choice.school.conference !== home.conference);
+		const awayAt = drawIndex(awayChoices.length, random);
+		if (awayAt === undefined) {
+			break;
+		}
+		const awayChoice = awayChoices[awayAt];
+		if (!awayChoice) {
+			break;
+		}
+		pool.splice(awayChoice.index, 1);
+		const siteAt = drawIndex(sites.length, random);
+		if (siteAt === undefined) {
+			break;
+		}
+		const site = sites.splice(siteAt, 1)[0];
+		if (!site) {
+			break;
+		}
+		invites.push({
+			homeTid: home.tid,
+			awayTid: awayChoice.school.tid,
+			site,
+			appearanceFee: appearanceFeeForInvite(
+				home.prestige,
+				awayChoice.school.prestige,
+			),
+		});
+	}
+	return invites;
+};
+
 export const GEORGETOWN_ABBREV = "GTWN";
 export const NOTRE_DAME_ACC_GAMES = 5;
 export const G6_HOST_PRESTIGE = 60;

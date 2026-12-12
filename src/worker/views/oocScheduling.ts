@@ -1,6 +1,6 @@
 import { PHASE } from "../../common/constants.ts";
 import { isSport } from "../../common/sportFunctions.ts";
-import { buyoutDue } from "../../common/oocScheduling.ts";
+import { buyoutDue, HAWAII_ABBREV } from "../../common/oocScheduling.ts";
 import {
 	loadSchedulingSchools,
 	prepareOocScheduling,
@@ -114,8 +114,30 @@ export default defineView({
 				(contract) =>
 					contract.season === seasonYear &&
 					contract.week === 0 &&
+					contract.site === "campus" &&
+					byTid.get(contract.homeTid)?.abbrev === HAWAII_ABBREV &&
 					(contract.homeTid === userTid || contract.awayTid === userTid),
 			);
+			const international = active
+				.filter(
+					(contract) =>
+						contract.season === seasonYear &&
+						contract.week === 0 &&
+						contract.site === "neutral" &&
+						contract.internationalSite !== undefined,
+				)
+				.map((contract) => ({
+					contractId: contract.id,
+					seriesId: contract.seriesId,
+					homeTid: contract.homeTid,
+					awayTid: contract.awayTid,
+					homeAbbrev: byTid.get(contract.homeTid)?.abbrev,
+					awayAbbrev: byTid.get(contract.awayTid)?.abbrev,
+					site: contract.internationalSite ?? "",
+					appearanceFee: contract.appearanceFee ?? 0,
+					userInGame:
+						contract.homeTid === userTid || contract.awayTid === userTid,
+				}));
 			const busyWeeks = new Map<number, number[]>();
 			const noteBusy = (tid: number, week: number | undefined) => {
 				if (week === undefined || week < 1 || week > 13) {
@@ -153,6 +175,7 @@ export default defineView({
 				userTid,
 				summary,
 				weeks,
+				international,
 				hawaii: hawaii
 					? {
 							contractId: hawaii.id,
@@ -185,6 +208,12 @@ export default defineView({
 							rivalry: contract.rivalry,
 							week: contract.week,
 							buyout: buyoutDue(contract, seasonYear),
+							...(contract.internationalSite
+								? { internationalSite: contract.internationalSite }
+								: {}),
+							...(contract.appearanceFee
+								? { appearanceFee: contract.appearanceFee }
+								: {}),
 						})),
 				})),
 				schools: schools.map((school) => ({

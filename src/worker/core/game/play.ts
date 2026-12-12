@@ -37,6 +37,7 @@ import {
 } from "../../util/index.ts";
 import type { SimRun } from "../../util/sim.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
+import { syncCollegiateByeMarkers } from "../../util/collegiateByeWeeks.ts";
 import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
 import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
@@ -352,6 +353,7 @@ const playDays = async (
 			// This loads next game and calls mergeGames internally
 			await recomputeLocalUITeamOvrs();
 		}
+		await syncCollegiateByeMarkers();
 
 		await advStats();
 

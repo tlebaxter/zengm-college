@@ -13,10 +13,12 @@ import {
 	notreDameAccSlice,
 	oocSlots,
 	pairKey,
+	pickInternationalInvites,
 	postBuyout,
 	rivalryHomeAbbrev,
 	roadOocAllowed,
 	STANDING_RIVALRIES,
+	weekZeroContractAllowed,
 	type CollegiateTier,
 	type OfferKind,
 	type OocContract,
@@ -33,6 +35,7 @@ import {
 	mediaForSchool,
 } from "../../../common/collegiateFinance.ts";
 import { ensureCollegiateDeals } from "../finances/collegiateLedger.ts";
+import { makeSeededRandom } from "../../../common/random.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import newScheduleGood from "./newScheduleGood.ts";
@@ -199,9 +202,32 @@ const pairExists = (
 			pairKey(contract.homeTid, contract.awayTid) === pairKey(left, right),
 	);
 
+const abbrevFor = async (tid: number, season: number) => {
+	const teamSeason = await idb.cache.teamSeasons.indexGet(
+		"teamSeasonsBySeasonTid",
+		[season, tid],
+	);
+	if (teamSeason?.abbrev) {
+		return teamSeason.abbrev;
+	}
+	const team = await idb.cache.teams.get(tid);
+	return team?.abbrev;
+};
+
 const addRows = async (rows: OocContract[]) => {
 	if (rows.length === 0) {
 		return;
+	}
+	for (const row of rows) {
+		if (row.week !== 0) {
+			continue;
+		}
+		const abbrev = await abbrevFor(row.homeTid, row.season);
+		if (!weekZeroContractAllowed(row, abbrev)) {
+			throw new Error(
+				"Week 0 is only for a Hawaii home game or a neutral-site international invite",
+			);
+		}
 	}
 	await idb.cache.oocContracts.addAll(rows);
 };
@@ -342,6 +368,72 @@ export const prepareOocScheduling = async () => {
 			};
 			next.push(row);
 			seen.push(row);
+		}
+	}
+
+	const excludedFromWeekZero = new Set<number>();
+	if (hawaii) {
+		excludedFromWeekZero.add(hawaii.tid);
+	}
+	for (const contract of seen) {
+		if (contract.season === season && contract.week === 0) {
+			excludedFromWeekZero.add(contract.homeTid);
+			excludedFromWeekZero.add(contract.awayTid);
+		}
+	}
+	const alreadyInvited = seen.some(
+		(contract) =>
+			contract.season === season &&
+			contract.seriesId.startsWith("international-"),
+	);
+	const inviteRandom = makeSeededRandom((season * 7919 + 13) >>> 0);
+	const invites = alreadyInvited
+		? []
+		: pickInternationalInvites(
+				schools.map((school) => ({
+					tid: school.tid,
+					conference: school.conference,
+					tier: school.tier,
+					prestige: school.prestige,
+				})),
+				excludedFromWeekZero,
+				inviteRandom,
+			);
+	for (const invite of invites) {
+		const home = byTid.get(invite.homeTid);
+		const away = byTid.get(invite.awayTid);
+		if (!home || !away || pairExists(seen, season, home.tid, away.tid)) {
+			continue;
+		}
+		const siteSlug = invite.site.toLowerCase().replace(/ /g, "-");
+		const row: OocContract = {
+			seriesId: `international-${season}-${siteSlug}`,
+			season,
+			homeTid: home.tid,
+			awayTid: away.tid,
+			site: "neutral",
+			designatedHomeTid: home.tid,
+			guarantee: 0,
+			buyoutWithinTwoYears: 0,
+			buyoutWithinOneYear: 0,
+			rivalry: false,
+			week: 0,
+			appearanceFee: invite.appearanceFee,
+			internationalSite: invite.site,
+		};
+		next.push(row);
+		seen.push(row);
+		if (home.tid === g.get("userTid") || away.tid === g.get("userTid")) {
+			const opponent = home.tid === g.get("userTid") ? away : home;
+			const paycheck = (invite.appearanceFee * 1000).toLocaleString("en-US");
+			await idb.cache.messages.add({
+				read: false,
+				from: "The Commissioner",
+				year: season,
+				tid: g.get("userTid"),
+				subject: "Week 0 international invite",
+				text: `<p>${opponent.region} ${opponent.name} will meet you at a neutral site in ${invite.site} on Week 0. Both schools receive $${paycheck}.</p>`,
+			});
 		}
 	}
 
@@ -757,6 +849,11 @@ export const signOocContract = async (input: {
 	if (input.firstSeason < season || input.firstSeason > season + HORIZON) {
 		throw new Error("That season is outside the scheduling window");
 	}
+	if (input.week === 0) {
+		throw new Error(
+			"Week 0 is only for a Hawaii home game or a neutral-site international invite",
+		);
+	}
 	const { schools, contracts } = await loadSchedulingSchools(season);
 	const user = schools.find((school) => school.tid === g.get("userTid"));
 	const opponent = schools.find((school) => school.tid === input.opponentTid);
@@ -903,6 +1000,9 @@ export const cancelOoc = async (input: {
 	if (targets.length === 0) {
 		throw new Error("That game has already been played");
 	}
+	if (targets.some((contract) => contract.internationalSite !== undefined)) {
+		throw new Error("An international invite cannot be bought out");
+	}
 	const earliest = targets.reduce((left, right) =>
 		left.season < right.season ? left : right,
 	);
@@ -992,6 +1092,38 @@ export const applyGameGuarantee = async (
 	postBuyout(home, payee, contract.guarantee);
 	await idb.cache.teamSeasons.put(payee);
 	contract.guarantee = 0;
+	await idb.cache.oocContracts.put(contract);
+};
+
+// Both schools are paid from outside the sport. The home books are the object
+// writeTeamStats saves later, so only the visitor is written here.
+export const applyAppearanceFee = async (
+	home: { tid: number; cash: number; revenues: { appearance?: number } },
+	awayTid: number,
+	season: number,
+) => {
+	const rows = await idb.cache.oocContracts.getAll();
+	const key = pairKey(home.tid, awayTid);
+	const contract = rows.find(
+		(row) =>
+			active(row) &&
+			row.season === season &&
+			row.week === 0 &&
+			row.site === "neutral" &&
+			(row.appearanceFee ?? 0) > 0 &&
+			pairKey(row.homeTid, row.awayTid) === key,
+	);
+	if (!contract?.appearanceFee) {
+		return;
+	}
+	const amount = contract.appearanceFee;
+	home.cash += amount;
+	home.revenues.appearance = (home.revenues.appearance ?? 0) + amount;
+	const away = await teamSeason(season, awayTid);
+	away.cash += amount;
+	away.revenues.appearance = (away.revenues.appearance ?? 0) + amount;
+	await idb.cache.teamSeasons.put(away);
+	contract.appearanceFee = 0;
 	await idb.cache.oocContracts.put(contract);
 };
 

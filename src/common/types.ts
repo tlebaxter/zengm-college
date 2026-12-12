@@ -1139,6 +1139,9 @@ export type LocalStateUI = {
 		gid: number;
 		numPeriods?: number;
 		overtimes?: number;
+		day?: number;
+		bye?: boolean;
+		byePlayed?: boolean;
 		teams: [LocalStateUIGameTeam, LocalStateUIGameTeam];
 	}[];
 	fullNames: boolean;
@@ -2658,6 +2661,7 @@ export type TeamSeasonWithoutKey = {
 		federal?: number;
 		bowl?: number;
 		guarantee?: number;
+		appearance?: number;
 		premium?: number;
 		concession?: number;
 		parking?: number;

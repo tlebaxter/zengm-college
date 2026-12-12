@@ -585,6 +585,7 @@ const writeGameStats = async (
 		allStarGame
 	) {
 		gameToUi = {
+			day: results.day,
 			forceWin: results.forceWin,
 			gid: results.gid,
 			overtimes: results.overtimes,

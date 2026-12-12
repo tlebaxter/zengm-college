@@ -190,6 +190,7 @@ export const getUpcoming = async ({
 	};
 
 	const upcoming: {
+		day?: number;
 		finals?: boolean;
 		forceWin?: number | "tie";
 		gid: number;
@@ -199,6 +200,7 @@ export const getUpcoming = async ({
 	}[] = filteredSchedule.map(
 		({ awayTid, day, finals, forceWin, gid, homeTid }) => {
 			return {
+				day,
 				finals,
 				forceWin,
 				gid,

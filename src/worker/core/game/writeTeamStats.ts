@@ -27,7 +27,10 @@ import {
 import { COLLEGIATE_PROGRAM_CLASS_MAP } from "../../../common/collegeProgramClasses.ts";
 import { COLLEGIATE_GEO_MAP } from "../../../common/collegeTeamGeo.ts";
 import { pairKey } from "../../../common/oocScheduling.ts";
-import { applyGameGuarantee } from "../season/oocContracts.ts";
+import {
+	applyAppearanceFee,
+	applyGameGuarantee,
+} from "../season/oocContracts.ts";
 
 const collegiateFillMultiplier = async (homeTid: number, awayTid: number) => {
 	if (!g.get("collegiateMode")) {
@@ -411,6 +414,7 @@ const writeTeamStats = async (results: GameResults) => {
 
 		if (collegiate && t1 === 0 && g.get("phase") !== PHASE.PLAYOFFS) {
 			await applyGameGuarantee(teamSeason, results.team[1].id, g.get("season"));
+			await applyAppearanceFee(teamSeason, results.team[1].id, g.get("season"));
 		}
 
 		// Non-zero expenses only in playoffs

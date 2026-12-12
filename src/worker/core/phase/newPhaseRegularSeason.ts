@@ -338,6 +338,7 @@ const newPhaseRegularSeason = async (
 				homeTid: contract.homeTid,
 				awayTid: contract.awayTid,
 				day: 1,
+				...(contract.site === "neutral" ? { neutralSite: true } : {}),
 			})),
 			...dated.map((game) => ({
 				homeTid: game.homeTid,

@@ -1,5 +1,6 @@
 import type { LocalStateUI } from "../../common/types.ts";
 import { getUpcoming } from "../views/schedule.ts";
+import { syncCollegiateByeMarkers } from "./collegiateByeWeeks.ts";
 import g from "./g.ts";
 import { toUI } from "./toUI.ts";
 
@@ -14,6 +15,7 @@ export const getOneUpcomingGame = async (): Promise<
 	)[0];
 	if (game) {
 		return {
+			day: game.day,
 			finals: game.finals,
 			gid: game.gid,
 			teams: [
@@ -38,4 +40,5 @@ export const recomputeLocalUITeamOvrs = async () => {
 	if (upcomingGame) {
 		await toUI("mergeGames", [[upcomingGame]]);
 	}
+	await syncCollegiateByeMarkers();
 };
