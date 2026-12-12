@@ -5,6 +5,7 @@ import { resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
 import type { Player, PlayerStats } from "../../../common/types.ts";
 import { player } from "../index.ts";
+import { applyFeederFrameFromExport } from "../draft/importDraftClassPlayers.ts";
 import { playerToFeederDraftExport } from "./exportCollegiateDraftClass.ts";
 
 test("football feeder export writes pro-scale ratings and keeps proCeiling", () => {
@@ -16,6 +17,8 @@ test("football feeder export writes pro-scale ratings and keeps proCeiling", () 
 	p.collegiateClass = "Sr";
 	p.collegiateSeasonsUsed = 4;
 	p.proCeiling = 74;
+	p.frameWeight = 318;
+	p.physicalOutlier = true;
 	p.awards = [{ season: g.get("season"), type: "All-Conference" }];
 	p.stats = [
 		{
@@ -45,6 +48,15 @@ test("football feeder export writes pro-scale ratings and keeps proCeiling", () 
 	);
 	assert.equal(exportPlayer.collegePid, 42);
 	assert.equal(exportPlayer.proCeiling, 74);
+	assert.equal(exportPlayer.frameWeight, 318);
+	assert.equal(exportPlayer.physicalOutlier, true);
+	const imported: {
+		frameWeight?: number;
+		physicalOutlier?: boolean;
+	} = {};
+	applyFeederFrameFromExport(imported, exportPlayer);
+	assert.equal(imported.frameWeight, 318);
+	assert.equal(imported.physicalOutlier, true);
 	assert.ok(exportPlayer.draft.ovr < campusOvr);
 	assert.ok(exportPlayer.ratings[0]!.ovr < campusOvr);
 	assert.equal(

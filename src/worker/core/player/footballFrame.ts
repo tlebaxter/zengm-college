@@ -2,10 +2,14 @@ import {
 	DEFAULT_LEVEL,
 	facilitiesEffectWeight,
 } from "../../../common/budgetLevels.ts";
+import { effectiveFrameFit } from "../../../common/collegiateRecruitProfile.ts";
 import { realGauss } from "../../../common/random.ts";
 import type { PrimaryPosition } from "../../../common/types.football.ts";
-import { helpers } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import heightToRating from "./heightToRating.ts";
+
+const RUNNING_QB_SPEED = 14;
+const RUNNING_QB_WEIGHT = 12;
 
 const OUTLIER_RATE = 0.0015;
 const SECOND_AXIS_RATE = 0.1;
@@ -139,7 +143,7 @@ const profiles: Record<PrimaryPosition, FrameProfile> = {
 		weightSd: 11,
 		lbsPerInch: 7,
 		youthGap: 27,
-		streMean: 56,
+		streMean: 50,
 		streSd: 5,
 		spdMean: 20,
 		spdSd: 5,
@@ -414,11 +418,208 @@ const gaussInBand = (
 	return helpers.bound(mu, min, max);
 };
 
+export const footballLeagueScales = () => {
+	const female = g.get("gender") === "female";
+	return {
+		bodyScale: g.get("weightFactor") * (female ? 0.75 : 1),
+		heightScale: g.get("heightFactor") * (female ? 0.92 : 1),
+	};
+};
+
+export type FootballPhysicalBounds = {
+	streMean: number;
+	spdMean: number;
+	streFloor: number;
+	streCap: number;
+	spdFloor: number;
+	spdCap: number;
+};
+
+export const footballPhysicalBounds = ({
+	pos,
+	heightInInches,
+	weight,
+	frameWeight,
+	strengthOutlier = false,
+	speedOutlier = false,
+	runningQb = false,
+}: {
+	pos: string;
+	heightInInches: number;
+	weight: number;
+	frameWeight: number;
+	strengthOutlier?: boolean;
+	speedOutlier?: boolean;
+	runningQb?: boolean;
+}): FootballPhysicalBounds => {
+	const profile = profileFor(pos);
+	const runner = runningQb && pos === "QB";
+	const spdMeanBase = profile.spdMean + (runner ? RUNNING_QB_SPEED : 0);
+	const weightMean = profile.weightMean - (runner ? RUNNING_QB_WEIGHT : 0);
+	const expectedWeight =
+		weightMean + (heightInInches - profile.heightMean) * profile.lbsPerInch;
+	const massSd = (frameWeight - expectedWeight) / profile.weightSd;
+	const absoluteMassSd = (weight - weightMean) / profile.weightSd;
+	const frameMassSd = (frameWeight - weightMean) / profile.weightSd;
+	const heightSdOffset =
+		(heightInInches - profile.heightMean) / profile.heightSd;
+	const heavy = Math.max(0, massSd);
+	const light = Math.max(0, -massSd);
+	const absoluteHeavy = Math.max(0, absoluteMassSd);
+	const frameLight = Math.max(0, -frameMassSd);
+	const short = Math.max(0, -heightSdOffset);
+
+	const streMean =
+		profile.streMean +
+		(strengthOutlier ? massSd * 0.35 : massSd) * profile.strePerMassSd +
+		(strengthOutlier ? 0 : 0.45 * heightSdOffset * profile.strePerMassSd) +
+		(strengthOutlier ? 0 : 0.25 * frameMassSd * profile.strePerMassSd);
+	const spdMean =
+		spdMeanBase -
+		(speedOutlier ? heavy * 0.35 : heavy) * profile.spdPerMassSd -
+		(speedOutlier ? 0 : absoluteHeavy * profile.spdPerMassSd * 0.5) +
+		(speedOutlier ? 0 : light * 2);
+	const streCap = boundRating(
+		profile.streMean +
+			18 -
+			(strengthOutlier ? 0 : light * 4 + short * 3 + frameLight * 2) +
+			(strengthOutlier ? 26 : 0),
+		0,
+		100,
+	);
+	const spdCap = boundRating(
+		spdMeanBase +
+			14 -
+			(speedOutlier ? 0 : heavy * 6 + absoluteHeavy * 5) +
+			(speedOutlier ? 26 : 0),
+		0,
+		100,
+	);
+
+	return {
+		streMean,
+		spdMean,
+		streFloor: boundRating(profile.streMean - 24, 0, streCap),
+		streCap,
+		spdFloor: boundRating(spdMeanBase - 18, 0, spdCap),
+		spdCap,
+	};
+};
+
+const capNewGain = (previous: number, next: number, cap: number) => {
+	if (next > cap && next > previous) {
+		return Math.max(previous, cap);
+	}
+	return next;
+};
+
+const poundSteps = (pounds: number, poundsPerStep: number) => {
+	return Math.floor(Math.abs(pounds) / poundsPerStep);
+};
+
+export const applyFootballAthleticFeedback = ({
+	pos,
+	heightInInches,
+	weightBefore,
+	weightAfter,
+	frameWeight,
+	streBefore,
+	spdBefore,
+	stre,
+	spd,
+	physicalOutlier = false,
+}: {
+	pos: string;
+	heightInInches: number;
+	weightBefore: number;
+	weightAfter: number;
+	frameWeight: number;
+	streBefore: number;
+	spdBefore: number;
+	stre: number;
+	spd: number;
+	physicalOutlier?: boolean;
+}) => {
+	const measured = footballPhysicalBounds({
+		pos,
+		heightInInches,
+		weight: weightAfter,
+		frameWeight,
+	});
+	const bounds = physicalOutlier
+		? footballPhysicalBounds({
+				pos,
+				heightInInches,
+				weight: weightAfter,
+				frameWeight,
+				strengthOutlier: stre > measured.streCap,
+				speedOutlier: spd > measured.spdCap,
+			})
+		: measured;
+	const delta = weightAfter - weightBefore;
+	let nextStre = stre;
+	let nextSpd = spd;
+
+	if (delta > 0 && weightBefore < frameWeight) {
+		const good = Math.min(delta, frameWeight - weightBefore);
+		const bad = delta - good;
+		nextStre += poundSteps(good, 7);
+		nextSpd -= poundSteps(bad, 5);
+	} else if (delta > 0) {
+		nextSpd -= poundSteps(delta, 5);
+	} else if (delta < 0 && weightBefore > frameWeight) {
+		const cut = Math.min(-delta, weightBefore - frameWeight);
+		const lost = -delta - cut;
+		nextSpd += poundSteps(cut, 6);
+		nextStre -= poundSteps(lost, 7);
+	} else if (delta < 0) {
+		nextStre -= poundSteps(-delta, 7);
+	}
+
+	return {
+		stre: boundRating(capNewGain(streBefore, nextStre, bounds.streCap), 0, 100),
+		spd: boundRating(capNewGain(spdBefore, nextSpd, bounds.spdCap), 0, 100),
+	};
+};
+
+export const adjustFootballPotForFrame = ({
+	pot,
+	ovr,
+	age,
+	pos,
+	frameFit,
+	physicalOutlier,
+}: {
+	pot: number;
+	ovr: number;
+	age: number;
+	pos: string;
+	frameFit: number | undefined;
+	physicalOutlier?: boolean;
+}) => {
+	if (age >= 29 || frameFit === undefined) {
+		return pot;
+	}
+	const fit = effectiveFrameFit(frameFit, physicalOutlier);
+	if (fit === undefined) {
+		return pot;
+	}
+	const ageScale = helpers.bound((29 - age) / 11, 0, 1);
+	const shifted = pot + (fit - 0.65) * 10 * ageScale;
+	const specialtyMax = pos === "K" || pos === "P" ? 75 : 100;
+	const floor = Math.min(ovr, specialtyMax);
+	return helpers.bound(Math.round(shifted), floor, specialtyMax);
+};
+
 export const sampleFootballBody = (
 	pos: string,
 	random: () => number = Math.random,
+	options?: {
+		runningQb?: boolean;
+	},
 ): FootballBody => {
 	const profile = profileFor(pos);
+	const runningQb = options?.runningQb === true && pos === "QB";
 	const axes = rollAxes(random);
 	const athletic: AthleticTrait | undefined = axes.includes("athleticism")
 		? random() < 0.5
@@ -442,9 +643,9 @@ export const sampleFootballBody = (
 	}
 	const heightInInches = Math.round(helpers.bound(height, 64, 82));
 
+	const weightMean = profile.weightMean - (runningQb ? RUNNING_QB_WEIGHT : 0);
 	const expectedWeight =
-		profile.weightMean +
-		(heightInInches - profile.heightMean) * profile.lbsPerInch;
+		weightMean + (heightInInches - profile.heightMean) * profile.lbsPerInch;
 	let frameWeight = gaussInBand(
 		expectedWeight,
 		profile.weightSd,
@@ -462,42 +663,23 @@ export const sampleFootballBody = (
 	let weight = frameWeight - profile.youthGap + realGauss(0, 3, random);
 	weight = Math.round(helpers.bound(weight, 150, frameWeight + 5));
 
-	const massSd = (frameWeight - expectedWeight) / profile.weightSd;
-	const heavy = Math.max(0, massSd);
-	const light = Math.max(0, -massSd);
-	const streCap = boundRating(
-		profile.streMean +
-			18 -
-			(strengthOutlier ? 0 : light * 4) +
-			(strengthOutlier ? 26 : 0),
-		0,
-		100,
-	);
-	const spdCap = boundRating(
-		profile.spdMean +
-			14 -
-			(speedOutlier ? 0 : heavy * 6) +
-			(speedOutlier ? 26 : 0),
-		0,
-		100,
-	);
-	const streFloor = boundRating(profile.streMean - 24, 0, streCap);
-	const spdFloor = boundRating(profile.spdMean - 18, 0, spdCap);
+	const bounds = footballPhysicalBounds({
+		pos,
+		heightInInches,
+		weight,
+		frameWeight,
+		strengthOutlier,
+		speedOutlier,
+		runningQb,
+	});
 
-	let stre =
-		profile.streMean +
-		(strengthOutlier ? massSd * 0.35 : massSd) * profile.strePerMassSd +
-		realGauss(0, profile.streSd, random);
-	let spd =
-		profile.spdMean -
-		(speedOutlier ? heavy * 0.35 : heavy) * profile.spdPerMassSd +
-		(speedOutlier ? 0 : light * 2) +
-		realGauss(0, profile.spdSd, random);
+	let stre = bounds.streMean + realGauss(0, profile.streSd, random);
+	let spd = bounds.spdMean + realGauss(0, profile.spdSd, random);
 	if (strengthOutlier) {
-		stre = streCap - random() * 8;
+		stre = bounds.streCap - random() * 8;
 	}
 	if (speedOutlier) {
-		spd = spdCap - random() * 8;
+		spd = bounds.spdCap - random() * 8;
 	}
 
 	return {
@@ -506,8 +688,8 @@ export const sampleFootballBody = (
 		weight,
 		frameWeight,
 		hgt: heightToRating(heightInInches),
-		stre: boundRating(stre, streFloor, streCap),
-		spd: boundRating(spd, spdFloor, spdCap),
+		stre: boundRating(stre, bounds.streFloor, bounds.streCap),
+		spd: boundRating(spd, bounds.spdFloor, bounds.spdCap),
 		frameFit: footballFrameFit({
 			pos,
 			heightInInches,
@@ -515,10 +697,10 @@ export const sampleFootballBody = (
 			frameWeight,
 		}),
 		physicalOutlier: axes.length > 0,
-		streFloor,
-		streCap,
-		spdFloor,
-		spdCap,
+		streFloor: bounds.streFloor,
+		streCap: bounds.streCap,
+		spdFloor: bounds.spdFloor,
+		spdCap: bounds.spdCap,
 	};
 };
 
@@ -541,6 +723,7 @@ export const advanceFootballWeight = ({
 	strengthGain,
 	missedSeason,
 	facilitiesLevel = DEFAULT_LEVEL,
+	bodyScale = 1,
 	random = Math.random,
 }: {
 	pos: string;
@@ -550,6 +733,7 @@ export const advanceFootballWeight = ({
 	strengthGain: number;
 	missedSeason: boolean;
 	facilitiesLevel?: number;
+	bodyScale?: number;
 	random?: () => number;
 }) => {
 	const profile = profileFor(pos);
@@ -598,14 +782,16 @@ export const advanceFootballWeight = ({
 		}
 	}
 
-	const delta = helpers.bound(
-		towardFrame * scale + awayFromFrame,
+	const scaledToward = helpers.bound(
+		towardFrame * scale,
 		-12 * scale,
 		15 * scale,
 	);
-	let next = weight + delta;
+	const scaledAway = helpers.bound(awayFromFrame, -10, 12);
+	let next = weight + scaledToward + scaledAway;
 	if (towardFrame > 0 && weight < frameWeight && next > frameWeight + 10) {
 		next = Math.max(weight, frameWeight + 10);
 	}
-	return Math.round(helpers.bound(next, 140, 400));
+	const scaleFloor = Math.max(bodyScale, 0.05);
+	return Math.round(helpers.bound(next, 140 * scaleFloor, 400 * scaleFloor));
 };

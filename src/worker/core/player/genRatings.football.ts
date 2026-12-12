@@ -17,10 +17,9 @@ const getPos = () => {
 	return choice(helpers.keys(positionCounts), (pos) => positionCounts[pos]);
 };
 
-const getRatingsToBoost = (pos: string) => {
+const getRatingsToBoost = (pos: string, runningQb: boolean) => {
 	if (pos === "QB") {
-		// Running QB
-		if (Math.random() < 0.15) {
+		if (runningQb) {
 			return {
 				thv: 0.85,
 				thp: 2,
@@ -253,7 +252,8 @@ const genRatings = (
 		pac: initialRating(),
 	};
 
-	const ratingsToBoost = getRatingsToBoost(pos);
+	const runningQb = pos === "QB" && Math.random() < 0.15;
+	const ratingsToBoost = getRatingsToBoost(pos, runningQb);
 
 	for (const [rating, factor] of helpers.entries(ratingsToBoost)) {
 		if (factor !== undefined) {
@@ -297,7 +297,7 @@ const genRatings = (
 		rawRatings.tck = helpers.bound(rawRatings.tck, 50, Infinity);
 	}
 
-	const body = sampleFootballBody(pos);
+	const body = sampleFootballBody(pos, Math.random, { runningQb });
 	rawRatings.hgt = body.hgt;
 	rawRatings.stre = body.stre;
 	rawRatings.spd = body.spd;

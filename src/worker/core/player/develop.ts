@@ -20,7 +20,14 @@ import type {
 } from "../../../common/types.ts";
 import potEstimator from "./potEstimator.ts";
 import { heightToInches } from "./heightToInches.ts";
-import { advanceFootballWeight, deriveFrameWeight } from "./footballFrame.ts";
+import {
+	adjustFootballPotForFrame,
+	advanceFootballWeight,
+	applyFootballAthleticFeedback,
+	deriveFrameWeight,
+	footballFrameFit,
+	footballLeagueScales,
+} from "./footballFrame.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "../season/getInitialNumGamesConfDivSettings.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
@@ -226,6 +233,7 @@ type DevelopPlayer = {
 	hgt?: number;
 	weight: number;
 	frameWeight?: number;
+	physicalOutlier?: boolean;
 	srID?: string;
 	highSchoolClassYear?: number;
 	collegiateSeasonsUsed?: number;
@@ -248,6 +256,35 @@ const ratingStrength = (ratings: MinimalPlayerRatings) => {
 		return ratings.stre;
 	}
 	return 0;
+};
+
+const writeStrength = (ratings: MinimalPlayerRatings, value: number) => {
+	if ("stre" in ratings && typeof ratings.stre === "number") {
+		ratings.stre = value;
+	}
+};
+
+const scaledFootballBody = (
+	p: DevelopPlayer,
+	ratings: MinimalPlayerRatings,
+) => {
+	const scales = footballLeagueScales();
+	const heightScale = Math.max(scales.heightScale, 0.05);
+	const bodyScale = Math.max(scales.bodyScale, 0.05);
+	const heightInInches =
+		(typeof p.hgt === "number" ? p.hgt : heightToInches(ratings.hgt)) /
+		heightScale;
+	const frameWeight =
+		(p.frameWeight ??
+			Math.round(deriveFrameWeight(ratings.pos, heightInInches) * bodyScale)) /
+		bodyScale;
+	return {
+		heightScale,
+		bodyScale,
+		heightInInches,
+		weight: p.weight / bodyScale,
+		frameWeight,
+	};
 };
 
 const missedFootballSeason = (p: DevelopPlayer, season: number) => {
@@ -289,6 +326,7 @@ const develop = async (
 		if (!ratings.locked) {
 			const heightRatingBefore = ratings.hgt;
 			const strengthBefore = ratingStrength(ratings);
+			const speedBefore = ratings.spd;
 			if (collegeFootball) {
 				const ovrBefore = ratings.ovr;
 				const collegiateClass =
@@ -335,31 +373,59 @@ const develop = async (
 			}
 
 			if (__SPORT === "football") {
+				const scales = footballLeagueScales();
+				const heightScale = Math.max(scales.heightScale, 0.05);
+				const bodyScale = Math.max(scales.bodyScale, 0.05);
 				if (typeof p.hgt === "number" && ratings.hgt !== heightRatingBefore) {
 					const nextHeight = heightToInches(ratings.hgt);
-					const grew = nextHeight - p.hgt;
-					p.hgt = nextHeight;
+					const grew = nextHeight - p.hgt / heightScale;
+					p.hgt = Math.round(nextHeight * heightScale);
 					if (grew > 0) {
-						p.frameWeight =
-							(p.frameWeight ?? deriveFrameWeight(ratings.pos, nextHeight)) +
-							Math.round(grew * 5);
+						const currentFrame =
+							(p.frameWeight ??
+								Math.round(
+									deriveFrameWeight(ratings.pos, nextHeight) * bodyScale,
+								)) / bodyScale;
+						p.frameWeight = Math.round((currentFrame + grew * 5) * bodyScale);
 					}
 				}
 				if (p.frameWeight === undefined) {
-					p.frameWeight = deriveFrameWeight(
-						ratings.pos,
-						typeof p.hgt === "number" ? p.hgt : heightToInches(ratings.hgt),
+					const inches =
+						(typeof p.hgt === "number" ? p.hgt : heightToInches(ratings.hgt)) /
+						heightScale;
+					p.frameWeight = Math.round(
+						deriveFrameWeight(ratings.pos, inches) * bodyScale,
 					);
 				}
-				p.weight = advanceFootballWeight({
+				const weightBefore = p.weight / bodyScale;
+				const frameWeight = p.frameWeight / bodyScale;
+				const weightAfter = advanceFootballWeight({
 					pos: ratings.pos,
 					age,
-					weight: p.weight,
-					frameWeight: p.frameWeight,
+					weight: weightBefore,
+					frameWeight,
 					strengthGain: ratingStrength(ratings) - strengthBefore,
 					missedSeason: missedFootballSeason(p, ratings.season),
 					facilitiesLevel,
 				});
+				p.weight = Math.round(weightAfter * bodyScale);
+				const heightInInches =
+					(typeof p.hgt === "number" ? p.hgt : heightToInches(ratings.hgt)) /
+					heightScale;
+				const adjusted = applyFootballAthleticFeedback({
+					pos: ratings.pos,
+					heightInInches,
+					weightBefore,
+					weightAfter,
+					frameWeight,
+					streBefore: strengthBefore,
+					spdBefore: speedBefore,
+					stre: ratingStrength(ratings),
+					spd: ratings.spd,
+					physicalOutlier: p.physicalOutlier,
+				});
+				writeStrength(ratings, adjusted.stre);
+				ratings.spd = adjusted.spd;
 			}
 		}
 	}
@@ -403,6 +469,24 @@ const develop = async (
 							srID: p.srID,
 							pos: pos2,
 						});
+					}
+					if (__SPORT === "football") {
+						const body = scaledFootballBody(p, ratings);
+						for (const pos2 of POSITIONS) {
+							ratings.pots[pos2] = adjustFootballPotForFrame({
+								pot: ratings.pots[pos2]!,
+								ovr: ratings.ovrs?.[pos2] ?? ratings.ovr,
+								age,
+								pos: pos2,
+								frameFit: footballFrameFit({
+									pos: pos2,
+									heightInInches: body.heightInInches,
+									weight: body.weight,
+									frameWeight: body.frameWeight,
+								}),
+								physicalOutlier: p.physicalOutlier,
+							});
+						}
 					}
 					ratings.pot = ratings.pots[nextPos]!;
 				}

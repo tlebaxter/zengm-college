@@ -13,6 +13,18 @@ export const applyFeederCollegeFromExport = (
 	}
 };
 
+export const applyFeederFrameFromExport = (
+	proPlayer: Pick<Player, "frameWeight" | "physicalOutlier">,
+	exported: Pick<FeederDraftExportPlayer, "frameWeight" | "physicalOutlier">,
+) => {
+	if (typeof exported.frameWeight === "number") {
+		proPlayer.frameWeight = exported.frameWeight;
+	}
+	if (exported.physicalOutlier === true) {
+		proPlayer.physicalOutlier = true;
+	}
+};
+
 const importDraftClassPlayers = async ({
 	players,
 	draftYear,
@@ -80,6 +92,14 @@ const importDraftClassPlayers = async ({
 			delete pAny.stats;
 		}
 
+		const exportedFrame =
+			collegeLid !== undefined
+				? {
+						frameWeight: (p as FeederDraftExportPlayer).frameWeight,
+						physicalOutlier: (p as FeederDraftExportPlayer).physicalOutlier,
+					}
+				: undefined;
+
 		const p2 = await player.augmentPartialPlayer(
 			pAny,
 			scoutingLevel,
@@ -99,6 +119,9 @@ const importDraftClassPlayers = async ({
 			applyFeederCollegeFromExport(p2, exportPlayer.college);
 			if (exportPlayer.proCeiling !== undefined) {
 				p2.proCeiling = exportPlayer.proCeiling;
+			}
+			if (exportedFrame) {
+				applyFeederFrameFromExport(p2, exportedFrame);
 			}
 			if (keepStats && exportPlayer.awards) {
 				p2.awards = exportPlayer.awards;
