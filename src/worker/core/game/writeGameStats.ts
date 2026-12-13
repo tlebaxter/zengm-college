@@ -270,6 +270,9 @@ export const gameSimToBoxScore = async (results: GameResults, att: number) => {
 	if (typeof results.bowlId === "string" && results.bowlId !== "") {
 		gameStats.bowlId = results.bowlId;
 	}
+	if (typeof results.eventName === "string" && results.eventName !== "") {
+		gameStats.eventName = results.eventName;
+	}
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
 	if (playoffs) {
 		gameStats.playoffs = true;
@@ -585,6 +588,7 @@ const writeGameStats = async (
 		allStarGame
 	) {
 		gameToUi = {
+			day: results.day,
 			forceWin: results.forceWin,
 			gid: results.gid,
 			overtimes: results.overtimes,

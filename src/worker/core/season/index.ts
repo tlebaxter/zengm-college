@@ -17,6 +17,8 @@ import setSchedule from "./setSchedule.ts";
 import {
 	cancelOoc,
 	prepareOocScheduling,
+	respondToWeekZeroInvite,
+	settleUnansweredWeekZero,
 	signOocContract,
 } from "./oocContracts.ts";
 import updateOwnerMood from "./updateOwnerMood.ts";
@@ -41,6 +43,8 @@ export default {
 	setSchedule,
 	cancelOoc,
 	prepareOocScheduling,
+	respondToWeekZeroInvite,
+	settleUnansweredWeekZero,
 	signOocContract,
 	updateOwnerMood,
 	validatePlayoffSettings,

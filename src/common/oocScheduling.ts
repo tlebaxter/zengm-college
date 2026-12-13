@@ -19,8 +19,16 @@ export type OocContract = {
 	rivalry: boolean;
 	// A bought-out leg stays so it is not signed again. It is not a game.
 	cancelled?: boolean;
-	// 0 is the Hawaii extra Saturday. Unset means the week layout may place it.
+	// 0 is the Hawaii home game or a neutral-site international invite.
+	// Unset means the week layout may place it.
 	week?: number;
+	// Paid to both schools when a Week 0 international game is played, in thousands.
+	appearanceFee?: number;
+	internationalSite?: string;
+	// Branded classic, such as the Aer Lingus College Football Classic.
+	eventName?: string;
+	// The user's school has not answered yet. Unset means the game is on.
+	inviteResponse?: "offered" | "accepted";
 };
 
 export type OocSchool = {
@@ -96,6 +104,256 @@ export const NEUTRAL_CONFERENCE_PAIRS: readonly (readonly [string, string])[] =
 const NON_SCHOLARSHIP_CONFERENCES = new Set(["Ivy League", "Pioneer League"]);
 
 export const HAWAII_ABBREV = "HAW";
+
+// The international games that are actually on the calendar.
+export const INTERNATIONAL_EVENTS = [
+	{
+		id: "aer-lingus",
+		name: "Aer Lingus College Football Classic",
+		city: "Dublin",
+		stadium: "Aviva Stadium",
+	},
+	{
+		id: "union-jack",
+		name: "Union Jack Classic",
+		city: "London",
+		stadium: "Wembley Stadium",
+	},
+] as const;
+
+export type InternationalEvent = (typeof INTERNATIONAL_EVENTS)[number];
+
+export const internationalEventByName = (name: string) =>
+	INTERNATIONAL_EVENTS.find((event) => event.name === name);
+
+export const internationalEventByCity = (city: string) =>
+	INTERNATIONAL_EVENTS.find((event) => event.city === city);
+
+export const brandedWeekZero = (contract: {
+	eventName?: string;
+	internationalSite?: string;
+}) => {
+	const event = contract.eventName
+		? internationalEventByName(contract.eventName)
+		: contract.internationalSite
+			? internationalEventByCity(contract.internationalSite)
+			: undefined;
+	if (event) {
+		return {
+			name: event.name,
+			place: `${event.stadium}, ${event.city}`,
+		};
+	}
+	if (contract.internationalSite) {
+		return {
+			name: contract.internationalSite,
+			place: contract.internationalSite,
+		};
+	}
+	return undefined;
+};
+
+export const eventNamePlace = (name: string) => {
+	const event = internationalEventByName(name);
+	if (!event) {
+		return name;
+	}
+	return `${event.name} · ${event.stadium}, ${event.city}`;
+};
+
+// Most schools take the paycheck. A few pass on the trip.
+export const schoolAcceptsWeekZero = (
+	prestige: number,
+	random: () => number,
+) => {
+	const clamped = Math.min(100, Math.max(0, prestige));
+	const chance = 0.62 + 0.28 * (clamped / 100);
+	return random() < chance;
+};
+
+// Same band as a large campus guarantee: $800k at the bottom, $2.1M at the top.
+export const appearanceFeeForInvite = (
+	leftPrestige: number,
+	rightPrestige: number,
+) => {
+	const prestige = (leftPrestige + rightPrestige) / 2;
+	const t = Math.min(1, Math.max(0, (prestige - 40) / 50));
+	return Math.round((800 + 1300 * t) / 50) * 50;
+};
+
+export const weekZeroContractAllowed = (
+	contract: Pick<
+		OocContract,
+		| "week"
+		| "site"
+		| "internationalSite"
+		| "appearanceFee"
+		| "buyoutWithinOneYear"
+		| "buyoutWithinTwoYears"
+	>,
+	homeAbbrev: string | undefined,
+) => {
+	if (contract.week !== 0) {
+		return true;
+	}
+	if (contract.site === "campus" && homeAbbrev === HAWAII_ABBREV) {
+		return true;
+	}
+	return (
+		contract.site === "neutral" &&
+		contract.internationalSite !== undefined &&
+		(contract.appearanceFee ?? 0) > 0 &&
+		contract.buyoutWithinOneYear === 0 &&
+		contract.buyoutWithinTwoYears === 0
+	);
+};
+
+export type InviteSchool = {
+	tid: number;
+	conference: string;
+	tier: CollegiateTier;
+	prestige: number;
+};
+
+const drawIndex = (length: number, random: () => number) => {
+	if (length <= 0) {
+		return undefined;
+	}
+	return Math.floor(random() * length);
+};
+
+export type InternationalInvite = {
+	homeTid: number;
+	awayTid: number;
+	event: InternationalEvent;
+	appearanceFee: number;
+	offeredToUser: boolean;
+};
+
+const sideTakesInvite = (
+	school: InviteSchool,
+	userTid: number | undefined,
+	autoDecideUser: boolean,
+	random: () => number,
+) => {
+	if (school.tid === userTid && !autoDecideUser) {
+		return "offer" as const;
+	}
+	if (schoolAcceptsWeekZero(school.prestige, random)) {
+		return "yes" as const;
+	}
+	return "no" as const;
+};
+
+// One branded Week 0 classic, plus a second when the season seed says so.
+// A school can pass. The user's school is left an offer unless the season is being simmed through.
+export const pickInternationalInvites = (
+	schools: readonly InviteSchool[],
+	excludedTids: ReadonlySet<number>,
+	options: {
+		userTid?: number;
+		autoDecideUser: boolean;
+		random: () => number;
+		count?: number;
+		events?: readonly InternationalEvent[];
+	},
+): InternationalInvite[] => {
+	const { random } = options;
+	const pool = schools.filter(
+		(school) => school.tier !== "FCS" && !excludedTids.has(school.tid),
+	);
+	const count =
+		options.count ??
+		Math.min(INTERNATIONAL_EVENTS.length, 1 + (random() < 0.5 ? 1 : 0));
+	const events: InternationalEvent[] = [
+		...(options.events ?? INTERNATIONAL_EVENTS),
+	];
+	const invites: InternationalInvite[] = [];
+	for (let i = 0; i < count; i++) {
+		const eventAt = drawIndex(events.length, random);
+		if (eventAt === undefined) {
+			break;
+		}
+		const event = events.splice(eventAt, 1)[0];
+		if (!event) {
+			break;
+		}
+		for (let attempt = 0; attempt < 16 && pool.length >= 2; attempt++) {
+			const homeAt = drawIndex(pool.length, random);
+			if (homeAt === undefined) {
+				break;
+			}
+			const home = pool[homeAt];
+			if (!home) {
+				break;
+			}
+			const awayChoices = pool
+				.map((school, index) => ({ school, index }))
+				.filter(
+					(choice) =>
+						choice.school.tid !== home.tid &&
+						choice.school.conference !== home.conference,
+				);
+			const awayAt = drawIndex(awayChoices.length, random);
+			if (awayAt === undefined) {
+				break;
+			}
+			const awayChoice = awayChoices[awayAt];
+			if (!awayChoice) {
+				break;
+			}
+			const away = awayChoice.school;
+			const homeAnswer = sideTakesInvite(
+				home,
+				options.userTid,
+				options.autoDecideUser,
+				random,
+			);
+			const awayAnswer = sideTakesInvite(
+				away,
+				options.userTid,
+				options.autoDecideUser,
+				random,
+			);
+			if (homeAnswer === "no" || awayAnswer === "no") {
+				continue;
+			}
+			const awayIndex = awayChoice.index;
+			pool.splice(Math.max(homeAt, awayIndex), 1);
+			pool.splice(Math.min(homeAt, awayIndex), 1);
+			invites.push({
+				homeTid: home.tid,
+				awayTid: away.tid,
+				event,
+				appearanceFee: appearanceFeeForInvite(home.prestige, away.prestige),
+				offeredToUser: homeAnswer === "offer" || awayAnswer === "offer",
+			});
+			break;
+		}
+	}
+	return invites;
+};
+
+export const pickHawaiiVisitor = <
+	T extends {
+		tid: number;
+		abbrev: string;
+		conference: string;
+		tier: CollegiateTier;
+	},
+>(
+	schools: readonly T[],
+	excluded: ReadonlySet<number>,
+) =>
+	schools
+		.filter(
+			(school) =>
+				school.tier === "FCS" &&
+				!nonScholarshipFcs(school.conference, school.abbrev) &&
+				!excluded.has(school.tid),
+		)
+		.sort((left, right) => left.abbrev.localeCompare(right.abbrev))[0];
+
 export const GEORGETOWN_ABBREV = "GTWN";
 export const NOTRE_DAME_ACC_GAMES = 5;
 export const G6_HOST_PRESTIGE = 60;

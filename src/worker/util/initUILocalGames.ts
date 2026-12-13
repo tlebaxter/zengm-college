@@ -3,6 +3,7 @@ import { getProcessedGames } from "./getProcessedGames.ts";
 import { toUI } from "./toUI.ts";
 import type { LocalStateUI } from "../../common/types.ts";
 import { getOneUpcomingGame } from "./recomputeLocalUITeamOvrs.ts";
+import { collegiateByeMarkers } from "./collegiateByeWeeks.ts";
 import { userBowlScoreboxGame } from "./userBowlScoreboxGame.ts";
 
 export const initUILocalGames = async () => {
@@ -16,6 +17,7 @@ export const initUILocalGames = async () => {
 			includeAllStarGame: true,
 		})
 	).map((game) => ({
+		day: game.day,
 		forceWin: game.forceWin,
 		gid: game.gid,
 		overtimes: game.overtimes,
@@ -50,6 +52,12 @@ export const initUILocalGames = async () => {
 			games.push(bowlGame);
 		}
 	}
+	games.push(...(await collegiateByeMarkers()));
+	games.sort(
+		(left, right) =>
+			(left.day ?? Number.MAX_SAFE_INTEGER) -
+			(right.day ?? Number.MAX_SAFE_INTEGER),
+	);
 
 	await toUI("updateLocal", [
 		{

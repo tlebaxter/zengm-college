@@ -922,7 +922,25 @@ const generateCollegiateSchedule = (
 		adj.set(t.tid, new Set<number>());
 	}
 
+	const weekZeroKey = (a: number, b: number) =>
+		a < b ? `${a}-${b}` : `${b}-${a}`;
+	const weekZeroPairs = new Set<string>();
+	for (const contract of locked) {
+		if (
+			contract.season === g.get("season") &&
+			contract.week === 0 &&
+			contract.cancelled !== true
+		) {
+			weekZeroPairs.add(weekZeroKey(contract.homeTid, contract.awayTid));
+		}
+	}
+	const playingWeekZero = (a: number, b: number) =>
+		weekZeroPairs.has(weekZeroKey(a, b));
+
 	const addMatch = (u: number, v: number) => {
+		if (playingWeekZero(u, v)) {
+			return;
+		}
 		adj.get(u)!.add(v);
 		adj.get(v)!.add(u);
 		matches.push([u, v]);
@@ -1105,6 +1123,9 @@ const generateCollegiateSchedule = (
 			remember(left.tid, right.tid);
 			return;
 		}
+		if (playingWeekZero(left.tid, right.tid)) {
+			return;
+		}
 		if (isArmyNavy(left, right)) {
 			return;
 		}
@@ -1229,7 +1250,11 @@ const generateCollegiateSchedule = (
 						if (openSlots(t.tid, extra) <= 0) {
 							return false;
 						}
-						if (adj.get(u)!.has(t.tid) || extra.get(u)!.has(t.tid)) {
+						if (
+							adj.get(u)!.has(t.tid) ||
+							extra.get(u)!.has(t.tid) ||
+							playingWeekZero(u, t.tid)
+						) {
 							return false;
 						}
 						return isPowerOpponent(uT, t);
@@ -1275,9 +1300,10 @@ const generateCollegiateSchedule = (
 		}
 
 		for (const [u, v] of scheduled) {
-			if (!adj.get(u)!.has(v)) {
-				addMatch(u, v);
+			if (playingWeekZero(u, v) || adj.get(u)!.has(v)) {
+				continue;
 			}
+			addMatch(u, v);
 		}
 	}
 
@@ -1312,7 +1338,12 @@ const generateCollegiateSchedule = (
 	const maxPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
 	const numPairs = maxPairs - (maxPairs % 2);
 	for (let i = 0; i < numPairs; i++) {
-		addMatch(shuffledFbs[i]!.tid, shuffledFcs[i]!.tid);
+		const homeTid = shuffledFbs[i]!.tid;
+		const awayTid = shuffledFcs[i]!.tid;
+		if (playingWeekZero(homeTid, awayTid)) {
+			continue;
+		}
+		addMatch(homeTid, awayTid);
 	}
 
 	const solveNonConfForSubdivision = (subTeams: MyTeam[]) => {
@@ -1364,7 +1395,11 @@ const generateCollegiateSchedule = (
 					if (degRemaining.get(t.tid)! <= 0) {
 						continue;
 					}
-					if (adj.get(u)!.has(t.tid) || tempAdj.get(u)!.has(t.tid)) {
+					if (
+						adj.get(u)!.has(t.tid) ||
+						tempAdj.get(u)!.has(t.tid) ||
+						playingWeekZero(u, t.tid)
+					) {
 						continue;
 					}
 					candidates.push(t);
@@ -1413,7 +1448,8 @@ const generateCollegiateSchedule = (
 					if (
 						uTotal < COLLEGIATE_REGULAR_SEASON_GAMES &&
 						vTotal < COLLEGIATE_REGULAR_SEASON_GAMES &&
-						!adj.get(u)!.has(v)
+						!adj.get(u)!.has(v) &&
+						!playingWeekZero(u, v)
 					) {
 						addMatch(u, v);
 					}

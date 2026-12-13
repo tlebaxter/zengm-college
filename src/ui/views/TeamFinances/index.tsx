@@ -1102,6 +1102,7 @@ const TeamFinances = ({
 												"revenuesGuarantee",
 												...(__SPORT === "football"
 													? ([
+															"revenuesAppearance",
 															"revenuesPremium",
 															"revenuesConcession",
 															"revenuesParking",
@@ -1133,6 +1134,7 @@ const TeamFinances = ({
 										revenuesFederal: "federal support",
 										revenuesBowl: "bowl payout",
 										revenuesGuarantee: "game guarantee",
+										revenuesAppearance: "appearance fee",
 										revenuesPremium: "premium lease revenue",
 										revenuesConcession: "concession revenue",
 										revenuesParking: "parking revenue",

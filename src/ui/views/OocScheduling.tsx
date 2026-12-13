@@ -236,7 +236,13 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				firstSeason: selectedYear.season,
 				userHomeFirst,
 				designatedHomeTid,
-				week: selectedYear.season === props.season ? week : undefined,
+				week:
+					selectedYear.season === props.season &&
+					week !== undefined &&
+					week >= 1 &&
+					week <= 13
+						? week
+						: undefined,
 			});
 			setWarning(result.warning);
 			setOpponentTid(undefined);
@@ -244,6 +250,25 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 			setFreeOnly(true);
 		} catch (error_) {
 			setError(error_ instanceof Error ? error_.message : "The school said no");
+		} finally {
+			setPending(false);
+		}
+	};
+
+	const respondToInvite = async (seriesId: string, accept: boolean) => {
+		setPending(true);
+		setError(undefined);
+		try {
+			await toWorker("main", "respondToWeekZeroInvite", {
+				seriesId,
+				accept,
+			});
+		} catch (error_) {
+			setError(
+				error_ instanceof Error
+					? error_.message
+					: "The invite could not be updated",
+			);
 		} finally {
 			setPending(false);
 		}
@@ -441,10 +466,68 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				<div className="alert alert-info mt-3 mb-0 d-flex align-items-center gap-3">
 					<Mark school={byTid.get(props.hawaii.homeTid)} size={36} />
 					<div>
-						Week 0 at Hawaii: {props.hawaii.awayAbbrev} at{" "}
-						{props.hawaii.homeAbbrev}. The extra home game belongs to the team
-						that travels to Hawaii.
+						<div>
+							Week 0 at Hawaii: {props.hawaii.awayAbbrev} at{" "}
+							{props.hawaii.homeAbbrev}. The extra home game belongs to the team
+							that travels to Hawaii.
+						</div>
+						{props.hawaii.offered && props.canEdit ? (
+							<div className="d-flex gap-2 mt-2">
+								<button
+									className="btn btn-sm btn-primary"
+									disabled={pending}
+									onClick={() => respondToInvite(props.hawaii!.seriesId, true)}
+									type="button"
+								>
+									Accept
+								</button>
+								<button
+									className="btn btn-sm btn-outline-danger"
+									disabled={pending}
+									onClick={() => respondToInvite(props.hawaii!.seriesId, false)}
+									type="button"
+								>
+									Decline
+								</button>
+							</div>
+						) : null}
 					</div>
+				</div>
+			) : null}
+			{props.international.length > 0 ? (
+				<div className="alert alert-info mt-3 mb-0">
+					{props.international.map((game) => (
+						<div className="mb-2" key={game.seriesId}>
+							<div className="fw-semibold">{game.eventName}</div>
+							<div>
+								{game.awayAbbrev} vs {game.homeAbbrev}
+								{game.place ? ` · ${game.place}` : ` in ${game.site}`}
+								{game.appearanceFee > 0
+									? `. Each school receives ${dollars(game.appearanceFee)}.`
+									: ""}
+							</div>
+							{game.offered && game.userInGame && props.canEdit ? (
+								<div className="d-flex gap-2 mt-2">
+									<button
+										className="btn btn-sm btn-primary"
+										disabled={pending}
+										onClick={() => respondToInvite(game.seriesId, true)}
+										type="button"
+									>
+										Accept
+									</button>
+									<button
+										className="btn btn-sm btn-outline-danger"
+										disabled={pending}
+										onClick={() => respondToInvite(game.seriesId, false)}
+										type="button"
+									>
+										Decline
+									</button>
+								</div>
+							) : null}
+						</div>
+					))}
 				</div>
 			) : null}
 			{!props.canEdit ? (
@@ -610,13 +693,25 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 									{game.rivalry ? (
 										<span className="badge text-bg-danger">Rivalry</span>
 									) : null}
+									{game.eventName ? (
+										<span className="badge text-bg-info">{game.eventName}</span>
+									) : game.internationalSite ? (
+										<span className="badge text-bg-info">
+											Week 0 · {game.internationalSite}
+										</span>
+									) : null}
+									{game.appearanceFee ? (
+										<span className="badge text-bg-warning">
+											{dollars(game.appearanceFee)} each
+										</span>
+									) : null}
 									{game.guarantee ? (
 										<span className="badge text-bg-warning">
 											{dollars(game.guarantee)}
 										</span>
 									) : null}
 								</div>
-								{props.canEdit ? (
+								{props.canEdit && !game.internationalSite ? (
 									<button
 										className="btn btn-sm btn-outline-danger"
 										disabled={pending}
