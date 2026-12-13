@@ -81,7 +81,12 @@ export const TeamColumn = ({
 	// Why is this one column, rather than two (one for rank, one for team) which would be simpler and avoid rankMinWidth? Because the header on the dashboard table - colspan 2 works weirdly, and colspan 1 leaves padding on the left.
 	return (
 		<td style={truncate ? tdStyle : undefined}>
-			<div className="d-flex align-items-center">
+			<div
+				className={clsx(
+					"d-flex align-items-center",
+					truncate && "overflow-hidden",
+				)}
+			>
 				<div
 					className="text-end"
 					style={{
@@ -95,13 +100,17 @@ export const TeamColumn = ({
 					imgURLSmall={t.seasonAttrs.imgURLSmall}
 					className="mx-1 flex-shrink-0"
 				/>
-				<div className={truncate ? "text-truncate" : undefined}>
+				<div
+					className={truncate ? "text-truncate" : undefined}
+					style={truncate ? { minWidth: 0 } : undefined}
+				>
 					<a
 						href={helpers.leagueUrl([
 							"roster",
 							`${t.seasonAttrs.abbrev}_${t.tid}`,
 							season,
 						])}
+						title={t.seasonAttrs.region}
 					>
 						<span className="d-none d-sm-inline">
 							{t.seasonAttrs.region}
@@ -120,6 +129,7 @@ export const TeamColumn = ({
 
 const GroupStandingsRow = ({
 	cols,
+	includeName,
 	maxRank,
 	rankSource,
 	season,
@@ -131,6 +141,7 @@ const GroupStandingsRow = ({
 	userTid,
 }: Pick<View<"standings">, "season" | "showTiebreakers"> & {
 	cols: StandingsCol[];
+	includeName: boolean;
 	maxRank: number;
 	rankSource: GroupRankSource;
 	separator: boolean;
@@ -152,7 +163,7 @@ const GroupStandingsRow = ({
 			onClick={toggleClicked}
 		>
 			<TeamColumn
-				includeName
+				includeName={includeName}
 				maxRank={maxRank}
 				rank={groupRank(t, rankSource)}
 				season={season}
@@ -348,7 +359,10 @@ const GroupStandings = ({
 			>
 				<thead>
 					<tr>
-						<th className={compact ? undefined : "standings-name"}>
+						<th
+							className={compact ? undefined : "standings-name"}
+							style={compact ? { width: "100%" } : undefined}
+						>
 							{name ?? (compact ? "Team" : null)}
 						</th>
 						{cols.map(({ col }) => (
@@ -366,6 +380,7 @@ const GroupStandings = ({
 						<GroupStandingsRow
 							key={t.tid}
 							cols={cols}
+							includeName={!compact}
 							maxRank={maxRank}
 							rankSource={rankSource}
 							t={t}
@@ -373,7 +388,7 @@ const GroupStandings = ({
 							separator={separatorIndexes.includes(i)}
 							showTiebreakerColumn={!compact}
 							showTiebreakers={showTiebreakers}
-							truncate={!compact}
+							truncate
 							userTid={userTid}
 						/>
 					))}
