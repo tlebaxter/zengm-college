@@ -1,6 +1,7 @@
 import {
 	BOWL_BID_HYPE,
 	getCfpRotation,
+	officialBowlName,
 	type CfpBowlId,
 } from "../../../common/collegiateBowls2026.ts";
 import {
@@ -181,7 +182,8 @@ const describeCard = async (
 				? ` Each team receives ${money(bowl.payout)}.`
 				: "";
 		const place = [bowl.city, bowl.dateLabel].filter(Boolean).join(" on ");
-		const text = `${teamLink(bowl.home.tid)} will play ${teamLink(bowl.away.tid)} in the ${bowl.name}${place ? ` in ${place}` : ""}.${payout}`;
+		const name = officialBowlName(bowl.bowlId, bowl.name);
+		const text = `${teamLink(bowl.home.tid)} will play ${teamLink(bowl.away.tid)} in the ${name}${place ? ` in ${place}` : ""}.${payout}`;
 		return { text, tids: [bowl.home.tid, bowl.away.tid] };
 	}
 
@@ -269,7 +271,7 @@ const applySelectionPayouts = async (playoffSeries: PlayoffSeries) => {
 			teamSeason.cash += bowl.payout;
 			teamSeason.revenues.bowl = (teamSeason.revenues.bowl ?? 0) + bowl.payout;
 			if (!teamSeason.bowlName) {
-				teamSeason.bowlName = bowl.name;
+				teamSeason.bowlName = officialBowlName(bowl.bowlId, bowl.name);
 				teamSeason.hype = helpers.bound(teamSeason.hype + BOWL_BID_HYPE, 0, 1);
 			}
 			await idb.cache.teamSeasons.put(teamSeason);
@@ -666,7 +668,10 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 						: card.kind === "path"
 							? `No. ${card.seed} bowl path`
 							: card.kind === "bowl"
-								? (playoffSeries.bowls?.[card.bowlIndex]?.name ?? "Bowl")
+								? officialBowlName(
+										playoffSeries.bowls?.[card.bowlIndex]?.bowlId,
+										playoffSeries.bowls?.[card.bowlIndex]?.name ?? "Bowl",
+									)
 								: "Bowl bids",
 				body: described.text,
 				userTeam,
@@ -709,7 +714,7 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 				steps.push({
 					kind: "bowl",
 					...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
-					name: bowl.name,
+					name: officialBowlName(bowl.bowlId, bowl.name),
 					...(bowl.city ? { city: bowl.city } : {}),
 					...(bowl.dateLabel ? { dateLabel: bowl.dateLabel } : {}),
 					home: await selectionTeam(

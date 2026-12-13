@@ -19,6 +19,7 @@ import hasTies from "../core/season/hasTies.ts";
 import { roundContract as roundContractRaw } from "../../common/roundContract.ts";
 import { timeBetweenGames } from "../../common/timeBetweenGames.ts";
 import type { LeagueUrlParts } from "../../ui/router/types.ts";
+import { officialBowlName } from "../../common/collegiateBowls2026.ts";
 import { isSport } from "../../common/sportFunctions.ts";
 
 const getAugmentTeam = async (season: number) => {
@@ -472,7 +473,8 @@ const roundsWonText = ({
 		isSport("football") && g.get("collegiateMode") === true;
 
 	if (collegiateFootball && playoffRoundsWon < 0 && bowlName) {
-		return bowlWon ? `won the ${bowlName}` : bowlName;
+		const name = officialBowlName(undefined, bowlName);
+		return bowlWon ? `won the ${name}` : name;
 	}
 
 	if (collegiateFootball && playoffRoundsWon >= 0) {

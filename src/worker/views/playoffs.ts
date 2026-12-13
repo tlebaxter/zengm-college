@@ -1,3 +1,4 @@
+import { officialBowlName } from "../../common/collegiateBowls2026.ts";
 import { season, team } from "../core/index.ts";
 import { InvalidPlayoffSettingsError } from "../core/season/genPlayoffSeries.ts";
 import {
@@ -157,6 +158,7 @@ export default defineView({
 				return [
 					{
 						...bowl,
+						name: officialBowlName(bowl.bowlId, bowl.name),
 						home: augmented.home,
 						away: augmented.away,
 					},

@@ -1,3 +1,4 @@
+import { officialBowlName } from "./collegiateBowls2026.ts";
 import getWinner from "./getWinner.ts";
 import type { BowlMatchup, PlayoffSeries, PlayoffSeriesTeam } from "./types.ts";
 
@@ -178,7 +179,7 @@ export const findPostseasonGameName = (
 	}
 	for (const bowl of playoffSeries.bowls ?? []) {
 		if (sameMatchup(bowl.home, bowl.away, tid0, tid1)) {
-			return bowl.name;
+			return officialBowlName(bowl.bowlId, bowl.name);
 		}
 	}
 	for (const round of [
@@ -187,7 +188,7 @@ export const findPostseasonGameName = (
 	]) {
 		for (const game of round) {
 			if (game.name && sameMatchup(game.home, game.away, tid0, tid1)) {
-				return game.name;
+				return officialBowlName(game.bowlId, game.name);
 			}
 		}
 	}
