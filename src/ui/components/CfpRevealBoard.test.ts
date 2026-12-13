@@ -129,6 +129,23 @@ const baseShow: FbsShow = {
 const renderBoard = (show: FbsShow | FcsShow) =>
 	renderToStaticMarkup(createElement(CfpRevealBoard, { show }));
 
+test("second-round chips stack and later rounds stay connected", () => {
+	const html = renderBoard(baseShow);
+	assert.equal(html.match(/class="cfp-stack"/g)?.length, 8);
+	assert.equal(html.match(/class="cfp-tbd-slot"/g)?.length, 8);
+	assert.equal(html.match(/class="cfp-bye-slot"/g)?.length, 8);
+	assert.equal(html.match(/cfp-join cfp-join-playin/g)?.length, 8);
+	assert.equal(html.match(/cfp-join cfp-join-out/g)?.length, 8);
+	assert.equal(html.match(/cfp-join cfp-join-sf/g)?.length, 4);
+	assert.equal(html.match(/cfp-join cfp-join-champ/g)?.length, 2);
+	assert.equal(html.match(/cfp-pill-empty">TBD/g)?.length, 22);
+	const stack = html.slice(html.indexOf('class="cfp-stack"'));
+	const winnerAt = stack.indexOf("cfp-tbd-slot");
+	const byeAt = stack.indexOf("cfp-bye-slot");
+	assert.ok(winnerAt >= 0 && byeAt > winnerAt);
+	assert.ok(!html.includes("196px 14px 196px 196px"));
+});
+
 test("empty rounds keep dashed slots and the national championship logo", () => {
 	const html = renderBoard(baseShow);
 	assert.ok(html.includes("National Championship"));

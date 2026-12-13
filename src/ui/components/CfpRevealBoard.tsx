@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import {
 	FIRST_ROUND_PAIRS,
 	QUARTERFINAL_PAIRS,
@@ -42,31 +42,44 @@ type Site = {
 	dateLabel: string;
 };
 
-const RoundCard = ({
+const SiteHead = ({
 	site,
 	fallback,
 	logoSize,
-	slots,
+	className,
 }: {
 	site?: Site;
 	fallback: string;
 	logoSize: number;
-	slots: ReactNode;
+	className?: string;
 }) => (
-	<div className="cfp-round-card">
-		<div className="cfp-card-head">
-			{site ? (
-				<BowlLogo bowlId={site.bowlId} name={site.name} size={logoSize} />
-			) : null}
-			<strong>{site?.name ?? fallback}</strong>
-			{site ? (
-				<span className="small">
-					{[site.city, site.dateLabel].filter(Boolean).join(" · ")}
-				</span>
-			) : null}
-		</div>
-		<div className="cfp-slots">{slots}</div>
+	<div className={`cfp-card-head${className ? ` ${className}` : ""}`}>
+		{site ? (
+			<BowlLogo bowlId={site.bowlId} name={site.name} size={logoSize} />
+		) : null}
+		<strong>{site?.name ?? fallback}</strong>
+		{site ? (
+			<span className="small">
+				{[site.city, site.dateLabel].filter(Boolean).join(" · ")}
+			</span>
+		) : null}
 	</div>
+);
+
+const Join = ({
+	kind,
+	flip = false,
+	style,
+}: {
+	kind: "playin" | "out" | "sf" | "champ";
+	flip?: boolean;
+	style?: CSSProperties;
+}) => (
+	<div
+		className={`cfp-join cfp-join-${kind}${flip ? " cfp-join-flip" : ""}`}
+		style={style}
+		aria-hidden="true"
+	/>
 );
 
 const Region = ({
@@ -78,6 +91,7 @@ const Region = ({
 	eliminated,
 	championSeed,
 	firstRoundWinner,
+	style,
 }: {
 	region: number;
 	side: "left" | "right";
@@ -87,6 +101,7 @@ const Region = ({
 	eliminated: ReadonlySet<number>;
 	championSeed?: number;
 	firstRoundWinner?: number;
+	style?: CSSProperties;
 }) => {
 	const pair = FIRST_ROUND_PAIRS[region];
 	const bye = SECOND_ROUND_HOME_SEEDS[region];
@@ -94,6 +109,7 @@ const Region = ({
 		return null;
 	}
 	const [homeSeed, awaySeed] = pair;
+	const flip = side === "right";
 	const firstRound = (
 		<div className="cfp-fr">
 			<TeamPill
@@ -124,9 +140,6 @@ const Region = ({
 			champion={championSeed === bye}
 		/>
 	);
-	const join = (
-		<div className={side === "left" ? "cfp-join" : "cfp-join cfp-join-flip"} />
-	);
 	const winnerSlot = (
 		<AdvanceChip
 			seed={firstRoundWinner}
@@ -137,21 +150,34 @@ const Region = ({
 			championSeed={championSeed}
 		/>
 	);
+	const playIn = (
+		<div className={`cfp-playin cfp-playin-${side}`}>
+			{flip ? <Join kind="playin" flip /> : null}
+			{firstRound}
+			{flip ? null : <Join kind="playin" />}
+		</div>
+	);
+	const stack = (
+		<div className="cfp-stack">
+			<div className="cfp-tbd-slot">
+				{playIn}
+				{winnerSlot}
+			</div>
+			<div className="cfp-bye-slot">{byePill}</div>
+		</div>
+	);
+	const outgoing = <Join kind="out" flip={flip} />;
 	return (
-		<div className={`cfp-region cfp-region-${side}`}>
-			{side === "left" ? (
+		<div className={`cfp-region cfp-region-${side}`} style={style}>
+			{flip ? (
 				<>
-					{firstRound}
-					{join}
-					{winnerSlot}
-					{byePill}
+					{outgoing}
+					{stack}
 				</>
 			) : (
 				<>
-					{byePill}
-					{winnerSlot}
-					{join}
-					{firstRound}
+					{stack}
+					{outgoing}
 				</>
 			)}
 		</div>
@@ -181,9 +207,12 @@ const BracketSide = ({
 	championSeed?: number;
 	winnerSeed: (round: number, index: number) => number | undefined;
 }) => {
-	const chip = (seed: number | undefined, key: number) => (
+	const flip = side === "right";
+	const cols = flip
+		? { champJoin: 1, sf: 2, sfJoin: 3, qf: 4, region: 5 }
+		: { region: 1, qf: 2, sfJoin: 3, sf: 4, champJoin: 5 };
+	const chip = (seed: number | undefined) => (
 		<AdvanceChip
-			key={key}
 			seed={seed}
 			bySeed={bySeed}
 			liveSeed={liveSeed}
@@ -192,64 +221,95 @@ const BracketSide = ({
 			championSeed={championSeed}
 		/>
 	);
-	const semifinalIndex = side === "left" ? 0 : 1;
-	const semifinalPair = SEMIFINAL_PAIRS[semifinalIndex] ?? [];
-	const semifinalCard = (
-		<RoundCard
-			site={semifinal}
-			fallback="Semifinal"
-			logoSize={42}
-			slots={semifinalPair.map((quarterfinalSlot) =>
-				chip(winnerSeed(2, quarterfinalSlot), quarterfinalSlot),
-			)}
-		/>
-	);
+	const rounds = slots.flatMap((slot, pairIndex) => {
+		const path = paths.find(
+			(entry) => entry.seed === QUARTERFINAL_SLOT_SEED[slot],
+		);
+		const regions = QUARTERFINAL_PAIRS[slot] ?? [];
+		const startRow = pairIndex * 3 + 1;
+		const quarterfinalHead = (
+			<SiteHead
+				site={path}
+				fallback="Quarterfinal"
+				logoSize={36}
+				className={pairIndex === 0 ? "cfp-float-head" : undefined}
+			/>
+		);
+		return [
+			<div
+				className="cfp-panel cfp-qf-panel"
+				key={`qf-panel-${slot}`}
+				style={{ gridColumn: cols.qf, gridRow: `${startRow} / span 2` }}
+			>
+				{pairIndex === 0 ? quarterfinalHead : null}
+			</div>,
+			pairIndex === 0 ? null : (
+				<div
+					className="cfp-head-row"
+					key={`qf-head-${slot}`}
+					style={{ gridColumn: cols.qf, gridRow: startRow - 1 }}
+				>
+					{quarterfinalHead}
+				</div>
+			),
+			<Join
+				kind="sf"
+				flip={flip}
+				key={`sf-join-${slot}`}
+				style={{ gridColumn: cols.sfJoin, gridRow: `${startRow} / span 2` }}
+			/>,
+			<div
+				className="cfp-slot cfp-sf-slot"
+				key={`sf-slot-${slot}`}
+				style={{ gridColumn: cols.sf, gridRow: `${startRow} / span 2` }}
+			>
+				{chip(winnerSeed(2, slot))}
+			</div>,
+			...regions.map((region, regionIndex) => {
+				const row = startRow + regionIndex;
+				return [
+					<Region
+						key={`region-${region}`}
+						region={region}
+						side={side}
+						bySeed={bySeed}
+						liveSeed={liveSeed}
+						liveRef={liveRef}
+						eliminated={eliminated}
+						championSeed={championSeed}
+						firstRoundWinner={winnerSeed(0, region)}
+						style={{ gridColumn: cols.region, gridRow: row }}
+					/>,
+					<div
+						className="cfp-slot"
+						key={`qf-slot-${region}`}
+						style={{ gridColumn: cols.qf, gridRow: row }}
+					>
+						{chip(winnerSeed(1, region))}
+					</div>,
+				];
+			}),
+		];
+	});
 	return (
 		<div className={`cfp-side cfp-side-${side}`}>
-			{side === "right" ? semifinalCard : null}
-			<div className="cfp-side-rounds">
-				{slots.map((slot) => {
-					const path = paths.find(
-						(entry) => entry.seed === QUARTERFINAL_SLOT_SEED[slot],
-					);
-					const regions = QUARTERFINAL_PAIRS[slot] ?? [];
-					const quarterfinal = (
-						<RoundCard
-							site={path}
-							fallback="Quarterfinal"
-							logoSize={36}
-							slots={regions.map((region) =>
-								chip(winnerSeed(1, region), region),
-							)}
-						/>
-					);
-					const matchups = (
-						<div className="cfp-regions">
-							{regions.map((region) => (
-								<Region
-									key={region}
-									region={region}
-									side={side}
-									bySeed={bySeed}
-									liveSeed={liveSeed}
-									liveRef={liveRef}
-									eliminated={eliminated}
-									championSeed={championSeed}
-									firstRoundWinner={winnerSeed(0, region)}
-								/>
-							))}
-						</div>
-					);
-					return (
-						<div className="cfp-qf-pair" key={slot}>
-							{side === "right" ? quarterfinal : null}
-							{matchups}
-							{side === "left" ? quarterfinal : null}
-						</div>
-					);
-				})}
+			<div
+				className="cfp-panel cfp-sf-panel"
+				style={{ gridColumn: cols.sf, gridRow: "1 / -1" }}
+			>
+				<SiteHead
+					className="cfp-float-head"
+					site={semifinal}
+					fallback="Semifinal"
+					logoSize={42}
+				/>
 			</div>
-			{side === "left" ? semifinalCard : null}
+			<Join
+				kind="champ"
+				flip={flip}
+				style={{ gridColumn: cols.champJoin, gridRow: "1 / -1" }}
+			/>
+			{rounds}
 		</div>
 	);
 };
@@ -363,35 +423,48 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 	return (
 		<div className="cfp-board mb-3">
 			<style>{`
-				.cfp-board { background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
+				.cfp-board { --cfp-chip: 32px; --cfp-gap: 4px; --cfp-col: 196px; --cfp-join-w: 40px; --cfp-row-gap: 12px; --cfp-region-h: calc(var(--cfp-chip) * 2 + var(--cfp-gap)); --cfp-line: rgba(255,255,255,.75); --cfp-stub: 6px; --cfp-champ-gap: 28px; --cfp-champ-pad: 10px; --cfp-champ-stub: calc(var(--cfp-champ-gap) + var(--cfp-champ-pad) + var(--cfp-stub)); --cfp-head-space: 128px; background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
 				.cfp-kicker { letter-spacing: .14em; font-size: 12px; font-weight: 700; opacity: .7; }
 				.cfp-title { font-weight: 800; letter-spacing: -.02em; margin: 0; }
 				.cfp-stage { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
 				.cfp-rankings { list-style: none; margin: 0; padding: 2px; max-height: 560px; overflow: auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 				.cfp-rankings .cfp-pill, .cfp-rankings .cfp-pill-empty { width: 100%; }
 				.cfp-bracket { overflow-x: auto; min-width: 0; padding: 2px 2px 8px; }
-				.cfp-bracket-inner { display: grid; grid-template-columns: auto 272px auto; gap: 12px; align-items: stretch; width: max-content; }
-				.cfp-side { display: grid; gap: 12px; align-items: stretch; min-width: 0; }
-				.cfp-side-left { grid-template-columns: auto 272px; }
-				.cfp-side-right { grid-template-columns: 272px auto; }
-				.cfp-side-rounds { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-				.cfp-qf-pair { display: grid; gap: 12px; flex: 1; min-width: 0; }
-				.cfp-side-left .cfp-qf-pair { grid-template-columns: auto 272px; }
-				.cfp-side-right .cfp-qf-pair { grid-template-columns: 272px auto; }
-				.cfp-regions { display: flex; flex-direction: column; gap: 10px; justify-content: space-around; min-width: 0; }
-				.cfp-region { display: grid; gap: 8px; align-items: center; min-width: 0; }
-				.cfp-region-left { grid-template-columns: 196px 14px 196px 196px; }
-				.cfp-region-right { grid-template-columns: 196px 196px 14px 196px; }
+				.cfp-bracket-inner { display: grid; grid-template-columns: auto 220px auto; column-gap: var(--cfp-champ-gap); align-items: stretch; width: max-content; position: relative; padding: var(--cfp-head-space) calc(var(--cfp-col) + var(--cfp-join-w)) 8px; }
+				.cfp-side { display: grid; row-gap: var(--cfp-row-gap); column-gap: 0; align-items: stretch; position: relative; z-index: 1; min-width: 0; grid-template-rows: var(--cfp-region-h) var(--cfp-region-h) auto var(--cfp-region-h) var(--cfp-region-h); }
+				.cfp-side-left { grid-template-columns: calc(var(--cfp-col) + var(--cfp-join-w)) var(--cfp-col) var(--cfp-join-w) var(--cfp-col) var(--cfp-join-w); }
+				.cfp-side-right { grid-template-columns: var(--cfp-join-w) var(--cfp-col) var(--cfp-join-w) var(--cfp-col) calc(var(--cfp-col) + var(--cfp-join-w)); }
+				.cfp-region { display: grid; align-items: stretch; min-width: 0; height: 100%; }
+				.cfp-region-left { grid-template-columns: var(--cfp-col) var(--cfp-join-w); }
+				.cfp-region-right { grid-template-columns: var(--cfp-join-w) var(--cfp-col); }
+				.cfp-stack { display: flex; flex-direction: column; gap: var(--cfp-gap); height: var(--cfp-region-h); min-width: 0; position: relative; }
+				.cfp-tbd-slot, .cfp-bye-slot { position: relative; min-width: 0; }
+				.cfp-playin { position: absolute; top: 50%; width: calc(var(--cfp-col) + var(--cfp-join-w)); transform: translateY(-50%); display: grid; align-items: stretch; z-index: 1; }
+				.cfp-playin-left { right: 100%; grid-template-columns: var(--cfp-col) var(--cfp-join-w); }
+				.cfp-playin-right { left: 100%; grid-template-columns: var(--cfp-join-w) var(--cfp-col); }
+				.cfp-panel { position: relative; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(255,255,255,.04); z-index: 0; min-width: 0; overflow: visible; }
+				.cfp-slot { display: flex; align-items: center; min-width: 0; position: relative; z-index: 1; }
+				.cfp-head-row { display: flex; align-items: flex-end; justify-content: center; min-width: 0; z-index: 3; }
+				.cfp-float-head { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; z-index: 3; }
 				.cfp-card-head { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; text-align: center; }
 				.cfp-card-head img, .cfp-card-head svg { max-width: 100%; height: auto; }
-				.cfp-slots { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 100%; min-width: 0; align-self: stretch; }
-				.cfp-fr { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
-				.cfp-join { height: 70%; border: 2px solid rgba(255,255,255,.28); border-left: 0; border-radius: 0 8px 8px 0; }
-				.cfp-join-flip { border-left: 2px solid rgba(255,255,255,.28); border-right: 0; border-radius: 8px 0 0 8px; }
+				.cfp-fr { display: flex; flex-direction: column; gap: var(--cfp-gap); min-width: 0; max-width: 100%; }
+				.cfp-join { position: relative; width: var(--cfp-join-w); align-self: stretch; z-index: 2; pointer-events: none; }
+				.cfp-join::before { content: ""; position: absolute; top: calc(var(--cfp-chip) / 2); bottom: calc(var(--cfp-chip) / 2); left: 0; right: 0; border: 2px solid var(--cfp-line); border-left: 0; border-radius: 0 8px 8px 0; }
+				.cfp-join::after { content: ""; position: absolute; top: 50%; right: calc(var(--cfp-stub) * -1); width: var(--cfp-stub); border-top: 2px solid var(--cfp-line); transform: translateY(-1px); }
+				.cfp-join-flip::before { border-right: 0; border-left: 2px solid var(--cfp-line); border-radius: 8px 0 0 8px; }
+				.cfp-join-flip::after { right: auto; left: calc(var(--cfp-stub) * -1); }
+				.cfp-join-sf::before { top: calc(var(--cfp-region-h) / 2); bottom: calc(var(--cfp-region-h) / 2); }
+				.cfp-join-champ::before { top: calc((var(--cfp-region-h) * 2 + var(--cfp-row-gap)) / 2); bottom: calc((var(--cfp-region-h) * 2 + var(--cfp-row-gap)) / 2); }
+				.cfp-join-champ::after { width: var(--cfp-champ-stub); right: calc(var(--cfp-champ-stub) * -1); top: calc(50% - (var(--cfp-chip) + var(--cfp-gap)) / 2); }
+				.cfp-side-right .cfp-join-champ::after { top: calc(50% + (var(--cfp-chip) + var(--cfp-gap)) / 2); }
+				.cfp-join-flip.cfp-join-champ::after { right: auto; left: calc(var(--cfp-champ-stub) * -1); }
 				.cfp-champ { border-color: rgba(245,197,24,.45); background: rgba(245,197,24,.08); }
+				.cfp-round-card.cfp-champ { position: relative; z-index: 0; overflow: visible; display: block; height: auto; align-self: stretch; padding: var(--cfp-champ-pad); }
+				.cfp-finalists { position: absolute; top: 50%; left: var(--cfp-champ-pad); right: var(--cfp-champ-pad); transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--cfp-gap); }
 				.cfp-pill { box-sizing: border-box; display: grid; grid-template-columns: auto 22px auto minmax(0, 1fr) auto; gap: 6px; align-items: center; min-height: 32px; max-width: 100%; border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; }
 				.cfp-conf { white-space: nowrap; }
-				.cfp-region .cfp-pill, .cfp-region .cfp-pill-empty, .cfp-fr .cfp-pill, .cfp-fr .cfp-pill-empty, .cfp-round-card .cfp-pill, .cfp-round-card .cfp-pill-empty { width: 100%; }
+				.cfp-stack .cfp-pill, .cfp-stack .cfp-pill-empty, .cfp-fr .cfp-pill, .cfp-fr .cfp-pill-empty, .cfp-slot .cfp-pill, .cfp-slot .cfp-pill-empty, .cfp-finalists .cfp-pill, .cfp-finalists .cfp-pill-empty { width: 100%; height: var(--cfp-chip); }
 				.cfp-pill-empty { box-sizing: border-box; display: flex; align-items: center; min-height: 32px; max-width: 100%; border-radius: 6px; padding: 3px 8px; color: rgba(255,255,255,.45); border: 1px dashed rgba(255,255,255,.28); font-weight: 600; background: rgba(255,255,255,.03); }
 				.cfp-pill-live { box-shadow: inset 0 0 0 2px #fff; }
 				.cfp-pill-user { box-shadow: inset 0 0 0 2px #f5c518; }
@@ -519,7 +592,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 							winnerSeed={winnerSeed}
 						/>
 						<div className="cfp-round-card cfp-champ">
-							<div className="cfp-card-head">
+							<div className="cfp-card-head cfp-float-head">
 								{nationalChampionship ? (
 									<BowlLogo
 										bowlId="national-championship"
@@ -538,7 +611,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 										.join(" · ")}
 								</span>
 							</div>
-							<div className="cfp-slots">
+							<div className="cfp-finalists">
 								<AdvanceChip
 									seed={winnerSeed(3, 0)}
 									bySeed={bySeed}
