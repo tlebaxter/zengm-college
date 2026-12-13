@@ -124,6 +124,7 @@ const baseShow: FbsShow = {
 	championship: { city: "Las Vegas", dateLabel: "Jan 25" },
 	quarterfinalOptions: [],
 	semifinalOptions: [],
+	bowlSlots: [],
 };
 
 const renderBoard = (show: FbsShow | FcsShow) =>
@@ -173,6 +174,81 @@ test("winners advance their chip into the next open slot", () => {
 	assert.ok(html.includes("cfp-pill-out"));
 	assert.ok((html.match(/cfp-pill-empty">TBD/g)?.length ?? 0) < 22);
 	assert.ok(html.includes("National Championship"));
+});
+
+test("bowl cards keep TBD slots until that bowl is revealed", () => {
+	const html = renderBoard({
+		...baseShow,
+		bowlSlots: [
+			{
+				name: "Pop-Tarts Bowl",
+				city: "Orlando",
+				dateLabel: "Dec 27",
+			},
+			{
+				name: "ReliaQuest Bowl",
+				city: "Tampa",
+				dateLabel: "Dec 31",
+				away: team(1, "Appalachian State", "#000000"),
+				home: team(2, "Coastal Carolina", "#006F71"),
+			},
+		],
+	});
+	assert.equal(html.match(/class="bowl-bid-tbd"/g)?.length, 2);
+	assert.ok(html.includes("Pop-Tarts Bowl"));
+	assert.ok(html.includes("Appalachian State"));
+	assert.ok(html.includes("Coastal Carolina"));
+	assert.ok(!html.includes("cfp-bowl-teams"));
+	assert.ok(!html.includes("Postseason Bowl Games"));
+	assert.equal(html.match(/cfp-pill-empty">TBD/g)?.length, 22);
+	const filled = html.slice(html.indexOf("ReliaQuest Bowl"));
+	assert.ok(
+		filled.indexOf("Appalachian State") < filled.indexOf("Coastal Carolina"),
+	);
+});
+
+test("a finished bowl shows both scores and one champ badge", () => {
+	const html = renderBoard({
+		...baseShow,
+		bowlSlots: [
+			{
+				name: "ReliaQuest Bowl",
+				done: true,
+				awayScore: 38,
+				homeScore: 41,
+				away: team(1, "Auburn", "#0C2340"),
+				home: team(2, "Indiana", "#990000"),
+			},
+		],
+	});
+	assert.ok(html.includes('class="bowl-bid-score">38<'));
+	assert.ok(html.includes('class="bowl-bid-score">41<'));
+	assert.equal(html.match(/class="champ-badge"/g)?.length, 1);
+	const card = html.slice(html.indexOf("ReliaQuest Bowl"));
+	const awayAt = card.indexOf("Auburn");
+	const homeAt = card.indexOf("Indiana");
+	assert.ok(awayAt >= 0 && homeAt > awayAt);
+	assert.ok(!card.slice(awayAt, homeAt).includes("champ-badge"));
+	assert.ok(card.slice(homeAt).includes("champ-badge"));
+	assert.equal(html.match(/cfp-pill-empty">TBD/g)?.length, 22);
+});
+
+test("a tied bowl shows both scores and no champ badge", () => {
+	const html = renderBoard({
+		...baseShow,
+		bowlSlots: [
+			{
+				name: "ReliaQuest Bowl",
+				done: true,
+				awayScore: 30,
+				homeScore: 30,
+				away: team(1, "Auburn", "#0C2340"),
+				home: team(2, "Indiana", "#990000"),
+			},
+		],
+	});
+	assert.equal(html.match(/class="bowl-bid-score">30</g)?.length, 2);
+	assert.equal(html.match(/class="champ-badge"/g)?.length ?? 0, 0);
 });
 
 test("the FCS final stays an on-campus championship", () => {
