@@ -139,6 +139,16 @@ test("second-round chips stack and later rounds stay connected", () => {
 	assert.equal(html.match(/cfp-join cfp-join-out/g)?.length, 8);
 	assert.equal(html.match(/cfp-join cfp-join-sf/g)?.length, 4);
 	assert.equal(html.match(/cfp-join cfp-join-champ/g)?.length, 2);
+	assert.equal(
+		html.match(/class="cfp-join-stem cfp-join-stem-a"/g)?.length,
+		22,
+	);
+	assert.equal(
+		html.match(/class="cfp-join-stem cfp-join-stem-b"/g)?.length,
+		22,
+	);
+	assert.ok(html.includes("--cfp-lead:"));
+	assert.ok(!html.includes("--cfp-stub"));
 	assert.equal(html.match(/cfp-pill-empty">TBD/g)?.length, 22);
 	const stack = html.slice(html.indexOf('class="cfp-stack"'));
 	const winnerAt = stack.indexOf("cfp-tbd-slot");

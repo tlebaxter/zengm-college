@@ -12,6 +12,7 @@ import {
 	boardSeasons,
 	defaultSeriesSeasons,
 	evaluateOffer,
+	hasSignableOffer,
 	fiveConferenceHomeYear,
 	guaranteeForVisit,
 	moveSeriesSeason,
@@ -911,5 +912,33 @@ describe("oocScheduling", () => {
 		assert.strictEqual(locked[0]?.offeredToUser, true);
 		assert.strictEqual(locked[1]?.event.id, "union-jack");
 		assert.strictEqual(locked[1]?.offeredToUser, false);
+	});
+
+	test("available opponents are schools with a series you can sign", () => {
+		const user = school({ tid: 1, abbrev: "TOL", tier: "G6" });
+		const open = school({ tid: 2, abbrev: "USU", tier: "G6" });
+		const full = school({ tid: 3, abbrev: "UTEP", tier: "G6" });
+		const availability = (tid: number, season: number) =>
+			openYear(season, tid === full.tid ? { signedOoc: 4 } : {});
+		assert.strictEqual(
+			hasSignableOffer({
+				user,
+				opponent: open,
+				firstSeason: 2028,
+				currentSeason: 2028,
+				availability,
+			}),
+			true,
+		);
+		assert.strictEqual(
+			hasSignableOffer({
+				user,
+				opponent: full,
+				firstSeason: 2028,
+				currentSeason: 2028,
+				availability,
+			}),
+			false,
+		);
 	});
 });

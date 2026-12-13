@@ -35,6 +35,7 @@ import { CurrencyInputGroup } from "../../components/CurrencyInputGroup.tsx";
 import { useBlocker } from "../../hooks/useBlocker.ts";
 import { gradientStyleFactory } from "../../util/gradientStyleFactory.ts";
 import { BarGraph } from "./BarGraph.tsx";
+import { TeamLedgerTable } from "./TeamLedger.tsx";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
 import { sliderAnnualCost } from "../../../common/collegiateFinance.ts";
@@ -613,8 +614,9 @@ const FinancesForm = ({
 								coverage {helpers.formatCurrency(nilSummary.coverage, "M")}
 							</li>
 							<li>
-								Break-even NIL budget{" "}
-								{helpers.formatCurrency(nilSummary.breakEven, "M")}
+								{nilSummary.breakEven === undefined
+									? "Operating profit stays negative even if NIL spending is held to donor funding."
+									: `Break-even NIL budget ${helpers.formatCurrency(nilSummary.breakEven, "M")}`}
 							</li>
 							<li>
 								Projected profit at this budget{" "}
@@ -850,6 +852,7 @@ const TeamFinances = ({
 	luxuryTaxAmount,
 	maxStadiumCapacity,
 	minPayrollAmount,
+	ledger,
 	nilPoolLimit,
 	nilSummary,
 	otherTeamTicketPrices,
@@ -1005,6 +1008,10 @@ const TeamFinances = ({
 				nilPoolLimit={nilPoolLimit}
 				payroll={payroll}
 			/>
+
+			{collegiateMode && ledger && ledger.seasons.length > 0 ? (
+				<TeamLedgerTable ledger={ledger} />
+			) : null}
 
 			{budget ? null : (
 				<p className="text-danger">
@@ -1214,6 +1221,23 @@ const TeamFinances = ({
 										1,
 									)}`;
 								}}
+							/>
+						</div>
+						<br />
+						<br />
+						<h3>Operating profit</h3>
+						<div id="bar-graph-profit" className="bar-graph-medium">
+							<BarGraph
+								data={barData}
+								y={["profit"]}
+								tooltip={(row) =>
+									`${row.season}: ${helpers.formatCurrency(
+										row.profit,
+										"M",
+										1,
+									)}${champSuffix(row)}`
+								}
+								classNameOverride={classNameOverride}
 							/>
 						</div>
 						<br />

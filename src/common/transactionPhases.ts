@@ -10,6 +10,14 @@ export const canSignFreeAgentsInPhase = (phase: Phase) =>
 	phase >= 0 &&
 	!(phase > PHASE.AFTER_TRADE_DEADLINE && phase <= PHASE.RESIGN_PLAYERS);
 
+export const getCollegiatePlayoffSignBlockReason = (phase: Phase) => {
+	if (phase !== PHASE.PLAYOFFS) {
+		return;
+	}
+
+	return "Players cannot be signed during the playoffs.";
+};
+
 // Releasing is always allowed, even below the minimum roster size, except in the playoffs and during the fantasy/expansion drafts
 export const canReleasePlayers = ({
 	gameOver,

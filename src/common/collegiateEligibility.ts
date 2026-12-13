@@ -20,6 +20,14 @@ type CollegiateRosterTransaction = {
 	type: string;
 };
 
+type CollegiateEndedContract = {
+	endedEarly?: {
+		phase: Phase;
+		season: number;
+		tid?: number;
+	};
+};
+
 type CollegiateEligibilityInput = {
 	draft: {
 		year: number;
@@ -27,6 +35,7 @@ type CollegiateEligibilityInput = {
 	highSchoolClassYear?: number;
 	collegiatePreLeagueSeasonsUsed?: number;
 	collegiateSeasonsUsed?: number;
+	contracts?: readonly CollegiateEndedContract[];
 	stats?: readonly CollegiateStatsRow[] | Record<string, unknown>;
 	transactions?: readonly CollegiateRosterTransaction[];
 };
@@ -479,6 +488,24 @@ export const hasCollegiateSeasonStatsWithOtherTeam = (
 	);
 };
 
+// A preseason release writes a 0-game roster row so the year still counts, and
+// records the cut on the contract. That row is not a season already played.
+const isPreseasonCutRosterRow = (
+	p: CollegiateEligibilityInput,
+	row: CollegiateStatsRow,
+) => {
+	if ((row.gp ?? 0) > 0 || typeof row.tid !== "number") {
+		return false;
+	}
+
+	return (p.contracts ?? []).some(
+		(contract) =>
+			contract.endedEarly?.season === row.season &&
+			contract.endedEarly.phase === PHASE.PRESEASON &&
+			contract.endedEarly.tid === row.tid,
+	);
+};
+
 export const isCollegiateSeniorBowlEligible = (
 	p: CollegiateEligibilityInput,
 	season: number,
@@ -506,7 +533,15 @@ export const getCollegiateGhostTransferBlockReason = (
 		return;
 	}
 
-	if (!hasCollegiateSeasonStatsWithOtherTeam(p, signingTid, season)) {
+	const hasBlockingRosterRecord = getCollegiateStatsRows(p.stats).some(
+		(row) =>
+			row.season === season &&
+			!row.playoffs &&
+			typeof row.tid === "number" &&
+			row.tid !== signingTid &&
+			!isPreseasonCutRosterRow(p, row),
+	);
+	if (!hasBlockingRosterRecord) {
 		return;
 	}
 

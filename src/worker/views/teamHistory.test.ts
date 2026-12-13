@@ -1,5 +1,7 @@
 import { assert, test } from "vitest";
+import { getCollegiateAwardName } from "../../common/awardDisplayNames.ts";
 import { DEFAULT_LEVEL } from "../../common/budgetLevels.ts";
+import { isSport } from "../../common/sportFunctions.ts";
 import type { Player, PlayerAward, TeamSeason } from "../../common/types.ts";
 import { resetG } from "../../test/helpers.ts";
 import { player } from "../core/index.ts";
@@ -118,6 +120,7 @@ test("keeps conference championships and skips independents", () => {
 });
 
 test("keeps national individual trophies won while on the team", () => {
+	resetG();
 	const season = 2027;
 	const heisman = (rank: number, awardSeason = season): PlayerAward => ({
 		season: awardSeason,
@@ -180,4 +183,35 @@ test("keeps national individual trophies won while on the team", () => {
 			},
 		],
 	);
+});
+
+test("shows the college name for a stored pro award", () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	const season = 2026;
+	const trophies = nationalTrophiesForPlayer(
+		{
+			awards: [
+				{
+					season,
+					name: "Most Valuable Player",
+					shortName: "MVP",
+					index: 0,
+					rank: 1,
+				},
+			],
+			firstName: "Kenric",
+			lastName: "Gooch",
+			pid: 6365,
+		},
+		[{ season }],
+	);
+
+	assert.deepStrictEqual(
+		trophies.map((trophy) => trophy.award),
+		[getCollegiateAwardName("Most Valuable Player")],
+	);
+	if (isSport("football")) {
+		assert.strictEqual(trophies[0]?.award, "Heisman Trophy");
+	}
 });
