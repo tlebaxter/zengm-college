@@ -13,6 +13,7 @@ import { getCol } from "../../common/getCol.ts";
 import { useLocal } from "../util/local.ts";
 import { getColAlignClass } from "../util/getColAlignClass.ts";
 import {
+	clinchMarkForStandingsTable,
 	everyConferenceHasOneDivision,
 	groupConferencesByTier,
 	nationalStandingsAreCapped,
@@ -58,6 +59,7 @@ export const TeamColumn = ({
 	maxRank,
 	rank,
 	season,
+	standingsTable = "conference",
 	t,
 	truncate = true,
 }: {
@@ -65,6 +67,7 @@ export const TeamColumn = ({
 	maxRank: number;
 	rank: number | null;
 	season?: number;
+	standingsTable?: "conference" | "poll";
 	t: {
 		tid: number;
 		seasonAttrs: Pick<
@@ -78,6 +81,10 @@ export const TeamColumn = ({
 	truncate?: boolean;
 }) => {
 	const rankMinWidth = 8 + 7 * (String(maxRank).length - 1);
+	const clinchMark = clinchMarkForStandingsTable(
+		t.seasonAttrs.clinchedPlayoffs,
+		standingsTable,
+	);
 
 	// Why is this one column, rather than two (one for rank, one for team) which would be simpler and avoid rankMinWidth? Because the header on the dashboard table - colspan 2 works weirdly, and colspan 1 leaves padding on the left.
 	return (
@@ -119,9 +126,7 @@ export const TeamColumn = ({
 						</span>
 						<span className="d-sm-none">{t.seasonAttrs.abbrev}</span>
 					</a>
-					{t.seasonAttrs.clinchedPlayoffs
-						? ` ${t.seasonAttrs.clinchedPlayoffs}`
-						: null}
+					{clinchMark ? ` ${clinchMark}` : null}
 				</div>
 			</div>
 		</td>
@@ -495,6 +500,7 @@ const SmallStandingsRow = ({
 				maxRank={maxRank}
 				rank={listedRank(t, pollRanks, rankSource, playoffsByConf)}
 				season={season}
+				standingsTable={pollRanks ? "poll" : "conference"}
 				t={t}
 			/>
 			<td className={getColAlignClass(ptsOrGBCol)}>
