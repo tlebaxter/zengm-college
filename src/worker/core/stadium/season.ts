@@ -10,7 +10,7 @@ import { totalBondDebt } from "../../../common/stadium/funding.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
-import { chooseAiEdit, confirmDraft, startDonorDrive } from "./confirm.ts";
+import { chooseAiEdit, confirmDraft } from "./confirm.ts";
 
 const tierOf = (team: Team): "P4" | "G6" | "FCS" | "none" => {
 	if (
@@ -179,8 +179,12 @@ export const applyStadiumOffseason = async () => {
 		) {
 			continue;
 		}
-		if (team.stadium.project || team.stadium.drive) {
+		if (team.stadium.project) {
 			continue;
+		}
+		if (team.stadium.drive) {
+			team.stadium.drive = null;
+			await idb.cache.teams.put(team);
 		}
 		const teamSeason = await idb.cache.teamSeasons.indexGet(
 			"teamSeasonsByTidSeason",
@@ -204,17 +208,9 @@ export const applyStadiumOffseason = async () => {
 				trailingRevenue: revenue,
 			});
 		} catch {
-			team.stadium.draft = edit;
-			try {
-				await startDonorDrive({
-					team,
-					teamSeason,
-					seasons: 2,
-				});
-			} catch {
-				team.stadium.draft = null;
-				await idb.cache.teams.put(team);
-			}
+			team.stadium.draft = null;
+			team.stadium.drive = null;
+			await idb.cache.teams.put(team);
 		}
 	}
 };

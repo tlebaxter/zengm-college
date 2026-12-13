@@ -32,9 +32,11 @@ import {
 } from "../../../common/collegiateFinance.ts";
 import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
+import { annualAlumniDonationCash } from "../../../common/stadium/funding.ts";
+import { maturedEngaged } from "../../../common/stadium/year.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
-import { g } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import { userControlsTeam } from "../../util/userControlsTeam.ts";
 
 const roll = () => uniform(0, 0.999999);
@@ -185,6 +187,53 @@ export const ensureCollegiateDeals = async (season: number) => {
 	g.setWithoutSavingToDB("collegiateCfpDeal", cfp);
 };
 
+const seasonWinPct = (teamSeason: TeamSeason | undefined) => {
+	if (!teamSeason) {
+		return 0.5;
+	}
+	const played =
+		teamSeason.won +
+		teamSeason.lost +
+		(teamSeason.tied ?? 0) +
+		(teamSeason.otl ?? 0);
+	return played > 0 ? helpers.calcWinp(teamSeason) : 0.5;
+};
+
+export const alumniDonationsForTeam = (
+	team: Team,
+	teamSeason: TeamSeason,
+	season: number,
+	recordSeason?: TeamSeason,
+) => {
+	if (isFederalSupportSchool(team.region) || !team.collegiateTier) {
+		return 0;
+	}
+	const tier = team.collegiateTier;
+	const alumniWealth = teamSeason.alumniWealth ?? 50;
+	const prestige = teamSeason.prestige ?? 50;
+	const boosterStrength = teamSeason.boosterStrength ?? 0;
+	if (
+		!team.stadium ||
+		!isCollegeFootballStadiumLeague(g.get("collegiateMode"))
+	) {
+		return donationRevenue(tier, alumniWealth, prestige, boosterStrength);
+	}
+	const schoolSize = team.schoolSize ?? teamSeason.schoolSize ?? 20000;
+	const baseline = (schoolSize > 0 ? schoolSize : 20000) * 10;
+	return annualAlumniDonationCash({
+		tier,
+		alumniWealth,
+		prestige,
+		boosterStrength,
+		winPct: seasonWinPct(recordSeason),
+		alumniSize: team.alumniSize ?? baseline,
+		alumniBaseline: baseline,
+		maturedEngaged: maturedEngaged(team.stadium, season),
+		fatigue: team.stadium.fatigueUntilSeason > season,
+		academy: false,
+	});
+};
+
 const moneyRow = (teamSeason: TeamSeason): LedgerSnapshot => ({
 	conferenceTv: teamSeason.revenues.conferenceTv ?? 0,
 	cfp: teamSeason.revenues.cfp ?? 0,
@@ -225,6 +274,7 @@ export const postCollegiateAnnual = async (season: number) => {
 	const memberTidsByCid = new Map<number, number[]>();
 	const memberRegionsByCid = new Map<number, string[]>();
 	const seasonRowsByTid = new Map<number, TeamSeason>();
+	const priorRowsByTid = new Map<number, TeamSeason>();
 	for (const team of teams) {
 		const list = memberTidsByCid.get(team.cid) ?? [];
 		list.push(team.tid);
@@ -238,6 +288,13 @@ export const postCollegiateAnnual = async (season: number) => {
 		]);
 		if (ts) {
 			seasonRowsByTid.set(team.tid, ts);
+		}
+		const prior = await idb.cache.teamSeasons.indexGet(
+			"teamSeasonsByTidSeason",
+			[team.tid, season - 1],
+		);
+		if (prior) {
+			priorRowsByTid.set(team.tid, prior);
 		}
 	}
 	const homeGames = 6;
@@ -290,11 +347,12 @@ export const postCollegiateAnnual = async (season: number) => {
 			confMediaDeal: confDeal,
 		});
 		const prestige = teamSeason.prestige ?? 50;
-		const alumni = teamSeason.alumniWealth ?? 50;
-		const booster = teamSeason.boosterStrength ?? 0;
-		const donations = isFederalSupportSchool(team.region)
-			? 0
-			: donationRevenue(tier, alumni, prestige, booster);
+		const donations = alumniDonationsForTeam(
+			team,
+			teamSeason,
+			season,
+			priorRowsByTid.get(team.tid),
+		);
 		const nilFunding = isFederalSupportSchool(team.region)
 			? 0
 			: getTeamNilPoolLimit(team, teamSeason);
@@ -450,6 +508,8 @@ const projectedBudget = (
 	deals: MediaDeal[],
 	cfp: CfpDeal | undefined,
 	members: number,
+	season: number,
+	recordSeason?: TeamSeason,
 ) => {
 	const tier = team.collegiateTier ?? "FCS";
 	const media = mediaForSchool(deals, team.cid, team.region, members);
@@ -462,11 +522,11 @@ const projectedBudget = (
 		collegiateTicketPrice(tier, teamSeason.hype, pop),
 		homeGames(),
 	);
-	const donations = donationRevenue(
-		tier,
-		teamSeason.alumniWealth ?? 50,
-		prestige,
-		teamSeason.boosterStrength ?? 0,
+	const donations = alumniDonationsForTeam(
+		team,
+		teamSeason,
+		season,
+		recordSeason,
 	);
 	const nilFunding = getTeamNilPoolLimit(team, teamSeason);
 	const earned = media + cfpShare + donations + tickets;
@@ -523,12 +583,21 @@ export const setCpuNilBudgets = async (season: number) => {
 		if (!teamSeason) {
 			continue;
 		}
+		const recordSeason =
+			teamSeason.season === season
+				? await idb.cache.teamSeasons.indexGet("teamSeasonsByTidSeason", [
+						team.tid,
+						season - 1,
+					])
+				: teamSeason;
 		team.budget.nil = projectedBudget(
 			team,
 			teamSeason,
 			deals,
 			cfp,
 			counts.get(team.cid) ?? 1,
+			season,
+			recordSeason ?? undefined,
 		);
 		await idb.cache.teams.put(team);
 	}

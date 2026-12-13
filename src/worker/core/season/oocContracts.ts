@@ -41,7 +41,10 @@ import {
 	FEDERAL_SUPPORT,
 	mediaForSchool,
 } from "../../../common/collegiateFinance.ts";
-import { ensureCollegiateDeals } from "../finances/collegiateLedger.ts";
+import {
+	alumniDonationsForTeam,
+	ensureCollegiateDeals,
+} from "../finances/collegiateLedger.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, local } from "../../util/index.ts";
@@ -119,9 +122,12 @@ export const loadSchedulingSchools = async (season: number) => {
 	const teams = await idb.cache.teams.getAll();
 	const seasons = await idb.cache.teamSeasons.getAll();
 	const seasonByTid = new Map<number, TeamSeason>();
+	const priorByTid = new Map<number, TeamSeason>();
 	for (const row of seasons) {
 		if (row.season === season) {
 			seasonByTid.set(row.tid, row);
+		} else if (row.season === season - 1) {
+			priorByTid.set(row.tid, row);
 		}
 	}
 	const memberCounts = new Map<number, number>();
@@ -145,12 +151,9 @@ export const loadSchedulingSchools = async (season: number) => {
 		const members = memberCounts.get(row.cid) ?? 1;
 		const media = mediaForSchool(deals, row.cid, row.region, members);
 		const cfpShare = cfpForSchool(cfp, row.cid, row.region, members);
-		const donations = donationRevenue(
-			tier,
-			teamSeason?.alumniWealth ?? 50,
-			teamSeason?.prestige ?? 50,
-			teamSeason?.boosterStrength ?? 50,
-		);
+		const donations = teamSeason
+			? alumniDonationsForTeam(row, teamSeason, season, priorByTid.get(row.tid))
+			: donationRevenue(tier, 50, 50, 50);
 		const federal = ACADEMY_REGIONS.has(row.region) ? FEDERAL_SUPPORT : 0;
 		const promised = contracts
 			.filter(

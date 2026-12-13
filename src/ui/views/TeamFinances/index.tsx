@@ -1135,7 +1135,7 @@ const TeamFinances = ({
 										revenuesSponsor: "corporate sponsorship revenue",
 										revenuesMerch: "merchandising revenue",
 										revenuesLuxuryTaxShare: "luxury tax share revenue",
-										revenuesDonations: "donations",
+										revenuesDonations: "alumni donations",
 										revenuesNilFunding: "donor NIL funding",
 										revenuesSubsidy: "institutional subsidy",
 										revenuesFederal: "federal support",
