@@ -13,7 +13,7 @@ import {
 } from "../../common/stadium/brush.ts";
 import type { BrushTool } from "../../common/stadium/brush.ts";
 import { revenueMaxPrice, chairDemand } from "../../common/stadium/pricing.ts";
-import { confirmDraft, startDonorDrive } from "../core/stadium/confirm.ts";
+import { confirmDraft } from "../core/stadium/confirm.ts";
 import type { ProjectMode } from "../../common/stadium/types.ts";
 import { league } from "../core/index.ts";
 
@@ -54,7 +54,6 @@ const cancelDrive = (
 		return;
 	}
 	team.stadium.drive = null;
-	team.stadium.fatigueUntilSeason = g.get("season") + 2;
 };
 
 const requireUserStadium = async () => {
@@ -276,19 +275,6 @@ export const updateStadium = async (raw: unknown) => {
 	} else if (raw.type === "cancelDraft") {
 		stadium.draft = null;
 		stadium.undo = [];
-	} else if (raw.type === "startDrive") {
-		refuseWhileBuilding();
-		const seasons = raw.seasons;
-		if (seasons !== 1 && seasons !== 2 && seasons !== 3) {
-			throw new Error("A drive runs one to three seasons");
-		}
-		await startDonorDrive({
-			team,
-			teamSeason,
-			seasons,
-		});
-		await toUI("realtimeUpdate", [["teamFinances"]]);
-		return;
 	} else if (raw.type === "confirm") {
 		const modes: readonly ProjectMode[] = [
 			"fitOut",
@@ -302,14 +288,14 @@ export const updateStadium = async (raw: unknown) => {
 			throw new Error("Unknown project mode");
 		}
 		const bondYears = typeof raw.bondYears === "number" ? raw.bondYears : 0;
-		const bondProceeds =
-			typeof raw.bondProceeds === "number" ? raw.bondProceeds : 0;
+		const cashToUse =
+			typeof raw.cashToUse === "number" ? raw.cashToUse : undefined;
 		await confirmDraft({
 			team,
 			teamSeason,
 			mode,
-			bondYears: bondProceeds > 0 ? bondYears : 0,
-			bondProceeds,
+			bondYears,
+			cashToUse,
 			trailingRevenue: await trailingRevenue(team.tid, g.get("season")),
 		});
 		await toUI("realtimeUpdate", [["teamFinances"]]);

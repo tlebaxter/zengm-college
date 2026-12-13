@@ -4,10 +4,12 @@ import { MoreLinks } from "../../components/MoreLinks.tsx";
 import { helpers } from "../../util/helpers.ts";
 import { toWorker } from "../../util/toWorker.ts";
 import type { View } from "../../../common/types.ts";
-import { underwriteCapitalPlan } from "../../../common/stadium/funding.ts";
+import {
+	availableCashForCapital,
+	underwriteCapitalPlan,
+} from "../../../common/stadium/funding.ts";
 import { ghostSlots, stagedZoneIds } from "../../../common/stadium/slots.ts";
 import {
-	COHORT_MATURITY_SEASONS,
 	type ProjectMode,
 	type StadiumProject,
 } from "../../../common/stadium/types.ts";
@@ -100,6 +102,10 @@ const Stadium = (props: StadiumProps) => {
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
 	const [pointer, setPointer] = useState({ x: 0, y: 0 });
 	const [bondYears, setBondYears] = useState(25);
+	const [cashChoice, setCashChoice] = useState<{
+		tid: number;
+		amount: number;
+	} | null>(null);
 	const [pendingConfirm, setPendingConfirm] = useState<ProjectMode | null>(
 		null,
 	);
@@ -184,6 +190,17 @@ const Stadium = (props: StadiumProps) => {
 		? []
 		: stagedZoneIds(props.builtZones, props.zones);
 	const metrics = showingBuilt ? props.builtProjection : props.draftProjection;
+	const escrowOnHand = Math.max(0, props.donorEscrow);
+	const costAfterEscrow = Math.max(
+		0,
+		props.cost - Math.min(escrowOnHand, props.cost),
+	);
+	const maxCash = Math.min(
+		availableCashForCapital(props.cash, props.tier),
+		costAfterEscrow,
+	);
+	const chosenCash =
+		cashChoice?.tid === props.tid ? cashChoice.amount : undefined;
 	const underwriting = underwriteCapitalPlan({
 		totalCapitalCost: props.cost,
 		hasConstruction: props.capitalSummary.hasConstruction,
@@ -199,7 +216,9 @@ const Stadium = (props: StadiumProps) => {
 		trailingRevenue: props.trailingRevenue,
 		pressLegal: props.pressLegal,
 		inConstruction: props.project !== null,
+		cashToUse: chosenCash,
 	});
+	const bondFloor = Math.max(0, costAfterEscrow - maxCash);
 	const selected = props.zones.find((zone) => zone.id === selectedId) ?? null;
 	const hovered =
 		drawZones.find((zone) => zone.id === hoveredId) ??
@@ -267,7 +286,9 @@ const Stadium = (props: StadiumProps) => {
 						value={money(props.cash)}
 						hint={`Floor ${money(props.reserveFloor)}`}
 					/>
-					<Kpi label="Donor escrow" value={money(props.donorEscrow)} />
+					{props.donorEscrow > 0 ? (
+						<Kpi label="Donor escrow" value={money(props.donorEscrow)} />
+					) : null}
 					<Kpi
 						label="Debt / cap"
 						value={`${money(debtNow)} / ${money(props.debtCap)}`}
@@ -581,7 +602,7 @@ const Stadium = (props: StadiumProps) => {
 							[
 								["inspector", "1. Draft & site"],
 								["capital", "2. Capital plan"],
-								["analytics", "3. P&L & donors"],
+								["analytics", "3. P&L"],
 							] as const
 						).map(([id, label]) => (
 							<button
@@ -903,10 +924,53 @@ const Stadium = (props: StadiumProps) => {
 							</div>
 							<div style={cardStyle}>
 								<div className="fw-bold mb-2">Capital stack</div>
-								<div className="small">
-									Escrow {money(underwriting.escrowUsed)}
-								</div>
-								<div className="small">Cash {money(underwriting.cashUsed)}</div>
+								{props.donorEscrow > 0 ? (
+									<div className="small">
+										Escrow {money(underwriting.escrowUsed)}
+									</div>
+								) : null}
+								<label className="small d-block mt-2">
+									Cash {money(underwriting.cashUsed)}
+									<input
+										className="form-range"
+										type="range"
+										min={0}
+										max={maxCash}
+										step="any"
+										value={underwriting.cashUsed}
+										disabled={!canEdit || maxCash <= 0}
+										aria-label="Cash used"
+										onChange={(event) => {
+											setCashChoice({
+												tid: props.tid,
+												amount: Number(event.target.value),
+											});
+										}}
+									/>
+								</label>
+								<label className="small d-block">
+									Bond {money(underwriting.rawShortfall)}
+									<input
+										className="form-range"
+										type="range"
+										min={bondFloor}
+										max={costAfterEscrow}
+										step="any"
+										value={underwriting.rawShortfall}
+										disabled={!canEdit || costAfterEscrow <= 0}
+										aria-label="Bond proceeds before the issuance fee"
+										onChange={(event) => {
+											const bond = Number(event.target.value);
+											setCashChoice({
+												tid: props.tid,
+												amount: Math.min(
+													maxCash,
+													Math.max(0, costAfterEscrow - bond),
+												),
+											});
+										}}
+									/>
+								</label>
 								<div className="small">
 									Bond +2% fee {money(underwriting.bondPrincipal)}
 								</div>
@@ -992,7 +1056,7 @@ const Stadium = (props: StadiumProps) => {
 														mode,
 														bondYears:
 															underwriting.bondPrincipal > 0 ? bondYears : 0,
-														bondProceeds: underwriting.bondPrincipal,
+														cashToUse: underwriting.cashUsed,
 													});
 												}}
 											>
@@ -1049,44 +1113,6 @@ const Stadium = (props: StadiumProps) => {
 									value={money(metrics.expenses.debtService)}
 								/>
 								<Row label="Net cashflow" value={money(metrics.netCashflow)} />
-							</div>
-							<div style={cardStyle}>
-								<div className="fw-bold mb-2">Alumni donor drive</div>
-								<svg viewBox="0 0 200 60" width="100%" height="70">
-									<polyline
-										fill="none"
-										stroke="var(--stadium-accent)"
-										strokeWidth="2"
-										points={props.alumniCurve
-											.map((value, index) => {
-												const x =
-													(index / (props.alumniCurve.length - 1)) * 190 + 5;
-												const y = 50 - value * 40;
-												return `${x},${y}`;
-											})
-											.join(" ")}
-									/>
-								</svg>
-								<p className="small mb-2">
-									Ceiling {money(props.donorCeiling)}. Classes mature after{" "}
-									{COHORT_MATURITY_SEASONS} seasons.
-								</p>
-								{props.drive ? (
-									<p className="small mb-0">
-										Pledged {money(props.drive.pledged)} of{" "}
-										{money(props.drive.goal)}, {props.drive.seasonsLeft} seasons
-										left.
-									</p>
-								) : (
-									<button
-										type="button"
-										className="btn btn-sm btn-primary"
-										disabled={!canEdit || props.fatigue}
-										onClick={() => void run({ type: "startDrive", seasons: 2 })}
-									>
-										Launch a two-year drive
-									</button>
-								)}
 							</div>
 							<div style={cardStyle}>
 								<div className="fw-bold mb-2">Home-field edge</div>

@@ -1,8 +1,6 @@
 import { openCapacity, premiumSeats, studentSeats } from "./capacity.ts";
 import { nextCondition, zoneUpkeep, dollarsToCash } from "./costs.ts";
 import {
-	donorCeilingCash,
-	drivePledge,
 	reserveFloorForTier,
 	stadiumBonds,
 	summarizeBondsToDebt,
@@ -143,33 +141,8 @@ export const advanceStadiumYear = (input: {
 		}
 	}
 
-	if (stadium.drive && input.season > stadium.drive.startedSeason) {
-		const index = input.season - stadium.drive.startedSeason - 1;
-		if (index >= 0 && index < stadium.drive.seasonsTotal) {
-			const ceiling = donorCeilingCash(input.donor);
-			const pledge = drivePledge(
-				Math.min(ceiling, stadium.drive.goal),
-				stadium.drive.seasonsTotal,
-				index,
-			);
-			const capped = Math.min(
-				pledge,
-				Math.max(0, stadium.drive.goal - stadium.drive.pledged),
-			);
-			stadium.drive.pledged += capped;
-			stadium.donorEscrow = (stadium.donorEscrow ?? 0) + capped;
-			charges.escrowInflow = capped;
-			stadium.drive.seasonsLeft = Math.max(
-				0,
-				stadium.drive.seasonsTotal - index - 1,
-			);
-		}
-		if (stadium.drive.seasonsLeft <= 0) {
-			stadium.drive.pledged = Math.min(
-				stadium.drive.goal,
-				stadium.drive.pledged,
-			);
-		}
+	if (stadium.drive) {
+		stadium.drive = null;
 	}
 
 	charges.upkeepCash = fullUpkeepCash(stadium.zones, stadium.upkeep);

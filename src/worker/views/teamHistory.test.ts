@@ -7,10 +7,13 @@ import { resetG } from "../../test/helpers.ts";
 import { player } from "../core/index.ts";
 import { g } from "../util/index.ts";
 import {
+	cfpBerthsForTeam,
+	cfpBowlWinsForTeam,
 	conferenceChampionshipsForTeam,
 	getHistoryPlayerProcessor,
 	getHistoryTeam,
 	nationalTrophiesForPlayer,
+	type CfpPlayoffSeries,
 } from "./teamHistory.ts";
 
 test("includes a player whose only season with the team has no games", () => {
@@ -214,4 +217,159 @@ test("shows the college name for a stored pro award", () => {
 	if (isSport("football")) {
 		assert.strictEqual(trophies[0]?.award, "Heisman Trophy");
 	}
+});
+
+const cfpSide = (tid: number, seed: number, won: number) => ({
+	seed,
+	tid,
+	won,
+});
+
+test("keeps a CFP selection seed and skips an FCS appearance", () => {
+	const rows: CfpPlayoffSeries[] = [
+		{
+			season: 2026,
+			selection: {
+				seeds: [
+					{ seed: 9, tid: 4 },
+					{ seed: 1, tid: 1 },
+				],
+			},
+			series: [],
+		},
+		{
+			season: 2027,
+			selection: { seeds: [{ seed: 4, tid: 2 }] },
+			series: [
+				[
+					{
+						away: cfpSide(9, 12, 0),
+						home: cfpSide(4, 5, 1),
+						name: "FCS first round",
+					},
+				],
+			],
+		},
+		{
+			season: 2028,
+			selection: { seeds: [{ seed: 2, tid: 4 }] },
+			series: [],
+		},
+	];
+
+	assert.deepStrictEqual(cfpBerthsForTeam(4, rows), [
+		{ season: 2028, seed: 2 },
+		{ season: 2026, seed: 9 },
+	]);
+});
+
+test("reads the seed from a CFP game when selection was not stored", () => {
+	const rows: CfpPlayoffSeries[] = [
+		{
+			season: 2024,
+			series: [
+				[
+					{
+						away: cfpSide(2, 6, 1),
+						home: cfpSide(4, 11, 0),
+						name: "CFP first round",
+					},
+				],
+			],
+		},
+		{
+			season: 2025,
+			series: [
+				[
+					{
+						away: cfpSide(8, 15, 0),
+						home: cfpSide(4, 2, 1),
+						name: "FCS second round",
+					},
+				],
+			],
+		},
+	];
+
+	assert.deepStrictEqual(cfpBerthsForTeam(4, rows), [
+		{ season: 2024, seed: 11 },
+	]);
+});
+
+test("keeps the named CFP bowls a team won", () => {
+	const rows: CfpPlayoffSeries[] = [
+		{
+			season: 2027,
+			series: [
+				[
+					{
+						away: cfpSide(8, 12, 0),
+						home: cfpSide(4, 5, 1),
+						name: "CFP first round",
+					},
+				],
+				[
+					{
+						away: cfpSide(3, 4, 0),
+						bowlId: "sugar",
+						home: cfpSide(4, 5, 1),
+						name: "Allstate Sugar Bowl",
+					},
+					{
+						away: cfpSide(4, 5, 0),
+						bowlId: "rose",
+						home: cfpSide(1, 1, 1),
+						name: "Rose Bowl Game presented by Prudential",
+					},
+				],
+				[
+					{
+						away: cfpSide(2, 2, 0),
+						bowlId: "orange",
+						home: cfpSide(4, 5, 0),
+						name: "Capital One Orange Bowl",
+					},
+				],
+				[
+					{
+						away: cfpSide(7, 6, 0),
+						bowlId: "peach",
+						home: cfpSide(4, 5, 1),
+						name: "Chick-fil-A Peach Bowl",
+					},
+				],
+			],
+		},
+		{
+			season: 2028,
+			series: [
+				[
+					{
+						away: cfpSide(4, 2, 1),
+						bowlId: "cotton",
+						home: cfpSide(6, 3, 0),
+						name: "Goodyear Cotton Bowl Classic",
+					},
+				],
+			],
+		},
+	];
+
+	assert.deepStrictEqual(cfpBowlWinsForTeam(4, rows), [
+		{
+			bowlId: "cotton",
+			bowlName: "Goodyear Cotton Bowl Classic",
+			season: 2028,
+		},
+		{
+			bowlId: "sugar",
+			bowlName: "Allstate Sugar Bowl",
+			season: 2027,
+		},
+		{
+			bowlId: "peach",
+			bowlName: "Chick-fil-A Peach Bowl",
+			season: 2027,
+		},
+	]);
 });

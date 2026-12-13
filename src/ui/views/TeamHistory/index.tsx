@@ -16,6 +16,8 @@ import clsx from "clsx";
 
 const TeamHistory = ({
 	bestRecord,
+	cfpBerths,
+	cfpBowlWins,
 	championships,
 	conferenceChampionships,
 	finalsAppearances,
@@ -137,6 +139,8 @@ const TeamHistory = ({
 					<Championships history={seasonsHistory} />
 					{showTrophies ? (
 						<Trophies
+							cfpBerths={cfpBerths}
+							cfpBowlWins={cfpBowlWins}
 							conferenceChampionships={conferenceChampionships}
 							history={seasonsHistory}
 							playerTrophies={playerTrophies}
