@@ -1,3 +1,4 @@
+import { getCollegiateAwardName } from "../../common/awardDisplayNames.ts";
 import { formatPlayerAwardName } from "../../common/awards.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
@@ -227,7 +228,11 @@ export const nationalTrophiesForPlayer = (
 			continue;
 		}
 
-		const name = formatPlayerAwardName(award);
+		const name = formatPlayerAwardName(
+			g.get("collegiateMode") === true
+				? { ...award, name: getCollegiateAwardName(award.name) }
+				: award,
+		);
 		const key = `${award.season}:${name}`;
 		if (seen.has(key)) {
 			continue;
