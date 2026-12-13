@@ -209,8 +209,10 @@ export default defineView({
 				const revenueDefaults = {
 					revenuesConferenceTv: teamSeason.revenues.conferenceTv ?? 0,
 					revenuesCfp: teamSeason.revenues.cfp ?? 0,
-					revenuesDonations: teamSeason.revenues.donations ?? 0,
-					revenuesNilFunding: teamSeason.revenues.nilFunding ?? 0,
+					revenuesDonations:
+						(teamSeason.revenues.donations ?? 0) +
+						(teamSeason.revenues.nilFunding ?? 0),
+					revenuesNilFunding: 0,
 					revenuesSubsidy: teamSeason.revenues.subsidy ?? 0,
 					revenuesFederal: teamSeason.revenues.federal ?? 0,
 					revenuesBowl: teamSeason.revenues.bowl ?? 0,
@@ -343,7 +345,9 @@ export default defineView({
 
 			let nilSummary:
 				| {
-						funding: number;
+						donorRevenue: number;
+						pool: number;
+						legacyDonorNil: boolean;
 						budget: number;
 						payroll: number;
 						coverage: number;
@@ -401,12 +405,12 @@ export default defineView({
 				if (school && seasonRow && tier) {
 					const prestige = seasonRow.prestige ?? 50;
 					const pop = effectivePop(seasonRow.pop, tier, prestige);
-					const funding =
-						seasonRow.revenues.nilFunding ??
-						getTeamNilPoolLimit(school, seasonRow);
-					const budgetAmount = school.budget.nil ?? funding;
+					const pool = getTeamNilPoolLimit(school, seasonRow);
+					const postedNil = seasonRow.revenues.nilFunding ?? 0;
 					const payrollThousands = payroll * 1000;
 					const posted = seasonRow.collegiateAnnualPosted === true;
+					const legacyDonorNil = posted && postedNil > 0;
+					const budgetAmount = school.budget.nil ?? pool;
 					const conf = g
 						.get("confs")
 						.find((candidate) => candidate.cid === school.cid);
@@ -427,7 +431,7 @@ export default defineView({
 										conf?.name ?? "",
 										conf?.collegiateTier ?? tier,
 									);
-					const donations = posted
+					const alumni = posted
 						? (seasonRow.revenues.donations ?? 0)
 						: alumniDonationsForTeam(
 								school,
@@ -435,6 +439,11 @@ export default defineView({
 								g.get("season"),
 								teamSeasons.find((row) => row.season === g.get("season") - 1),
 							);
+					const donorRevenue = legacyDonorNil
+						? alumni + postedNil
+						: posted
+							? alumni
+							: alumni + pool;
 					const academy =
 						school.region === "Air Force" ||
 						school.region === "Army" ||
@@ -457,15 +466,15 @@ export default defineView({
 						conferenceTv: media,
 						cfp: cfpShare,
 						tickets,
-						donations,
-						nilFunding: funding,
+						donations: legacyDonorNil ? alumni : donorRevenue,
+						nilFunding: legacyDonorNil ? postedNil : 0,
 						subsidy: academy
 							? 0
 							: posted
 								? (seasonRow.revenues.subsidy ?? 0)
 								: subsidyFor(
 										tier,
-										media + cfpShare + donations + tickets + federal,
+										media + cfpShare + donorRevenue + tickets + federal,
 									),
 						federal,
 						sponsor: seasonRow.revenues.sponsor ?? 0,
@@ -508,10 +517,12 @@ export default defineView({
 							: (seasonRow.stadiumDebt ?? 0);
 					const breakEvenSpend = breakEvenNilSpend(snapshot);
 					nilSummary = {
-						funding: funding / 1000,
+						donorRevenue: donorRevenue / 1000,
+						pool: pool / 1000,
+						legacyDonorNil,
 						budget: budgetAmount / 1000,
 						payroll,
-						coverage: (funding - payrollThousands) / 1000,
+						coverage: (budgetAmount - payrollThousands) / 1000,
 						...(breakEvenSpend === undefined
 							? {}
 							: { breakEven: breakEvenSpend / 1000 }),

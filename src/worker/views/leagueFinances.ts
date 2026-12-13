@@ -50,15 +50,20 @@ export default defineView({
 					g.get("maxRosterSize") -
 					players.filter((p) => p.tid === t.tid).length;
 
+				const pool = getTeamNilPoolLimit(
+					{
+						region: t.seasonAttrs.region,
+						collegiateTier: t.collegiateTier,
+					},
+					t.seasonAttrs,
+				);
+				const rosterBudget =
+					inputs.season === g.get("season") && typeof t.budget.nil === "number"
+						? t.budget.nil
+						: pool;
 				return {
 					...t,
-					nilPoolLimit: getTeamNilPoolLimit(
-						{
-							region: t.seasonAttrs.region,
-							collegiateTier: t.collegiateTier,
-						},
-						t.seasonAttrs,
-					),
+					nilPoolLimit: rosterBudget,
 					rosterSpots,
 				};
 			});

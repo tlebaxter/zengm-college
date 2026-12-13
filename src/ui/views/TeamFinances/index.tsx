@@ -186,7 +186,7 @@ const FinancesForm = ({
 		nil: String(
 			t.budget.nil !== undefined
 				? t.budget.nil / 1000
-				: (nilSummary?.funding ?? 0),
+				: (nilSummary?.pool ?? 0),
 		),
 		adjustForInflation: t.adjustForInflation,
 		autoTicketPrice: t.autoTicketPrice,
@@ -204,13 +204,13 @@ const FinancesForm = ({
 				nil: String(
 					t.budget.nil !== undefined
 						? t.budget.nil / 1000
-						: (nilSummary?.funding ?? 0),
+						: (nilSummary?.pool ?? 0),
 				),
 				adjustForInflation: t.adjustForInflation,
 				autoTicketPrice: t.autoTicketPrice,
 			}));
 		}
-	}, [dirty, nilSummary?.funding, t]);
+	}, [dirty, nilSummary?.pool, t]);
 
 	const setStateValue = <Name extends Exclude<keyof typeof state, "saving">>(
 		name: Name,
@@ -588,19 +588,31 @@ const FinancesForm = ({
 			</div>
 			{collegiateMode ? (
 				<>
-					<h2 className="mt-4">NIL budget</h2>
-					<p>
-						Donors fund{" "}
-						<b>{helpers.formatCurrency(nilSummary?.funding ?? 0, "M")}</b>. This
-						budget is the only signing limit. Spending above the donor funding
-						comes out of operating cash. Unused donor money does not become
-						cash.
-					</p>
+					<h2 className="mt-4">Roster spending</h2>
+					{nilSummary?.legacyDonorNil ? (
+						<p>
+							This season already posted{" "}
+							<b>{helpers.formatCurrency(nilSummary.donorRevenue, "M")}</b> of
+							donor money, including restricted NIL. Unused restricted NIL is
+							clawed back at the end of the season. The roster budget is the
+							signing limit.
+						</p>
+					) : (
+						<p>
+							Donors bring in{" "}
+							<b>
+								{helpers.formatCurrency(nilSummary?.donorRevenue ?? 0, "M")}
+							</b>
+							. This roster budget is the signing limit. Unspent money stays in
+							cash. Spending more than the department can cover comes out of
+							cash.
+						</p>
+					)}
 					<CurrencyInputGroup displayUnit="M">
 						<input
 							type="text"
 							className="form-control"
-							aria-label="NIL budget"
+							aria-label="Roster budget"
 							disabled={formDisabled}
 							onChange={handleChange("nil")}
 							value={state.nil}
@@ -610,13 +622,15 @@ const FinancesForm = ({
 					{nilSummary ? (
 						<ul className="mt-2 mb-0">
 							<li>
-								Payroll {helpers.formatCurrency(nilSummary.payroll, "M")} ·
-								coverage {helpers.formatCurrency(nilSummary.coverage, "M")}
+								Payroll {helpers.formatCurrency(nilSummary.payroll, "M")} · room{" "}
+								{helpers.formatCurrency(nilSummary.coverage, "M")}
 							</li>
 							<li>
 								{nilSummary.breakEven === undefined
-									? "Operating profit stays negative even if NIL spending is held to donor funding."
-									: `Break-even NIL budget ${helpers.formatCurrency(nilSummary.breakEven, "M")}`}
+									? nilSummary.legacyDonorNil
+										? "Operating profit stays negative even if roster spending is held to donor NIL."
+										: "Operating profit stays negative even with no roster spending."
+									: `Break-even roster budget ${helpers.formatCurrency(nilSummary.breakEven, "M")}`}
 							</li>
 							<li>
 								Projected profit at this budget{" "}
@@ -706,17 +720,17 @@ const PayrollInfo = ({
 			<p>
 				The current roster NIL payroll (
 				<b>{helpers.formatCurrency(payroll, "M")}</b>) is{" "}
-				{availableNil >= 0 ? "below" : "above"} the NIL budget (
-				<b>{helpers.formatCurrency(nilPoolLimit, "M")}</b>). Available NIL
+				{availableNil >= 0 ? "below" : "above"} the roster budget (
+				<b>{helpers.formatCurrency(nilPoolLimit, "M")}</b>). Available roster
 				space:{" "}
 				<span className={availableNil < 0 ? "text-danger" : undefined}>
 					{helpers.formatCurrency(availableNil, "M")}
 				</span>
 				.{" "}
-				<HelpPopover title="Booster NIL Pool">
-					Donor funding comes from the Sideline baseline, prestige, alumni
-					wealth, and booster momentum. The budget on this page is the signing
-					limit and can sit above or below that funding.
+				<HelpPopover title="Roster budget">
+					Donations include alumni gifts and the NIL pool. The roster budget is
+					the signing limit. Unspent money stays in cash, and spending more than
+					the department can cover comes out of cash.
 				</HelpPopover>
 			</p>
 		);
@@ -896,6 +910,10 @@ const TeamFinances = ({
 		"salaryCapType",
 	]);
 
+	const showUnusedDonorNil = barData.some(
+		(row) => (row.expensesNilUnused ?? 0) !== 0,
+	);
+
 	const cols = getCols(["Pos", "Name"]).concat(
 		{
 			title: collegiateMode ? "NIL%" : "Cap%",
@@ -968,7 +986,7 @@ const TeamFinances = ({
 		{
 			data:
 				collegiateMode && nilPoolLimit !== undefined
-					? ["", "NIL Budget Room", ""].concat(
+					? ["", "Roster budget room", ""].concat(
 							// @ts-expect-error
 							contractTotals.map((amount) =>
 								highlightZeroNegative(nilPoolLimit - amount),
@@ -1100,7 +1118,6 @@ const TeamFinances = ({
 												"revenuesCfp",
 												"revenuesTicket",
 												"revenuesDonations",
-												"revenuesNilFunding",
 												"revenuesSubsidy",
 												"revenuesFederal",
 												"revenuesSponsor",
@@ -1135,8 +1152,7 @@ const TeamFinances = ({
 										revenuesSponsor: "corporate sponsorship revenue",
 										revenuesMerch: "merchandising revenue",
 										revenuesLuxuryTaxShare: "luxury tax share revenue",
-										revenuesDonations: "alumni donations",
-										revenuesNilFunding: "donor NIL funding",
+										revenuesDonations: "donations",
 										revenuesSubsidy: "institutional subsidy",
 										revenuesFederal: "federal support",
 										revenuesBowl: "bowl payout",
@@ -1172,7 +1188,9 @@ const TeamFinances = ({
 												"expensesScholarships",
 												"expensesOtherSports",
 												"expensesDebtService",
-												"expensesNilUnused",
+												...(showUnusedDonorNil
+													? (["expensesNilUnused"] as const)
+													: []),
 												"expensesGuarantee",
 												...(__SPORT === "football"
 													? ([

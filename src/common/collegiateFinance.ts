@@ -578,6 +578,7 @@ export const collegiateMoneyDelta = (profit: number, tier: CollegiateTier) => {
 	return bound(profit / scale, -1.5, 1.5);
 };
 
+/** CPU roster spend. `nilFunding` is the NIL pool, not combined donations. */
 export const cpuNilBudget = (
 	nilFunding: number,
 	projectedProfitAtFunding: number,

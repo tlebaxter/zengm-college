@@ -40,11 +40,14 @@ import {
 	cfpForSchool,
 	donationRevenue,
 	FEDERAL_SUPPORT,
+	isFederalSupportSchool,
 	mediaForSchool,
 } from "../../../common/collegiateFinance.ts";
+import { getTeamNilPoolLimit } from "../../../common/collegiateNilPool.ts";
 import {
 	alumniDonationsForTeam,
 	ensureCollegiateDeals,
+	postedDonorRevenue,
 } from "../finances/collegiateLedger.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
 import { idb } from "../../db/index.ts";
@@ -152,9 +155,18 @@ export const loadSchedulingSchools = async (season: number) => {
 		const members = memberCounts.get(row.cid) ?? 1;
 		const media = mediaForSchool(deals, row.cid, row.region, members);
 		const cfpShare = cfpForSchool(cfp, row.cid, row.region, members);
-		const donations = teamSeason
+		const alumni = teamSeason
 			? alumniDonationsForTeam(row, teamSeason, season, priorByTid.get(row.tid))
 			: donationRevenue(tier, 50, 50, 50);
+		const nilPool = isFederalSupportSchool(row.region)
+			? 0
+			: getTeamNilPoolLimit(row, teamSeason);
+		const rosterBudget = isFederalSupportSchool(row.region)
+			? 0
+			: typeof row.budget.nil === "number"
+				? row.budget.nil
+				: nilPool;
+		const donorCash = postedDonorRevenue(alumni, nilPool) - rosterBudget;
 		const federal = ACADEMY_REGIONS.has(row.region) ? FEDERAL_SUPPORT : 0;
 		const promised = contracts
 			.filter(
@@ -186,7 +198,7 @@ export const loadSchedulingSchools = async (season: number) => {
 				(teamSeason?.cash ?? 0) +
 				media +
 				cfpShare +
-				donations +
+				donorCash +
 				federal -
 				promised,
 			colors: row.colors,

@@ -3091,6 +3091,11 @@ const cols: {
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
+	"Available Roster Space": {
+		desc: "Roster budget minus current NIL payroll",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
 	AvgAge: {
 		desc: "Average age, weighted by minutes played",
 		sortType: "number",
@@ -3370,6 +3375,11 @@ const cols: {
 	},
 	"NIL Pool Limit": {
 		desc: "Booster-funded NIL pool limit",
+		sortSequence: ["desc", "asc"],
+		sortType: "number",
+	},
+	"Roster Budget": {
+		desc: "Signing limit for the roster. Past seasons show that season's NIL pool.",
 		sortSequence: ["desc", "asc"],
 		sortType: "number",
 	},
