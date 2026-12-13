@@ -2,6 +2,7 @@ import {
 	CELEBRATION_BOWL,
 	CFP_SITES,
 	FBS_BOWLS_2026,
+	legacyBowlNames,
 } from "./collegiateBowls2026.ts";
 
 const LOGO_EXT: Record<string, string> = {
@@ -69,6 +70,12 @@ for (const bowl of FBS_BOWLS_2026) {
 add(CELEBRATION_BOWL.id, CELEBRATION_BOWL.name);
 for (const site of Object.values(CFP_SITES)) {
 	add(site.id, site.name);
+}
+for (const [legacyName, currentName] of Object.entries(legacyBowlNames)) {
+	const src = srcByKey.get(currentName.toLowerCase());
+	if (src) {
+		srcByKey.set(legacyName.toLowerCase(), src);
+	}
 }
 add("national-championship", "CFP National Championship");
 srcByKey.set(

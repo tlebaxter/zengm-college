@@ -52,9 +52,11 @@ export const BOWL_MARKS: Record<string, BowlMark> = {
 		"Valero Alamo Bowl",
 	]),
 	citrus: mark("citrus", "Citrus", "#F28C28", "#1B4D3E", "citrus", [
+		"Ethos Citrus Bowl",
 		"Citrus Bowl",
 	]),
 	holiday: mark("holiday", "Holiday", "#C8102E", "#F4E8C1", "flower", [
+		"The Onion Holiday Bowl",
 		"Trust and Will Holiday Bowl",
 	]),
 	reliaquest: mark("reliaquest", "ReliaQuest", "#0C2340", "#4C9BE8", "shield", [
@@ -84,6 +86,7 @@ export const BOWL_MARKS: Record<string, BowlMark> = {
 		"AutoZone Liberty Bowl",
 	]),
 	sun: mark("sun", "Sun", "#F9A602", "#7A1F1F", "sun", [
+		"Old El Paso Sun Bowl",
 		"Tony the Tiger Sun Bowl",
 	]),
 	pinstripe: mark("pinstripe", "Pinstripe", "#0C2340", "#C4CED4", "stripe", [
@@ -140,12 +143,13 @@ export const BOWL_MARKS: Record<string, BowlMark> = {
 		"#512888",
 		"#F7C948",
 		"flower",
-		["R+L Carriers New Orleans Bowl"],
+		["AWM New Orleans Bowl", "R+L Carriers New Orleans Bowl"],
 	),
 	"new-mexico": mark("new-mexico", "New Mexico", "#BA0C2F", "#FFD100", "sun", [
 		"Isleta New Mexico Bowl",
 	]),
 	poinsettia: mark("poinsettia", "Poinsettia", "#9B2335", "#1B7A3A", "flower", [
+		"SDCCU Poinsettia Bowl",
 		"Poinsettia Bowl",
 	]),
 	"boca-raton": mark("boca-raton", "Boca", "#00A3E0", "#F15A22", "palm", [
@@ -182,6 +186,7 @@ export const BOWL_MARKS: Record<string, BowlMark> = {
 		"TransPerfect San Juan Bowl",
 	]),
 	frisco: mark("frisco", "Frisco", "#6F2C3F", "#E8C547", "football", [
+		"Frisco Bowl",
 		"Scooter's Coffee Frisco Bowl",
 	]),
 	cure: mark("cure", "Cure", "#00843D", "#FFFFFF", "shield", [
@@ -193,7 +198,7 @@ export const BOWL_MARKS: Record<string, BowlMark> = {
 		"#E4002B",
 		"#00205B",
 		"palm",
-		["Puerto Rico Bowl"],
+		["Sanders Grossman Law Puerto Rico Bowl", "Puerto Rico Bowl"],
 	),
 	"myrtle-beach": mark("myrtle-beach", "Myrtle", "#1A6B7A", "#F2D16B", "wave", [
 		"Myrtle Beach Bowl",
