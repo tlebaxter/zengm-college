@@ -1,5 +1,6 @@
 import { getCollegiateAwardName } from "../../common/awardDisplayNames.ts";
 import { formatPlayerAwardName } from "../../common/awards.ts";
+import { officialBowlName } from "../../common/collegiateBowls2026.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
 import type { Player, PlayerAward, TeamSeason } from "../../common/types.ts";
@@ -294,6 +295,154 @@ export const conferenceChampionshipsForTeam = (
 		(a, b) => b.season - a.season || a.conference.localeCompare(b.conference),
 	);
 	return titles;
+};
+
+export type CfpBerth = {
+	season: number;
+	seed: number;
+};
+
+export type CfpBowlWin = {
+	bowlId: string;
+	bowlName: string;
+	season: number;
+};
+
+type CfpSeriesSide = {
+	seed: number;
+	tid: number;
+	won: number;
+};
+
+type CfpSeriesGame = {
+	away?: CfpSeriesSide;
+	bowlId?: string;
+	home: CfpSeriesSide;
+	name?: string;
+};
+
+// The shape the trophy helpers read. PlayoffSeries satisfies it.
+export type CfpPlayoffSeries = {
+	extraSeries?: CfpSeriesGame[][];
+	season: number;
+	selection?: {
+		seeds: { seed: number; tid: number }[];
+	};
+	series: CfpSeriesGame[][];
+};
+
+const roundsOf = (row: CfpPlayoffSeries) => [
+	...row.series,
+	...(row.extraSeries ?? []),
+];
+
+const sideForTeam = (game: CfpSeriesGame, tid: number) => {
+	if (game.home.tid === tid) {
+		return { opponent: game.away, team: game.home };
+	}
+	if (game.away?.tid === tid) {
+		return { opponent: game.home, team: game.away };
+	}
+	return undefined;
+};
+
+const seedFromCfpGames = (row: CfpPlayoffSeries, tid: number) => {
+	for (const round of roundsOf(row)) {
+		for (const game of round) {
+			if (!game.name?.startsWith("CFP")) {
+				continue;
+			}
+			const side = sideForTeam(game, tid);
+			if (side) {
+				return side.team.seed;
+			}
+		}
+	}
+	return undefined;
+};
+
+export const cfpBerthsForTeam = (
+	tid: number,
+	rows: readonly CfpPlayoffSeries[],
+): CfpBerth[] => {
+	const berths: CfpBerth[] = [];
+	const seen = new Set<number>();
+
+	for (const row of rows) {
+		if (seen.has(row.season)) {
+			continue;
+		}
+
+		const listed = row.selection?.seeds.find((seed) => seed.tid === tid);
+		if (row.selection) {
+			if (!listed) {
+				continue;
+			}
+			seen.add(row.season);
+			berths.push({ season: row.season, seed: listed.seed });
+			continue;
+		}
+
+		const seed = seedFromCfpGames(row, tid);
+		if (seed === undefined) {
+			continue;
+		}
+		seen.add(row.season);
+		berths.push({ season: row.season, seed });
+	}
+
+	berths.sort((a, b) => b.season - a.season);
+	return berths;
+};
+
+const teamWonBowl = (game: CfpSeriesGame, tid: number) => {
+	if (!game.bowlId) {
+		return false;
+	}
+	const side = sideForTeam(game, tid);
+	if (!side?.opponent) {
+		return false;
+	}
+	return side.team.won >= 1 && side.opponent.won < 1;
+};
+
+export const cfpBowlWinsForTeam = (
+	tid: number,
+	rows: readonly CfpPlayoffSeries[],
+): CfpBowlWin[] => {
+	const wins: (CfpBowlWin & { order: number })[] = [];
+	const seen = new Set<string>();
+	let order = 0;
+
+	for (const row of rows) {
+		for (const round of roundsOf(row)) {
+			for (const game of round) {
+				const playOrder = order;
+				order += 1;
+				if (!teamWonBowl(game, tid) || !game.bowlId) {
+					continue;
+				}
+				const key = `${row.season}:${game.bowlId}`;
+				if (seen.has(key)) {
+					continue;
+				}
+				seen.add(key);
+				wins.push({
+					bowlId: game.bowlId,
+					bowlName: officialBowlName(game.bowlId, game.name ?? ""),
+					order: playOrder,
+					season: row.season,
+				});
+			}
+		}
+	}
+
+	wins.sort((a, b) => b.season - a.season || a.order - b.order);
+	return wins.map(({ bowlId, bowlName, season }) => ({
+		bowlId,
+		bowlName,
+		season,
+	}));
 };
 
 const sortPlayerTrophies = (
@@ -734,8 +883,18 @@ export default defineView({
 				(season) => g.get("confs", season),
 			);
 
+			let cfpBerths: CfpBerth[] = [];
+			let cfpBowlWins: CfpBowlWin[] = [];
+			if (isSport("football") && g.get("collegiateMode") === true) {
+				const playoffSeries = await idb.merged.playoffSeries.getAll();
+				cfpBerths = cfpBerthsForTeam(inputs.tid, playoffSeries);
+				cfpBowlWins = cfpBowlWinsForTeam(inputs.tid, playoffSeries);
+			}
+
 			return {
 				...teamHistory,
+				cfpBerths,
+				cfpBowlWins,
 				conferenceChampionships,
 				playerTrophies: sortPlayerTrophies(playerTrophies),
 				players,

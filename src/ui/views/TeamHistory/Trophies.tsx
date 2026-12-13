@@ -25,6 +25,23 @@ const TrophyMark = () => (
 	</svg>
 );
 
+const CfpMark = () => (
+	<svg width={56} height={56} viewBox="0 0 64 64" aria-hidden="true">
+		<rect width="64" height="64" rx="12" fill="#0B1F3A" />
+		<text
+			x="32"
+			y="40"
+			textAnchor="middle"
+			fill="#F5C518"
+			fontSize="18"
+			fontWeight="700"
+			fontFamily="sans-serif"
+		>
+			CFP
+		</text>
+	</svg>
+);
+
 const ConferenceMark = ({ imgURL }: { imgURL?: string }) => {
 	if (imgURL) {
 		return (
@@ -41,14 +58,22 @@ const ConferenceMark = ({ imgURL }: { imgURL?: string }) => {
 };
 
 export const Trophies = ({
+	cfpBerths,
+	cfpBowlWins,
 	conferenceChampionships,
 	history,
 	playerTrophies,
 }: Pick<
 	View<"teamHistory">,
-	"conferenceChampionships" | "history" | "playerTrophies"
+	| "cfpBerths"
+	| "cfpBowlWins"
+	| "conferenceChampionships"
+	| "history"
+	| "playerTrophies"
 >) => {
 	const seasons = new Set(history.map((row) => row.season));
+	const berths = cfpBerths.filter((berth) => seasons.has(berth.season));
+	const cfpBowls = cfpBowlWins.filter((win) => seasons.has(win.season));
 	const conferenceTitles = conferenceChampionships.filter((title) =>
 		seasons.has(title.season),
 	);
@@ -65,6 +90,52 @@ export const Trophies = ({
 
 	return (
 		<HideableSection title="Trophies" className="mb-3">
+			<div className="mb-3">
+				<div className="fw-semibold mb-2">CFP berths</div>
+				{berths.length === 0 ? (
+					<p className="mb-0">None</p>
+				) : (
+					<div className="d-flex align-items-start gap-2 overflow-auto pb-1">
+						{berths.map((berth) => (
+							<a
+								key={berth.season}
+								href={helpers.leagueUrl(["playoffs", berth.season])}
+								className={tileClassName}
+								style={{ width: 128 }}
+								title={`${berth.season} CFP No. ${berth.seed} seed`}
+							>
+								<CfpMark />
+								<div className="fw-semibold mt-1">{berth.season}</div>
+								<div className="small text-body-secondary">
+									No. {berth.seed} seed
+								</div>
+							</a>
+						))}
+					</div>
+				)}
+			</div>
+			<div className="mb-3">
+				<div className="fw-semibold mb-2">CFP bowls</div>
+				{cfpBowls.length === 0 ? (
+					<p className="mb-0">None</p>
+				) : (
+					<div className="d-flex align-items-start gap-2 overflow-auto pb-1">
+						{cfpBowls.map((win) => (
+							<a
+								key={`${win.season}-${win.bowlId}`}
+								href={helpers.leagueUrl(["playoffs", win.season])}
+								className={tileClassName}
+								style={{ width: 128 }}
+								title={`${win.season} ${win.bowlName}`}
+							>
+								<BowlLogo bowlId={win.bowlId} name={win.bowlName} size={56} />
+								<div className="fw-semibold mt-1">{win.season}</div>
+								<div className="small text-body-secondary">{win.bowlName}</div>
+							</a>
+						))}
+					</div>
+				)}
+			</div>
 			<div className="mb-3">
 				<div className="fw-semibold mb-2">Conference championships</div>
 				{conferenceTitles.length === 0 ? (
