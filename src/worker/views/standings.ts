@@ -1,3 +1,5 @@
+import { PHASE } from "../../common/constants.ts";
+import { cfpRankingsAreAvailable } from "../../common/collegiatePolls.ts";
 import { g, helpers } from "../util/index.ts";
 import type { ByConf } from "../../common/types.ts";
 import { defineView } from "../util/defineView.ts";
@@ -238,8 +240,24 @@ export default defineView({
 						);
 
 			const polls = (await loadCollegiatePollSnapshot(inputs.season))?.polls;
+			let nextWeek: number | undefined;
+			if (
+				inputs.season === g.get("season") &&
+				(g.get("phase") === PHASE.REGULAR_SEASON ||
+					g.get("phase") === PHASE.AFTER_TRADE_DEADLINE)
+			) {
+				const upcoming = await season.getSchedule();
+				nextWeek = upcoming[0]?.day;
+			}
+			const cfpAvailable = cfpRankingsAreAvailable({
+				currentSeason: g.get("season"),
+				nextWeek,
+				phase: g.get("phase"),
+				season: inputs.season,
+			});
 
 			return {
+				cfpAvailable,
 				polls,
 				confs,
 				divs,

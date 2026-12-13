@@ -6,6 +6,7 @@ import {
 	groupConferencesByTier,
 	nationalStandingsAreCapped,
 	NATIONAL_STANDINGS_FULL_MAX,
+	takePollStandings,
 	resolveStandingsType,
 	takeNationalStandings,
 } from "./collegiateStandings.ts";
@@ -203,6 +204,25 @@ test("Top 25 keeps 25 teams when the selected team is not in the list", () => {
 	assert.deepStrictEqual(
 		taken.map((team) => team.rank),
 		Array.from({ length: 25 }, (_, index) => index + 1),
+	);
+});
+
+test("a poll keeps ranks 1 through 25 and leaves an unranked team out", () => {
+	const teams = Array.from({ length: 30 }, (_, index) => ({
+		tid: index + 1,
+		rank: index + 1,
+	}));
+	const unranked = { tid: 99, rank: undefined };
+	const taken = takePollStandings([...teams, unranked], (team) => team.rank);
+
+	assert.strictEqual(taken.length, 25);
+	assert.deepStrictEqual(
+		taken.map((team) => team.rank),
+		Array.from({ length: 25 }, (_, index) => index + 1),
+	);
+	assert.strictEqual(
+		taken.some((team) => team.tid === unranked.tid),
+		false,
 	);
 });
 

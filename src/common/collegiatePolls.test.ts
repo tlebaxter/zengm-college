@@ -1,5 +1,10 @@
 import { assert, describe, test } from "vitest";
-import { buildWeeklyPolls, type WeeklyPollTeam } from "./collegiatePolls.ts";
+import { PHASE } from "./constants.ts";
+import {
+	buildWeeklyPolls,
+	cfpRankingsAreAvailable,
+	type WeeklyPollTeam,
+} from "./collegiatePolls.ts";
 import type {
 	ResumeGame,
 	ResumeResult,
@@ -130,6 +135,65 @@ describe("weekly polls", () => {
 		);
 		assert.strictEqual(
 			polls.ap.some((row) => row.tid === 8),
+			false,
+		);
+	});
+});
+
+describe("CFP rankings week", () => {
+	const current = {
+		currentSeason: 2026,
+		phase: PHASE.REGULAR_SEASON,
+		season: 2026,
+	};
+
+	test("stays off before week 10", () => {
+		assert.strictEqual(
+			cfpRankingsAreAvailable({ ...current, nextWeek: 9 }),
+			false,
+		);
+	});
+
+	test("turns on at week 10", () => {
+		assert.strictEqual(
+			cfpRankingsAreAvailable({ ...current, nextWeek: 10 }),
+			true,
+		);
+	});
+
+	test("is on for a completed season, the playoffs, and the end of the regular season", () => {
+		assert.strictEqual(
+			cfpRankingsAreAvailable({
+				...current,
+				nextWeek: 1,
+				season: 2025,
+			}),
+			true,
+		);
+		assert.strictEqual(
+			cfpRankingsAreAvailable({
+				...current,
+				nextWeek: 1,
+				phase: PHASE.PLAYOFFS,
+			}),
+			true,
+		);
+		assert.strictEqual(
+			cfpRankingsAreAvailable({
+				...current,
+				nextWeek: undefined,
+			}),
+			true,
+		);
+	});
+
+	test("stays off in the preseason", () => {
+		assert.strictEqual(
+			cfpRankingsAreAvailable({
+				...current,
+				nextWeek: undefined,
+				phase: PHASE.PRESEASON,
+			}),
 			false,
 		);
 	});

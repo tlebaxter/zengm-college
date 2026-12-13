@@ -1,4 +1,5 @@
 import { buildCfpField, type CfpAutoBid } from "./collegiateCfp.ts";
+import { PHASE } from "./constants.ts";
 import {
 	beatWinningFbsTeam,
 	previousRanksFromTids,
@@ -31,6 +32,39 @@ export type StandingsPolls = {
 
 export const CFP_TOP_COUNT = 25;
 export const AP_TOP_COUNT = 25;
+/** First CFP top 25. Schedule day 1 is week 1, so this is week 10. */
+export const CFP_RANKINGS_FIRST_WEEK = 10;
+
+// The committee's first rankings come out in week 10. A finished season and
+// the playoffs already have them. The preseason does not.
+export const cfpRankingsAreAvailable = ({
+	currentSeason,
+	nextWeek,
+	phase,
+	season,
+}: {
+	currentSeason: number;
+	nextWeek: number | undefined;
+	phase: number;
+	season: number;
+}): boolean => {
+	if (season < currentSeason) {
+		return true;
+	}
+	if (season > currentSeason) {
+		return false;
+	}
+	if (phase >= PHASE.PLAYOFFS) {
+		return true;
+	}
+	if (phase < PHASE.REGULAR_SEASON) {
+		return false;
+	}
+	if (nextWeek === undefined) {
+		return true;
+	}
+	return nextWeek >= CFP_RANKINGS_FIRST_WEEK;
+};
 
 export type WeeklyPollTeam = {
 	tid: number;

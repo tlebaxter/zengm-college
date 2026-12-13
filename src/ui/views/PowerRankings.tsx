@@ -292,8 +292,9 @@ const PowerRankings = ({
 					preseason reputation that fades as the season is played. Last week's
 					ballot sticks, so one ordinary loss costs several spots and a loss to
 					an FCS opponent costs more. FCS teams are ranked separately and are
-					not in the AP top 25. The CFP top 25 on the standings page ignores
-					margin and follows the selection committee's resume.
+					not in the AP top 25. From week 10, standings can switch that list to
+					the CFP top 25, which ignores margin and follows the selection
+					committee's resume.
 				</p>
 			) : (
 				<p>
