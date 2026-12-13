@@ -1,5 +1,6 @@
 import { shuffle } from "../../../common/random.ts";
 import { COLLEGIATE_SEASON_WEEKS } from "../../../common/collegiateScheduleConventions.ts";
+import maximumMatching from "./maximumMatching.ts";
 
 type Matchup = [number, number];
 
@@ -504,7 +505,16 @@ const tryLayout = (
 			),
 		);
 		const targets = spreadByes(byeSlots, middleWeeks - offset, parity);
-		if (!targets) {
+		const allowedByes = teams.length - required.size;
+		let target = targets?.[0];
+		if (target === undefined || target > allowedByes) {
+			let capped = Math.min(target ?? allowedByes, allowedByes);
+			if (Math.abs(capped - parity) % 2 !== 0) {
+				capped -= 1;
+			}
+			target = capped;
+		}
+		if (target === undefined || target < 0) {
 			return false;
 		}
 		const seen = new Set<string>();
@@ -514,7 +524,7 @@ const tryLayout = (
 				graph,
 				teams,
 				required,
-				targets[0]!,
+				target,
 				new Set(),
 				false,
 			);
@@ -566,7 +576,18 @@ const tryLayout = (
 		return false;
 	};
 	if (!placeMiddle(0, openerBye)) {
-		return { reason: "middle weeks" };
+		const placed = placeFlexibleMiddle(
+			graph,
+			teams,
+			directed,
+			weeks,
+			byeRemaining,
+			new Set(openerMatched.keys()),
+			new Set(rivalryMatched.keys()),
+		);
+		if (!placed) {
+			return { reason: "middle weeks" };
+		}
 	}
 
 	for (const opponents of graph.values()) {
@@ -592,6 +613,228 @@ const tryLayout = (
 	}
 
 	return { weeks };
+};
+
+const teamsInGames = (games: readonly Matchup[]) => {
+	const ids = new Set<number>();
+	for (const [home, away] of games) {
+		ids.add(home);
+		ids.add(away);
+	}
+	return ids;
+};
+
+const setsOverlap = (left: ReadonlySet<number>, right: ReadonlySet<number>) => {
+	for (const id of left) {
+		if (right.has(id)) {
+			return true;
+		}
+	}
+	return false;
+};
+
+const mergeMatchings = (
+	rounds: Matchup[][],
+	limit: number,
+): Matchup[][] | undefined => {
+	const slots = rounds.map((games) => [...games]);
+	while (slots.length > limit) {
+		let merged = false;
+		for (let left = 0; left < slots.length && !merged; left++) {
+			const leftTeams = teamsInGames(slots[left] ?? []);
+			for (let right = left + 1; right < slots.length; right++) {
+				if (setsOverlap(leftTeams, teamsInGames(slots[right] ?? []))) {
+					continue;
+				}
+				slots[left]?.push(...(slots[right] ?? []));
+				slots.splice(right, 1);
+				merged = true;
+				break;
+			}
+		}
+		if (!merged) {
+			return undefined;
+		}
+	}
+	return slots;
+};
+
+const chainMiddleWeeks = (
+	slots: readonly Matchup[][],
+	openerTeams: ReadonlySet<number>,
+	rivalryTeams: ReadonlySet<number>,
+): Matchup[][] | undefined => {
+	const sets = slots.map((week) => teamsInGames(week));
+	const used = Array<boolean>(slots.length).fill(false);
+	const order: number[] = [];
+	let budget = 50000;
+	const overlaps = (index: number, teams: ReadonlySet<number>) =>
+		setsOverlap(sets[index] ?? new Set(), teams);
+	const search = (previous: ReadonlySet<number>): boolean => {
+		if (budget <= 0) {
+			return false;
+		}
+		budget -= 1;
+		if (order.length === slots.length) {
+			return true;
+		}
+		const remaining = slots.length - order.length;
+		const candidates: number[] = [];
+		for (let index = 0; index < slots.length; index++) {
+			if (used[index]) {
+				continue;
+			}
+			const anchor = order.length === 0 ? openerTeams : previous;
+			if (!overlaps(index, anchor)) {
+				continue;
+			}
+			if (remaining === 1 && !overlaps(index, rivalryTeams)) {
+				continue;
+			}
+			candidates.push(index);
+		}
+		candidates.sort((left, right) => {
+			if (remaining > 1) {
+				const rivalryBias =
+					Number(overlaps(left, rivalryTeams)) -
+					Number(overlaps(right, rivalryTeams));
+				if (rivalryBias !== 0) {
+					return rivalryBias;
+				}
+			}
+			let leftLinks = 0;
+			let rightLinks = 0;
+			for (let other = 0; other < slots.length; other++) {
+				if (used[other]) {
+					continue;
+				}
+				if (other !== left && overlaps(left, sets[other] ?? new Set())) {
+					leftLinks += 1;
+				}
+				if (other !== right && overlaps(right, sets[other] ?? new Set())) {
+					rightLinks += 1;
+				}
+			}
+			return leftLinks - rightLinks;
+		});
+		for (const index of candidates) {
+			used[index] = true;
+			order.push(index);
+			if (search(sets[index] ?? new Set())) {
+				return true;
+			}
+			order.pop();
+			used[index] = false;
+		}
+		return false;
+	};
+	if (!search(openerTeams)) {
+		return undefined;
+	}
+	return order.map((index) => slots[index] ?? []);
+};
+
+// The strict search keeps byes off back-to-back Saturdays. A short round robin
+// cannot do that and still play every Saturday, so this packs the same games
+// into 13 non-empty weeks and allows adjacent byes.
+const placeFlexibleMiddle = (
+	graph: Map<number, Set<number>>,
+	teams: readonly number[],
+	directed: Map<string, Matchup>,
+	weeks: Matchup[][],
+	byeRemaining: Map<number, number>,
+	openerTeams: ReadonlySet<number>,
+	rivalryTeams: ReadonlySet<number>,
+): boolean => {
+	const middleWeeks = COLLEGIATE_SEASON_WEEKS - 2;
+	const working = new Map(
+		Array.from(graph, ([tid, opponents]) => [tid, new Set(opponents)]),
+	);
+	const rounds: Matchup[][] = [];
+	while (rounds.length < middleWeeks * 2) {
+		const remainingEdges = Array.from(working.values()).some(
+			(opponents) => opponents.size > 0,
+		);
+		if (!remainingEdges) {
+			break;
+		}
+		const slotsLeft = middleWeeks - rounds.length;
+		const required = new Set<number>();
+		for (const tid of teams) {
+			const degree = working.get(tid)?.size ?? 0;
+			if (slotsLeft > 0 && degree > slotsLeft) {
+				return false;
+			}
+			if (slotsLeft > 0 && degree > 0 && degree === slotsLeft) {
+				required.add(tid);
+			}
+		}
+		const pairs = maximumMatching(
+			working,
+			required.size > 0 ? required : undefined,
+		);
+		if (pairs === undefined || pairs.length === 0) {
+			return false;
+		}
+		const matched = new Map<number, number>();
+		for (const [left, right] of pairs) {
+			matched.set(left, right);
+			matched.set(right, left);
+		}
+		rounds.push(commitWeek(working, matched, directed));
+	}
+	if (Array.from(working.values()).some((opponents) => opponents.size > 0)) {
+		return false;
+	}
+	const merged = mergeMatchings(rounds, middleWeeks);
+	if (merged === undefined) {
+		return false;
+	}
+	for (let attempt = 0; attempt < 24; attempt++) {
+		const seeded = merged.map((games) => {
+			const copy = [...games];
+			shuffle(copy);
+			return copy;
+		});
+		shuffle(seeded);
+		const slots = seeded.map((games) => [...games]);
+		let stuck = false;
+		while (slots.length < middleWeeks) {
+			let donor: Matchup[] | undefined;
+			for (const games of slots) {
+				if (
+					games.length >= 2 &&
+					(donor === undefined || games.length > donor.length)
+				) {
+					donor = games;
+				}
+			}
+			const game = donor?.pop();
+			if (game === undefined) {
+				stuck = true;
+				break;
+			}
+			slots.push([game]);
+		}
+		if (stuck) {
+			continue;
+		}
+		const ordered = chainMiddleWeeks(slots, openerTeams, rivalryTeams);
+		if (ordered === undefined) {
+			continue;
+		}
+		for (let index = 0; index < ordered.length; index++) {
+			weeks[index + 1] = ordered[index] ?? [];
+		}
+		for (const opponents of graph.values()) {
+			opponents.clear();
+		}
+		for (const tid of teams) {
+			byeRemaining.set(tid, 0);
+		}
+		return true;
+	}
+	return false;
 };
 
 const scheduleWeekRetry = (

@@ -18,8 +18,12 @@ import {
 import {
 	campusConferenceHomes,
 	fiveConferenceHomeYear,
+	HAWAII_ABBREV,
 	isNeutralConferencePair,
+	notreDameAccSlice,
 	NOTRE_DAME_ACC_GAMES,
+	STANDING_RIVALRIES,
+	type OocContract,
 } from "../../../common/oocScheduling.ts";
 import { numInArrayEqualTo, resetG } from "../../../test/helpers.ts";
 import addDaysToSchedule from "./addDaysToSchedule.ts";
@@ -707,4 +711,209 @@ test("collegiate football schedule follows each conference's conventions", () =>
 	const short2027 = acc[Math.abs(2027) % acc.length]!.tid;
 	assert.notStrictEqual(short2026, short2027);
 	assertConferenceConventions(2027, true);
+	assertConferenceConventions(2028, true);
+	assertConferenceConventions(2028, false);
+	assertConferenceConventions(2031, true);
+});
+
+const lockedContract = (
+	season: number,
+	homeTid: number,
+	awayTid: number,
+	week?: number,
+): OocContract => ({
+	seriesId: `locked-${season}-${homeTid}-${awayTid}-${week ?? "open"}`,
+	season,
+	homeTid,
+	awayTid,
+	site: "campus",
+	designatedHomeTid: homeTid,
+	guarantee: 0,
+	buyoutWithinTwoYears: 0,
+	buyoutWithinOneYear: 0,
+	rivalry: week === 13,
+	...(week === undefined ? {} : { week }),
+});
+
+const preseasonLockedContracts = (
+	season: number,
+	teams: ReturnType<typeof collegeScheduleTeams>,
+) => {
+	const byAbbrev = new Map(teams.map((team) => [team.abbrev, team]));
+	const locked: OocContract[] = [];
+	for (const [left, right] of STANDING_RIVALRIES) {
+		const home = byAbbrev.get(left);
+		const away = byAbbrev.get(right);
+		if (home && away) {
+			locked.push(lockedContract(season, home.tid, away.tid, 13));
+		}
+	}
+	const acc = teams.flatMap((team) =>
+		COLLEGIATE_CONFS.find((conf) => conf.cid === team.seasonAttrs.cid)?.name ===
+		"ACC"
+			? [team.abbrev]
+			: [],
+	);
+	const notreDame = byAbbrev.get("ND");
+	if (notreDame) {
+		for (const abbrev of notreDameAccSlice(acc, season)) {
+			const opponent = byAbbrev.get(abbrev);
+			if (opponent) {
+				locked.push(lockedContract(season, notreDame.tid, opponent.tid));
+			}
+		}
+	}
+	const hawaii = byAbbrev.get(HAWAII_ABBREV);
+	const visitor = teams.find(
+		(team) => team.abbrev !== HAWAII_ABBREV && team.seasonAttrs.cid === 0,
+	);
+	if (hawaii && visitor) {
+		locked.push(lockedContract(season, hawaii.tid, visitor.tid, 0));
+	}
+	const used = new Map<number, number>();
+	const seen = new Set(
+		locked.map((contract) =>
+			contract.homeTid < contract.awayTid
+				? `${contract.homeTid}-${contract.awayTid}`
+				: `${contract.awayTid}-${contract.homeTid}`,
+		),
+	);
+	for (const team of teams) {
+		if ((used.get(team.tid) ?? 0) >= 2) {
+			continue;
+		}
+		const opponent = teams.find((other) => {
+			if (
+				other.tid === team.tid ||
+				other.seasonAttrs.cid === team.seasonAttrs.cid
+			) {
+				return false;
+			}
+			if ((used.get(other.tid) ?? 0) >= 2) {
+				return false;
+			}
+			const key =
+				team.tid < other.tid
+					? `${team.tid}-${other.tid}`
+					: `${other.tid}-${team.tid}`;
+			return !seen.has(key);
+		});
+		if (!opponent) {
+			continue;
+		}
+		const key =
+			team.tid < opponent.tid
+				? `${team.tid}-${opponent.tid}`
+				: `${opponent.tid}-${team.tid}`;
+		seen.add(key);
+		used.set(team.tid, (used.get(team.tid) ?? 0) + 1);
+		used.set(opponent.tid, (used.get(opponent.tid) ?? 0) + 1);
+		locked.push(lockedContract(season, team.tid, opponent.tid));
+	}
+	return locked;
+};
+
+const roundRobinTeams = (count: number) =>
+	COLLEGIATE_TEAMS.slice(0, count).map((team) => ({
+		tid: team.tid,
+		abbrev: team.abbrev,
+		region: "Round Robin",
+		seasonAttrs: {
+			cid: 5,
+			did: 5,
+			abbrev: team.abbrev,
+		},
+	}));
+
+const assertEverySaturday = (
+	teamTids: number[],
+	tids: [number, number][],
+	gamesPerTeam: number,
+) => {
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({ homeTid, awayTid })),
+	);
+	const maxDay = Math.max(...schedule.map((game) => game.day));
+	assert.strictEqual(maxDay, COLLEGIATE_SEASON_WEEKS);
+	const days = new Set(schedule.map((game) => game.day));
+	for (let day = 1; day <= COLLEGIATE_SEASON_WEEKS; day++) {
+		assert.ok(days.has(day), `missing day ${day}`);
+	}
+	const playedOn = new Map<number, Set<number>>();
+	for (const tid of teamTids) {
+		playedOn.set(tid, new Set());
+	}
+	const pairs = new Set<string>();
+	for (const game of schedule) {
+		for (const tid of [game.homeTid, game.awayTid]) {
+			const daysPlayed = playedOn.get(tid);
+			assert.ok(daysPlayed);
+			assert.ok(
+				!daysPlayed.has(game.day),
+				`tid ${tid} plays twice on day ${game.day}`,
+			);
+			daysPlayed.add(game.day);
+		}
+		const key =
+			game.homeTid < game.awayTid
+				? `${game.homeTid}-${game.awayTid}`
+				: `${game.awayTid}-${game.homeTid}`;
+		assert.ok(!pairs.has(key));
+		pairs.add(key);
+	}
+	for (const tid of teamTids) {
+		assert.strictEqual(playedOn.get(tid)?.size, gamesPerTeam);
+	}
+};
+
+test("preseason locked contracts still lay out on the college calendar", () => {
+	setCollegeScheduleSettings(2026);
+	const teams = collegeScheduleTeams(true);
+	const { tids } = newScheduleGood(
+		teams,
+		undefined,
+		preseasonLockedContracts(2026, teams),
+	);
+	assertCollegeCalendar(
+		teams.map((team) => team.tid),
+		tids,
+	);
+});
+
+test("a short round robin lays out across all 13 Saturdays", () => {
+	for (const count of [8, 9]) {
+		setCollegeScheduleSettings(2026);
+		const teams = roundRobinTeams(count);
+		const { tids } = newScheduleGood(teams);
+		assertEverySaturday(
+			teams.map((team) => team.tid),
+			tids,
+			count - 1,
+		);
+	}
+});
+
+test("a round robin that fits the 13-week calendar keeps non-adjacent byes", () => {
+	for (const count of [12, 13]) {
+		setCollegeScheduleSettings(2026);
+		const teams = roundRobinTeams(count);
+		const { tids } = newScheduleGood(teams);
+		assertCollegeCalendar(
+			teams.map((team) => team.tid),
+			tids,
+		);
+		assertEverySaturday(
+			teams.map((team) => team.tid),
+			tids,
+			count - 1,
+		);
+	}
+});
+
+test("a round robin longer than 13 games cannot be laid out", () => {
+	setCollegeScheduleSettings(2026);
+	assert.throws(
+		() => newScheduleGood(roundRobinTeams(16)),
+		/bookend bye overlap/,
+	);
 });
