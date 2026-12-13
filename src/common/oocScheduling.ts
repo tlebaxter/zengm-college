@@ -57,6 +57,81 @@ export type SeasonAvailability = {
 
 export type OfferKind = "homeAndHome" | "twoForOne" | "buy" | "neutral";
 
+// Seasons shown on the scheduling board, including the current season.
+export const OOC_BOARD_YEARS = 8;
+
+export const boardSeasons = (currentSeason: number): number[] =>
+	Array.from(
+		{ length: OOC_BOARD_YEARS },
+		(_, offset) => currentSeason + offset,
+	);
+
+// `count` seasons beginning at `anchor`. Near the end of the board, use the
+// last seasons that still fit so a series never books a year the board hides.
+export const defaultSeriesSeasons = (
+	anchor: number,
+	count: number,
+	seasons: readonly number[],
+): number[] => {
+	if (count <= 0) {
+		return [];
+	}
+	const start = seasons.indexOf(anchor);
+	if (start < 0) {
+		return seasons.slice(0, count);
+	}
+	if (start + count <= seasons.length) {
+		return seasons.slice(start, start + count);
+	}
+	return seasons.slice(Math.max(0, seasons.length - count));
+};
+
+export const seriesSeasonError = (
+	kind: "homeAndHome" | "twoForOne",
+	seasons: readonly number[],
+	currentSeason: number,
+): string | undefined => {
+	const expected = kind === "homeAndHome" ? 2 : 3;
+	if (
+		seasons.length !== expected ||
+		seasons.some((season) => !Number.isInteger(season))
+	) {
+		return "That series needs a season for each game";
+	}
+	const allowed = new Set(boardSeasons(currentSeason));
+	if (seasons.some((season) => !allowed.has(season))) {
+		return "That season is outside the scheduling window";
+	}
+	if (new Set(seasons).size !== seasons.length) {
+		return "Each game in the series needs its own season";
+	}
+	return undefined;
+};
+
+// Picking a season another game already uses exchanges the two games.
+export const moveSeriesSeason = (
+	seasons: readonly number[],
+	index: number,
+	next: number,
+): number[] => {
+	const updated = [...seasons];
+	if (!Number.isInteger(index) || index < 0 || index >= updated.length) {
+		return updated;
+	}
+	const other = updated.findIndex(
+		(season, slot) => slot !== index && season === next,
+	);
+	if (other >= 0) {
+		const previous = updated[index];
+		if (previous === undefined) {
+			return updated;
+		}
+		updated[other] = previous;
+	}
+	updated[index] = next;
+	return updated;
+};
+
 // Prestige and stadium capacity spans of each tier.
 const TIER_PRESTIGE: Record<CollegiateTier, readonly [number, number]> = {
 	P4: [55, 96],
@@ -657,6 +732,10 @@ export const buildOfferLegs = (
 		userHomeFirst?: boolean;
 		designatedHomeTid?: number;
 		twoForOneReturnOffset?: 0 | 1 | 2;
+		// Home-and-home: [user home, opponent home] when userHomeFirst is not false.
+		// Two-for-one: one season per game. The return game is twoForOneReturnIndex.
+		seasons?: readonly number[];
+		twoForOneReturnIndex?: 0 | 1 | 2;
 	},
 ): BuiltLeg[] => {
 	if (kind === "buy") {
@@ -692,9 +771,11 @@ export const buildOfferLegs = (
 		const userHomeFirst = options.userHomeFirst !== false;
 		const firstHome = userHomeFirst ? user : opponent;
 		const firstAway = userHomeFirst ? opponent : user;
+		const opening = options.seasons?.[0] ?? firstSeason;
+		const returning = options.seasons?.[1] ?? firstSeason + 1;
 		return [
 			{
-				season: firstSeason,
+				season: opening,
 				home: firstHome,
 				away: firstAway,
 				site: "campus",
@@ -702,7 +783,7 @@ export const buildOfferLegs = (
 				rivalry: false,
 			},
 			{
-				season: firstSeason + 1,
+				season: returning,
 				home: firstAway,
 				away: firstHome,
 				site: "campus",
@@ -713,6 +794,28 @@ export const buildOfferLegs = (
 	}
 	const { strong, weak } = twoForOneSides(user, opponent);
 	const paid = twoForOneGuarantee(strong, weak);
+	if (options.seasons && options.seasons.length === 3) {
+		const returnIndex = options.twoForOneReturnIndex ?? 1;
+		return options.seasons.map((season, index) =>
+			index === returnIndex
+				? {
+						season,
+						home: weak,
+						away: strong,
+						site: "campus" as const,
+						guarantee: 0,
+						rivalry: false,
+					}
+				: {
+						season,
+						home: strong,
+						away: weak,
+						site: "campus" as const,
+						guarantee: paid,
+						rivalry: false,
+					},
+		);
+	}
 	const returnOffset = options.twoForOneReturnOffset ?? 1;
 	return ([0, 1, 2] as const).map((offset) =>
 		offset === returnOffset
@@ -743,6 +846,10 @@ export const evaluateOffer = (input: {
 	currentSeason: number;
 	userHomeFirst?: boolean;
 	designatedHomeTid?: number;
+	// Explicit seasons for a home-and-home or two-for-one. Omitted seasons stay
+	// consecutive from firstSeason. The years do not have to be consecutive.
+	seasons?: readonly number[];
+	twoForOneReturnIndex?: number;
 	cpu: boolean;
 	availability: (tid: number, season: number) => SeasonAvailability;
 }): { ok: true; legs: BuiltLeg[] } | { ok: false; reason: string } => {
@@ -839,6 +946,50 @@ export const evaluateOffer = (input: {
 		return { ok: true, legs };
 	};
 
+	if (input.kind === "twoForOne" && input.seasons) {
+		const seasonError = seriesSeasonError(
+			"twoForOne",
+			input.seasons,
+			input.currentSeason,
+		);
+		if (seasonError) {
+			return { ok: false, reason: seasonError };
+		}
+		const returnIndex = input.twoForOneReturnIndex;
+		const indexes: readonly (0 | 1 | 2)[] =
+			returnIndex === undefined
+				? [1, 0, 2]
+				: returnIndex === 0 || returnIndex === 1 || returnIndex === 2
+					? [returnIndex]
+					: [];
+		if (indexes.length === 0) {
+			return { ok: false, reason: "Pick which season is the return game" };
+		}
+		let preferredFailure: { ok: false; reason: string } | undefined;
+		for (const index of indexes) {
+			const legs = buildOfferLegs(
+				input.user,
+				input.opponent,
+				input.kind,
+				input.firstSeason,
+				{
+					userHomeFirst: input.userHomeFirst,
+					designatedHomeTid: input.designatedHomeTid,
+					seasons: input.seasons,
+					twoForOneReturnIndex: index,
+				},
+			);
+			const result = validateLegs(legs);
+			if (result.ok) {
+				return result;
+			}
+			if (preferredFailure === undefined) {
+				preferredFailure = result;
+			}
+		}
+		return preferredFailure!;
+	}
+
 	if (input.kind === "twoForOne") {
 		let preferredFailure: { ok: false; reason: string } | undefined;
 		for (const returnOffset of [1, 0, 2] as const) {
@@ -864,6 +1015,17 @@ export const evaluateOffer = (input: {
 		return preferredFailure!;
 	}
 
+	if (input.kind === "homeAndHome" && input.seasons) {
+		const seasonError = seriesSeasonError(
+			"homeAndHome",
+			input.seasons,
+			input.currentSeason,
+		);
+		if (seasonError) {
+			return { ok: false, reason: seasonError };
+		}
+	}
+
 	const legs = buildOfferLegs(
 		input.user,
 		input.opponent,
@@ -872,9 +1034,68 @@ export const evaluateOffer = (input: {
 		{
 			userHomeFirst: input.userHomeFirst,
 			designatedHomeTid: input.designatedHomeTid,
+			...(input.seasons ? { seasons: input.seasons } : {}),
 		},
 	);
 	return validateLegs(legs);
+};
+
+export type SeriesDraft = {
+	homeAndHome: {
+		userSeason: number;
+		opponentSeason: number;
+	};
+	twoForOne: {
+		paid: [number, number];
+		returnSeason: number;
+	};
+};
+
+// The board year the user opened is their home game when it fits. The two-for-one
+// return starts in the middle year and moves when that year cannot host it.
+export const seedSeriesDraft = (input: {
+	user: OocSchool;
+	opponent: OocSchool;
+	anchor: number;
+	currentSeason: number;
+	availability: (tid: number, season: number) => SeasonAvailability;
+}): SeriesDraft => {
+	const seasons = boardSeasons(input.currentSeason);
+	const homeYears = defaultSeriesSeasons(input.anchor, 2, seasons);
+	const userSeason = homeYears.includes(input.anchor)
+		? input.anchor
+		: (homeYears[0] ?? input.anchor);
+	const opponentSeason =
+		homeYears.find((season) => season !== userSeason) ?? userSeason + 1;
+	const twoForOneYears = defaultSeriesSeasons(input.anchor, 3, seasons);
+	const offered = evaluateOffer({
+		user: input.user,
+		opponent: input.opponent,
+		kind: "twoForOne",
+		firstSeason: twoForOneYears[0] ?? input.anchor,
+		currentSeason: input.currentSeason,
+		seasons: twoForOneYears,
+		cpu: false,
+		availability: input.availability,
+	});
+	const { strong, weak } = twoForOneSides(input.user, input.opponent);
+	let paid: [number, number] = [
+		twoForOneYears[0] ?? input.anchor,
+		twoForOneYears[2] ?? input.anchor + 2,
+	];
+	let returnSeason = twoForOneYears[1] ?? input.anchor + 1;
+	if (offered.ok) {
+		const returnLeg = offered.legs.find((leg) => leg.home.tid === weak.tid);
+		const paidLegs = offered.legs.filter((leg) => leg.home.tid === strong.tid);
+		if (returnLeg && paidLegs[0] && paidLegs[1]) {
+			returnSeason = returnLeg.season;
+			paid = [paidLegs[0].season, paidLegs[1].season];
+		}
+	}
+	return {
+		homeAndHome: { userSeason, opponentSeason },
+		twoForOne: { paid, returnSeason },
+	};
 };
 
 export const contractsFromLegs = (

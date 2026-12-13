@@ -10,6 +10,7 @@ import {
 	contractsFromLegs,
 	evaluateOffer,
 	guaranteeForVisit,
+	seriesSeasonError,
 	HAWAII_ABBREV,
 	internationalEventByName,
 	isNeutralConferencePair,
@@ -1008,6 +1009,40 @@ const moveCash = async (
 	await idb.cache.teamSeasons.put(payee);
 };
 
+const readSeriesSeasons = (
+	kind: OfferKind,
+	seasons: unknown,
+	currentSeason: number,
+): number[] | undefined => {
+	if (
+		seasons === undefined ||
+		(kind !== "homeAndHome" && kind !== "twoForOne")
+	) {
+		return undefined;
+	}
+	if (
+		!Array.isArray(seasons) ||
+		!seasons.every((year): year is number => typeof year === "number")
+	) {
+		throw new Error("That series needs a season for each game");
+	}
+	const error = seriesSeasonError(kind, seasons, currentSeason);
+	if (error) {
+		throw new Error(error);
+	}
+	return [...seasons];
+};
+
+const readReturnIndex = (value: unknown): 0 | 1 | 2 | undefined => {
+	if (value === undefined) {
+		return undefined;
+	}
+	if (value === 0 || value === 1 || value === 2) {
+		return value;
+	}
+	throw new Error("Pick which season is the return game");
+};
+
 export const signOocContract = async (input: {
 	opponentTid: number;
 	kind: OfferKind;
@@ -1015,11 +1050,22 @@ export const signOocContract = async (input: {
 	userHomeFirst?: boolean;
 	designatedHomeTid?: number;
 	week?: number;
+	seasons?: number[];
+	twoForOneReturnIndex?: number;
 }) => {
 	const season = g.get("season");
-	if (input.firstSeason < season || input.firstSeason > season + HORIZON) {
+	if (
+		!Number.isInteger(input.firstSeason) ||
+		input.firstSeason < season ||
+		input.firstSeason > season + HORIZON
+	) {
 		throw new Error("That season is outside the scheduling window");
 	}
+	const seasons = readSeriesSeasons(input.kind, input.seasons, season);
+	const twoForOneReturnIndex =
+		input.kind === "twoForOne"
+			? readReturnIndex(input.twoForOneReturnIndex)
+			: undefined;
 	if (input.week === 0) {
 		throw new Error(
 			"Week 0 is only for a Hawaii home game or a neutral-site international invite",
@@ -1037,11 +1083,12 @@ export const signOocContract = async (input: {
 	if (user.cid === opponent.cid && user.conference !== "FBS Independents") {
 		throw new Error(`${opponent.abbrev} is already on the conference slate`);
 	}
+	const booksThisSeason = (seasons ?? [input.firstSeason]).includes(season);
 	if (
 		input.week !== undefined &&
 		input.week >= 1 &&
 		input.week <= 13 &&
-		input.firstSeason === season
+		booksThisSeason
 	) {
 		const taken = contracts.some(
 			(contract) =>
@@ -1065,6 +1112,8 @@ export const signOocContract = async (input: {
 		currentSeason: season,
 		userHomeFirst: input.userHomeFirst,
 		designatedHomeTid: input.designatedHomeTid,
+		...(seasons ? { seasons } : {}),
+		...(twoForOneReturnIndex !== undefined ? { twoForOneReturnIndex } : {}),
 		cpu: false,
 		availability: (tid, offerSeason) => {
 			const games = contracts.filter(
@@ -1111,8 +1160,11 @@ export const signOocContract = async (input: {
 		`user-${user.tid}-${opponent.tid}-${input.kind}-${input.firstSeason}-${contracts.length}`,
 		result.legs,
 	);
-	if (input.week !== undefined && rows[0]) {
-		rows[0].week = input.week;
+	if (input.week !== undefined && input.week >= 1 && input.week <= 13) {
+		const dated = rows.find((row) => row.season === season);
+		if (dated) {
+			dated.week = input.week;
+		}
 	}
 	const warning = bowlWarning(
 		user,

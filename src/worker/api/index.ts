@@ -3493,6 +3493,8 @@ const signOocContract = async (
 		userHomeFirst?: boolean;
 		designatedHomeTid?: number;
 		week?: number;
+		seasons?: number[];
+		twoForOneReturnIndex?: number;
 	},
 	conditions: Conditions,
 ) => {
