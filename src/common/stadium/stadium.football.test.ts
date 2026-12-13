@@ -748,13 +748,94 @@ describe("capital underwriting", () => {
 		assert.strictEqual(covered.blockers.length, 0);
 	});
 
-	test("donor pledges land in escrow and a credit-line draw covers a cash hole", async () => {
+	test("a partial cash choice bonds the rest, including the issuance fee", async () => {
+		const { underwriteCapitalPlan, annualBondPayment, dscrForProject } =
+			await import("./funding.ts");
+		const input = {
+			totalCapitalCost: 10000,
+			hasConstruction: true,
+			cash: 20000,
+			donorEscrow: 0,
+			creditLineBalance: 0,
+			existingDebt: 4000,
+			existingDebtService: 300,
+			tier: "P4" as const,
+			prestige: 70,
+			bondTerm: 20,
+			projectedNoi: 8000,
+			trailingRevenue: 40000,
+			pressLegal: true,
+			inConstruction: false,
+		};
+		const covered = underwriteCapitalPlan(input);
+		assert.strictEqual(covered.cashUsed, 10000);
+		assert.strictEqual(covered.bondPrincipal, 0);
+
+		const partial = underwriteCapitalPlan({ ...input, cashToUse: 2500 });
+		assert.strictEqual(partial.cashUsed, 2500);
+		assert.strictEqual(partial.rawShortfall, 7500);
+		assert.strictEqual(partial.issuanceFee, Math.round(7500 * 0.02));
+		assert.strictEqual(
+			partial.bondPrincipal,
+			partial.rawShortfall + partial.issuanceFee,
+		);
+		assert.ok(partial.bondPrincipal > covered.bondPrincipal);
+		assert.strictEqual(
+			partial.newAnnualPayment,
+			annualBondPayment(partial.bondPrincipal, partial.rate, 20),
+		);
+		assert.strictEqual(
+			partial.projectedDscr,
+			dscrForProject(8000, 300 + partial.newAnnualPayment),
+		);
+		assert.ok(partial.projectedDscr < Number.POSITIVE_INFINITY);
+	});
+
+	test("cash above the reserve-adjusted balance is clamped, and confirm rejects it", async () => {
+		const {
+			underwriteCapitalPlan,
+			availableCashForCapital,
+			cashSpendRejection,
+		} = await import("./funding.ts");
+		const available = availableCashForCapital(5000, "P4");
+		const clamped = underwriteCapitalPlan({
+			totalCapitalCost: 20000,
+			hasConstruction: true,
+			cash: 5000,
+			donorEscrow: 0,
+			creditLineBalance: 0,
+			existingDebt: 0,
+			existingDebtService: 0,
+			tier: "P4",
+			prestige: 60,
+			bondTerm: 25,
+			projectedNoi: 6000,
+			trailingRevenue: 30000,
+			pressLegal: true,
+			inConstruction: false,
+			cashToUse: 100000,
+		});
+		assert.strictEqual(available, 3500);
+		assert.strictEqual(clamped.cashUsed, available);
+		assert.strictEqual(clamped.rawShortfall, 20000 - available);
+		assert.strictEqual(
+			cashSpendRejection(100000, available),
+			"That uses more cash than this school can spend",
+		);
+		assert.strictEqual(
+			cashSpendRejection(Number.NaN, available),
+			"Choose a cash amount the school can spend",
+		);
+	});
+
+	test("an old donor drive is cleared and does not add escrow", async () => {
 		const { advanceStadiumYear } = await import("./year.ts");
 		const stadium = synthesizeStadium({
 			region: "Boise State",
 			capacity: 36000,
 			season: 2026,
 		});
+		stadium.donorEscrow = 2500;
 		stadium.drive = {
 			goal: 10000,
 			pledged: 0,
@@ -786,8 +867,9 @@ describe("capital underwriting", () => {
 			trailingRevenue: 40000,
 			cash: 2000,
 		});
-		assert.ok((first.stadium.donorEscrow ?? 0) > 0);
-		assert.strictEqual(first.charges.escrowInflow, first.stadium.donorEscrow);
+		assert.strictEqual(first.stadium.drive, null);
+		assert.strictEqual(first.stadium.donorEscrow, 2500);
+		assert.strictEqual(first.charges.escrowInflow, 0);
 
 		const broke = advanceStadiumYear({
 			stadium,
@@ -811,6 +893,46 @@ describe("capital underwriting", () => {
 		});
 		assert.ok((broke.stadium.creditLineBalance ?? 0) > 0);
 		assert.ok(broke.charges.creditLineDelta > 0);
+	});
+
+	test("alumni donations match the finances base at .500 and move with wins, size, and classes", async () => {
+		const { annualAlumniDonationCash } = await import("./funding.ts");
+		const { donationRevenue } = await import("../collegiateFinance.ts");
+		const neutralInput = {
+			tier: "G6" as const,
+			alumniWealth: 40,
+			prestige: 55,
+			boosterStrength: 10,
+			winPct: 0.5,
+			alumniSize: 180000,
+			alumniBaseline: 180000,
+			maturedEngaged: 0,
+			fatigue: false,
+			academy: false,
+		};
+		const base = donationRevenue("G6", 40, 55, 10);
+		assert.strictEqual(annualAlumniDonationCash(neutralInput), base);
+		assert.ok(annualAlumniDonationCash({ ...neutralInput, winPct: 1 }) > base);
+		assert.strictEqual(
+			annualAlumniDonationCash({ ...neutralInput, alumniSize: 360000 }),
+			base * 2,
+		);
+		assert.strictEqual(
+			annualAlumniDonationCash({ ...neutralInput, maturedEngaged: 1000 }),
+			base + 80,
+		);
+		assert.strictEqual(
+			annualAlumniDonationCash({ ...neutralInput, fatigue: true }),
+			Math.round(base * 0.45),
+		);
+		assert.strictEqual(
+			annualAlumniDonationCash({
+				...neutralInput,
+				tier: "FCS",
+				academy: true,
+			}),
+			15000,
+		);
 	});
 
 	test("removing the track and shifting the field is a priced construction line", async () => {

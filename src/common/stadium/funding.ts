@@ -1,3 +1,4 @@
+import { donationRevenue, type CollegiateTier } from "../collegiateFinance.ts";
 import {
 	BOND_ISSUANCE_FEE_RATE,
 	COHORT_MATURITY_SEASONS,
@@ -252,6 +253,58 @@ export const bondIsLegal = (
 	);
 };
 
+const WIN_FACTOR_AT_EVEN = 0.35 + 0.65 * 0.5;
+
+export type AlumniDonationInput = {
+	tier: CollegiateTier;
+	alumniWealth: number;
+	prestige: number;
+	boosterStrength: number;
+	winPct: number;
+	alumniSize: number;
+	alumniBaseline: number;
+	maturedEngaged: number;
+	fatigue: boolean;
+	academy: boolean;
+};
+
+export const annualAlumniDonationCash = (input: AlumniDonationInput) => {
+	const base = donationRevenue(
+		input.tier,
+		input.alumniWealth,
+		input.prestige,
+		input.boosterStrength,
+	);
+	const wins = bound(input.winPct, 0, 1);
+	const winFactor = (0.35 + 0.65 * wins) / WIN_FACTOR_AT_EVEN;
+	const baseline = input.alumniBaseline > 0 ? input.alumniBaseline : 1;
+	const sizeFactor = Math.max(0, input.alumniSize) / baseline;
+	let amount = base * winFactor * sizeFactor;
+	amount += (Math.max(0, input.maturedEngaged) * 80) / 1000;
+	if (input.fatigue) {
+		amount *= 0.45;
+	}
+	if (input.academy) {
+		const appropriation =
+			input.tier === "P4" ? 180000 : input.tier === "G6" ? 45000 : 15000;
+		amount = Math.max(amount, appropriation);
+	}
+	return Math.round(amount);
+};
+
+export const cashSpendRejection = (
+	cashToUse: number,
+	availableCash: number,
+): string | null => {
+	if (!Number.isFinite(cashToUse) || cashToUse < 0) {
+		return "Choose a cash amount the school can spend";
+	}
+	if (cashToUse > availableCash) {
+		return "That uses more cash than this school can spend";
+	}
+	return null;
+};
+
 export const drivePledge = (
 	ceiling: number,
 	seasonsTotal: number,
@@ -307,6 +360,7 @@ export const underwriteCapitalPlan = (input: {
 	trailingRevenue: number;
 	pressLegal: boolean;
 	inConstruction: boolean;
+	cashToUse?: number;
 }): CapitalUnderwriting => {
 	const debtCap = debtCapForTier(input.tier);
 	const reserveFloor = reserveFloorForTier(input.tier);
@@ -315,7 +369,12 @@ export const underwriteCapitalPlan = (input: {
 	const cost = Math.max(0, input.totalCapitalCost);
 
 	const escrowUsed = Math.min(escrow, cost);
-	const cashUsed = Math.min(availCash, Math.max(0, cost - escrowUsed));
+	const maxCash = Math.min(availCash, Math.max(0, cost - escrowUsed));
+	const requested =
+		input.cashToUse === undefined || !Number.isFinite(input.cashToUse)
+			? maxCash
+			: bound(input.cashToUse, 0, maxCash);
+	const cashUsed = requested;
 	const rawShortfall = Math.max(0, cost - escrowUsed - cashUsed);
 	const issuanceFee = bondIssuanceFee(rawShortfall);
 	const bondPrincipal = rawShortfall + issuanceFee;

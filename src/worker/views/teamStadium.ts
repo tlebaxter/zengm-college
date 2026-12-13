@@ -21,22 +21,17 @@ import {
 	scopeTimeline,
 } from "../../common/stadium/project.ts";
 import {
-	alumniCurveMultiplier,
 	debtCapForTier,
-	donorCeilingCash,
 	reserveFloorForTier,
 	stadiumBonds,
 	totalAnnualDebtService,
 	totalBondDebt,
 	underwriteCapitalPlan,
 } from "../../common/stadium/funding.ts";
-import { maturedEngaged } from "../../common/stadium/year.ts";
 import { chairDemand, revenueMaxPrice } from "../../common/stadium/pricing.ts";
-import { isServiceAcademy } from "../../common/collegiateServiceAcademy.ts";
 import { draftOf } from "../../common/stadium/brush.ts";
 import { projectStadiumFinances } from "../../common/stadium/projection.ts";
 import {
-	COHORT_MATURITY_SEASONS,
 	DEFAULT_FIELD_LAYOUT,
 	type Stadium,
 } from "../../common/stadium/types.ts";
@@ -116,17 +111,6 @@ export default defineView({
 			const played = teamSeason ? teamSeason.won + teamSeason.lost : 0;
 			const winPct =
 				teamSeason && played > 0 ? helpers.calcWinp(teamSeason) : 0.5;
-			const ceiling = donorCeilingCash({
-				alumniSize: team.alumniSize ?? (team.schoolSize ?? 20000) * 10,
-				alumniWealth: teamSeason?.alumniWealth ?? 40,
-				boosterStrength: teamSeason?.boosterStrength ?? 0,
-				prestige: (teamSeason?.hype ?? 0.5) * 100,
-				winPct,
-				maturedEngaged: maturedEngaged(team.stadium, season),
-				fatigue: team.stadium.fatigueUntilSeason > season,
-				academy: isServiceAcademy(team.region),
-				tier,
-			});
 			const history = await idb.cache.teamSeasons.indexGetAll(
 				"teamSeasonsByTidSeason",
 				[
@@ -245,10 +229,6 @@ export default defineView({
 					(row.expenses.stadiumRent ?? 0),
 				escrow: 0,
 			}));
-			const curve = Array.from(
-				{ length: COHORT_MATURITY_SEASONS },
-				(_, index) => alumniCurveMultiplier(index + 1),
-			);
 			return {
 				missing: false as const,
 				editable: g.get("userTids").includes(team.tid),
@@ -289,7 +269,6 @@ export default defineView({
 				trailingRevenue,
 				tier,
 				project: team.stadium.project,
-				drive: team.stadium.drive,
 				debt: team.stadium.debt,
 				bonds: stadiumBonds(team.stadium),
 				donorEscrow: team.stadium.donorEscrow ?? 0,
@@ -299,7 +278,6 @@ export default defineView({
 				fieldLayout: draft.fieldLayout ?? DEFAULT_FIELD_LAYOUT,
 				builtFieldLayout: team.stadium.fieldLayout ?? DEFAULT_FIELD_LAYOUT,
 				cohorts: team.stadium.cohorts,
-				alumniCurve: curve,
 				ledger,
 				concessionTier: team.stadium.concessionTier,
 				concessionInHouse: team.stadium.concessionInHouse,
@@ -309,7 +287,6 @@ export default defineView({
 				cost,
 				timelineSeasons: timeline.seasons,
 				timelineMode: timeline.mode,
-				donorCeiling: ceiling,
 				fatigue: team.stadium.fatigueUntilSeason > season,
 				builtProjection,
 				draftProjection,

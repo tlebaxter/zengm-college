@@ -15,7 +15,6 @@ import {
 	collegiateFill,
 	collegiateTicketPrice,
 	conferenceMediaPerSchool,
-	donationRevenue,
 	effectivePop,
 	ledgerProfit,
 	otherSportsExpense,
@@ -30,6 +29,7 @@ import { validateOption, validateTeam } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
 import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
 import { totalBondDebt } from "../../common/stadium/funding.ts";
+import { alumniDonationsForTeam } from "../core/finances/collegiateLedger.ts";
 
 const processInputs = (params: RouteParams<"teamFinances">) => {
 	const show = validateOption(params.show, dropdownKeys.shows, "10");
@@ -342,11 +342,11 @@ export default defineView({
 									);
 					const donations = posted
 						? (seasonRow.revenues.donations ?? 0)
-						: donationRevenue(
-								tier,
-								seasonRow.alumniWealth ?? 50,
-								prestige,
-								seasonRow.boosterStrength ?? 0,
+						: alumniDonationsForTeam(
+								school,
+								seasonRow,
+								g.get("season"),
+								teamSeasons.find((row) => row.season === g.get("season") - 1),
 							);
 					const academy =
 						school.region === "Air Force" ||
