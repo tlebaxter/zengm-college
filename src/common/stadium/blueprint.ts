@@ -1,10 +1,13 @@
 import type {
+	FieldLayout,
 	SeatDesignation,
 	SeatProduct,
 	StadiumLayer,
 	StadiumPlace,
 	ZoneKind,
 } from "./types.ts";
+
+export type ColorMode = "seatType" | "occupant";
 
 export const BLUEPRINT_WIDTH = 1000;
 export const BLUEPRINT_HEIGHT = 820;
@@ -166,14 +169,27 @@ export const stadiumSilhouette = (
 	return "bowl";
 };
 
-const zoneFill = (zone: BlueprintZone) => {
+const occupantFill = (zone: BlueprintZone) => {
+	if (zone.designation === "student") {
+		return STUDENT_ORANGE;
+	}
+	if (zone.designation === "visitor") {
+		return "#c84b4b";
+	}
+	if (zone.designation === "band") {
+		return "#6d4ca8";
+	}
+	if (zone.designation === "general") {
+		return GENERAL_SLATE;
+	}
+	return null;
+};
+
+const productFill = (zone: BlueprintZone) => {
 	if (zone.kind === "berm") {
 		return BERM_GREEN;
 	}
-	if (zone.kind === "partyDeck") {
-		return COMPLEX_PINK;
-	}
-	if (zone.kind === "endComplex") {
+	if (zone.kind === "partyDeck" || zone.kind === "endComplex") {
 		return COMPLEX_PINK;
 	}
 	if (zone.kind === "tower") {
@@ -184,15 +200,6 @@ const zoneFill = (zone: BlueprintZone) => {
 			return BOX_GOLD;
 		}
 		return PRESS_NAVY;
-	}
-	if (zone.designation === "student") {
-		return STUDENT_ORANGE;
-	}
-	if (zone.designation === "visitor") {
-		return "#c84b4b";
-	}
-	if (zone.designation === "band") {
-		return "#6d4ca8";
 	}
 	if (zone.product === "club") {
 		return CLUB_PURPLE;
@@ -206,7 +213,17 @@ const zoneFill = (zone: BlueprintZone) => {
 	if (zone.layer === "upper" || zone.overhang) {
 		return UPPER_ORANGE;
 	}
+	if (zone.product === "bench") {
+		return BENCH_ORANGE;
+	}
 	return BENCH_ORANGE;
+};
+
+const zoneFill = (zone: BlueprintZone, colorMode: ColorMode = "seatType") => {
+	if (colorMode === "occupant") {
+		return occupantFill(zone) ?? productFill(zone);
+	}
+	return productFill(zone);
 };
 
 const standName = (zone: BlueprintZone) => {
@@ -254,7 +271,18 @@ const sector = (partial: DraftSector, sectors: BlueprintSector[]) => {
 
 const FIELD = { x: 410, y: 195, w: 180, h: 420 };
 
-const addField = (sectors: BlueprintSector[]) => {
+const fieldBox = (layout: FieldLayout | undefined, track: boolean) => {
+	const dx = track ? 0 : (layout?.offsetX ?? 0);
+	const dy = track ? 0 : (layout?.offsetY ?? 0);
+	return { x: FIELD.x + dx, y: FIELD.y + dy, w: FIELD.w, h: FIELD.h };
+};
+
+const addField = (
+	sectors: BlueprintSector[],
+	layout: FieldLayout | undefined,
+	track: boolean,
+) => {
+	const box = fieldBox(layout, track);
 	sector(
 		{
 			zoneId: null,
@@ -269,14 +297,14 @@ const addField = (sectors: BlueprintSector[]) => {
 			stroke: "#145c28",
 			dashed: false,
 			evenOdd: false,
-			d: rect(FIELD.x, FIELD.y, FIELD.w, FIELD.h),
+			d: rect(box.x, box.y, box.w, box.h),
 			label: "",
-			lx: FIELD.x + FIELD.w / 2,
-			ly: FIELD.y + FIELD.h / 2,
+			lx: box.x + box.w / 2,
+			ly: box.y + box.h / 2,
 			rotate: 0,
 			ink: "white",
 			rows: "none",
-			bounds: boundsOf(FIELD.x, FIELD.y, FIELD.w, FIELD.h),
+			bounds: boundsOf(box.x, box.y, box.w, box.h),
 		},
 		sectors,
 	);
@@ -294,14 +322,14 @@ const addField = (sectors: BlueprintSector[]) => {
 			stroke: "#1e3a8a",
 			dashed: false,
 			evenOdd: false,
-			d: rect(FIELD.x + 8, FIELD.y + 130, 16, 140),
+			d: rect(box.x + 8, box.y + 130, 16, 140),
 			label: "HOME",
-			lx: FIELD.x + 16,
-			ly: FIELD.y + 200,
+			lx: box.x + 16,
+			ly: box.y + 200,
 			rotate: -90,
 			ink: "white",
 			rows: "none",
-			bounds: boundsOf(FIELD.x + 8, FIELD.y + 130, 16, 140),
+			bounds: boundsOf(box.x + 8, box.y + 130, 16, 140),
 		},
 		sectors,
 	);
@@ -319,14 +347,14 @@ const addField = (sectors: BlueprintSector[]) => {
 			stroke: "#7f1d1d",
 			dashed: false,
 			evenOdd: false,
-			d: rect(FIELD.x + FIELD.w - 24, FIELD.y + 130, 16, 140),
+			d: rect(box.x + box.w - 24, box.y + 130, 16, 140),
 			label: "VISITOR",
-			lx: FIELD.x + FIELD.w - 16,
-			ly: FIELD.y + 200,
+			lx: box.x + box.w - 16,
+			ly: box.y + 200,
 			rotate: 90,
 			ink: "white",
 			rows: "none",
-			bounds: boundsOf(FIELD.x + FIELD.w - 24, FIELD.y + 130, 16, 140),
+			bounds: boundsOf(box.x + box.w - 24, box.y + 130, 16, 140),
 		},
 		sectors,
 	);
@@ -1279,26 +1307,172 @@ const legendFor = (
 	return entries;
 };
 
+const addParking = (
+	sectors: BlueprintSector[],
+	zones: readonly BlueprintZone[],
+) => {
+	const lots = zones.filter((zone) => zone.kind === "lot");
+	const garages = zones.filter((zone) => zone.kind === "garage");
+	let y = 150;
+	lots.slice(0, 3).forEach((zone, index) => {
+		sector(
+			{
+				zoneId: zone.id,
+				kind: "lot",
+				side: "east",
+				layer: "site",
+				product: "none",
+				designation: "none",
+				overhang: false,
+				closed: false,
+				fill: "rgba(56,189,248,0.12)",
+				stroke: "#38bdf8",
+				dashed: true,
+				evenOdd: false,
+				d: rect(820, y, 150, 28),
+				label: `LOT ${index + 1}`,
+				lx: 895,
+				ly: y + 14,
+				rotate: 0,
+				ink: "dark",
+				rows: "none",
+				bounds: boundsOf(820, y, 150, 28),
+			},
+			sectors,
+		);
+		y += 36;
+	});
+	garages.slice(0, 2).forEach((zone, index) => {
+		sector(
+			{
+				zoneId: zone.id,
+				kind: "garage",
+				side: "east",
+				layer: "site",
+				product: "none",
+				designation: "none",
+				overhang: false,
+				closed: false,
+				fill: PRESS_NAVY,
+				stroke: "#38bdf8",
+				dashed: false,
+				evenOdd: false,
+				d: rect(820, 520 + index * 70, 150, 56),
+				label: `DECK ${index + 1}`,
+				lx: 895,
+				ly: 548 + index * 70,
+				rotate: 0,
+				ink: "white",
+				rows: "none",
+				bounds: boundsOf(820, 520 + index * 70, 150, 56),
+			},
+			sectors,
+		);
+	});
+};
+
+const legendForMode = (
+	zones: readonly BlueprintZone[],
+	track: boolean,
+	silhouette: Silhouette,
+	colorMode: ColorMode,
+): LegendEntry[] => {
+	if (colorMode === "occupant") {
+		return [
+			{
+				id: "student",
+				label: "Students",
+				fill: STUDENT_ORANGE,
+				swatch: "student",
+				dashed: false,
+			},
+			{
+				id: "visitor",
+				label: "Visitors",
+				fill: "#c84b4b",
+				swatch: "visitor",
+				dashed: false,
+			},
+			{
+				id: "band",
+				label: "Band",
+				fill: "#6d4ca8",
+				swatch: "band",
+				dashed: false,
+			},
+			{
+				id: "general",
+				label: "Public",
+				fill: GENERAL_SLATE,
+				swatch: "general",
+				dashed: false,
+			},
+		];
+	}
+	const entries = legendFor(zones, track, silhouette);
+	if (!entries.some((entry) => entry.id === "bench")) {
+		entries.unshift({
+			id: "bench",
+			label: "Benches",
+			fill: BENCH_ORANGE,
+			swatch: "bench",
+			dashed: false,
+		});
+	}
+	if (!entries.some((entry) => entry.swatch === "chair")) {
+		entries.splice(1, 0, {
+			id: "chair",
+			label: "Chairs",
+			fill: "#f6b56a",
+			swatch: "chair",
+			dashed: false,
+		});
+	}
+	return entries;
+};
+
 export const layoutBlueprint = (input: {
 	zones: readonly BlueprintZone[];
 	track: boolean;
 	region: string;
 	nickname: string;
+	colorMode?: ColorMode;
+	fieldLayout?: FieldLayout;
 }): Blueprint => {
 	const silhouette = stadiumSilhouette(input.zones, input.track);
+	const colorMode = input.colorMode ?? "seatType";
 	const sectors: BlueprintSector[] = [];
 	if (silhouette === "track") {
 		layoutTrack(input.zones, sectors);
 	} else {
 		layoutRing(input.zones, silhouette === "horseshoe", sectors);
 	}
-	addField(sectors);
+	if (!input.track && input.fieldLayout?.snapEastTight) {
+		for (const piece of sectors) {
+			if (piece.side === "east" && piece.kind === "stand") {
+				piece.lx -= 18;
+			}
+		}
+	}
+	addField(sectors, input.fieldLayout, input.track);
+	addParking(sectors, input.zones);
+	if (colorMode === "occupant") {
+		for (const piece of sectors) {
+			if (!piece.zoneId) {
+				continue;
+			}
+			const zone = input.zones.find((item) => item.id === piece.zoneId);
+			if (zone) {
+				piece.fill = zoneFill(zone, "occupant");
+			}
+		}
+	}
 	return {
 		silhouette,
 		title: stadiumTitle(input.region),
 		width: BLUEPRINT_WIDTH,
 		height: BLUEPRINT_HEIGHT,
 		sectors,
-		legend: legendFor(input.zones, input.track, silhouette),
+		legend: legendForMode(input.zones, input.track, silhouette, colorMode),
 	};
 };

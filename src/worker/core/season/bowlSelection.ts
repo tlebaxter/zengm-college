@@ -1,6 +1,7 @@
 import {
 	BOWL_BID_HYPE,
 	getCfpRotation,
+	officialBowlName,
 	type CfpBowlId,
 } from "../../../common/collegiateBowls2026.ts";
 import {
@@ -181,7 +182,8 @@ const describeCard = async (
 				? ` Each team receives ${money(bowl.payout)}.`
 				: "";
 		const place = [bowl.city, bowl.dateLabel].filter(Boolean).join(" on ");
-		const text = `${teamLink(bowl.home.tid)} will play ${teamLink(bowl.away.tid)} in the ${bowl.name}${place ? ` in ${place}` : ""}.${payout}`;
+		const name = officialBowlName(bowl.bowlId, bowl.name);
+		const text = `${teamLink(bowl.home.tid)} will play ${teamLink(bowl.away.tid)} in the ${name}${place ? ` in ${place}` : ""}.${payout}`;
 		return { text, tids: [bowl.home.tid, bowl.away.tid] };
 	}
 
@@ -269,7 +271,7 @@ const applySelectionPayouts = async (playoffSeries: PlayoffSeries) => {
 			teamSeason.cash += bowl.payout;
 			teamSeason.revenues.bowl = (teamSeason.revenues.bowl ?? 0) + bowl.payout;
 			if (!teamSeason.bowlName) {
-				teamSeason.bowlName = bowl.name;
+				teamSeason.bowlName = officialBowlName(bowl.bowlId, bowl.name);
 				teamSeason.hype = helpers.bound(teamSeason.hype + BOWL_BID_HYPE, 0, 1);
 			}
 			await idb.cache.teamSeasons.put(teamSeason);
@@ -556,6 +558,18 @@ export type SelectionShowStep =
 	  }
 	| { kind: "leftOut"; teams: SelectionShowTeam[] };
 
+export type SelectionShowBowlSlot = {
+	bowlId?: string;
+	name: string;
+	city?: string;
+	dateLabel?: string;
+	done?: boolean;
+	homeScore?: number;
+	awayScore?: number;
+	home?: SelectionShowTeam;
+	away?: SelectionShowTeam;
+};
+
 const selectionTeam = async (
 	tid: number,
 	seed: number,
@@ -647,6 +661,10 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 	const season = playoffSeries.season;
 	const revealed: SelectionShowCard[] = [];
 	const steps: SelectionShowStep[] = [];
+	const revealedBowlTeams = new Map<
+		number,
+		{ home: SelectionShowTeam; away: SelectionShowTeam }
+	>();
 	for (const card of cards.slice(0, selection.cursor)) {
 		const described = await describeCard(card, selection, playoffSeries);
 		const userTeam = cardInvolvesUser(card, selection, playoffSeries, userTid);
@@ -666,7 +684,10 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 						: card.kind === "path"
 							? `No. ${card.seed} bowl path`
 							: card.kind === "bowl"
-								? (playoffSeries.bowls?.[card.bowlIndex]?.name ?? "Bowl")
+								? officialBowlName(
+										playoffSeries.bowls?.[card.bowlIndex]?.bowlId,
+										playoffSeries.bowls?.[card.bowlIndex]?.name ?? "Bowl",
+									)
 								: "Bowl bids",
 				body: described.text,
 				userTeam,
@@ -706,24 +727,27 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 		} else if (card.kind === "bowl") {
 			const bowl = playoffSeries.bowls?.[card.bowlIndex];
 			if (bowl) {
+				const home = await selectionTeam(
+					bowl.home.tid,
+					bowl.home.seed,
+					userTid,
+					season,
+				);
+				const away = await selectionTeam(
+					bowl.away.tid,
+					bowl.away.seed,
+					userTid,
+					season,
+				);
+				revealedBowlTeams.set(card.bowlIndex, { home, away });
 				steps.push({
 					kind: "bowl",
 					...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
-					name: bowl.name,
+					name: officialBowlName(bowl.bowlId, bowl.name),
 					...(bowl.city ? { city: bowl.city } : {}),
 					...(bowl.dateLabel ? { dateLabel: bowl.dateLabel } : {}),
-					home: await selectionTeam(
-						bowl.home.tid,
-						bowl.home.seed,
-						userTid,
-						season,
-					),
-					away: await selectionTeam(
-						bowl.away.tid,
-						bowl.away.seed,
-						userTid,
-						season,
-					),
+					home,
+					away,
 					userTeam,
 				});
 			}
@@ -738,6 +762,26 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 			});
 		}
 	}
+	const bowlSlots: SelectionShowBowlSlot[] = (playoffSeries.bowls ?? []).map(
+		(bowl, index) => {
+			const teams = revealedBowlTeams.get(index);
+			const homeScore = bowl.homeScore;
+			const awayScore = bowl.awayScore;
+			const finished =
+				teams !== undefined &&
+				bowl.done === true &&
+				typeof homeScore === "number" &&
+				typeof awayScore === "number";
+			return {
+				...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
+				name: officialBowlName(bowl.bowlId, bowl.name),
+				...(bowl.city ? { city: bowl.city } : {}),
+				...(bowl.dateLabel ? { dateLabel: bowl.dateLabel } : {}),
+				...(finished ? { done: true, homeScore, awayScore } : {}),
+				...(teams ? { home: teams.home, away: teams.away } : {}),
+			};
+		},
+	);
 	const rotation = getCfpRotation(season);
 	const taken = new Set(selection.quarterfinalBySeed.filter((id) => id !== ""));
 	const waiting = awaitingPick(playoffSeries);
@@ -753,6 +797,7 @@ export const getSelectionShow = async (playoffSeries: PlayoffSeries) => {
 		awaitingSeed: waiting ? selection.awaitingSeed : undefined,
 		revealed,
 		steps,
+		bowlSlots,
 		eliminatedSeeds: outcome.eliminatedSeeds,
 		roundWinners: outcome.roundWinners,
 		...(outcome.championSeed !== undefined

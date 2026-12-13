@@ -16,11 +16,12 @@ a new league already does, and what to build next.
   cap. Asks come from the rating chart. Staying, loyalty, and a nearby hometown
   lower them. Cutting a player does not free the rest of that deal.
 - Air Force, Army, and Navy stay at a $0 pool, fill through the portal and
-  walk-ons, and play Army–Navy after the conference title games.
+  walk-ons, and play Army–Navy after the regular season.
 - The regular season is 13 weeks on the 2026 conference formats, with rivalry
   week last. The postseason is the 24-team College Football Playoff plus the
-  2026-27 bowls. The Senior Bowl (East/West by campus longitude) is the last
-  playoff game, before the pro-draft pause.
+  2026-27 bowls, and no conference plays a championship game. The Senior Bowl
+  (East/West by campus longitude) is the last playoff game, before the pro-draft
+  pause.
 - A linked pro league plays in step with college, stays view-only, has no user
   team, and shows a College column on the draft that highlights the user's
   school. The draft can be watched one pick at a time.
@@ -170,7 +171,7 @@ Core logic: [`src/common/collegiateEligibility.ts`](../src/common/collegiateElig
   graduates cannot. Academy players
   remain eligible for the pro draft. Army–Air Force and Navy–Air Force are on
   the regular-season schedule every year. Army–Navy is played every year after
-  the conference championships and before the playoff bracket.
+  the regular season and before the playoff bracket.
 
 Core logic: [`src/common/collegiateNilPool.ts`](../src/common/collegiateNilPool.ts),
 [`src/common/collegiatePortalMarket.ts`](../src/common/collegiatePortalMarket.ts),
@@ -202,7 +203,7 @@ All trades are disabled in collegiate mode (user, AI, and UI entry points hidden
 ### Schedule (football)
 
 The regular season is 13 weeks: 12 games and one bye. Army and Navy play 11 of
-those games, because Army–Navy is after the conference championships. Byes are
+those games, because Army–Navy is the week after the regular season. Byes are
 spread through the middle of the season. An odd number of teams also leaves one school off the
 opener and a different school off rivalry week, because each Saturday needs an
 even number of teams. When the league includes FCS, an FBS team's first game is
@@ -250,14 +251,14 @@ opponent, and more against a Group of Six opponent than an FCS opponent. Margin
 of victory is not part of that order. When two resumes are tied, schedule
 strength, head-to-head, common opponents, an unavailable starting quarterback,
 and then team id break the tie. Head-to-head can also swap neighbors whose
-resumes are within one ordinary win, and it cannot jump a wider gap. The ACC,
-Big Ten, Big 12, and SEC champions get automatic bids. Those conferences do not
-play a championship game; the champion is the regular-season leader, even when
-another team in the conference has the better resume. The fifth automatic bid
-is the highest-ranked team from the American, C-USA, MAC, Mountain West,
-Pac-12, or Sun Belt, and it does not have to be a conference champion. Notre
-Dame has no automatic bid. The other 19 spots are the highest-ranked teams
-left. An FCS team can take one of those spots only after beating an FBS team
+resumes are within one ordinary win, and it cannot jump a wider gap. No
+conference plays a championship game. The ACC, Big Ten, Big 12, and SEC
+champions get automatic bids, and that champion is the regular-season leader,
+even when another team in the conference has the better resume. The fifth
+automatic bid is the highest-ranked team from the American, C-USA, MAC,
+Mountain West, Pac-12, or Sun Belt. Notre Dame has no automatic bid. The other
+19 spots are the highest-ranked teams left. An FCS team can take one of those
+spots only after beating an FBS team
 that finished at .500 or better, and only when that resume reaches the cut
 line. A team that does is removed from the FCS bracket. If that team is the
 user's, the playoff bracket is the one on screen. Seeds 1–8 have a first-round

@@ -1,10 +1,20 @@
 import { openCapacity, premiumSeats, studentSeats } from "./capacity.ts";
 import { nextCondition, zoneUpkeep, dollarsToCash } from "./costs.ts";
-import { donorCeilingCash, drivePledge } from "./funding.ts";
+import {
+	donorCeilingCash,
+	drivePledge,
+	reserveFloorForTier,
+	stadiumBonds,
+	summarizeBondsToDebt,
+} from "./funding.ts";
 import { seasonLeaseCash } from "./gameday.ts";
 import type { DonorInput } from "./funding.ts";
-import type { Stadium, StadiumZone } from "./types.ts";
-import { COHORT_MATURITY_SEASONS } from "./types.ts";
+import {
+	COHORT_MATURITY_SEASONS,
+	CREDIT_LINE_RATE,
+	type Stadium,
+	type StadiumZone,
+} from "./types.ts";
 
 const clone = <T>(value: T): T => structuredClone(value);
 
@@ -75,6 +85,8 @@ export type YearCharges = {
 	debtCash: number;
 	rentCash: number;
 	leaseCash: number;
+	escrowInflow: number;
+	creditLineDelta: number;
 	hypeBoost: number;
 	distress: boolean;
 };
@@ -95,6 +107,8 @@ export const advanceStadiumYear = (input: {
 		debtCash: 0,
 		rentCash: 0,
 		leaseCash: 0,
+		escrowInflow: 0,
+		creditLineDelta: 0,
 		hypeBoost: 0,
 		distress: false,
 	};
@@ -114,6 +128,9 @@ export const advanceStadiumYear = (input: {
 			if (stadium.project.nextSite) {
 				stadium.site = stadium.project.nextSite;
 			}
+			if (stadium.project.nextFieldLayout) {
+				stadium.fieldLayout = stadium.project.nextFieldLayout;
+			}
 			stadium.project = null;
 		} else if (yearsDone > 0) {
 			stadium.project.seasonsRemaining =
@@ -130,11 +147,18 @@ export const advanceStadiumYear = (input: {
 		const index = input.season - stadium.drive.startedSeason - 1;
 		if (index >= 0 && index < stadium.drive.seasonsTotal) {
 			const ceiling = donorCeilingCash(input.donor);
-			stadium.drive.pledged += drivePledge(
+			const pledge = drivePledge(
 				Math.min(ceiling, stadium.drive.goal),
 				stadium.drive.seasonsTotal,
 				index,
 			);
+			const capped = Math.min(
+				pledge,
+				Math.max(0, stadium.drive.goal - stadium.drive.pledged),
+			);
+			stadium.drive.pledged += capped;
+			stadium.donorEscrow = (stadium.donorEscrow ?? 0) + capped;
+			charges.escrowInflow = capped;
 			stadium.drive.seasonsLeft = Math.max(
 				0,
 				stadium.drive.seasonsTotal - index - 1,
@@ -149,17 +173,32 @@ export const advanceStadiumYear = (input: {
 	}
 
 	charges.upkeepCash = fullUpkeepCash(stadium.zones, stadium.upkeep);
-	if (stadium.debt && stadium.debt.seasonsRemaining > 0) {
-		charges.debtCash = stadium.debt.annualPayment;
-		stadium.debt.principal = Math.max(
+
+	const activeBonds = stadiumBonds(stadium);
+	if (activeBonds.length > 0) {
+		const bondPayment = activeBonds.reduce(
+			(sum, bond) => sum + bond.annualPayment,
 			0,
-			stadium.debt.principal - stadium.debt.annualPayment * 0.55,
 		);
-		stadium.debt.seasonsRemaining -= 1;
-		if (stadium.debt.seasonsRemaining <= 0) {
-			stadium.debt = null;
-		}
+		charges.debtCash += bondPayment;
+		const nextBonds = activeBonds
+			.map((bond) => ({
+				...bond,
+				remainingYears: bond.remainingYears - 1,
+			}))
+			.filter((bond) => bond.remainingYears > 0);
+		stadium.bonds = nextBonds;
+		stadium.debt = summarizeBondsToDebt(nextBonds);
+	} else {
+		stadium.bonds = [];
+		stadium.debt = null;
 	}
+
+	const creditLine = Math.max(0, stadium.creditLineBalance ?? 0);
+	if (creditLine > 0) {
+		charges.debtCash += creditLine * CREDIT_LINE_RATE;
+	}
+
 	if (stadium.project && stadium.project.rentPerSeason > 0) {
 		charges.rentCash = stadium.project.rentPerSeason;
 	}
@@ -170,6 +209,26 @@ export const advanceStadiumYear = (input: {
 		alumniWealth: input.alumniWealth,
 		season: input.season,
 	});
+
+	// Settle emergency credit line draws/paydowns against projected post-charge cash
+	const projectedCash =
+		input.cash +
+		charges.leaseCash -
+		charges.upkeepCash -
+		charges.debtCash -
+		charges.rentCash;
+	const reserveFloor = reserveFloorForTier(input.donor.tier);
+	let nextCreditLine = creditLine;
+	if (nextCreditLine > 0 && projectedCash > reserveFloor) {
+		const paydown = Math.min(nextCreditLine, projectedCash - reserveFloor);
+		nextCreditLine -= paydown;
+		charges.creditLineDelta = -paydown;
+	} else if (projectedCash < 0) {
+		const draw = Math.abs(projectedCash);
+		nextCreditLine += draw;
+		charges.creditLineDelta = draw;
+	}
+	stadium.creditLineBalance = nextCreditLine;
 
 	stadium.zones = decayZones(stadium.zones, stadium.upkeep);
 	stadium.cohorts = recordCohort(stadium, input.season);
@@ -183,7 +242,7 @@ export const advanceStadiumYear = (input: {
 	const service = charges.debtCash;
 	const overCap =
 		input.trailingRevenue > 0 && service / input.trailingRevenue > 0.4;
-	const broke = input.cash < -50000;
+	const broke = input.cash < -50000 || nextCreditLine > 0;
 	if (overCap || broke) {
 		stadium.distressSeasons += 1;
 	} else {

@@ -58,6 +58,7 @@ import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
 import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { updateCollegiateHype } from "../finances/updateCollegiateHype.ts";
+import { updateApPoll } from "../season/loadCollegiatePolls.ts";
 import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
 	Conditions,
@@ -79,6 +80,7 @@ import {
 	isAllStarGame,
 	isTradeDeadline,
 } from "../../../common/specialGames.ts";
+import { reconcileCollegeJerseyNumbers } from "../player/collegeJerseyNumbers.ts";
 
 // Plays one day, then calls itself for the next day, until run is finished
 const playDays = async (
@@ -338,6 +340,7 @@ const playDays = async (
 				await enforceNilPoolHardCap(g.get("season"));
 				if (phase === PHASE.REGULAR_SEASON) {
 					await updateCollegiateHype();
+					await updateApPoll();
 				}
 			}
 			if (
@@ -719,6 +722,19 @@ const playDays = async (
 			for (const matchup of schedule) {
 				tids.add(matchup.homeTid);
 				tids.add(matchup.awayTid);
+			}
+
+			// Cuts already ran in checkRosterSizes. College numbers are settled once,
+			// on the first real game, and then left alone for the rest of the season.
+			if (g.get("phase") === PHASE.REGULAR_SEASON) {
+				const playingRealGames = schedule.some(
+					(game) =>
+						!isAllStarGame(game.homeTid, game.awayTid) &&
+						!isTradeDeadline(game.homeTid, game.awayTid),
+				);
+				if (playingRealGames) {
+					await reconcileCollegeJerseyNumbers();
+				}
 			}
 
 			const seniorBowlDay =

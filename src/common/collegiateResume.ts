@@ -132,6 +132,97 @@ export const apScore = ({
 	return score;
 };
 
+/** How many teams receive AP votes. Ranks outside this get no ballot bonus. */
+export const AP_BALLOT_SIZE = 25;
+
+/**
+ * Bonus for last week's No. 1 versus an unranked team: about one win over a
+ * .500 Power opponent. A normal loss still costs several spots.
+ */
+export const AP_INERTIA_SPAN = 3.3;
+
+/** Each last-ten result above or below .500. Small enough that it does not recount the season. */
+const LAST_TEN_WEIGHT = 0.12;
+
+export type ApTeam = {
+	tid: number;
+	games: readonly ResumeGame[];
+	ovr: number;
+	gamesPlayed: number;
+	scheduledGames: number;
+	/** Wins minus losses over the last ten. Overtime losses count as losses. */
+	lastTenMargin: number;
+	/** 1-based rank on the previous ballot. Absent when the team was unranked. */
+	previousRank?: number;
+};
+
+export type ApRanking = {
+	tid: number;
+	score: number;
+};
+
+export const lastTenNet = (
+	lastTen: readonly (-1 | 0 | 1 | "OTL")[] | undefined,
+) => {
+	if (!lastTen) {
+		return 0;
+	}
+	let net = 0;
+	for (const result of lastTen) {
+		if (result === 1) {
+			net += 1;
+		} else if (result === -1 || result === "OTL") {
+			net -= 1;
+		}
+	}
+	return net;
+};
+
+export const apInertia = (previousRank: number | undefined) => {
+	if (
+		previousRank === undefined ||
+		previousRank < 1 ||
+		previousRank > AP_BALLOT_SIZE
+	) {
+		return 0;
+	}
+	return (
+		((AP_BALLOT_SIZE + 1 - previousRank) / AP_BALLOT_SIZE) * AP_INERTIA_SPAN
+	);
+};
+
+/** 1-based ranks for the top of a previous ballot. Later tids are unranked. */
+export const previousRanksFromTids = (tids: readonly number[]) => {
+	const ranks = new Map<number, number>();
+	for (const [index, tid] of tids.entries()) {
+		if (index >= AP_BALLOT_SIZE) {
+			break;
+		}
+		ranks.set(tid, index + 1);
+	}
+	return ranks;
+};
+
+// Voters notice a capped margin, recent form, and fading preseason reputation.
+// Last week's ballot sticks. Head-to-head and injuries are not separate rules:
+// the game is already in the resume, and margin nudges that one result.
+export const rankAp = (teams: readonly ApTeam[]): ApRanking[] => {
+	const ranked = teams.map((team) => ({
+		tid: team.tid,
+		score:
+			apScore({
+				games: team.games,
+				ovr: team.ovr,
+				gamesPlayed: team.gamesPlayed,
+				scheduledGames: team.scheduledGames,
+			}) +
+			LAST_TEN_WEIGHT * team.lastTenMargin +
+			apInertia(team.previousRank),
+	}));
+	ranked.sort((a, b) => b.score - a.score || a.tid - b.tid);
+	return ranked;
+};
+
 const gamesFromRecord = (
 	record: HeadToHeadRecord,
 	reversed: boolean,

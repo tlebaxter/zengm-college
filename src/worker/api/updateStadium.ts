@@ -6,6 +6,7 @@ import {
 	fillSide,
 	isPaintTool,
 	pushUndo,
+	setFieldLayout,
 	setTailgate,
 	setZonePrice,
 	undoDraft,
@@ -225,6 +226,21 @@ export const updateStadium = async (raw: unknown) => {
 			throw new Error(result.error);
 		}
 		cancelDrive(team);
+		stadium.draft = result.draft;
+	} else if (raw.type === "setFieldLayout") {
+		refuseWhileBuilding();
+		const undo = pushUndo(stadium);
+		const result = setFieldLayout(stadium, {
+			offsetX: typeof raw.offsetX === "number" ? raw.offsetX : undefined,
+			offsetY: typeof raw.offsetY === "number" ? raw.offsetY : undefined,
+			snapEastTight:
+				typeof raw.snapEastTight === "boolean" ? raw.snapEastTight : undefined,
+		});
+		if (!result.ok) {
+			throw new Error(result.error);
+		}
+		cancelDrive(team);
+		stadium.undo = undo;
 		stadium.draft = result.draft;
 	} else if (raw.type === "parcel") {
 		if (typeof raw.parcelId !== "string") {

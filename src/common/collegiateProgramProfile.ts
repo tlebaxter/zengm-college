@@ -202,6 +202,60 @@ const getPrestige = (
 	return Math.round(max - percentile * (max - min));
 };
 
+const IVY_ALUMNI_REGIONS = new Set([
+	"Harvard",
+	"Yale",
+	"Princeton",
+	"Dartmouth",
+	"Penn",
+	"Cornell",
+	"Columbia",
+	"Brown",
+]);
+
+const PROGRAM_CLASS_ALUMNI_BASE: Record<CollegeProgramClassName, number> = {
+	BLUE_BLOOD: 84,
+	NATIONAL_BRAND: 79,
+	STRONG_POWER: 74,
+	SOLID_POWER: 69,
+	RISING_POWER: 64,
+	MID: 58,
+	ESTABLISHED_G5: 50,
+	DEVELOPING: 40,
+};
+
+const TIER_DEFAULT_ALUMNI_WEALTH: Record<CollegiateTier, number> = {
+	P4: 72,
+	G6: 48,
+	FCS: 32,
+};
+
+const boundNum = (value: number, min: number, max: number) =>
+	Math.max(min, Math.min(max, value));
+
+export const getInitialAlumniWealth = (
+	team: Pick<Team, "region" | "collegiateTier">,
+	sport?: NilSport,
+): number => {
+	if (IVY_ALUMNI_REGIONS.has(team.region)) {
+		return 78;
+	}
+
+	const tier = team.collegiateTier ?? "G6";
+	const programClass = COLLEGIATE_PROGRAM_CLASS_MAP[team.region]?.programClass;
+	const base =
+		programClass !== undefined
+			? PROGRAM_CLASS_ALUMNI_BASE[programClass]
+			: TIER_DEFAULT_ALUMNI_WEALTH[tier];
+
+	const budgetMillions = getTeamNilPoolBase(team, sport) / 1000;
+	const tierMedian = tier === "P4" ? 16 : tier === "G6" ? 4 : 1;
+	const ratio = tierMedian > 0 ? budgetMillions / tierMedian : 1;
+	const budgetBonus = Math.round(boundNum((ratio - 1) * 8, -8, 12));
+
+	return Math.round(boundNum(base + budgetBonus, 20, 96));
+};
+
 export const getCollegiateProgramProfiles = (
 	teams: TeamLike[],
 	sport?: NilSport,
@@ -280,6 +334,38 @@ export const getCollegiateProgramProfiles = (
 	}
 
 	return profiles;
+};
+
+export const getEffectiveCollegiateProgramBucket = (
+	team: Pick<Team, "region" | "collegiateTier">,
+	currentPrestige: number,
+): CollegiateProgramBucket => {
+	const tier = team.collegiateTier ?? "G6";
+	if (tier === "P4") {
+		if (currentPrestige >= 82) {
+			return "highP4";
+		}
+		if (currentPrestige >= 72) {
+			return "midP4";
+		}
+		return "lowP4";
+	}
+	if (tier === "G6") {
+		if (currentPrestige >= 58) {
+			return "highG6";
+		}
+		if (currentPrestige >= 48) {
+			return "midG6";
+		}
+		return "lowG6";
+	}
+	if (currentPrestige >= 34) {
+		return "highFCS";
+	}
+	if (currentPrestige >= 26) {
+		return "midFCS";
+	}
+	return "lowFCS";
 };
 
 // A player is at a program's level when his overall is at or under that bucket's

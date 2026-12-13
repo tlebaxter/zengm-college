@@ -118,7 +118,7 @@ const forcePair = (
 	}
 };
 
-// Army and Navy save one regular-season game for the week after conference championships.
+// Army and Navy save one regular-season game for Army-Navy, played after the regular season.
 const reserveArmyNavy = (
 	games: ScheduleMatchup[],
 	army: number,
@@ -277,7 +277,7 @@ export const addArmyNavyGame = async (
 
 export type ArmyNavyHold = "continue" | "play-now" | "wait";
 
-// After the regular season, conference championships are simmed and Army-Navy is put on the schedule.
+// After the regular season, Army-Navy is put on the schedule. Football does not play conference championships.
 // A user controlling Army or Navy stops so they can play it. Everyone else sims it in this same run.
 export const prepareArmyNavyWeek = async (
 	conditions: Conditions,

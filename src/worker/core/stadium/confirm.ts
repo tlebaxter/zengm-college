@@ -1,18 +1,25 @@
 import { PHASE } from "../../../common/constants.ts";
-import { g } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import { idb } from "../../db/index.ts";
 import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
 import {
-	annualBondPayment,
-	bondIsLegal,
-	bondRate,
 	donorCeilingCash,
+	stadiumBonds,
+	summarizeBondsToDebt,
+	totalAnnualDebtService,
+	totalBondDebt,
+	underwriteCapitalPlan,
 } from "../../../common/stadium/funding.ts";
 import {
+	capitalSummary,
 	projectFromDraft,
 	projectScope,
 } from "../../../common/stadium/project.ts";
-import { openCapacity } from "../../../common/stadium/capacity.ts";
+import {
+	openCapacity,
+	towerMeetsPressRule,
+} from "../../../common/stadium/capacity.ts";
+import { projectStadiumFinances } from "../../../common/stadium/projection.ts";
 import {
 	aiShouldRenovate,
 	aiWantsPremium,
@@ -20,9 +27,10 @@ import {
 	maturedEngaged,
 } from "../../../common/stadium/year.ts";
 import { isServiceAcademy } from "../../../common/collegiateServiceAcademy.ts";
-import type {
-	ProjectMode,
-	StadiumDraft,
+import {
+	DEFAULT_FIELD_LAYOUT,
+	type ProjectMode,
+	type StadiumDraft,
 } from "../../../common/stadium/types.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
 
@@ -65,6 +73,12 @@ const applyOpenChanges = (team: Team, draft: StadiumDraft) => {
 		zone.price = next.price;
 		zone.tailgatePolicy = next.tailgatePolicy;
 	}
+	if (draft.fieldLayout) {
+		team.stadium.fieldLayout = {
+			...(team.stadium.fieldLayout ?? DEFAULT_FIELD_LAYOUT),
+			snapEastTight: draft.fieldLayout.snapEastTight,
+		};
+	}
 	team.stadium.parkingPrice =
 		draft.zones.find((zone) => zone.kind === "lot")?.price ??
 		team.stadium.parkingPrice;
@@ -80,6 +94,7 @@ export const confirmDraft = async (input: {
 	bondProceeds?: number;
 	trailingRevenue: number;
 }) => {
+	void input.bondProceeds;
 	if (!isCollegeFootballStadiumLeague(g.get("collegiateMode"))) {
 		throw new Error("Stadium projects are only for college football");
 	}
@@ -100,7 +115,13 @@ export const confirmDraft = async (input: {
 		throw new Error("The donor drive has to finish before construction starts");
 	}
 	const draft = stadium.draft;
-	const scope = projectScope(stadium, draft.zones, draft.track, draft.site);
+	const scope = projectScope(
+		stadium,
+		draft.zones,
+		draft.track,
+		draft.site,
+		draft.fieldLayout,
+	);
 	const structural =
 		scope.fitOut ||
 		scope.newDeck ||
@@ -109,6 +130,7 @@ export const confirmDraft = async (input: {
 		scope.newGarage ||
 		scope.newComplex ||
 		scope.removeTrack ||
+		scope.fieldShift ||
 		scope.teardown ||
 		scope.relocate;
 	if (!structural) {
@@ -125,6 +147,7 @@ export const confirmDraft = async (input: {
 		draftZones: draft.zones,
 		draftTrack: draft.track,
 		draftSite: draft.site,
+		draftFieldLayout: draft.fieldLayout,
 		mode: input.mode,
 		startedSeason: startedSeasonForConfirm(g.get("phase"), season),
 		season,
@@ -134,35 +157,88 @@ export const confirmDraft = async (input: {
 	if (years !== 0 && (years < 20 || years > 30)) {
 		throw new Error("Bonds run 20 to 30 seasons");
 	}
-	const existingPayment = stadium.debt?.annualPayment ?? 0;
-	const cash = input.teamSeason.cash;
-	const requested = input.bondProceeds ?? Math.max(0, project.costCash - cash);
-	if (requested < 0) {
-		throw new Error("Bond proceeds cannot be negative");
-	}
-	if (cash + requested < project.costCash) {
-		throw new Error(
-			"Cash and bond proceeds have to cover the project before groundbreaking",
-		);
-	}
-	const rate = bondRate(
-		tierOf(input.team),
-		input.teamSeason.hype * 100,
-		input.trailingRevenue > 0 ? existingPayment / input.trailingRevenue : 0,
+
+	const summary = capitalSummary(
+		stadium,
+		draft.zones,
+		draft.site,
+		season,
+		g.get("inflationAvg"),
+		draft.track,
+		draft.fieldLayout,
 	);
-	const payment = requested > 0 ? annualBondPayment(requested, rate, years) : 0;
-	if (!bondIsLegal(payment, existingPayment, input.trailingRevenue)) {
-		throw new Error("That bond would push debt service past the cap");
+	const draftStadium = {
+		...stadium,
+		zones: draft.zones,
+		track: draft.track,
+		site: draft.site,
+		fieldLayout: draft.fieldLayout ?? stadium.fieldLayout,
+		project: null,
+	};
+	const played = input.teamSeason.won + input.teamSeason.lost;
+	const draftProjection = projectStadiumFinances({
+		stadium: draftStadium,
+		homeGames: Math.max(1, Math.round(g.get("numGames") / 2)),
+		schoolSize: input.teamSeason.schoolSize ?? input.team.schoolSize ?? 20000,
+		hype: input.teamSeason.hype,
+		winPct: played > 0 ? helpers.calcWinp(input.teamSeason) : 0.5,
+		alumniWealth: input.teamSeason.alumniWealth ?? 40,
+		pop: input.teamSeason.pop ?? input.team.pop ?? 1,
+		tier: tierOf(input.team),
+		prestige: input.teamSeason.prestige ?? input.teamSeason.hype * 100,
+		season,
+	});
+	const draftCapacity = Math.max(openCapacity(draftStadium), 1000);
+	const pressLegal = towerMeetsPressRule(draft.zones, draftCapacity);
+	const underwriting = underwriteCapitalPlan({
+		totalCapitalCost: project.costCash,
+		hasConstruction: summary.hasConstruction,
+		cash: input.teamSeason.cash,
+		donorEscrow: stadium.donorEscrow ?? 0,
+		creditLineBalance: stadium.creditLineBalance ?? 0,
+		existingDebt: totalBondDebt(stadium),
+		existingDebtService: totalAnnualDebtService(stadium),
+		tier: tierOf(input.team),
+		prestige: input.teamSeason.prestige ?? input.teamSeason.hype * 100,
+		bondTerm: years > 0 ? years : 25,
+		projectedNoi: draftProjection.noi,
+		trailingRevenue: input.trailingRevenue,
+		pressLegal,
+		inConstruction: false,
+	});
+
+	if (underwriting.blockers.length > 0) {
+		throw new Error(underwriting.blockers[0]!);
 	}
-	input.teamSeason.cash = cash + requested - project.costCash;
-	if (requested > 0) {
-		stadium.debt = {
-			principal: (stadium.debt?.principal ?? 0) + requested,
-			annualPayment: payment + existingPayment,
-			rate,
-			seasonsRemaining: years,
-		};
+
+	stadium.donorEscrow = Math.max(
+		0,
+		(stadium.donorEscrow ?? 0) - underwriting.escrowUsed,
+	);
+	input.teamSeason.cash -= underwriting.cashUsed;
+
+	const currentBonds = stadiumBonds(stadium);
+	if (underwriting.bondPrincipal > 0) {
+		const bondTerm = years > 0 ? years : 25;
+		const nextBonds = [
+			...currentBonds,
+			{
+				id: `B-${season}-${currentBonds.length + 1}`,
+				issuedSeason: season,
+				principal: underwriting.bondPrincipal,
+				remainingYears: bondTerm,
+				totalYears: bondTerm,
+				rate: underwriting.rate,
+				annualPayment: underwriting.newAnnualPayment,
+			},
+		];
+		stadium.bonds = nextBonds;
+		stadium.debt = summarizeBondsToDebt(nextBonds);
+	} else {
+		stadium.bonds = currentBonds;
+		stadium.debt = summarizeBondsToDebt(currentBonds);
 	}
+
 	const closed = new Set(project.closedZoneIds);
 	stadium.zones = stadium.zones.map((zone) => ({
 		...zone,
@@ -177,6 +253,7 @@ export const confirmDraft = async (input: {
 		nextZones: project.nextZones,
 		nextSite: project.nextSite,
 		nextTrack: project.nextTrack,
+		nextFieldLayout: project.nextFieldLayout,
 		rentPerSeason: project.rentPerSeason,
 		temporarySeats: project.temporarySeats,
 	};
@@ -185,6 +262,7 @@ export const confirmDraft = async (input: {
 	stadium.undo = [];
 	input.team.stadiumCapacity = openCapacity(stadium);
 	input.teamSeason.stadiumCapacity = input.team.stadiumCapacity;
+	input.teamSeason.stadiumDebt = totalBondDebt(stadium);
 	await idb.cache.teams.put(input.team);
 	await idb.cache.teamSeasons.put(input.teamSeason);
 };
@@ -213,6 +291,7 @@ export const startDonorDrive = async (input: {
 		draftZones: stadium.draft.zones,
 		draftTrack: stadium.draft.track,
 		draftSite: stadium.draft.site,
+		draftFieldLayout: stadium.draft.fieldLayout,
 		mode: "phased",
 		startedSeason: g.get("season"),
 		season: g.get("season"),
@@ -229,7 +308,10 @@ export const startDonorDrive = async (input: {
 		academy: isServiceAcademy(input.team.region),
 		tier: tierOf(input.team),
 	});
-	const gap = Math.max(0, project.costCash - input.teamSeason.cash);
+	const gap = Math.max(
+		0,
+		project.costCash - input.teamSeason.cash - (stadium.donorEscrow ?? 0),
+	);
 	stadium.drive = {
 		goal: Math.min(ceiling, gap > 0 ? gap : project.costCash),
 		pledged: 0,
@@ -239,6 +321,9 @@ export const startDonorDrive = async (input: {
 		draftZones: clone(stadium.draft.zones),
 		draftTrack: stadium.draft.track,
 		draftSite: clone(stadium.draft.site),
+		draftFieldLayout: stadium.draft.fieldLayout
+			? clone(stadium.draft.fieldLayout)
+			: undefined,
 		mode: "phased",
 	};
 	await idb.cache.teams.put(input.team);
@@ -256,6 +341,7 @@ export const chooseAiEdit = (
 		zones: clone(stadium.zones),
 		track: stadium.track,
 		site: clone(stadium.site),
+		fieldLayout: stadium.fieldLayout ? clone(stadium.fieldLayout) : undefined,
 	};
 	const worn = aiShouldRenovate(stadium);
 	if (worn) {

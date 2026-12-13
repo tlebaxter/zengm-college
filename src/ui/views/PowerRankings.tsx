@@ -285,17 +285,30 @@ const PowerRankings = ({
 
 	return (
 		<>
-			<p>
-				The power ranking is a combination of recent performance, margin of
-				victory
-				{collegiateMode
-					? ", team rating, and strength of schedule"
-					: ", and team rating"}
-				. Team rating is based only on the ratings of players on each team.
-				{collegiateMode
-					? " Strength of schedule is the average conference tier of each opponent (P4, G6, or FCS)."
-					: ""}
-			</p>
+			{collegiateMode && __SPORT === "football" ? (
+				<p>
+					This is the AP poll for FBS teams. Voters weigh each win and loss by
+					the opponent, a capped margin, how the last ten games went, and
+					preseason reputation that fades as the season is played. Last week's
+					ballot sticks, so one ordinary loss costs several spots and a loss to
+					an FCS opponent costs more. FCS teams are ranked separately and are
+					not in the AP top 25. From week 10, standings can switch that list to
+					the CFP top 25, which ignores margin and follows the selection
+					committee's resume.
+				</p>
+			) : (
+				<p>
+					The power ranking is a combination of recent performance, margin of
+					victory
+					{collegiateMode
+						? ", team rating, and strength of schedule"
+						: ", and team rating"}
+					. Team rating is based only on the ratings of players on each team.
+					{collegiateMode
+						? " Strength of schedule is the average conference tier of each opponent (P4, G6, or FCS)."
+						: ""}
+				</p>
+			)}
 			{playoffs === "playoffs" && __SPORT === "basketball" ? (
 				<p>
 					In the playoffs, rotations get shorter and players play harder, so

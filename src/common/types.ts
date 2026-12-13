@@ -600,10 +600,32 @@ type FootballOvertime = "suddenDeath" | "exceptFg" | "bothPossess";
 export type GameAttributesLeague = {
 	collegiateMode: boolean;
 	collegiateIncludeFcs: boolean;
+	collegiateRealignmentPace: import("./collegiateRealignment.ts").CollegiateRealignmentPace;
+	collegiateRealignmentPending:
+		| import("./collegiateRealignment.ts").CollegiateRealignmentPendingMove[]
+		| undefined;
+	collegiateRealignmentHistory:
+		| import("./collegiateRealignment.ts").CollegiateRealignmentHistoryEntry[]
+		| undefined;
+	collegiateConferencePolicies:
+		| Record<
+				number,
+				import("./collegiateRealignment.ts").CollegiateConferencePolicy
+		  >
+		| undefined;
+	collegiateConferencePhase:
+		| import("./collegiateRealignment.ts").CollegiateConferencePhaseState
+		| undefined;
 	collegiateMediaDeals:
 		| import("./collegiateFinance.ts").MediaDeal[]
 		| undefined;
 	collegiateCfpDeal: import("./collegiateFinance.ts").CfpDeal | undefined;
+	// AP ballot for the season. priorTids is the ballot that produced tids.
+	apPoll?: {
+		season: number;
+		priorTids: number[];
+		tids: number[];
+	};
 	feederEnabled: boolean;
 	feederProLid?: number;
 	// Linked spectator pro league: user can view it, not play or edit it.
@@ -992,6 +1014,7 @@ export type LogEventType =
 	| "teamLogo"
 	| "teamRelocation"
 	| "teamRename"
+	| "realignment"
 	| "trade"
 	| "tragedy"
 	| "upgrade"
@@ -2385,6 +2408,8 @@ export type SuperCol = {
 
 export type Team = {
 	collegiateTier?: "P4" | "G6" | "FCS";
+	initialPrestige?: number;
+	conferenceJoinedSeason?: number;
 	schoolSize?: number;
 	alumniSize?: number;
 	tid: number;
@@ -2589,6 +2614,8 @@ export type TeamBasic = {
 	colors: [string, string, string];
 	jersey?: string;
 	collegiateTier?: "P4" | "G6" | "FCS";
+	initialPrestige?: number;
+	conferenceJoinedSeason?: number;
 };
 
 export type TeamStatType = "perGame" | "totals";
@@ -2641,12 +2668,13 @@ export type TeamSeasonWithoutKey = {
 	/** Sponsored bowl name for a team that was not in the playoff. */
 	bowlName?: string;
 	bowlWon?: boolean;
-	/** Won its conference championship game. Power conferences have no game. */
+	/** Won a conference championship game. College football does not play one. */
 	confChampion?: boolean;
 	hype: number;
 	pop: number;
 	stadiumCapacity: number;
 	stadiumDebt?: number;
+	realignmentDebt?: number;
 	collegiateAnnualPosted?: boolean;
 	nilCashPosted?: number;
 	revenues: {

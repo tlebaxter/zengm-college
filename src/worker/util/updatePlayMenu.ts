@@ -154,6 +154,10 @@ const updatePlayMenu = async () => {
 			url: helpers.leagueUrl(["ooc_scheduling"]),
 			label: "Out-of-conference scheduling",
 		},
+		realignment: {
+			url: helpers.leagueUrl(["realignment"]),
+			label: "Conference Phase & Realignment",
+		},
 		contractNegotiationList: {
 			url: helpers.leagueUrl(["negotiation"]),
 			label: "Continue re-signing players",

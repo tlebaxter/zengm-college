@@ -103,7 +103,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "citrus",
-		name: "Citrus Bowl",
+		name: "Ethos Citrus Bowl",
 		city: "Orlando",
 		month: 1,
 		day: 2,
@@ -118,7 +118,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "holiday",
-		name: "Trust and Will Holiday Bowl",
+		name: "The Onion Holiday Bowl",
 		city: "San Diego",
 		month: 12,
 		day: 28,
@@ -235,7 +235,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "sun",
-		name: "Tony the Tiger Sun Bowl",
+		name: "Old El Paso Sun Bowl",
 		city: "El Paso",
 		month: 12,
 		day: 31,
@@ -408,7 +408,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "new-orleans",
-		name: "R+L Carriers New Orleans Bowl",
+		name: "AWM New Orleans Bowl",
 		city: "New Orleans",
 		month: 12,
 		day: 23,
@@ -441,7 +441,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "poinsettia",
-		name: "Poinsettia Bowl",
+		name: "SDCCU Poinsettia Bowl",
 		city: "San Diego",
 		month: 12,
 		day: 23,
@@ -553,7 +553,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "frisco",
-		name: "Scooter's Coffee Frisco Bowl",
+		name: "Frisco Bowl",
 		city: "Frisco",
 		month: 12,
 		day: 23,
@@ -580,7 +580,7 @@ export const FBS_BOWLS_2026: BowlDefinition[] = [
 	}),
 	bowl({
 		id: "puerto-rico",
-		name: "Puerto Rico Bowl",
+		name: "Sanders Grossman Law Puerto Rico Bowl",
 		city: "Bayamón",
 		month: 12,
 		day: 22,
@@ -734,6 +734,41 @@ export const CFP_SITES: Record<CfpBowlId, CfpSite> = {
 		lon: -97.0945,
 	},
 };
+
+// Names already written into leagues before the 2026 title sponsors.
+const LEGACY_BOWL_NAMES: Record<string, string> = {
+	"Citrus Bowl": "Ethos Citrus Bowl",
+	"Trust and Will Holiday Bowl": "The Onion Holiday Bowl",
+	"Tony the Tiger Sun Bowl": "Old El Paso Sun Bowl",
+	"R+L Carriers New Orleans Bowl": "AWM New Orleans Bowl",
+	"Poinsettia Bowl": "SDCCU Poinsettia Bowl",
+	"Scooter's Coffee Frisco Bowl": "Frisco Bowl",
+	"Puerto Rico Bowl": "Sanders Grossman Law Puerto Rico Bowl",
+};
+
+const BOWL_NAME_BY_ID = new Map<string, string>([
+	...FBS_BOWLS_2026.map(
+		(definition) => [definition.id, definition.name] as const,
+	),
+	[CELEBRATION_BOWL.id, CELEBRATION_BOWL.name],
+	...Object.values(CFP_SITES).map((site) => [site.id, site.name] as const),
+]);
+
+/** Current 2026 title, for a bowl id or a name saved under the previous sponsor. */
+export const officialBowlName = (
+	bowlId: string | undefined,
+	storedName: string,
+) => {
+	if (bowlId) {
+		const current = BOWL_NAME_BY_ID.get(bowlId);
+		if (current) {
+			return current;
+		}
+	}
+	return LEGACY_BOWL_NAMES[storedName] ?? storedName;
+};
+
+export const legacyBowlNames = LEGACY_BOWL_NAMES;
 
 export type DatedCfpSite = CfpSite & {
 	month: number;

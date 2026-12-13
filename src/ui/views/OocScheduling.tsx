@@ -195,6 +195,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 			roadOoc: games.filter(
 				(deal) => deal.awayTid === tid && deal.site === "campus",
 			).length,
+			neutralOoc: games.filter((deal) => deal.site === "neutral").length,
 			playsAtHawaii: props.deals.some(
 				(deal) =>
 					deal.season === offerSeason &&

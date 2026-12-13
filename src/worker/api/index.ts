@@ -74,6 +74,18 @@ import {
 } from "../util/index.ts";
 // After util/index. Importing the ledger earlier starts worker helpers while the core barrel is still loading.
 import { expandStadium as expandCollegiateStadium } from "../core/finances/collegiateLedger.ts";
+import {
+	applyToJoinConference,
+	charterNewConference,
+	finishConferencePhase,
+	goIndependent,
+	negotiateConferenceTvDeal,
+	proposeConferenceExpansion,
+	proposeConferencePolicy,
+	respondToRealignmentOffer,
+	stepDownToFcs,
+	updateConferenceBranding,
+} from "../core/collegiate/realignment.ts";
 import { updateStadium } from "./updateStadium.ts";
 import * as views from "../views/index.ts";
 import {
@@ -5989,6 +6001,90 @@ const api = {
 		upsertScheduledEvent,
 		validatePointsFormula,
 		validatePlayoffSettings,
+		realignmentRespondOffer: async (args: {
+			offerId: string;
+			accept: boolean;
+		}) => {
+			const res = await respondToRealignmentOffer(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentApplyConference: async (args: {
+			targetCid: number;
+			smuWaiverYears?: number;
+		}) => {
+			const res = await applyToJoinConference(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentRecruitSchools: async (args: {
+			targetTids: number[];
+			rampInYears?: number;
+			smuWaiverYears?: number;
+		}) => {
+			const res = await proposeConferenceExpansion(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentGoIndependent: async () => {
+			const res = await goIndependent();
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentStepDownFcs: async (args: { targetFcsCid: number }) => {
+			const res = await stepDownToFcs(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentCharterConference: async (args: {
+			name: string;
+			abbrev: string;
+			inviteTids: number[];
+			revenueSplit?: "equal" | "performance" | "brand";
+		}) => {
+			const res = await charterNewConference(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentNegotiateTv: async (args: {
+			offerId: "short" | "standard" | "long";
+			revenueSplit: "equal" | "performance" | "brand";
+		}) => {
+			const res = await negotiateConferenceTvDeal(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentProposePolicy: async (
+			args: import("../../common/collegiateRealignment.ts").CollegiateConferencePolicy,
+		) => {
+			const res = await proposeConferencePolicy(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentUpdateConfBranding: async (args: {
+			cid: number;
+			name?: string;
+			abbrev?: string;
+		}) => {
+			const res = await updateConferenceBranding(args);
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return res;
+		},
+		realignmentFinishPhase: async () => {
+			await finishConferencePhase();
+			await updatePlayMenu();
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return { ok: true };
+		},
+		realignmentSetPace: async (args: {
+			pace: import("../../common/collegiateRealignment.ts").CollegiateRealignmentPace;
+		}) => {
+			await league.setGameAttributes({
+				collegiateRealignmentPace: args.pace,
+			});
+			await toUI("realtimeUpdate", [["leagueFinances"]]);
+			return { ok: true };
+		},
 	},
 };
 
