@@ -10,26 +10,77 @@ import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { getNilSigningCap } from "../core/team/nilPoolHardCap.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
 import {
-	breakEvenNil,
+	cfpForSchool,
 	cfpPerSchoolAmount,
 	collegiateFill,
 	collegiateTicketPrice,
 	conferenceMediaPerSchool,
 	donationRevenue,
 	effectivePop,
-	ledgerProfit,
+	mediaForSchool,
 	otherSportsExpense,
 	projectedTicketRevenue,
 	scholarshipExpense,
+	schoolDealId,
 	schoolMediaOverride,
 	sliderAnnualCost,
 	subsidyFor,
 } from "../../common/collegiateFinance.ts";
+import {
+	breakEvenNilSpend,
+	buildTeamLedger,
+	operatingTotals,
+	profitAtNilBudget,
+	type DealContext,
+	type TeamLedger,
+} from "../../common/teamLedger.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateOption, validateTeam } from "../util/processInputs.ts";
 import { dropdownKeys } from "../../common/dropdownKeys.ts";
 import { isCollegeFootballStadiumLeague } from "../../common/stadium/gate.ts";
 import { totalBondDebt } from "../../common/stadium/funding.ts";
+
+const currentDeal = (
+	school: { tid: number; cid: number; region: string },
+	memberCount: number,
+): DealContext => {
+	const deals = g.get("collegiateMediaDeals") ?? [];
+	const cfpDeal = g.get("collegiateCfpDeal");
+	const season = g.get("season");
+	const confDeal = deals.find((deal) => deal.id === `conf:${school.cid}`);
+	const schoolMedia = deals.find(
+		(deal) => deal.id === schoolDealId(school.region),
+	);
+	const mediaDeal = schoolMedia ?? confDeal;
+	const members = Math.max(1, memberCount);
+	const distribution = { tid: school.tid, season };
+	const mediaPayout = mediaForSchool(
+		deals,
+		school.cid,
+		school.region,
+		members,
+		distribution,
+	);
+	const cfpPayout = cfpForSchool(cfpDeal, school.cid, school.region, members, {
+		...distribution,
+		confMediaDeal: confDeal,
+	});
+	const deal: DealContext = {};
+	if (mediaDeal && mediaPayout > 0) {
+		deal.media = {
+			kind: mediaDeal.kind,
+			annualPayout: mediaPayout,
+			endSeason: mediaDeal.endSeason,
+		};
+	}
+	if (cfpDeal && cfpPayout > 0) {
+		deal.cfp = {
+			annualPayout: cfpPayout,
+			endSeason: cfpDeal.endSeason,
+		};
+	}
+	return deal;
+};
 
 const processInputs = (params: RouteParams<"teamFinances">) => {
 	const show = validateOption(params.show, dropdownKeys.shows, "10");
@@ -190,41 +241,39 @@ export default defineView({
 				return { ...output, ...revenueDefaults, ...expenseDefaults };
 			};
 
-			const barData = teamSeasons.slice(0, showInt).map((teamSeason) => {
-				const att = teamSeason.att / teamSeason.gpHome;
+			// Oldest season on the left. Real seasons only: a short history is not filled with $0 years.
+			const barData = teamSeasons
+				.slice(0, showInt)
+				.reverse()
+				.map((teamSeason) => {
+					const att =
+						teamSeason.gpHome > 0 ? teamSeason.att / teamSeason.gpHome : 0;
 
-				const numPlayoffRounds = g.get(
-					"numGamesPlayoffSeries",
-					teamSeason.season,
-				).length;
+					const numPlayoffRounds = g.get(
+						"numGamesPlayoffSeries",
+						teamSeason.season,
+					).length;
 
-				const champ = teamSeason.playoffRoundsWon === numPlayoffRounds;
+					const champ = teamSeason.playoffRoundsWon === numPlayoffRounds;
+					const totals = operatingTotals(
+						teamSeason.revenues,
+						teamSeason.expenses,
+					);
 
-				const row = {
-					season: teamSeason.season,
-					champ,
-					att,
-					cash: teamSeason.cash / 1000, // convert to millions
-					won: teamSeason.won,
-					hype: teamSeason.hype,
-					pop: teamSeason.pop,
-					...formatRevenueExpenses(teamSeason),
-				};
+					const row = {
+						season: teamSeason.season,
+						champ,
+						att,
+						cash: teamSeason.cash / 1000, // convert to millions
+						profit: totals.profit / 1000,
+						won: teamSeason.won,
+						hype: teamSeason.hype,
+						pop: teamSeason.pop,
+						...formatRevenueExpenses(teamSeason),
+					};
 
-				return row;
-			});
-
-			// Pad with 0s
-			while (barData.length > 0 && barData.length < showInt) {
-				const row = helpers.deepCopy(barData.at(-1)!);
-				row.season -= 1;
-				for (const key of helpers.keys(row)) {
-					if (key !== "season" && key !== "champ") {
-						row[key] = 0;
-					}
-				}
-				barData.push(row);
-			}
+					return row;
+				});
 
 			// Get stuff for the finances form
 			const tTemp = await team.getFormatted({
@@ -298,7 +347,7 @@ export default defineView({
 						budget: number;
 						payroll: number;
 						coverage: number;
-						breakEven: number;
+						breakEven?: number;
 						projectedProfit: number;
 						cash: number;
 						stadiumCapacity: number;
@@ -306,8 +355,45 @@ export default defineView({
 						tier: "P4" | "G6" | "FCS";
 				  }
 				| undefined;
+			let ledger: TeamLedger | undefined;
 			if (g.get("collegiateMode")) {
 				const school = await idb.cache.teams.get(inputs.tid);
+				const members = school
+					? teams.filter((row) => !row.disabled && row.cid === school.cid)
+							.length
+					: 0;
+				ledger = buildTeamLedger(
+					teamSeasons.map((teamSeason) => ({
+						season: teamSeason.season,
+						revenues: teamSeason.revenues,
+						expenses: teamSeason.expenses,
+						cash: teamSeason.cash,
+						won: teamSeason.won,
+						lost: teamSeason.lost,
+						tied: teamSeason.tied,
+						otl: teamSeason.otl,
+						hype: teamSeason.hype,
+						att: teamSeason.att,
+						gpHome: teamSeason.gpHome,
+						stadiumCapacity: teamSeason.stadiumCapacity,
+						prestige: teamSeason.prestige,
+						alumniWealth: teamSeason.alumniWealth,
+						boosterStrength: teamSeason.boosterStrength,
+						nilPoolLimit: teamSeason.nilPoolLimit,
+						stadiumDebt: teamSeason.stadiumDebt,
+						realignmentDebt: teamSeason.realignmentDebt,
+						collegiateAnnualPosted: teamSeason.collegiateAnnualPosted,
+						collegiateTier: teamSeason.collegiateTier,
+						expenseLevels: teamSeason.expenseLevels,
+					})),
+					{
+						currentSeason: g.get("season"),
+						phase: g.get("phase"),
+						limit: showInt,
+						football: __SPORT === "football",
+						...(school ? { deal: currentDeal(school, members) } : {}),
+					},
+				);
 				const seasonRow = teamSeasons.find(
 					(row) => row.season === g.get("season"),
 				);
@@ -420,14 +506,16 @@ export default defineView({
 						collegeFootball && school.stadium
 							? totalBondDebt(school.stadium)
 							: (seasonRow.stadiumDebt ?? 0);
+					const breakEvenSpend = breakEvenNilSpend(snapshot);
 					nilSummary = {
 						funding: funding / 1000,
 						budget: budgetAmount / 1000,
 						payroll,
 						coverage: (funding - payrollThousands) / 1000,
-						breakEven: breakEvenNil(snapshot) / 1000,
-						projectedProfit:
-							ledgerProfit({ ...snapshot, salary: budgetAmount }) / 1000,
+						...(breakEvenSpend === undefined
+							? {}
+							: { breakEven: breakEvenSpend / 1000 }),
+						projectedProfit: profitAtNilBudget(snapshot, budgetAmount) / 1000,
 						cash: seasonRow.cash / 1000,
 						stadiumCapacity: seasonRow.stadiumCapacity,
 						stadiumDebt: stadiumDebtValue / 1000,
@@ -443,6 +531,7 @@ export default defineView({
 				minPayrollAmount,
 				nilPoolLimit,
 				nilSummary,
+				ledger,
 				luxuryTaxAmount,
 				maxStadiumCapacity,
 				t,
