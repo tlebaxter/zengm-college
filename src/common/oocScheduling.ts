@@ -877,6 +877,44 @@ export const evaluateOffer = (input: {
 	return validateLegs(legs);
 };
 
+// The same sides the scheduling board offers: buy and home-and-home home or
+// away, a two-for-one, and a neutral date designated to either school.
+export const hasSignableOffer = (input: {
+	user: OocSchool;
+	opponent: OocSchool;
+	firstSeason: number;
+	currentSeason: number;
+	availability: (tid: number, season: number) => SeasonAvailability;
+}): boolean => {
+	const attempts: {
+		kind: OfferKind;
+		userHomeFirst?: boolean;
+		designatedHomeTid?: number;
+	}[] = [
+		{ kind: "buy", userHomeFirst: true },
+		{ kind: "buy", userHomeFirst: false },
+		{ kind: "homeAndHome", userHomeFirst: true },
+		{ kind: "homeAndHome", userHomeFirst: false },
+		{ kind: "twoForOne" },
+		{ kind: "neutral", designatedHomeTid: input.user.tid },
+		{ kind: "neutral", designatedHomeTid: input.opponent.tid },
+	];
+	return attempts.some(
+		(attempt) =>
+			evaluateOffer({
+				user: input.user,
+				opponent: input.opponent,
+				kind: attempt.kind,
+				firstSeason: input.firstSeason,
+				currentSeason: input.currentSeason,
+				userHomeFirst: attempt.userHomeFirst,
+				designatedHomeTid: attempt.designatedHomeTid,
+				cpu: false,
+				availability: input.availability,
+			}).ok,
+	);
+};
+
 export const contractsFromLegs = (
 	seriesId: string,
 	legs: BuiltLeg[],
