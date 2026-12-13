@@ -30,6 +30,7 @@ import {
 	toUI,
 	updatePlayMenu,
 } from "../../util/index.ts";
+import { initUILocalGames } from "../../util/initUILocalGames.ts";
 
 const CFP_BOWL_IDS: readonly CfpBowlId[] = [
 	"sugar",
@@ -348,6 +349,11 @@ export const finishSelectionShow = async (conditions?: Conditions) => {
 const refresh = async (conditions: Conditions) => {
 	await updatePlayMenu();
 	await toUI("realtimeUpdate", [["playoffs"]], conditions);
+	// Same guard as updatePlayMenu: selection tests have no games database.
+	if (__NODE_ENV === "test") {
+		return;
+	}
+	await initUILocalGames();
 };
 
 const loadFcsSeries = async () => {

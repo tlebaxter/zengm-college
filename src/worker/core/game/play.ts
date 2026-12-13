@@ -1,4 +1,6 @@
 import { ALL_STAR_GAME_ONLY, PHASE } from "../../../common/constants.ts";
+import { PENDING_BOWL_SCOREBOX_GID } from "../../../common/revealedUserBowl.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import {
 	allStar,
 	freeAgents,
@@ -348,6 +350,10 @@ const playDays = async (
 				gamesToUi.push(upcomingGame);
 			}
 
+			// A revealed bowl uses a placeholder id until it is scheduled. Remove it before the real result, or the bar stops on the unscored placeholder.
+			if (g.get("collegiateMode") && isSport("football")) {
+				await toUI("deleteGames", [[PENDING_BOWL_SCOREBOX_GID]]);
+			}
 			await toUI("mergeGames", [gamesToUi]);
 		} else {
 			// This loads next game and calls mergeGames internally
