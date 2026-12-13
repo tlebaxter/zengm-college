@@ -24,6 +24,7 @@ import {
 	clearCollegiatePortalFromTid,
 	getCollegiateTransferFromTid,
 } from "../../../common/collegiateTransferFrom.ts";
+import { getCollegiatePlayoffSignBlockReason } from "../../../common/transactionPhases.ts";
 
 const sign = async (
 	p: Player,
@@ -40,6 +41,11 @@ const sign = async (
 		p.draft.tid === tid;
 
 	if (g.get("collegiateMode")) {
+		const playoffBlockReason = getCollegiatePlayoffSignBlockReason(phase);
+		if (playoffBlockReason) {
+			throw new Error(playoffBlockReason);
+		}
+
 		const blockReason = getCollegiateGhostTransferBlockReason(
 			p,
 			tid,

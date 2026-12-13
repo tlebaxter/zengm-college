@@ -351,6 +351,11 @@ const playDays = async (
 				(g.get("collegiateMode") && phase === PHASE.PLAYOFFS)
 			) {
 				await freeAgents.decreaseDemands();
+			}
+			if (
+				phase === PHASE.REGULAR_SEASON ||
+				phase === PHASE.AFTER_TRADE_DEADLINE
+			) {
 				await freeAgents.autoSign();
 			}
 			if (phase === PHASE.REGULAR_SEASON) {

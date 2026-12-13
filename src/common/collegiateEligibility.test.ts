@@ -1049,4 +1049,112 @@ describe("hasCollegiateSeasonStatsWithOtherTeam", () => {
 			undefined,
 		);
 	});
+
+	test("allows a preseason cut to be signed during the regular season", () => {
+		const player = {
+			...makePlayer([{ gp: 0, season: 2024, tid: 1 }]),
+			contracts: [
+				{
+					endedEarly: {
+						phase: PHASE.PRESEASON,
+						season: 2024,
+						tid: 1,
+					},
+				},
+			],
+		};
+		assert.strictEqual(
+			getCollegiateGhostTransferBlockReason(
+				player,
+				2,
+				2024,
+				PHASE.REGULAR_SEASON,
+			),
+			undefined,
+		);
+		assert.strictEqual(
+			getCollegiateGhostTransferBlockReason(
+				player,
+				2,
+				2024,
+				PHASE.AFTER_TRADE_DEADLINE,
+			),
+			undefined,
+		);
+	});
+
+	test("still blocks a regular-season cut before the player plays", () => {
+		const player = {
+			...makePlayer([{ gp: 0, season: 2024, tid: 1 }]),
+			contracts: [
+				{
+					endedEarly: {
+						phase: PHASE.REGULAR_SEASON,
+						season: 2024,
+						tid: 1,
+					},
+				},
+			],
+		};
+		assert.strictEqual(
+			getCollegiateGhostTransferBlockReason(
+				player,
+				2,
+				2024,
+				PHASE.REGULAR_SEASON,
+			),
+			"This player already has a roster record with another team this season and cannot be signed.",
+		);
+	});
+
+	test("blocks a preseason cut who also has an in-season roster row", () => {
+		const player = {
+			...makePlayer([
+				{ gp: 0, season: 2024, tid: 1 },
+				{ gp: 0, season: 2024, tid: 3 },
+			]),
+			contracts: [
+				{
+					endedEarly: {
+						phase: PHASE.PRESEASON,
+						season: 2024,
+						tid: 1,
+					},
+				},
+			],
+		};
+		assert.strictEqual(
+			getCollegiateGhostTransferBlockReason(
+				player,
+				2,
+				2024,
+				PHASE.REGULAR_SEASON,
+			),
+			"This player already has a roster record with another team this season and cannot be signed.",
+		);
+	});
+
+	test("blocks a preseason contract end when the player has already played", () => {
+		const player = {
+			...makePlayer([{ gp: 1, season: 2024, tid: 1 }]),
+			contracts: [
+				{
+					endedEarly: {
+						phase: PHASE.PRESEASON,
+						season: 2024,
+						tid: 1,
+					},
+				},
+			],
+		};
+		assert.strictEqual(
+			getCollegiateGhostTransferBlockReason(
+				player,
+				2,
+				2024,
+				PHASE.REGULAR_SEASON,
+			),
+			"This player already has a roster record with another team this season and cannot be signed.",
+		);
+	});
 });
