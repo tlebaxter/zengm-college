@@ -159,6 +159,7 @@ const cashOf = async (tid: number) => {
 		cash: teamSeason?.cash,
 		nationalTv: teamSeason?.revenues.nationalTv,
 		bowl: teamSeason?.revenues.bowl,
+		cfp: teamSeason?.revenues.cfp,
 		hype: teamSeason?.hype,
 		bowlName: teamSeason?.bowlName,
 	};
@@ -195,6 +196,7 @@ describe("2027 CFP schedule and selection payouts", () => {
 			cash: 0,
 			nationalTv: 0,
 			bowl: undefined,
+			cfp: undefined,
 			hype: 0.5,
 			bowlName: undefined,
 		});
@@ -222,32 +224,32 @@ describe("2027 CFP schedule and selection payouts", () => {
 			cash: 0,
 			nationalTv: 0,
 			bowl: undefined,
+			cfp: undefined,
 			hype: 0.5,
 			bowlName: undefined,
 		});
-		assert.deepStrictEqual(await cashOf(24), {
-			cash: bowlPayout,
-			nationalTv: 0,
-			bowl: bowlPayout,
-			hype: 0.52,
-			bowlName: "ReliaQuest Bowl",
-		});
+		const bowlTeam = await cashOf(24);
+		assert.equal(bowlTeam.bowlName, "ReliaQuest Bowl");
+		assert.equal(bowlTeam.hype, 0.52);
+		assert.equal(bowlTeam.nationalTv, 0);
+		assert.equal(bowlTeam.bowl, undefined);
+		assert.ok(
+			bowlTeam.cash !== undefined &&
+				bowlTeam.cfp === bowlTeam.cash &&
+				bowlTeam.cash > 0 &&
+				bowlTeam.cash < bowlPayout,
+		);
 
 		await newSchedulePlayoffsDay();
 		assert.deepStrictEqual(await cashOf(0), {
 			cash: 0,
 			nationalTv: 0,
 			bowl: undefined,
+			cfp: undefined,
 			hype: 0.5,
 			bowlName: undefined,
 		});
-		assert.deepStrictEqual(await cashOf(24), {
-			cash: bowlPayout,
-			nationalTv: 0,
-			bowl: bowlPayout,
-			hype: 0.52,
-			bowlName: "ReliaQuest Bowl",
-		});
+		assert.deepStrictEqual(await cashOf(24), bowlTeam);
 	});
 
 	test("skipping the FCS reveal leaves the FBS reveal unfinished", async () => {

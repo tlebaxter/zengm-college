@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { View } from "../../common/types.ts";
 import type { CollegiateRealignmentPace } from "../../common/collegiateRealignment.ts";
-import type { MediaRevenueSplit } from "../../common/collegiateFinance.ts";
+import type {
+	MediaRevenueSplit,
+	PostseasonDistribution,
+} from "../../common/collegiateFinance.ts";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { toWorker } from "../util/toWorker.ts";
 import { showNotification } from "../util/showNotification.ts";
@@ -46,6 +49,12 @@ const RealignmentContent = (props: Page) => {
 	const [charterName, setCharterName] = useState<string>("");
 	const [charterAbbrev, setCharterAbbrev] = useState<string>("");
 	const [charterTids, setCharterTids] = useState<number[]>([]);
+	const [charterDistribution, setCharterDistribution] =
+		useState<PostseasonDistribution>("equal");
+	const [independentDistribution, setIndependentDistribution] =
+		useState<PostseasonDistribution>(
+			props.userSchool?.region === "Notre Dame" ? "performance" : "equal",
+		);
 	const [confAbbrevEdit, setConfAbbrevEdit] = useState<string>(
 		props.userConf?.abbrev ?? "",
 	);
@@ -560,6 +569,31 @@ const RealignmentContent = (props: Page) => {
 									Going independent unlocks all 12 dates in the
 									Out-of-Conference Scheduler with a solo school TV deal.
 								</p>
+								{props.userSchool.tier === "P4" && (
+									<div className="mb-3">
+										<label className="form-label" htmlFor="indep-distribution">
+											CFP distribution
+										</label>
+										<select
+											id="indep-distribution"
+											className="form-select form-select-sm"
+											value={independentDistribution}
+											onChange={(event) =>
+												setIndependentDistribution(
+													event.target.value as PostseasonDistribution,
+												)
+											}
+										>
+											<option value="equal">Base share only (Big Ten)</option>
+											<option value="hybrid">
+												Participation stack, capped at $6M (SEC)
+											</option>
+											<option value="performance">
+												$6M for making the field (Notre Dame)
+											</option>
+										</select>
+									</div>
+								)}
 								<button
 									type="button"
 									className="btn btn-outline-warning btn-sm mb-3"
@@ -569,11 +603,13 @@ const RealignmentContent = (props: Page) => {
 									onClick={() => {
 										void run(async () => {
 											notify(
-												await toWorker(
-													"main",
-													"realignmentGoIndependent",
-													undefined,
-												),
+												await toWorker("main", "realignmentGoIndependent", {
+													...(props.userSchool?.tier === "P4"
+														? {
+																postseasonDistribution: independentDistribution,
+															}
+														: {}),
+												}),
 											);
 										});
 									}}
@@ -743,6 +779,29 @@ const RealignmentContent = (props: Page) => {
 								/>
 							</div>
 						</div>
+						<div className="mb-3">
+							<label className="form-label" htmlFor="charter-distribution">
+								CFP and bowl distribution
+							</label>
+							<select
+								id="charter-distribution"
+								className="form-select form-select-sm"
+								value={charterDistribution}
+								onChange={(event) =>
+									setCharterDistribution(
+										event.target.value as PostseasonDistribution,
+									)
+								}
+							>
+								<option value="equal">Equal split (Big Ten)</option>
+								<option value="hybrid">Hybrid participation (SEC)</option>
+								<option value="performance">Performance units (ACC)</option>
+							</select>
+							<p className="small text-muted mb-0">
+								FCS charters are not in the CFP, so this choice is ignored if
+								the league lands in FCS.
+							</p>
+						</div>
 						<p className="small text-muted">
 							Select at least 5 founding partner schools (6+ total including{" "}
 							{props.userSchool.region}). Selected: {charterTids.length}.
@@ -792,6 +851,7 @@ const RealignmentContent = (props: Page) => {
 											abbrev: charterAbbrev,
 											inviteTids: charterTids,
 											revenueSplit: tvSplit,
+											postseasonDistribution: charterDistribution,
 										}),
 									);
 								});

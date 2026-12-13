@@ -32,6 +32,11 @@ import {
 	updatePlayMenu,
 } from "../../util/index.ts";
 import { initUILocalGames } from "../../util/initUILocalGames.ts";
+import {
+	alreadySettled,
+	markSettled,
+	settleParticipation,
+} from "./postseasonMoney.ts";
 
 const CFP_BOWL_IDS: readonly CfpBowlId[] = [
 	"sugar",
@@ -257,6 +262,7 @@ const applySelectionPayouts = async (playoffSeries: PlayoffSeries) => {
 	if (!selection || selection.payoutsApplied) {
 		return;
 	}
+	const seedTids = new Set(selection.seeds.map((seed) => seed.tid));
 	for (const bowl of playoffSeries.bowls ?? []) {
 		if (bowl.payout === undefined) {
 			continue;
@@ -269,14 +275,39 @@ const applySelectionPayouts = async (playoffSeries: PlayoffSeries) => {
 			if (!teamSeason) {
 				continue;
 			}
-			teamSeason.cash += bowl.payout;
-			teamSeason.revenues.bowl = (teamSeason.revenues.bowl ?? 0) + bowl.payout;
 			if (!teamSeason.bowlName) {
 				teamSeason.bowlName = officialBowlName(bowl.bowlId, bowl.name);
 				teamSeason.hype = helpers.bound(teamSeason.hype + BOWL_BID_HYPE, 0, 1);
+				await idb.cache.teamSeasons.put(teamSeason);
 			}
-			await idb.cache.teamSeasons.put(teamSeason);
+			await settleParticipation(tid, "bowl", bowl.payout);
 		}
+	}
+	for (const seed of selection.seeds) {
+		if (alreadySettled(selection, seed.tid, "bid")) {
+			continue;
+		}
+		await settleParticipation(seed.tid, "bid");
+		markSettled(selection, seed.tid, "bid");
+	}
+	const firstRoundTids = new Set<number>();
+	for (const game of [
+		...(playoffSeries.series[0] ?? []),
+		...(playoffSeries.extraSeries?.[0] ?? []),
+	]) {
+		if (seedTids.has(game.home.tid)) {
+			firstRoundTids.add(game.home.tid);
+		}
+		if (game.away && seedTids.has(game.away.tid)) {
+			firstRoundTids.add(game.away.tid);
+		}
+	}
+	for (const tid of firstRoundTids) {
+		if (alreadySettled(selection, tid, "first")) {
+			continue;
+		}
+		await settleParticipation(tid, "first");
+		markSettled(selection, tid, "first");
 	}
 	selection.payoutsApplied = true;
 };

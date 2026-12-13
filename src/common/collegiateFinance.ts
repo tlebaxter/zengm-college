@@ -1,3 +1,9 @@
+import {
+	CFP_CHAMPIONSHIP_PAYOUT,
+	CFP_FIELD_PAYOUT,
+	CFP_QUARTERFINAL_PAYOUT,
+	CFP_SEMIFINAL_PAYOUT,
+} from "./collegiateBowls2026.ts";
 import { COLLEGIATE_GEO_MAP } from "./collegeTeamGeo.ts";
 import { haversineMiles } from "./haversine.ts";
 
@@ -36,9 +42,39 @@ export type MediaDeal = {
 	memberOverrides?: MemberShareOverride[];
 };
 
+/** How a conference turns bowl receipts, campus gates, and CFP rounds into school checks. */
+export type PostseasonDistribution = "equal" | "hybrid" | "performance";
+
+export type ParticipationEvent =
+	| "bowl"
+	| "bid"
+	| "first"
+	| "quarterfinal"
+	| "semifinal"
+	| "championship";
+
+/** Notre Dame's negotiated base. The $6M bid bonus is paid only in a season they make the field. */
+export const NOTRE_DAME_CFP_BASE = 12_000;
+/** Cap on a one-school deal's participation bonus. A solo school has no teammates to tax. */
+export const INDEPENDENT_PARTICIPATION_CAP = 6_000;
+/** One-season check for an FCS team that makes the CFP, matching a new Group of 6 share. */
+export const FCS_CFP_QUALIFIER_PAYOUT = 2_000;
+
+export const HYBRID_ROUND_PAY: Record<
+	Exclude<ParticipationEvent, "bowl" | "bid">,
+	number
+> = {
+	first: 3_000,
+	quarterfinal: 3_500,
+	semifinal: 3_750,
+	championship: 4_000,
+};
+
 export type CfpShare = {
 	id: string;
 	annualPayout: number;
+	/** Set on a P4 independent's school share. Conferences use their policy instead. */
+	distribution?: PostseasonDistribution;
 };
 
 export type CfpDeal = {
@@ -301,7 +337,7 @@ export const reweightPot = (
 	});
 	const grownSum = grown.reduce((sum, value) => sum + value, 0);
 	return shares.map((share, i) => ({
-		id: share.id,
+		...share,
 		annualPayout: Math.round((grown[i]! * pot) / grownSum),
 	}));
 };
@@ -530,7 +566,11 @@ export const buildCfpDeal = ({
 	}
 	for (const school of schools) {
 		if (school.region === "Notre Dame") {
-			shares.push({ id: schoolDealId(school.region), annualPayout: 18_000 });
+			shares.push({
+				id: schoolDealId(school.region),
+				annualPayout: NOTRE_DAME_CFP_BASE,
+				distribution: "performance",
+			});
 		} else if (school.region === "UConn") {
 			shares.push({ id: schoolDealId(school.region), annualPayout: 1_000 });
 		}
@@ -865,7 +905,7 @@ export const estimateIndependentCfpShare = (
 	member: Pick<ConferenceMarketMember, "region" | "prestige" | "tier">,
 ): number => {
 	if (member.region === "Notre Dame") {
-		return 18_000;
+		return NOTRE_DAME_CFP_BASE;
 	}
 	if (member.region === "UConn") {
 		return 1_000;
@@ -1026,4 +1066,290 @@ export const generateMediaContractOffers = (
 				"Highest annual payout with an ironclad Grant of Rights that deters poaching and locks in the league.",
 		},
 	];
+};
+
+export const postseasonDistributionForConference = (
+	name: string,
+): PostseasonDistribution => {
+	if (name === "SEC") {
+		return "hybrid";
+	}
+	if (name === "ACC") {
+		return "performance";
+	}
+	return "equal";
+};
+
+/** CPU default when a breakaway league does not pick a rule. FCS leagues are not in the CFP. */
+export const defaultCharterDistribution = (
+	tier: CollegiateTier,
+	avgPrestige: number,
+): PostseasonDistribution | undefined => {
+	if (tier === "FCS") {
+		return undefined;
+	}
+	if (tier === "P4" && avgPrestige >= 70) {
+		return "hybrid";
+	}
+	return "equal";
+};
+
+/** SEC bowl retainage. The school keeps a capped slice; the rest of the payout is pooled. */
+export const bowlRetainage = (payout: number): number => {
+	if (payout <= 0) {
+		return 0;
+	}
+	const tier =
+		payout >= 6_000
+			? 2_050
+			: payout >= 4_000
+				? 1_525
+				: payout >= 1_500
+					? 1_325
+					: 1_050;
+	return Math.min(tier, payout);
+};
+
+const conferenceParticipation = (
+	distribution: PostseasonDistribution,
+	event: ParticipationEvent,
+	bowlPayout: number,
+): number => {
+	if (distribution === "equal") {
+		return 0;
+	}
+	if (event === "bowl") {
+		return distribution === "hybrid" ? bowlRetainage(bowlPayout) : 0;
+	}
+	if (distribution === "performance") {
+		if (event === "bid") {
+			return CFP_FIELD_PAYOUT;
+		}
+		if (event === "quarterfinal") {
+			return CFP_QUARTERFINAL_PAYOUT;
+		}
+		if (event === "semifinal") {
+			return CFP_SEMIFINAL_PAYOUT;
+		}
+		if (event === "championship") {
+			return CFP_CHAMPIONSHIP_PAYOUT;
+		}
+		return 0;
+	}
+	if (event === "bid") {
+		return 0;
+	}
+	return HYBRID_ROUND_PAY[event];
+};
+
+/**
+ * What the participating school keeps from one postseason event.
+ * A solo deal cannot tax teammates, so performance is the Notre Dame bid bonus
+ * and hybrid stops at the same cap.
+ */
+export const participationKeep = (input: {
+	distribution: PostseasonDistribution;
+	event: ParticipationEvent;
+	bowlPayout?: number;
+	solo: boolean;
+	alreadyKept: number;
+}): number => {
+	const requested = conferenceParticipation(
+		input.distribution,
+		input.event,
+		input.bowlPayout ?? 0,
+	);
+	if (!input.solo) {
+		return requested;
+	}
+	if (input.distribution === "performance") {
+		return input.event === "bid" ? INDEPENDENT_PARTICIPATION_CAP : 0;
+	}
+	if (input.distribution !== "hybrid") {
+		return 0;
+	}
+	const room = Math.max(0, INDEPENDENT_PARTICIPATION_CAP - input.alreadyKept);
+	return Math.min(requested, room);
+};
+
+export type WeightedShare = {
+	tid: number;
+	weight: number;
+};
+
+/** Split `amount` across positive weights. The shares sum to the rounded amount. */
+export const allocateByWeight = (
+	amount: number,
+	rows: readonly WeightedShare[],
+): Map<number, number> => {
+	const active = rows.filter((row) => row.weight > 0);
+	const out = new Map<number, number>();
+	const totalAmount = Math.round(amount);
+	if (totalAmount === 0 || active.length === 0) {
+		return out;
+	}
+	const totalWeight = active.reduce((sum, row) => sum + row.weight, 0);
+	const parts = active.map((row) => {
+		const exact = (totalAmount * row.weight) / totalWeight;
+		const share = Math.floor(exact);
+		return { tid: row.tid, share, frac: exact - share };
+	});
+	let leftover = totalAmount - parts.reduce((sum, row) => sum + row.share, 0);
+	const order = [...parts].sort((a, b) => b.frac - a.frac || a.tid - b.tid);
+	for (const row of order) {
+		if (leftover <= 0) {
+			break;
+		}
+		row.share += 1;
+		leftover -= 1;
+	}
+	for (const row of parts) {
+		out.set(row.tid, row.share);
+	}
+	return out;
+};
+
+/** Take `shortfall` in equal shares, never more than each school has already posted. */
+export const clawbackFromPosted = (
+	shortfall: number,
+	rows: readonly { tid: number; posted: number }[],
+): Map<number, number> => {
+	const taken = new Map<number, number>();
+	let left = Math.max(0, Math.round(shortfall));
+	const roomOf = (tid: number, posted: number) =>
+		Math.max(0, Math.round(posted) - (taken.get(tid) ?? 0));
+	for (let guard = 0; guard < rows.length + 1 && left > 0; guard++) {
+		const open = rows.filter((row) => roomOf(row.tid, row.posted) > 0);
+		if (open.length === 0) {
+			break;
+		}
+		const alloc = allocateByWeight(
+			left,
+			open.map((row) => ({ tid: row.tid, weight: 1 })),
+		);
+		let moved = 0;
+		for (const row of open) {
+			const give = Math.min(
+				alloc.get(row.tid) ?? 0,
+				roomOf(row.tid, row.posted),
+			);
+			if (give <= 0) {
+				continue;
+			}
+			taken.set(row.tid, (taken.get(row.tid) ?? 0) + give);
+			moved += give;
+		}
+		left -= moved;
+		if (moved === 0) {
+			break;
+		}
+	}
+	return taken;
+};
+
+export type SettlementMember = {
+	tid: number;
+	/** 0 keeps the school out of the split and the clawback. */
+	weight: number;
+	postedCfp: number;
+};
+
+export type SettlementDelta = {
+	tid: number;
+	bowl: number;
+	cfp: number;
+};
+
+/**
+ * Pay `keep` to the participant out of `receipt`, then split the remainder.
+ * A shortfall is clawed back from CFP money already posted. The keep cannot
+ * exceed the receipt plus that posted money.
+ */
+export const settleConferenceReceipt = (input: {
+	members: readonly SettlementMember[];
+	receipt: number;
+	participantTid?: number;
+	keep: number;
+	weightedSplit: boolean;
+}): SettlementDelta[] => {
+	const deltas = new Map<number, SettlementDelta>();
+	for (const member of input.members) {
+		deltas.set(member.tid, { tid: member.tid, bowl: 0, cfp: 0 });
+	}
+	const eligible = input.members.filter((member) => member.weight > 0);
+	const receipt = Math.max(0, Math.round(input.receipt));
+	const posted = eligible.reduce(
+		(sum, member) => sum + Math.max(0, Math.round(member.postedCfp)),
+		0,
+	);
+	const capped = Math.min(
+		Math.max(0, Math.round(input.keep)),
+		receipt + posted,
+	);
+	const funded = Math.min(capped, receipt);
+	const claw = clawbackFromPosted(
+		capped - funded,
+		eligible.map((member) => ({
+			tid: member.tid,
+			posted: member.postedCfp,
+		})),
+	);
+	const clawed = [...claw.values()].reduce((sum, value) => sum + value, 0);
+	const split = allocateByWeight(
+		receipt - funded,
+		eligible.map((member) => ({
+			tid: member.tid,
+			weight: input.weightedSplit ? member.weight : 1,
+		})),
+	);
+	if (input.participantTid !== undefined) {
+		const row = deltas.get(input.participantTid);
+		if (row) {
+			row.bowl += funded + clawed;
+		}
+	}
+	for (const member of eligible) {
+		const row = deltas.get(member.tid);
+		if (!row) {
+			continue;
+		}
+		row.cfp += (split.get(member.tid) ?? 0) - (claw.get(member.tid) ?? 0);
+	}
+	return [...deltas.values()];
+};
+
+/** Campus hosts keep concessions. Neutral sites pay neither school a gate. */
+export const playoffHostRevenue = (input: {
+	neutralSite: boolean;
+	ticket: number;
+	concession: number;
+	parking: number;
+	merch: number;
+	sponsor: number;
+}): {
+	ticket: number;
+	concession: number;
+	parking: number;
+	merch: number;
+	sponsor: number;
+	gateToPool: number;
+} => {
+	if (input.neutralSite) {
+		return {
+			ticket: 0,
+			concession: 0,
+			parking: 0,
+			merch: 0,
+			sponsor: 0,
+			gateToPool: 0,
+		};
+	}
+	return {
+		ticket: 0,
+		concession: input.concession,
+		parking: 0,
+		merch: 0,
+		sponsor: 0,
+		gateToPool: input.ticket,
+	};
 };

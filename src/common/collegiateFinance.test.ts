@@ -5,8 +5,16 @@ import {
 	buildCfpDeal,
 	buildMediaDeals,
 	buildSchoolMediaDeals,
+	allocateByWeight,
+	bowlRetainage,
 	cfpForSchool,
+	clawbackFromPosted,
 	collegiateFill,
+	defaultCharterDistribution,
+	participationKeep,
+	playoffHostRevenue,
+	postseasonDistributionForConference,
+	settleConferenceReceipt,
 	collegiateMoneyDelta,
 	collegiateTicketPrice,
 	cpuNilBudget,
@@ -102,7 +110,12 @@ describe("college media and CFP deals", () => {
 		const mac = next.find((share) => share.id === "conf:1")!.annualPayout;
 		assert.ok(sec > mac * 4);
 		assert.equal(cfpForSchool(deal, 3, "North Dakota State", 10), 0);
-		assert.equal(cfpForSchool(deal, 2, "Notre Dame", 1), 18_000);
+		assert.equal(cfpForSchool(deal, 2, "Notre Dame", 1), 12_000);
+		assert.equal(
+			deal.shares.find((share) => share.id === "school:Notre Dame")
+				?.distribution,
+			"performance",
+		);
 	});
 });
 
@@ -235,5 +248,257 @@ describe("stadium ledger lines", () => {
 			ledgerProfit(withStadium) <
 				ledgerProfit({ ...base, premium: 400, concession: 150, parking: 80 }),
 		);
+	});
+});
+
+const members = (posted: number) => [
+	{ tid: 1, weight: 1, postedCfp: posted },
+	{ tid: 2, weight: 1, postedCfp: posted },
+	{ tid: 3, weight: 1, postedCfp: posted },
+	{ tid: 4, weight: 1, postedCfp: posted },
+];
+
+const sumDeltas = (deltas: { bowl: number; cfp: number }[]) =>
+	deltas.reduce((sum, row) => sum + row.bowl + row.cfp, 0);
+
+describe("postseason distribution", () => {
+	test("names the historic conference rules and charter defaults", () => {
+		assert.equal(postseasonDistributionForConference("SEC"), "hybrid");
+		assert.equal(postseasonDistributionForConference("ACC"), "performance");
+		assert.equal(postseasonDistributionForConference("Big Ten"), "equal");
+		assert.equal(postseasonDistributionForConference("Sun Belt"), "equal");
+		assert.equal(defaultCharterDistribution("FCS", 80), undefined);
+		assert.equal(defaultCharterDistribution("P4", 70), "hybrid");
+		assert.equal(defaultCharterDistribution("P4", 69), "equal");
+		assert.equal(defaultCharterDistribution("G6", 80), "equal");
+	});
+
+	test("caps bowl retainage by the published payout band", () => {
+		assert.equal(bowlRetainage(1_000), 1_000);
+		assert.equal(bowlRetainage(1_400), 1_050);
+		assert.equal(bowlRetainage(2_000), 1_325);
+		assert.equal(bowlRetainage(5_000), 1_525);
+		assert.equal(bowlRetainage(6_500), 2_050);
+	});
+
+	test("an equal conference pools the whole bowl payout", () => {
+		const deltas = settleConferenceReceipt({
+			members: members(0),
+			receipt: 6_500,
+			participantTid: 1,
+			keep: participationKeep({
+				distribution: "equal",
+				event: "bowl",
+				bowlPayout: 6_500,
+				solo: false,
+				alreadyKept: 0,
+			}),
+			weightedSplit: true,
+		});
+		assert.equal(deltas.find((row) => row.tid === 1)?.bowl, 0);
+		assert.equal(
+			deltas.every((row) => row.cfp === 1_625),
+			true,
+		);
+		assert.equal(sumDeltas(deltas), 6_500);
+	});
+
+	test("a hybrid conference keeps SEC retainage and pools the rest", () => {
+		const deltas = settleConferenceReceipt({
+			members: members(0),
+			receipt: 6_500,
+			participantTid: 1,
+			keep: participationKeep({
+				distribution: "hybrid",
+				event: "bowl",
+				bowlPayout: 6_500,
+				solo: false,
+				alreadyKept: 0,
+			}),
+			weightedSplit: false,
+		});
+		assert.equal(deltas.find((row) => row.tid === 1)?.bowl, 2_050);
+		assert.equal(
+			deltas.every((row) => row.cfp === 1_113 || row.cfp === 1_112),
+			true,
+		);
+		assert.equal(sumDeltas(deltas), 6_500);
+	});
+
+	test("a performance bid is clawed back from CFP money already posted", () => {
+		const keep = participationKeep({
+			distribution: "performance",
+			event: "bid",
+			solo: false,
+			alreadyKept: 0,
+		});
+		assert.equal(keep, 4_000);
+		const deltas = settleConferenceReceipt({
+			members: members(10_000),
+			receipt: 0,
+			participantTid: 1,
+			keep,
+			weightedSplit: false,
+		});
+		assert.equal(deltas.find((row) => row.tid === 1)?.bowl, 4_000);
+		assert.equal(
+			deltas.every((row) => row.cfp === -1_000),
+			true,
+		);
+		assert.equal(sumDeltas(deltas), 0);
+	});
+
+	test("a bonus cannot exceed the conference pot", () => {
+		const deltas = settleConferenceReceipt({
+			members: [
+				{ tid: 1, weight: 1, postedCfp: 500 },
+				{ tid: 2, weight: 1, postedCfp: 500 },
+			],
+			receipt: 0,
+			participantTid: 1,
+			keep: 4_000,
+			weightedSplit: false,
+		});
+		assert.equal(deltas.find((row) => row.tid === 1)?.bowl, 1_000);
+		assert.equal(sumDeltas(deltas), 0);
+	});
+
+	test("a waived school is left out of the pool", () => {
+		const deltas = settleConferenceReceipt({
+			members: [
+				{ tid: 1, weight: 0, postedCfp: 0 },
+				{ tid: 2, weight: 1, postedCfp: 0 },
+			],
+			receipt: 4_000,
+			participantTid: 1,
+			keep: 0,
+			weightedSplit: true,
+		});
+		assert.equal(deltas.find((row) => row.tid === 1)?.cfp, 0);
+		assert.equal(deltas.find((row) => row.tid === 2)?.cfp, 4_000);
+	});
+
+	test("a solo school gets the Notre Dame bid or a capped SEC stack", () => {
+		assert.equal(
+			participationKeep({
+				distribution: "performance",
+				event: "bid",
+				solo: true,
+				alreadyKept: 0,
+			}),
+			6_000,
+		);
+		assert.equal(
+			participationKeep({
+				distribution: "performance",
+				event: "quarterfinal",
+				solo: true,
+				alreadyKept: 6_000,
+			}),
+			0,
+		);
+		assert.equal(
+			participationKeep({
+				distribution: "hybrid",
+				event: "first",
+				solo: true,
+				alreadyKept: 0,
+			}),
+			3_000,
+		);
+		assert.equal(
+			participationKeep({
+				distribution: "hybrid",
+				event: "quarterfinal",
+				solo: true,
+				alreadyKept: 3_000,
+			}),
+			3_000,
+		);
+		assert.equal(
+			participationKeep({
+				distribution: "hybrid",
+				event: "semifinal",
+				solo: true,
+				alreadyKept: 6_000,
+			}),
+			0,
+		);
+		assert.equal(
+			participationKeep({
+				distribution: "equal",
+				event: "bid",
+				solo: true,
+				alreadyKept: 0,
+			}),
+			0,
+		);
+		assert.equal(
+			participationKeep({
+				distribution: "hybrid",
+				event: "first",
+				solo: false,
+				alreadyKept: 0,
+			}) +
+				participationKeep({
+					distribution: "hybrid",
+					event: "quarterfinal",
+					solo: false,
+					alreadyKept: 0,
+				}),
+			6_500,
+		);
+	});
+
+	test("a campus host keeps concessions and a neutral site keeps nothing", () => {
+		const campus = playoffHostRevenue({
+			neutralSite: false,
+			ticket: 8_000,
+			concession: 400,
+			parking: 200,
+			merch: 1_200,
+			sponsor: 800,
+		});
+		assert.deepEqual(campus, {
+			ticket: 0,
+			concession: 400,
+			parking: 0,
+			merch: 0,
+			sponsor: 0,
+			gateToPool: 8_000,
+		});
+		const neutral = playoffHostRevenue({
+			neutralSite: true,
+			ticket: 8_000,
+			concession: 400,
+			parking: 200,
+			merch: 1_200,
+			sponsor: 800,
+		});
+		assert.equal(neutral.concession, 0);
+		assert.equal(neutral.gateToPool, 0);
+		assert.equal(neutral.ticket, 0);
+	});
+
+	test("allocate and clawback conserve the dollars they move", () => {
+		const split = allocateByWeight(10, [
+			{ tid: 1, weight: 1 },
+			{ tid: 2, weight: 1 },
+			{ tid: 3, weight: 1 },
+		]);
+		assert.equal(
+			[...split.values()].reduce((sum, value) => sum + value, 0),
+			10,
+		);
+		const claw = clawbackFromPosted(5, [
+			{ tid: 1, posted: 1 },
+			{ tid: 2, posted: 10 },
+			{ tid: 3, posted: 10 },
+		]);
+		assert.equal(
+			[...claw.values()].reduce((sum, value) => sum + value, 0),
+			5,
+		);
+		assert.ok((claw.get(1) ?? 0) <= 1);
 	});
 });

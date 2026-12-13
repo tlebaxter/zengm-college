@@ -14,10 +14,13 @@ import {
 	getBaseAttendance,
 } from "./attendance.ts";
 import { levelToAmount } from "../../../common/budgetLevels.ts";
-import { sliderAnnualCost } from "../../../common/collegiateFinance.ts";
+import {
+	playoffHostRevenue,
+	sliderAnnualCost,
+} from "../../../common/collegiateFinance.ts";
+import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import getWinner from "../../../common/getWinner.ts";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
-import { bySport } from "../../../common/sportFunctions.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
 import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
 import {
@@ -31,6 +34,7 @@ import {
 	applyAppearanceFee,
 	applyGameGuarantee,
 } from "../season/oocContracts.ts";
+import { settleCampusGate } from "../season/postseasonMoney.ts";
 
 const collegiateFillMultiplier = async (homeTid: number, awayTid: number) => {
 	if (!g.get("collegiateMode")) {
@@ -380,6 +384,28 @@ const writeTeamStats = async (results: GameResults) => {
 		ticketRevenue *= fudgeFactor * seasonLengthFactor;
 		concessionRevenue *= fudgeFactor * seasonLengthFactor;
 		parkingRevenue *= fudgeFactor * seasonLengthFactor;
+		let gateToPool = 0;
+		if (
+			collegiate &&
+			isSport("football") &&
+			g.get("phase") === PHASE.PLAYOFFS &&
+			t1 === 0
+		) {
+			const host = playoffHostRevenue({
+				neutralSite: results.neutralSite === true,
+				ticket: ticketRevenue,
+				concession: concessionRevenue,
+				parking: parkingRevenue,
+				merch: merchRevenue,
+				sponsor: sponsorRevenue,
+			});
+			ticketRevenue = host.ticket;
+			concessionRevenue = host.concession;
+			parkingRevenue = host.parking;
+			merchRevenue = host.merch;
+			sponsorRevenue = host.sponsor;
+			gateToPool = host.gateToPool;
+		}
 		const revenue =
 			merchRevenue +
 			sponsorRevenue +
@@ -595,6 +621,9 @@ const writeTeamStats = async (results: GameResults) => {
 		await idb.cache.teams.put(t);
 		await idb.cache.teamSeasons.put(teamSeason);
 		await idb.cache.teamStats.put(teamStats);
+		if (gateToPool > 0) {
+			await settleCampusGate(teamSeason.tid, gateToPool);
+		}
 	}
 
 	return attendance;

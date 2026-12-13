@@ -2278,6 +2278,11 @@ export type BowlSelectionState = {
 	paidQuarterfinal: boolean;
 	paidSemifinal: boolean;
 	paidChampionship: boolean;
+	/** Per-team CFP participation already credited, so each conference pays its own schools once. */
+	settledParticipation?: {
+		tid: number;
+		event: "bid" | "first" | "quarterfinal" | "semifinal" | "championship";
+	}[];
 	quarterfinalBySeed: [string, string, string, string];
 	semifinalForSeed1: string;
 	semifinalOther: string;
