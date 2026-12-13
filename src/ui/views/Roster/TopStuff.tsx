@@ -324,15 +324,13 @@ const TopStuff = ({
 							<div>
 								{collegiateMode ? (
 									<>
-										Booster NIL Pool:{" "}
+										Roster budget:{" "}
 										{helpers.formatCurrency(
-											getTeamNilPoolLimit(t, t.seasonAttrs) / 1000,
+											(typeof t.budget?.nil === "number"
+												? t.budget.nil
+												: getTeamNilPoolLimit(t, t.seasonAttrs)) / 1000,
 											"M",
-										)}{" "}
-										({Math.round(t.seasonAttrs.prestige ?? 50)} prestige,{" "}
-										{Math.round(t.seasonAttrs.alumniWealth ?? 50)} alumni
-										wealth, {Math.round(t.seasonAttrs.boosterStrength ?? 0)}{" "}
-										booster momentum)
+										)}
 									</>
 								) : (
 									<>

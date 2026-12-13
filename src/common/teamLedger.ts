@@ -11,11 +11,13 @@ import {
  * Posted season books for the Team Finances page.
  *
  * Amounts are thousands of dollars, matching `TeamSeason` revenues, expenses,
- * and cash. Profit sums every stored line, including guarantees and unused
- * donor NIL. `LedgerSnapshot` stays the budgeting model and still omits those.
+ * and cash. Profit sums every stored line, including guarantees and any
+ * leftover unused donor NIL from seasons posted before donations and donor
+ * NIL were combined.
  *
- * Donor NIL follows the cash rule: spending at or under the funding nets to
- * zero, because unused funding is clawed back. Only the overage reduces profit.
+ * New seasons post one Donations line. Unspent money stays as cash, so each
+ * dollar of roster budget reduces profit by a dollar. A snapshot that still
+ * carries a separate donor NIL line keeps the old clawback.
  */
 
 export type LedgerSeasonInput = {
@@ -121,7 +123,6 @@ const REVENUE_LINES: LineDef[] = [
 	{ source: "revenues", field: "cfp", label: "CFP share", core: true },
 	{ source: "revenues", field: "ticket", label: "Tickets", core: true },
 	{ source: "revenues", field: "donations", label: "Donations", core: true },
-	{ source: "revenues", field: "nilFunding", label: "Donor NIL", core: true },
 	{
 		source: "revenues",
 		field: "subsidy",
@@ -184,7 +185,6 @@ const EXPENSE_LINES: LineDef[] = [
 		source: "expenses",
 		field: "nilUnused",
 		label: "Unused donor NIL",
-		core: true,
 	},
 	{ source: "expenses", field: "guarantee", label: "Game guarantee" },
 	{
@@ -241,8 +241,11 @@ const booksClosed = (season: number, currentSeason: number, phase: number) =>
 	(season === currentSeason && phase >= PHASE.DRAFT_LOTTERY);
 
 /**
- * Profit at a chosen NIL budget. Unspent donor funding is not profit.
- * Spending above the funding reduces profit by the overage.
+ * Profit at a chosen roster budget.
+ *
+ * When `nilFunding` is 0, donations are cash and each dollar of roster budget
+ * reduces profit by a dollar. When the snapshot still has a separate donor NIL
+ * line, unspent funding is clawed back and only the overage reduces profit.
  */
 export const profitAtNilBudget = (snapshot: LedgerSnapshot, budget: number) => {
 	const raw = ledgerProfit({ ...snapshot, salary: budget });
@@ -251,15 +254,17 @@ export const profitAtNilBudget = (snapshot: LedgerSnapshot, budget: number) => {
 };
 
 /**
- * NIL spend that brings operating profit to zero.
- * Undefined when the books stay negative even if spending is held to the funding.
+ * Roster spend that brings operating profit to zero.
+ * Undefined when the books stay negative even at the lowest spend the cash
+ * rule allows: zero when donor NIL is part of donations, or the donor NIL
+ * line when that funding is still restricted.
  */
 export const breakEvenNilSpend = (snapshot: LedgerSnapshot) => {
-	const atFunding = profitAtNilBudget(snapshot, snapshot.nilFunding);
-	if (atFunding < 0) {
+	const atFloor = profitAtNilBudget(snapshot, snapshot.nilFunding);
+	if (atFloor < 0) {
 		return undefined;
 	}
-	return snapshot.nilFunding + atFunding;
+	return snapshot.nilFunding + atFloor;
 };
 
 type BuiltSeason = {
@@ -428,23 +433,12 @@ const levelSentence = (
 	return `${name} level ${before} to ${after}.`;
 };
 
-const nilSentence = (row: BuiltSeason) => {
-	const funding = row.lines["revenues.nilFunding"] ?? 0;
-	const payroll = row.lines["expenses.salary"] ?? 0;
-	const unused = row.lines["expenses.nilUnused"] ?? 0;
-	const base = `Donor funding ${money(funding)}, payroll ${money(payroll)}, unused ${money(unused)}.`;
-	if (payroll > funding) {
-		return `${base} Payroll above donor funding comes out of operating cash.`;
-	}
-	return `${base} Unused donor money does not become profit.`;
-};
-
 const snapshotOf = (row: BuiltSeason): LedgerSnapshot => ({
 	conferenceTv: row.lines["revenues.conferenceTv"] ?? 0,
 	cfp: row.lines["revenues.cfp"] ?? 0,
 	tickets: row.lines["revenues.ticket"] ?? 0,
-	donations: row.lines["revenues.donations"] ?? 0,
-	nilFunding: row.lines["revenues.nilFunding"] ?? 0,
+	donations: readField(row.input.revenues, "donations"),
+	nilFunding: readField(row.input.revenues, "nilFunding"),
 	subsidy: row.lines["revenues.subsidy"] ?? 0,
 	federal: row.lines["revenues.federal"] ?? 0,
 	sponsor: row.lines["revenues.sponsor"] ?? 0,
@@ -550,9 +544,6 @@ const detailFor = (
 			break;
 		case "revenues.cfp":
 			text = "Posted CFP share changed.";
-			break;
-		case "revenues.nilFunding":
-			text = nilSentence(current);
 			break;
 		case "expenses.salary":
 			text = "Player NIL is paid each game.";
@@ -694,6 +685,8 @@ const buildLines = (row: LedgerSeasonInput) => {
 		const bag = line.source === "revenues" ? row.revenues : row.expenses;
 		lines[lineKey(line)] = readField(bag, line.field);
 	}
+	lines["revenues.donations"] =
+		(lines["revenues.donations"] ?? 0) + readField(row.revenues, "nilFunding");
 	return lines;
 };
 
@@ -729,7 +722,7 @@ const statusFor = (newest: BuiltSeason | undefined) => {
 	if (!newest.annualPosted) {
 		return `${newest.season} is in progress. Annual lines have not been posted yet.`;
 	}
-	return `${newest.season} is in progress. Conference media, donations, scholarships, and the other annual lines are full-year. Tickets, NIL payroll, and department costs are through the games played so far. Subsidy, unused donor NIL, bowls, and stadium charges settle at the end of the season.`;
+	return `${newest.season} is in progress. Conference media, donations, scholarships, and the other annual lines are full-year. Tickets, NIL payroll, and department costs are through the games played so far. Subsidy, bowls, and stadium charges settle at the end of the season.`;
 };
 
 const dealNotesFor = (deal: DealContext | undefined) => {
@@ -873,7 +866,7 @@ const heading = (
 });
 
 const nilPoolAmount = (row: BuiltSeason) =>
-	row.input.nilPoolLimit ?? row.lines["revenues.nilFunding"];
+	row.input.nilPoolLimit ?? readField(row.input.revenues, "nilFunding");
 
 export const buildTeamLedger = (
 	seasons: readonly LedgerSeasonInput[],

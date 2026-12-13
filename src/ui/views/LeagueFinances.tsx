@@ -48,7 +48,7 @@ const LeagueFinances = ({ season, teams }: View<"leagueFinances">) => {
 	let capSpaceColNames: string[] = [];
 	if (showCapSpaceForReal) {
 		capSpaceColNames = collegiateMode
-			? ["NIL Pool Limit", "Available NIL Space"]
+			? ["Roster Budget", "Available Roster Space"]
 			: ["Cap Space"];
 	} else {
 		capSpaceColNames = [];

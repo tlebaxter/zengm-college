@@ -45,8 +45,8 @@ export const capNilOffer = (amount: number, payroll: number, limit: number) => {
 	return Math.max(0, room);
 };
 
-// Donor funding is revenue, not a roster cut. The school's NIL budget is the
-// only limit, and it is applied when an offer is signed.
+// Donations include the NIL pool. The roster budget is the only signing
+// limit, and it is applied when an offer is signed.
 export const enforceNilPoolHardCap = async (_season: number) => {};
 
 // Payroll already charged to `season` for this player, when the new contract

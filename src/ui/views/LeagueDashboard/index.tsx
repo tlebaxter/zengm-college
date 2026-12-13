@@ -49,7 +49,6 @@ const LeagueDashboard = ({
 	alumniWealth,
 	boosterStrength,
 	nilPoolLimit,
-	nilPoolLimitDelta,
 	prestige,
 }: View<"leagueDashboard">) => {
 	useTitleBar({
@@ -155,22 +154,11 @@ const LeagueDashboard = ({
 												Roster NIL Payroll:{" "}
 												{helpers.formatCurrency(payroll / 1000, "M")}
 												<br />
-												Booster NIL Pool:{" "}
+												Roster budget:{" "}
 												{helpers.formatCurrency(
 													(nilPoolLimit ?? 0) / 1000,
 													"M",
 												)}
-												{nilPoolLimitDelta !== undefined ? (
-													<>
-														{" "}
-														({nilPoolLimitDelta >= 0 ? "+" : ""}
-														{helpers.formatCurrency(
-															nilPoolLimitDelta / 1000,
-															"M",
-														)}{" "}
-														vs last season)
-													</>
-												) : null}
 												<br />
 												Prestige: {Math.round(prestige)} | Alumni Wealth:{" "}
 												{Math.round(alumniWealth)} | Booster Momentum:{" "}

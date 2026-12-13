@@ -34,7 +34,7 @@ export const RosterSalarySummary = ({
 				<b className={actualCapSpace > 0 ? "text-success" : undefined}>
 					{helpers.formatCurrency(actualCapSpace, "M")}
 				</b>{" "}
-				in Available NIL Space
+				in roster budget room
 				{capSpace < 0 ? (
 					<>
 						{" "}
@@ -42,20 +42,18 @@ export const RosterSalarySummary = ({
 						<b className="text-danger">
 							{helpers.formatCurrency(Math.abs(capSpace), "M")}
 						</b>{" "}
-						over the NIL pool limit)
+						over the roster budget)
 					</>
 				) : null}
 				.{" "}
-				<HelpPopover title="Available NIL Space">
+				<HelpPopover title="Roster budget room">
 					<p>
-						"Available NIL Space" is the difference between your school's
-						booster-funded NIL pool limit and your current roster NIL payroll.
+						Roster budget room is the roster budget minus current NIL payroll.
+						The roster budget is the signing limit.
 					</p>
 					<p>
-						Each school's pool is set before the season from its Sideline
-						baseline, program prestige, decade-long alumni donor base, and
-						prior-season booster momentum. You cannot exceed your available NIL
-						space except to sign walk-ons ($0 contracts).
+						You cannot exceed the roster budget except to sign walk-ons ($0
+						contracts).
 					</p>
 				</HelpPopover>
 				<br />

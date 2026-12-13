@@ -376,6 +376,7 @@ export default defineView({
 					"playThroughInjuries",
 					"fourthDownAggressiveness",
 					"collegiateTier",
+					"budget",
 				],
 				seasonAttrs,
 				stats: ["pts", "oppPts", "gp"],

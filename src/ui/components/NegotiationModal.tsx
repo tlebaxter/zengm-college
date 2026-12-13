@@ -103,7 +103,7 @@ const NegotiationHeader = ({
 	let message;
 	if (collegiateMode) {
 		message =
-			"You are not allowed to exceed your school's Booster NIL Pool to sign recruits or transfers, except to offer a walk-on ($0 contract).";
+			"You are not allowed to exceed your roster budget to sign recruits or transfers, except to offer a walk-on ($0 contract).";
 	} else if (salaryCapType === "soft") {
 		if (resigning) {
 			message = (
@@ -182,11 +182,9 @@ const NegotiationHeader = ({
 							<div>
 								Roster NIL Payroll: {helpers.formatCurrency(payroll, "M")}
 							</div>
+							<div>Roster budget: {helpers.formatCurrency(salaryCap, "M")}</div>
 							<div>
-								Booster NIL Pool: {helpers.formatCurrency(salaryCap, "M")}
-							</div>
-							<div>
-								Available NIL Space: {helpers.formatCurrency(capSpace, "M")}
+								Available roster space: {helpers.formatCurrency(capSpace, "M")}
 							</div>
 						</>
 					) : salaryCapType !== "none" ? (

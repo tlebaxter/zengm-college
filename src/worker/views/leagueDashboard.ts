@@ -77,14 +77,10 @@ const updateTeam = async ({
 		updateEvents.has("newPhase") ||
 		tid !== prevInputs?.tid
 	) {
-		const [t, latestSeason, previousSeason] = await Promise.all([
+		const [t, latestSeason] = await Promise.all([
 			idb.cache.teams.get(tid),
 			idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
 				g.get("season"),
-				tid,
-			]),
-			idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
-				g.get("season") - 1,
 				tid,
 			]),
 		]);
@@ -116,12 +112,13 @@ const updateTeam = async ({
 			alumniWealth: latestSeason?.alumniWealth ?? 50,
 			boosterStrength: latestSeason?.boosterStrength ?? 0,
 			nilPoolLimit:
-				t && latestSeason ? getTeamNilPoolLimit(t, latestSeason) : undefined,
-			nilPoolLimitDelta:
-				t && latestSeason && previousSeason
-					? getTeamNilPoolLimit(t, latestSeason) -
-						getTeamNilPoolLimit(t, previousSeason)
-					: undefined,
+				t === undefined
+					? undefined
+					: typeof t.budget.nil === "number"
+						? t.budget.nil
+						: latestSeason
+							? getTeamNilPoolLimit(t, latestSeason)
+							: undefined,
 			prestige: latestSeason?.prestige ?? 50,
 		};
 	}

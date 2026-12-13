@@ -92,9 +92,34 @@ describe("posted operating statement", () => {
 
 		assert.equal(amount(underspend, "total.profit", 0), 0);
 		assert.equal(amount(overspend, "total.profit", 0), -3_000);
+		assert.equal(amount(underspend, "revenues.donations", 0), 10_000);
+		assert.equal(
+			underspend.rows.some((row) => row.key === "revenues.nilFunding"),
+			false,
+		);
 	});
 
-	test("a budget under donor funding does not count the unspent money as profit", () => {
+	test("combined donations stay in profit when the roster spends less", () => {
+		const ledger = buildTeamLedger(
+			[
+				season({
+					season: 2025,
+					revenues: { donations: 18_000, nilFunding: 0 },
+					expenses: { salary: 6_000 },
+				}),
+			],
+			options,
+		);
+
+		assert.equal(amount(ledger, "revenues.donations", 0), 18_000);
+		assert.equal(amount(ledger, "total.profit", 0), 12_000);
+		assert.equal(
+			ledger.rows.some((row) => row.key === "expenses.nilUnused"),
+			false,
+		);
+	});
+
+	test("a separate donor NIL line still claws unspent funding back", () => {
 		const snapshot: LedgerSnapshot = {
 			conferenceTv: 0,
 			cfp: 0,
@@ -121,6 +146,38 @@ describe("posted operating statement", () => {
 		assert.equal(profitAtNilBudget(snapshot, 12_000), 13_000);
 		assert.equal(breakEvenNilSpend(snapshot), 25_000);
 		assert.equal(breakEvenNilSpend({ ...snapshot, tickets: 0 }), undefined);
+	});
+
+	test("roster spending reduces profit one dollar at a time", () => {
+		const snapshot: LedgerSnapshot = {
+			conferenceTv: 0,
+			cfp: 0,
+			tickets: 20_000,
+			donations: 10_000,
+			nilFunding: 0,
+			subsidy: 0,
+			federal: 0,
+			sponsor: 0,
+			merch: 0,
+			bowl: 0,
+			salary: 6_000,
+			coaching: 5_000,
+			scouting: 0,
+			health: 0,
+			facilities: 0,
+			scholarships: 0,
+			otherSports: 0,
+			debtService: 0,
+		};
+
+		assert.equal(profitAtNilBudget(snapshot, 6_000), 19_000);
+		assert.equal(profitAtNilBudget(snapshot, 10_000), 15_000);
+		assert.equal(profitAtNilBudget(snapshot, 12_000), 13_000);
+		assert.equal(breakEvenNilSpend(snapshot), 25_000);
+		assert.equal(
+			breakEvenNilSpend({ ...snapshot, tickets: 0, donations: 0 }),
+			undefined,
+		);
 	});
 });
 
@@ -277,7 +334,7 @@ describe("year to year changes", () => {
 		assert.notEqual(outside?.cells[1]?.hint?.includes("15"), true);
 	});
 
-	test("explains donor NIL and unused NIL as different lines", () => {
+	test("folds historical donor NIL into donations and keeps the clawback expense", () => {
 		const ledger = buildTeamLedger(
 			[
 				season({
@@ -300,23 +357,16 @@ describe("year to year changes", () => {
 		const detail = (key: string) =>
 			ledger.changes.find((change) => change.key === key)?.detail ?? "";
 
+		assert.equal(amount(ledger, "revenues.donations", 0), 10_000);
+		assert.equal(amount(ledger, "revenues.donations", 1), 8_000);
 		assert.equal(
-			detail("revenues.nilFunding").includes(
-				"Unused donor money does not become profit.",
-			),
-			true,
-		);
-		assert.equal(
-			detail("revenues.nilFunding").includes("Alumni wealth"),
+			ledger.rows.some((row) => row.key === "revenues.nilFunding"),
 			false,
 		);
+		assert.equal(detail("revenues.donations"), "Alumni wealth 50 to 40.");
 		assert.equal(
 			detail("expenses.nilUnused"),
 			"Unused donor funding is clawed back at the end of the season and does not become profit.",
-		);
-		assert.notEqual(
-			detail("revenues.nilFunding"),
-			detail("expenses.nilUnused"),
 		);
 	});
 

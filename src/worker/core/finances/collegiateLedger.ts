@@ -347,15 +347,16 @@ export const postCollegiateAnnual = async (season: number) => {
 			confMediaDeal: confDeal,
 		});
 		const prestige = teamSeason.prestige ?? 50;
-		const donations = alumniDonationsForTeam(
+		const alumni = alumniDonationsForTeam(
 			team,
 			teamSeason,
 			season,
 			priorRowsByTid.get(team.tid),
 		);
-		const nilFunding = isFederalSupportSchool(team.region)
+		const nilPool = isFederalSupportSchool(team.region)
 			? 0
 			: getTeamNilPoolLimit(team, teamSeason);
+		const donations = postedDonorRevenue(alumni, nilPool);
 		const federal = isFederalSupportSchool(team.region) ? FEDERAL_SUPPORT : 0;
 		const scholarships = scholarshipExpense(tier, team.region);
 		const confName = confsByCid.get(team.cid)?.name ?? "";
@@ -395,13 +396,13 @@ export const postCollegiateAnnual = async (season: number) => {
 			cfp: cfpShare,
 			tickets,
 			donations,
-			nilFunding,
+			nilFunding: 0,
 			subsidy,
 			federal,
 			sponsor: 0,
 			merch: 0,
 			bowl: 0,
-			salary: nilFunding,
+			salary: nilPool,
 			coaching,
 			scouting,
 			health,
@@ -410,33 +411,31 @@ export const postCollegiateAnnual = async (season: number) => {
 			otherSports,
 			debtService: debt,
 		};
-		const profitAtFunding = ledgerProfit(snapshot);
+		const profitAtPool = ledgerProfit(snapshot);
 
 		teamSeason.revenues.conferenceTv = media;
 		teamSeason.revenues.cfp = cfpShare;
 		teamSeason.revenues.donations = donations;
-		teamSeason.revenues.nilFunding = nilFunding;
+		teamSeason.revenues.nilFunding = 0;
 		teamSeason.revenues.subsidy = subsidy;
 		teamSeason.revenues.federal = federal;
 		teamSeason.expenses.scholarships = scholarships;
 		teamSeason.expenses.otherSports = otherSports;
 		teamSeason.expenses.debtService = debt;
 		if (!userControlsTeam(team.tid) && !isFederalSupportSchool(team.region)) {
-			team.budget.nil = cpuNilBudget(nilFunding, profitAtFunding);
+			team.budget.nil = cpuNilBudget(nilPool, profitAtPool);
 			await idb.cache.teams.put(team);
 		}
-		const nilCash = Math.min(nilFunding, nilBudgetOrFunding(team, teamSeason));
-		teamSeason.nilCashPosted = nilCash;
-		teamSeason.cash +=
-			media +
-			cfpShare +
-			donations +
-			nilCash +
-			subsidy +
-			federal -
-			scholarships -
-			otherSports -
-			debt;
+		teamSeason.cash += annualDepartmentCash({
+			media,
+			cfp: cfpShare,
+			donations,
+			subsidy,
+			federal,
+			scholarships,
+			otherSports,
+			debt,
+		});
 		teamSeason.collegiateAnnualPosted = true;
 		await idb.cache.teamSeasons.put(teamSeason);
 	}
@@ -480,18 +479,42 @@ export const seasonOpenerHype = (
 export const initialCollegiateCash = (tier: CollegiateTier, prestige: number) =>
 	startingCash(tier, prestige);
 
-export const nilBudgetOrFunding = (team: Team, teamSeason?: TeamSeason) => {
-	if (isFederalSupportSchool(team.region)) {
-		return 0;
-	}
-	if (typeof team.budget.nil === "number") {
-		return team.budget.nil;
-	}
-	return getTeamNilPoolLimit(team, teamSeason);
+/** Alumni gifts and the NIL pool post as one donations line. */
+export const postedDonorRevenue = (alumniDonations: number, nilPool: number) =>
+	alumniDonations + nilPool;
+
+/** Cash recognized when the annual lines post. Roster payroll is charged later, per game. */
+export const annualDepartmentCash = (input: {
+	media: number;
+	cfp: number;
+	donations: number;
+	subsidy: number;
+	federal: number;
+	scholarships: number;
+	otherSports: number;
+	debt: number;
+}) =>
+	input.media +
+	input.cfp +
+	input.donations +
+	input.subsidy +
+	input.federal -
+	input.scholarships -
+	input.otherSports -
+	input.debt;
+
+type DonorNilSeason = {
+	cash: number;
+	nilCashPosted?: number;
+	revenues: { nilFunding?: number };
+	expenses: { salary?: number; nilUnused?: number };
 };
 
-export const restrictUnusedNil = (teamSeason: TeamSeason) => {
+export const restrictUnusedNil = (teamSeason: DonorNilSeason) => {
 	const funding = teamSeason.revenues.nilFunding ?? 0;
+	if (funding <= 0) {
+		return;
+	}
 	const spent = teamSeason.expenses.salary ?? 0;
 	const posted = teamSeason.nilCashPosted ?? funding;
 	const recognized = Math.min(funding, spent);
@@ -522,27 +545,25 @@ const projectedBudget = (
 		collegiateTicketPrice(tier, teamSeason.hype, pop),
 		homeGames(),
 	);
-	const donations = alumniDonationsForTeam(
-		team,
-		teamSeason,
-		season,
-		recordSeason,
-	);
-	const nilFunding = getTeamNilPoolLimit(team, teamSeason);
+	const alumni = alumniDonationsForTeam(team, teamSeason, season, recordSeason);
+	const nilPool = isFederalSupportSchool(team.region)
+		? 0
+		: getTeamNilPoolLimit(team, teamSeason);
+	const donations = postedDonorRevenue(alumni, nilPool);
 	const earned = media + cfpShare + donations + tickets;
 	const subsidy = subsidyFor(tier, earned);
-	const profitAtFunding = ledgerProfit({
+	const profitAtPool = ledgerProfit({
 		conferenceTv: media,
 		cfp: cfpShare,
 		tickets,
 		donations,
-		nilFunding,
+		nilFunding: 0,
 		subsidy,
 		federal: 0,
 		sponsor: 0,
 		merch: 0,
 		bowl: 0,
-		salary: nilFunding,
+		salary: nilPool,
 		coaching: sliderAnnualCost(tier, team.budget.coaching, "coaching"),
 		scouting: sliderAnnualCost(tier, team.budget.scouting, "scouting"),
 		health: sliderAnnualCost(tier, team.budget.health, "health"),
@@ -551,7 +572,7 @@ const projectedBudget = (
 		otherSports: otherSportsExpense(tier, media, cfpShare),
 		debtService: debtPayment(teamSeason.stadiumDebt ?? 0),
 	});
-	return cpuNilBudget(nilFunding, profitAtFunding);
+	return cpuNilBudget(nilPool, profitAtPool);
 };
 
 export const setCpuNilBudgets = async (season: number) => {
