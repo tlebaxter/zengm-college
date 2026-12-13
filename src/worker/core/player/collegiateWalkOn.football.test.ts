@@ -387,7 +387,7 @@ test("a paid freshman or sophomore walks on until he is in the paid slots", asyn
 	assert.strictEqual(sophomore.contractDemand?.amount, 0);
 });
 
-test("a walk-on can be paid the chart, and a $0 deal cannot cover two seasons", async () => {
+test("a $0 portal demand is only a one-year walk-on", async () => {
 	const teams = prepareLeague(1);
 	g.setWithoutSavingToDB("phase", PHASE.FREE_AGENCY);
 	const blockers = Array.from({ length: 6 }, (_, index) => {
@@ -433,21 +433,20 @@ test("a walk-on can be paid the chart, and a $0 deal cannot cover two seasons", 
 		{ amount: 0, exp: g.get("season") + 1 },
 		55,
 	);
-	const freeYear = options.find(
-		(option) => option.years === 1 && option.amount === 0,
+	assert.deepStrictEqual(
+		options.map((option) => ({
+			amount: option.amount,
+			exp: option.exp,
+			years: option.years,
+		})),
+		[
+			{
+				amount: 0,
+				exp: g.get("season") + 1,
+				years: 1,
+			},
+		],
 	);
-	const paidYear = options.find(
-		(option) => option.years === 1 && option.amount > 0,
-	);
-	assert(freeYear !== undefined);
-	assert.strictEqual(freeYear.smallestAmount, true);
-	assert(paidYear !== undefined);
-	assert(
-		options.some(
-			(option) => option.years > 1 && option.amount > paidYear.amount,
-		),
-	);
-	assert(options.every((option) => option.years === 1 || option.amount > 0));
 
 	const renewed = await contractNegotiation.accept({
 		negotiation,
@@ -466,6 +465,84 @@ test("a walk-on can be paid the chart, and a $0 deal cannot cover two seasons", 
 		multiYear,
 		"Walk-on ($0 NIL) contracts can only be for 1 season.",
 	);
+});
+
+test("a high-overall portal player at $0 can walk on for the next season", async () => {
+	const teams = prepareLeague(1);
+	g.setWithoutSavingToDB("phase", PHASE.FREE_AGENCY);
+	const star = makeReceiver(PLAYER.FREE_AGENT, 70, ["L"]);
+	star.highSchoolClassYear = g.get("season") - 1;
+	star.draft.year = g.get("season") - 1;
+	star.contractDemand = {
+		amount: 0,
+		exp: g.get("season") + 1,
+	};
+	star.stats = [
+		{
+			gp: 12,
+			playoffs: false,
+			season: g.get("season") - 1,
+			tid: 0,
+		},
+	] as typeof star.stats;
+	await resetCache({
+		players: [star],
+		teams,
+		teamSeasons: seasonRows(teams, 40000),
+	});
+	const p = (
+		await idb.cache.players.indexGetAll("playersByTid", PLAYER.FREE_AGENT)
+	)[0];
+	if (!p) {
+		throw new Error("Expected the portal player");
+	}
+
+	const mood = await player.moodInfo(p, g.get("userTid"));
+	assert.strictEqual(mood.contractAmount, 0);
+	assert.strictEqual(mood.willing, true);
+
+	const negotiation = await contractNegotiation.create(p.pid, false);
+	if (typeof negotiation === "string") {
+		throw new Error(negotiation);
+	}
+	const options = await generateContractOptions(
+		negotiation,
+		{ amount: mood.contractAmount / 1000, exp: g.get("season") + 1 },
+		70,
+	);
+	assert.deepStrictEqual(
+		options.map((option) => ({
+			amount: option.amount,
+			exp: option.exp,
+			years: option.years,
+		})),
+		[
+			{
+				amount: 0,
+				exp: g.get("season") + 1,
+				years: 1,
+			},
+		],
+	);
+
+	const signed = await contractNegotiation.accept({
+		negotiation,
+		amount: 0,
+		exp: g.get("season") + 1,
+		dryRun: false,
+	});
+	assert.strictEqual(typeof signed, "function");
+	const after = await idb.cache.players.get(p.pid);
+	if (!after) {
+		throw new Error("Expected the signed player");
+	}
+	const contract = getCurrentContract(after);
+	if (!contract) {
+		throw new Error("Expected a walk-on contract");
+	}
+	assert.strictEqual(after.tid, g.get("userTid"));
+	assert.strictEqual(contract.amounts[0], 0);
+	assert.strictEqual(getContractExp(contract), g.get("season") + 1);
 });
 
 test("Fame is the only buried player who enters the portal", () => {

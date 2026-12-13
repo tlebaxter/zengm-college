@@ -45,8 +45,8 @@ const decreaseDemands = async () => {
 			g.get("phase") === PHASE.FREE_AGENCY &&
 			portalDaysLeft > 0
 		) {
-			// Every demand reaches $0 on the last portal day. The school changes the
-			// offer, not this stored ask.
+			// Every demand reaches $0 on the last portal day. A stored $0 ask is a
+			// one-year walk-on for the next season.
 			contractDemand.amount -= contractDemand.amount / portalDaysLeft;
 		} else {
 			const baseAmount = 50 * Math.sqrt(g.get("maxContract") / 20000);
