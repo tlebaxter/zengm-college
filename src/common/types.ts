@@ -949,7 +949,6 @@ export type FeederLinkLocal = {
 	collegeTeamLabel: string;
 	collegeDashboardUrl: string;
 	collegeRosterUrl: string;
-	collegeAlumniUrl: string;
 	proDashboardUrl: string;
 	proDraftUrl: string;
 };

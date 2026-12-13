@@ -91,7 +91,6 @@ test("buildFeederLinkLocal builds URLs and activeRole for college league", () =>
 	assert.equal(feederLink.collegeTeamLabel, "Alabama Crimson Tide");
 	assert.equal(feederLink.collegeDashboardUrl, "/l/1");
 	assert.equal(feederLink.collegeRosterUrl, "/l/1/roster");
-	assert.equal(feederLink.collegeAlumniUrl, "/l/1/feeder_alumni");
 	assert.equal(feederLink.proDashboardUrl, "/l/2");
 	assert.equal(feederLink.proDraftUrl, "/l/2/draft");
 });

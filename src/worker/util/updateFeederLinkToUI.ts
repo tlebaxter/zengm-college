@@ -31,9 +31,6 @@ export const buildFeederLinkLocal = ({
 	return {
 		activeRole,
 		awaitingCollegeResign,
-		collegeAlumniUrl: commonHelpers.leagueUrlBase(collegeLid, [
-			"feeder_alumni",
-		]),
 		collegeDashboardUrl: commonHelpers.leagueUrlBase(collegeLid, []),
 		collegeLeagueName: collegeMeta.name,
 		collegeLid,
