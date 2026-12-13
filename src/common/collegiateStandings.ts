@@ -194,6 +194,12 @@ export const groupConferencesByTier = <T extends ConferenceForTier>(
 	});
 };
 
+// "o" is out of contention. Conference tables show it. The CFP and AP polls do not.
+export const clinchMarkForStandingsTable = (
+	mark: "w" | "x" | "y" | "z" | "o" | undefined,
+	table: "conference" | "poll",
+) => (table === "poll" && mark === "o" ? undefined : mark);
+
 // Matches helpers.gb: games behind the first team in this ordered group.
 export const gamesBehind = (
 	leader: { won: number; lost: number },

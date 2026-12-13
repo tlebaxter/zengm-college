@@ -6,6 +6,7 @@ import {
 	groupConferencesByTier,
 	nationalStandingsAreCapped,
 	NATIONAL_STANDINGS_FULL_MAX,
+	clinchMarkForStandingsTable,
 	takePollStandings,
 	resolveStandingsType,
 	takeNationalStandings,
@@ -311,4 +312,12 @@ test("points standings leave subdivision games back at zero", () => {
 		teams.map((team) => team.rank.subdivision),
 		[1, 2],
 	);
+});
+
+test("out of contention shows on a conference table and not on the CFP poll", () => {
+	assert.equal(clinchMarkForStandingsTable("o", "conference"), "o");
+	assert.equal(clinchMarkForStandingsTable("o", "poll"), undefined);
+	assert.equal(clinchMarkForStandingsTable("x", "poll"), "x");
+	assert.equal(clinchMarkForStandingsTable("x", "conference"), "x");
+	assert.equal(clinchMarkForStandingsTable(undefined, "poll"), undefined);
 });
