@@ -9,10 +9,14 @@ import {
 	countableBowlWins,
 	appearanceFeeForInvite,
 	brandedWeekZero,
+	boardSeasons,
+	defaultSeriesSeasons,
 	evaluateOffer,
 	hasSignableOffer,
 	fiveConferenceHomeYear,
 	guaranteeForVisit,
+	moveSeriesSeason,
+	seedSeriesDraft,
 	pickHawaiiVisitor,
 	pickInternationalInvites,
 	postGuarantee,
@@ -307,8 +311,193 @@ describe("oocScheduling", () => {
 		assert.strictEqual(hah.ok, true);
 		if (hah.ok) {
 			assert.strictEqual(hah.legs[0]!.guarantee, 0);
+			assert.strictEqual(hah.legs[0]!.season, 2027);
 			assert.strictEqual(hah.legs[1]!.guarantee, 0);
+			assert.strictEqual(hah.legs[1]!.season, 2028);
 		}
+	});
+
+	test("home-and-home and two-for-one years can skip seasons", () => {
+		const osu = school({
+			tid: 1,
+			abbrev: "OSU",
+			tier: "P4",
+			prestige: 94,
+			stadiumCapacity: 102780,
+		});
+		const toledo = school({
+			tid: 2,
+			abbrev: "TOL",
+			tier: "G6",
+			prestige: 66,
+			stadiumCapacity: 26000,
+			conferenceGames: 8,
+		});
+		const open = (_tid: number, season: number) => openYear(season);
+
+		const hah = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "homeAndHome",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			userHomeFirst: true,
+			seasons: [2030, 2027],
+			cpu: false,
+			availability: open,
+		});
+		assert.strictEqual(hah.ok, true);
+		if (hah.ok) {
+			assert.deepStrictEqual(
+				hah.legs.map((leg) => [leg.season, leg.home.abbrev, leg.guarantee]),
+				[
+					[2030, "TOL", 0],
+					[2027, "OSU", 0],
+				],
+			);
+		}
+
+		const series = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			seasons: [2027, 2031, 2029],
+			twoForOneReturnIndex: 1,
+			cpu: false,
+			availability: open,
+		});
+		assert.strictEqual(series.ok, true);
+		if (series.ok) {
+			assert.deepStrictEqual(
+				series.legs.map((leg) => [
+					leg.season,
+					leg.home.abbrev,
+					leg.guarantee > 0,
+				]),
+				[
+					[2027, "OSU", true],
+					[2031, "TOL", false],
+					[2029, "OSU", true],
+				],
+			);
+		}
+
+		const duplicate = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "homeAndHome",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			seasons: [2028, 2028],
+			cpu: false,
+			availability: open,
+		});
+		assert.strictEqual(duplicate.ok, false);
+		if (!duplicate.ok) {
+			assert.match(duplicate.reason, /own season/);
+		}
+
+		const outside = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			seasons: [2027, 2029, 2040],
+			twoForOneReturnIndex: 1,
+			cpu: false,
+			availability: open,
+		});
+		assert.strictEqual(outside.ok, false);
+		if (!outside.ok) {
+			assert.match(outside.reason, /scheduling window/);
+		}
+
+		// A locked return stays put when Toledo cannot travel in 2027.
+		const locked = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			seasons: [2027, 2028, 2029],
+			twoForOneReturnIndex: 1,
+			cpu: false,
+			availability: (tid, season) =>
+				tid === toledo.tid && season === 2027
+					? openYear(season, { signedOoc: 2, roadOoc: 2 })
+					: openYear(season),
+		});
+		assert.strictEqual(locked.ok, false);
+
+		const flexible = evaluateOffer({
+			user: toledo,
+			opponent: osu,
+			kind: "twoForOne",
+			firstSeason: 2027,
+			currentSeason: 2027,
+			seasons: [2027, 2028, 2029],
+			cpu: false,
+			availability: (tid, season) =>
+				tid === toledo.tid && season === 2027
+					? openYear(season, { signedOoc: 2, roadOoc: 2 })
+					: openYear(season),
+		});
+		assert.strictEqual(flexible.ok, true);
+		if (flexible.ok) {
+			const returnLeg = flexible.legs.find(
+				(leg) => leg.home.tid === toledo.tid,
+			);
+			assert.strictEqual(returnLeg?.season, 2027);
+		}
+	});
+
+	test("series years start at the opened season and stay on the board", () => {
+		const board = boardSeasons(2026);
+		assert.deepStrictEqual(
+			board,
+			[2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033],
+		);
+		assert.deepStrictEqual(defaultSeriesSeasons(2026, 2, board), [2026, 2027]);
+		assert.deepStrictEqual(
+			defaultSeriesSeasons(2032, 3, board),
+			[2031, 2032, 2033],
+		);
+		assert.deepStrictEqual(
+			moveSeriesSeason([2026, 2028, 2030], 2, 2026),
+			[2030, 2028, 2026],
+		);
+
+		const toledo = school({
+			tid: 2,
+			abbrev: "TOL",
+			tier: "G6",
+			prestige: 66,
+			stadiumCapacity: 26000,
+			conferenceGames: 8,
+		});
+		const osu = school({
+			tid: 1,
+			abbrev: "OSU",
+			tier: "P4",
+			prestige: 94,
+			stadiumCapacity: 102780,
+		});
+		const draft = seedSeriesDraft({
+			user: toledo,
+			opponent: osu,
+			anchor: 2033,
+			currentSeason: 2026,
+			availability: (_tid, season) => openYear(season),
+		});
+		assert.strictEqual(draft.homeAndHome.userSeason, 2033);
+		assert.strictEqual(draft.homeAndHome.opponentSeason, 2032);
+		assert.deepStrictEqual(
+			[...draft.twoForOne.paid, draft.twoForOne.returnSeason].sort(),
+			[2031, 2032, 2033],
+		);
 	});
 
 	test("neutral site uses guaranteeForVisit for the designated home", () => {

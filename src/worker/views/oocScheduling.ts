@@ -4,6 +4,7 @@ import {
 	brandedWeekZero,
 	buyoutDue,
 	HAWAII_ABBREV,
+	OOC_BOARD_YEARS,
 } from "../../common/oocScheduling.ts";
 import {
 	loadSchedulingSchools,
@@ -191,7 +192,7 @@ export default defineView({
 				? schedulingSummary(user, seasonYear, active)
 				: undefined;
 			const years = Array.from(
-				{ length: 8 },
+				{ length: OOC_BOARD_YEARS },
 				(_, offset) => seasonYear + offset,
 			);
 			return {

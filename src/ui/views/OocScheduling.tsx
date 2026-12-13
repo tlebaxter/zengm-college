@@ -1,15 +1,19 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import type { View } from "../../common/types.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { TeamLogoInline } from "../components/TeamLogoInline.tsx";
 import { COLLEGIATE_CONFERENCE_LOGOS } from "../../common/collegeNameAliases.ts";
 import {
+	buildOfferLegs,
 	evaluateOffer,
 	hasSignableOffer,
+	moveSeriesSeason,
+	seedSeriesDraft,
 	type OfferKind,
 	type OocSchool,
 	type SeasonAvailability,
+	type SeriesDraft,
 } from "../../common/oocScheduling.ts";
 
 const DEALS: {
@@ -138,6 +142,52 @@ const luminance = (hex: string) => {
 };
 
 const ink = (hex: string) => (luminance(hex) > 160 ? "#1a1a1a" : "#ffffff");
+
+const YearMenu = ({
+	label,
+	season,
+	seasons,
+	onChange,
+}: {
+	label: string;
+	season: number;
+	seasons: readonly number[];
+	onChange: (season: number) => void;
+}) => (
+	<select
+		aria-label={label}
+		className="form-select form-select-sm ooc-leg-year"
+		onChange={(event) => {
+			const next = Number(event.target.value);
+			if (Number.isInteger(next)) {
+				onChange(next);
+			}
+		}}
+		value={season}
+	>
+		{seasons.map((year) => (
+			<option key={year} value={year}>
+				{year}
+			</option>
+		))}
+	</select>
+);
+
+const SeriesDraftPicker = ({
+	initial,
+	children,
+}: {
+	initial: SeriesDraft;
+	children: (
+		draft: SeriesDraft,
+		update: (recipe: (current: SeriesDraft) => SeriesDraft) => void,
+	) => ReactNode;
+}) => {
+	const [draft, setDraft] = useState(initial);
+	return children(draft, (recipe) => {
+		setDraft(recipe);
+	});
+};
 
 const bannerColor = (colors: [string, string, string]) =>
 	colors.find((color) => luminance(color) < 150) ?? "#1b2838";
@@ -276,6 +326,10 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 		kind: OfferKind,
 		userHomeFirst: boolean | undefined,
 		designatedHomeTid: number | undefined,
+		series?: {
+			seasons: number[];
+			twoForOneReturnIndex?: 0 | 1 | 2;
+		},
 	) => {
 		if (!opponent || !selectedYear) {
 			return;
@@ -297,6 +351,14 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 					week <= 13
 						? week
 						: undefined,
+				...(series
+					? {
+							seasons: series.seasons,
+							...(series.twoForOneReturnIndex !== undefined
+								? { twoForOneReturnIndex: series.twoForOneReturnIndex }
+								: {}),
+						}
+					: {}),
 			});
 			setWarning(result.warning);
 			setOpponentTid(undefined);
@@ -475,6 +537,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				.ooc-school.is-selected { outline: 2px solid var(--ooc-accent); }
 				.ooc-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 				.ooc-offer { border: 1px solid var(--bs-border-color); border-radius: 12px; padding: 12px; background: var(--bs-body-bg); }
+				.ooc-leg-year { width: 5.7rem; margin-inline: auto; padding-left: 0.35rem; padding-right: 1.1rem; }
 				.ooc-future { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
 				.ooc-conf {
 					border: 1px dashed var(--bs-border-color); border-radius: 12px; min-height: 72px;
@@ -932,121 +995,343 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 											<div className="ooc-at">vs</div>
 											<Side align="end" school={opponent} />
 										</div>
-										<div className="ooc-offers">
-											{DEALS.map((deal) => {
-												const quotes = deal.sides.map((side) => {
-													const designated =
-														side.neutralHome === "opponent"
-															? opponent.tid
-															: user.tid;
-													return {
-														side,
-														designated,
-														result: evaluateOffer({
-															user: asSchool(user),
-															opponent: asSchool(opponent),
-															kind: deal.kind,
-															firstSeason: selectedYear.season,
-															currentSeason: props.season,
-															userHomeFirst: side.userHomeFirst,
-															designatedHomeTid: designated,
-															cpu: false,
-															availability,
-														}),
-													};
-												});
-												const picked = quotes[dealSide[deal.kind]] ?? quotes[0];
-												if (!picked) {
-													return null;
-												}
-												const price = picked.result.ok
-													? picked.result.legs.reduce(
-															(sum, leg) => sum + leg.guarantee,
-															0,
-														)
-													: 0;
-												return (
-													<div className="ooc-offer" key={deal.kind}>
-														<div className="d-flex justify-content-between gap-2">
-															<div className="fw-semibold">{deal.label}</div>
-															<div className="small text-body-secondary">
-																{deal.years}{" "}
-																{deal.years === 1 ? "year" : "years"}
-															</div>
-														</div>
-														{quotes.length > 1 ? (
-															<div className="d-flex flex-wrap gap-2 my-2">
-																{quotes.map((quote, index) => (
-																	<button
-																		className={`btn btn-sm ${dealSide[deal.kind] === index ? "btn-primary" : "btn-outline-secondary"}`}
-																		key={quote.side.label}
-																		onClick={() =>
-																			setDealSide((current) => ({
-																				...current,
-																				[deal.kind]: index,
-																			}))
-																		}
-																		type="button"
-																	>
-																		{quote.side.label}
-																		{" · "}
-																		{quote.result.ok
-																			? dollars(
-																					quote.result.legs.reduce(
-																						(sum, leg) => sum + leg.guarantee,
-																						0,
-																					),
-																				)
-																			: "Unavailable"}
-																	</button>
-																))}
-															</div>
-														) : null}
-														{picked.result.ok ? (
-															<>
-																<div className="d-flex gap-2 mb-2">
-																	{picked.result.legs.map((leg) => (
-																		<div
-																			className="text-center"
-																			key={`${leg.season}-${leg.home.tid}`}
-																		>
-																			<Mark
-																				school={byTid.get(leg.home.tid)}
-																				size={28}
-																			/>
-																			<div className="small">{leg.season}</div>
-																			<div className="small">
-																				{dollars(leg.guarantee)}
-																			</div>
-																		</div>
-																	))}
-																</div>
-																<button
-																	className="btn btn-sm btn-success"
-																	disabled={pending}
-																	onClick={() =>
-																		sign(
-																			deal.kind,
-																			picked.side.userHomeFirst,
-																			deal.kind === "neutral"
-																				? picked.designated
-																				: undefined,
-																		)
-																	}
-																	type="button"
-																>
-																	Sign · {dollars(price)}
-																</button>
-															</>
-														) : (
-															<p className="small text-body-secondary mb-0 mt-2">
-																{picked.result.reason}
-															</p>
-														)}
-													</div>
-												);
+										<SeriesDraftPicker
+											initial={seedSeriesDraft({
+												user: asSchool(user),
+												opponent: asSchool(opponent),
+												anchor: selectedYear.season,
+												currentSeason: props.season,
+												availability,
 											})}
-										</div>
+											key={`${opponent.tid}-${selectedYear.season}`}
+										>
+											{(draft, update) => (
+												<div className="ooc-offers">
+													{DEALS.map((deal) => {
+														if (
+															deal.kind === "homeAndHome" ||
+															deal.kind === "twoForOne"
+														) {
+															const seasons =
+																deal.kind === "homeAndHome"
+																	? [
+																			draft.homeAndHome.userSeason,
+																			draft.homeAndHome.opponentSeason,
+																		]
+																	: [
+																			draft.twoForOne.paid[0],
+																			draft.twoForOne.returnSeason,
+																			draft.twoForOne.paid[1],
+																		];
+															const seriesOptions =
+																deal.kind === "twoForOne"
+																	? {
+																			seasons,
+																			twoForOneReturnIndex: 1 as const,
+																			userHomeFirst: true,
+																		}
+																	: { seasons, userHomeFirst: true };
+															const built = buildOfferLegs(
+																asSchool(user),
+																asSchool(opponent),
+																deal.kind,
+																selectedYear.season,
+																seriesOptions,
+															);
+															const quoted = evaluateOffer({
+																user: asSchool(user),
+																opponent: asSchool(opponent),
+																kind: deal.kind,
+																firstSeason: selectedYear.season,
+																currentSeason: props.season,
+																cpu: false,
+																availability,
+																...seriesOptions,
+															});
+															const price = quoted.ok
+																? quoted.legs.reduce(
+																		(sum, leg) => sum + leg.guarantee,
+																		0,
+																	)
+																: 0;
+															const saturday =
+																week !== undefined &&
+																week >= 1 &&
+																week <= 13 &&
+																selectedYear.season === props.season
+																	? week
+																	: undefined;
+															const setSeason = (
+																index: number,
+																next: number,
+															) => {
+																update((current) => {
+																	if (deal.kind === "homeAndHome") {
+																		const moved = moveSeriesSeason(
+																			[
+																				current.homeAndHome.userSeason,
+																				current.homeAndHome.opponentSeason,
+																			],
+																			index,
+																			next,
+																		);
+																		const userSeason = moved[0];
+																		const opponentSeason = moved[1];
+																		if (
+																			userSeason === undefined ||
+																			opponentSeason === undefined
+																		) {
+																			return current;
+																		}
+																		return {
+																			...current,
+																			homeAndHome: {
+																				userSeason,
+																				opponentSeason,
+																			},
+																		};
+																	}
+																	const moved = moveSeriesSeason(
+																		[
+																			current.twoForOne.paid[0],
+																			current.twoForOne.returnSeason,
+																			current.twoForOne.paid[1],
+																		],
+																		index,
+																		next,
+																	);
+																	const first = moved[0];
+																	const returnSeason = moved[1];
+																	const second = moved[2];
+																	if (
+																		first === undefined ||
+																		returnSeason === undefined ||
+																		second === undefined
+																	) {
+																		return current;
+																	}
+																	return {
+																		...current,
+																		twoForOne: {
+																			paid: [first, second],
+																			returnSeason,
+																		},
+																	};
+																});
+															};
+															return (
+																<div className="ooc-offer" key={deal.kind}>
+																	<div className="d-flex justify-content-between gap-2">
+																		<div className="fw-semibold">
+																			{deal.label}
+																		</div>
+																		<div className="small text-body-secondary">
+																			{deal.years} years
+																		</div>
+																	</div>
+																	<div className="d-flex flex-wrap gap-2 my-2">
+																		{built
+																			.map((leg, index) => ({ leg, index }))
+																			.sort(
+																				(left, right) =>
+																					left.leg.season - right.leg.season ||
+																					left.index - right.index,
+																			)
+																			.map(({ leg, index }) => (
+																				<div
+																					className="text-center"
+																					key={`${deal.kind}-${index}`}
+																				>
+																					<Mark
+																						school={byTid.get(leg.home.tid)}
+																						size={28}
+																					/>
+																					<div className="small fw-semibold">
+																						{leg.home.abbrev}
+																					</div>
+																					<YearMenu
+																						label={`${leg.home.abbrev} hosts`}
+																						onChange={(next) =>
+																							setSeason(index, next)
+																						}
+																						season={leg.season}
+																						seasons={props.years.map(
+																							(entry) => entry.season,
+																						)}
+																					/>
+																					<div className="small">
+																						{dollars(leg.guarantee)}
+																					</div>
+																					{deal.kind === "twoForOne" &&
+																					leg.guarantee === 0 ? (
+																						<div className="small text-body-secondary">
+																							Return
+																						</div>
+																					) : null}
+																				</div>
+																			))}
+																	</div>
+																	{saturday !== undefined &&
+																	seasons.includes(props.season) ? (
+																		<p className="small text-body-secondary mb-2">
+																			Week {saturday} is the {props.season}{" "}
+																			game.
+																		</p>
+																	) : null}
+																	{saturday !== undefined &&
+																	!seasons.includes(props.season) ? (
+																		<p className="small text-body-secondary mb-2">
+																			Week {saturday} stays open.
+																		</p>
+																	) : null}
+																	{quoted.ok ? (
+																		<button
+																			className="btn btn-sm btn-success"
+																			disabled={pending}
+																			onClick={() =>
+																				sign(deal.kind, true, undefined, {
+																					seasons,
+																					...(deal.kind === "twoForOne"
+																						? {
+																								twoForOneReturnIndex:
+																									1 as const,
+																							}
+																						: {}),
+																				})
+																			}
+																			type="button"
+																		>
+																			Sign · {dollars(price)}
+																		</button>
+																	) : (
+																		<p className="small text-body-secondary mb-0">
+																			{quoted.reason}
+																		</p>
+																	)}
+																</div>
+															);
+														}
+														const quotes = deal.sides.map((side) => {
+															const designated =
+																side.neutralHome === "opponent"
+																	? opponent.tid
+																	: user.tid;
+															return {
+																side,
+																designated,
+																result: evaluateOffer({
+																	user: asSchool(user),
+																	opponent: asSchool(opponent),
+																	kind: deal.kind,
+																	firstSeason: selectedYear.season,
+																	currentSeason: props.season,
+																	userHomeFirst: side.userHomeFirst,
+																	designatedHomeTid: designated,
+																	cpu: false,
+																	availability,
+																}),
+															};
+														});
+														const picked =
+															quotes[dealSide[deal.kind]] ?? quotes[0];
+														if (!picked) {
+															return null;
+														}
+														const price = picked.result.ok
+															? picked.result.legs.reduce(
+																	(sum, leg) => sum + leg.guarantee,
+																	0,
+																)
+															: 0;
+														return (
+															<div className="ooc-offer" key={deal.kind}>
+																<div className="d-flex justify-content-between gap-2">
+																	<div className="fw-semibold">
+																		{deal.label}
+																	</div>
+																	<div className="small text-body-secondary">
+																		{deal.years}{" "}
+																		{deal.years === 1 ? "year" : "years"}
+																	</div>
+																</div>
+																{quotes.length > 1 ? (
+																	<div className="d-flex flex-wrap gap-2 my-2">
+																		{quotes.map((quote, index) => (
+																			<button
+																				className={`btn btn-sm ${dealSide[deal.kind] === index ? "btn-primary" : "btn-outline-secondary"}`}
+																				key={quote.side.label}
+																				onClick={() =>
+																					setDealSide((current) => ({
+																						...current,
+																						[deal.kind]: index,
+																					}))
+																				}
+																				type="button"
+																			>
+																				{quote.side.label}
+																				{" · "}
+																				{quote.result.ok
+																					? dollars(
+																							quote.result.legs.reduce(
+																								(sum, leg) =>
+																									sum + leg.guarantee,
+																								0,
+																							),
+																						)
+																					: "Unavailable"}
+																			</button>
+																		))}
+																	</div>
+																) : null}
+																{picked.result.ok ? (
+																	<>
+																		<div className="d-flex gap-2 mb-2">
+																			{picked.result.legs.map((leg) => (
+																				<div
+																					className="text-center"
+																					key={`${leg.season}-${leg.home.tid}`}
+																				>
+																					<Mark
+																						school={byTid.get(leg.home.tid)}
+																						size={28}
+																					/>
+																					<div className="small">
+																						{leg.season}
+																					</div>
+																					<div className="small">
+																						{dollars(leg.guarantee)}
+																					</div>
+																				</div>
+																			))}
+																		</div>
+																		<button
+																			className="btn btn-sm btn-success"
+																			disabled={pending}
+																			onClick={() =>
+																				sign(
+																					deal.kind,
+																					picked.side.userHomeFirst,
+																					deal.kind === "neutral"
+																						? picked.designated
+																						: undefined,
+																				)
+																			}
+																			type="button"
+																		>
+																			Sign · {dollars(price)}
+																		</button>
+																	</>
+																) : (
+																	<p className="small text-body-secondary mb-0 mt-2">
+																		{picked.result.reason}
+																	</p>
+																)}
+															</div>
+														);
+													})}
+												</div>
+											)}
+										</SeriesDraftPicker>
 										{props.deals
 											.filter(
 												(deal) =>
