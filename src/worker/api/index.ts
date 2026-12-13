@@ -3489,6 +3489,17 @@ const signOocContract = async (
 	return signed;
 };
 
+const respondToWeekZeroInvite = async (
+	input: {
+		seriesId: string;
+		accept: boolean;
+	},
+	conditions: Conditions,
+) => {
+	await season.respondToWeekZeroInvite(input);
+	await toUI("realtimeUpdate", [["playerMovement"]], conditions);
+};
+
 const cancelOocContract = async (
 	input: {
 		contractId?: number;
@@ -5912,6 +5923,7 @@ const api = {
 		regenerateDraftClass,
 		regenerateSchedule,
 		signOocContract,
+		respondToWeekZeroInvite,
 		cancelOocContract,
 		releasePlayer,
 		expandVote,

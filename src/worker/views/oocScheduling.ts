@@ -1,6 +1,10 @@
 import { PHASE } from "../../common/constants.ts";
 import { isSport } from "../../common/sportFunctions.ts";
-import { buyoutDue, HAWAII_ABBREV } from "../../common/oocScheduling.ts";
+import {
+	brandedWeekZero,
+	buyoutDue,
+	HAWAII_ABBREV,
+} from "../../common/oocScheduling.ts";
 import {
 	loadSchedulingSchools,
 	prepareOocScheduling,
@@ -126,18 +130,24 @@ export default defineView({
 						contract.site === "neutral" &&
 						contract.internationalSite !== undefined,
 				)
-				.map((contract) => ({
-					contractId: contract.id,
-					seriesId: contract.seriesId,
-					homeTid: contract.homeTid,
-					awayTid: contract.awayTid,
-					homeAbbrev: byTid.get(contract.homeTid)?.abbrev,
-					awayAbbrev: byTid.get(contract.awayTid)?.abbrev,
-					site: contract.internationalSite ?? "",
-					appearanceFee: contract.appearanceFee ?? 0,
-					userInGame:
-						contract.homeTid === userTid || contract.awayTid === userTid,
-				}));
+				.map((contract) => {
+					const brand = brandedWeekZero(contract);
+					return {
+						contractId: contract.id,
+						seriesId: contract.seriesId,
+						homeTid: contract.homeTid,
+						awayTid: contract.awayTid,
+						homeAbbrev: byTid.get(contract.homeTid)?.abbrev,
+						awayAbbrev: byTid.get(contract.awayTid)?.abbrev,
+						site: contract.internationalSite ?? "",
+						eventName: brand?.name ?? contract.internationalSite ?? "",
+						place: brand?.place ?? "",
+						appearanceFee: contract.appearanceFee ?? 0,
+						offered: contract.inviteResponse === "offered",
+						userInGame:
+							contract.homeTid === userTid || contract.awayTid === userTid,
+					};
+				});
 			const busyWeeks = new Map<number, number[]>();
 			const noteBusy = (tid: number, week: number | undefined) => {
 				if (week === undefined || week < 1 || week > 13) {
@@ -185,6 +195,7 @@ export default defineView({
 							homeAbbrev: byTid.get(hawaii.homeTid)?.abbrev,
 							awayAbbrev: byTid.get(hawaii.awayTid)?.abbrev,
 							guarantee: hawaii.guarantee,
+							offered: hawaii.inviteResponse === "offered",
 						}
 					: undefined,
 				years: years.map((year) => ({
@@ -196,25 +207,29 @@ export default defineView({
 								contract.season === year &&
 								(contract.homeTid === userTid || contract.awayTid === userTid),
 						)
-						.map((contract) => ({
-							id: contract.id,
-							seriesId: contract.seriesId,
-							homeTid: contract.homeTid,
-							awayTid: contract.awayTid,
-							homeAbbrev: byTid.get(contract.homeTid)?.abbrev ?? "",
-							awayAbbrev: byTid.get(contract.awayTid)?.abbrev ?? "",
-							site: contract.site,
-							guarantee: contract.guarantee,
-							rivalry: contract.rivalry,
-							week: contract.week,
-							buyout: buyoutDue(contract, seasonYear),
-							...(contract.internationalSite
-								? { internationalSite: contract.internationalSite }
-								: {}),
-							...(contract.appearanceFee
-								? { appearanceFee: contract.appearanceFee }
-								: {}),
-						})),
+						.map((contract) => {
+							const brand = brandedWeekZero(contract);
+							return {
+								id: contract.id,
+								seriesId: contract.seriesId,
+								homeTid: contract.homeTid,
+								awayTid: contract.awayTid,
+								homeAbbrev: byTid.get(contract.homeTid)?.abbrev ?? "",
+								awayAbbrev: byTid.get(contract.awayTid)?.abbrev ?? "",
+								site: contract.site,
+								guarantee: contract.guarantee,
+								rivalry: contract.rivalry,
+								week: contract.week,
+								buyout: buyoutDue(contract, seasonYear),
+								...(contract.internationalSite
+									? { internationalSite: contract.internationalSite }
+									: {}),
+								...(brand?.name ? { eventName: brand.name } : {}),
+								...(contract.appearanceFee
+									? { appearanceFee: contract.appearanceFee }
+									: {}),
+							};
+						}),
 				})),
 				schools: schools.map((school) => ({
 					tid: school.tid,

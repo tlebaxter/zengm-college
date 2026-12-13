@@ -926,7 +926,11 @@ const generateCollegiateSchedule = (
 		a < b ? `${a}-${b}` : `${b}-${a}`;
 	const weekZeroPairs = new Set<string>();
 	for (const contract of locked) {
-		if (contract.season === g.get("season") && contract.week === 0) {
+		if (
+			contract.season === g.get("season") &&
+			contract.week === 0 &&
+			contract.cancelled !== true
+		) {
 			weekZeroPairs.add(weekZeroKey(contract.homeTid, contract.awayTid));
 		}
 	}

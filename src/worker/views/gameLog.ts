@@ -377,6 +377,8 @@ const updateGamesList = async ({
 			);
 			if (name) {
 				postseasonNames[game.gid] = name;
+			} else if (game.eventName) {
+				postseasonNames[game.gid] = game.eventName;
 			}
 		}
 

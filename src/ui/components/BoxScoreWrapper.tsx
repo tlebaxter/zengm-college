@@ -13,6 +13,7 @@ import { realtimeUpdate } from "../util/realtimeUpdate.ts";
 import { BoxScore } from "./BoxScore.tsx";
 import { range } from "../../common/utils.ts";
 import getWinner from "../../common/getWinner.ts";
+import { eventNamePlace } from "../../common/oocScheduling.ts";
 import { OverlayTrigger, Popover } from "react-bootstrap";
 import Note from "../views/Player/Note.tsx";
 import { TeamLogoInline } from "./TeamLogoInline.tsx";
@@ -1221,7 +1222,12 @@ export const BoxScoreWrapper = ({
 				sportState={sportState}
 			/>
 			Attendance: {helpers.numberWithCommas(boxScore.att)}
-			{boxScore.neutralSite ? (
+			{typeof boxScore.eventName === "string" && boxScore.eventName !== "" ? (
+				<>
+					<br />
+					{eventNamePlace(boxScore.eventName)}
+				</>
+			) : boxScore.neutralSite ? (
 				<>
 					<br />
 					Played at a neutral site

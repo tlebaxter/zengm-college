@@ -243,6 +243,7 @@ const newPhaseRegularSeason = async (
 	});
 
 	if (g.get("collegiateMode") && isSport("football")) {
+		await season.settleUnansweredWeekZero();
 		const abbrev = new Map(
 			teams.map((row) => [row.tid, row.seasonAttrs.abbrev ?? ""]),
 		);
@@ -257,7 +258,10 @@ const newPhaseRegularSeason = async (
 				)
 				.map((contract) => pairKey(contract.homeTid, contract.awayTid)),
 		);
-		const weekZero = locked.filter((contract) => contract.week === 0);
+		const weekZero = locked.filter(
+			(contract) =>
+				contract.week === 0 && contract.inviteResponse !== "offered",
+		);
 		const slate = locked.filter((contract) =>
 			contract.seriesId.startsWith("slate-"),
 		);
@@ -339,6 +343,7 @@ const newPhaseRegularSeason = async (
 				awayTid: contract.awayTid,
 				day: 1,
 				...(contract.site === "neutral" ? { neutralSite: true } : {}),
+				...(contract.eventName ? { eventName: contract.eventName } : {}),
 			})),
 			...dated.map((game) => ({
 				homeTid: game.homeTid,

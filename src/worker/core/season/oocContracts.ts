@@ -1,6 +1,8 @@
 import { COLLEGIATE_LOGO_MAP } from "../../../common/collegeTeamLogos.ts";
+import { PHASE } from "../../../common/constants.ts";
 import { isSport } from "../../../common/sportFunctions.ts";
 import {
+	brandedWeekZero,
 	buyoutDue,
 	buyoutFees,
 	campusConferenceHomes,
@@ -8,18 +10,22 @@ import {
 	evaluateOffer,
 	guaranteeForVisit,
 	HAWAII_ABBREV,
+	internationalEventByName,
 	isNeutralConferencePair,
 	nonScholarshipFcs,
 	notreDameAccSlice,
 	oocSlots,
 	pairKey,
+	pickHawaiiVisitor,
 	pickInternationalInvites,
 	postBuyout,
 	rivalryHomeAbbrev,
 	roadOocAllowed,
+	schoolAcceptsWeekZero,
 	STANDING_RIVALRIES,
 	weekZeroContractAllowed,
 	type CollegiateTier,
+	type InternationalEvent,
 	type OfferKind,
 	type OocContract,
 	type OocSchool,
@@ -37,7 +43,7 @@ import {
 import { ensureCollegiateDeals } from "../finances/collegiateLedger.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
 import { idb } from "../../db/index.ts";
-import { g } from "../../util/index.ts";
+import { g, helpers, local } from "../../util/index.ts";
 import newScheduleGood from "./newScheduleGood.ts";
 import addDaysToSchedule from "./addDaysToSchedule.ts";
 import type { Team, TeamSeason } from "../../../common/types.ts";
@@ -342,15 +348,25 @@ export const prepareOocScheduling = async () => {
 				(contract.homeTid === hawaii.tid || contract.awayTid === hawaii.tid),
 		)
 	) {
-		const visitor = schools
-			.filter(
-				(school) =>
-					school.tier === "FCS" &&
-					!nonScholarshipFcs(school.conference, school.abbrev) &&
-					school.tid !== hawaii.tid,
-			)
-			.sort((left, right) => left.abbrev.localeCompare(right.abbrev))[0];
 		const guarantee = guaranteeForVisit("G6", "FCS", hawaii.prestige);
+		const hawaiiRandom = makeSeededRandom((season * 7919 + 29) >>> 0);
+		let visitor = pickHawaiiVisitor(schools, new Set([hawaii.tid]));
+		let userPassedOnHawaii = false;
+		if (
+			visitor &&
+			visitor.tid === g.get("userTid") &&
+			local.autoPlayUntil &&
+			!schoolAcceptsWeekZero(visitor.prestige, hawaiiRandom)
+		) {
+			userPassedOnHawaii = true;
+			visitor = pickHawaiiVisitor(
+				schools,
+				new Set([hawaii.tid, g.get("userTid")]),
+			);
+		}
+		const hawaiiOffered =
+			!!visitor && visitor.tid === g.get("userTid") && !local.autoPlayUntil;
+		let hawaiiFilled = false;
 		if (visitor && hawaii.availableCash >= guarantee) {
 			const fees = buyoutFees(guarantee);
 			const row: OocContract = {
@@ -365,9 +381,33 @@ export const prepareOocScheduling = async () => {
 				buyoutWithinOneYear: fees.withinOneYear,
 				rivalry: false,
 				week: 0,
+				...(hawaiiOffered ? { inviteResponse: "offered" as const } : {}),
 			};
 			next.push(row);
 			seen.push(row);
+			hawaiiFilled = true;
+			const paycheck = (guarantee * 1000).toLocaleString("en-US");
+			if (hawaiiOffered) {
+				await commissionerMessage(
+					"Week 0 at Hawaii",
+					`<p>Hawaii invited you to play in Honolulu on Week 0. The guarantee is $${paycheck}.</p>${schedulingPageLink()}`,
+				);
+			} else if (visitor.tid === g.get("userTid")) {
+				await commissionerMessage(
+					"Week 0 at Hawaii",
+					`<p>You accepted the Week 0 trip to Hawaii. The guarantee is $${paycheck}.</p>`,
+				);
+			}
+		}
+		if (userPassedOnHawaii) {
+			const replacement =
+				hawaiiFilled && visitor && visitor.tid !== g.get("userTid")
+					? `${schoolLabel(visitor)} will make the trip.`
+					: "Nobody else took the trip.";
+			await commissionerMessage(
+				"Week 0 at Hawaii",
+				`<p>You passed on the Week 0 trip to Hawaii. ${replacement}</p>`,
+			);
 		}
 	}
 
@@ -397,7 +437,11 @@ export const prepareOocScheduling = async () => {
 					prestige: school.prestige,
 				})),
 				excludedFromWeekZero,
-				inviteRandom,
+				{
+					userTid: g.get("userTid"),
+					autoDecideUser: !!local.autoPlayUntil,
+					random: inviteRandom,
+				},
 			);
 	for (const invite of invites) {
 		const home = byTid.get(invite.homeTid);
@@ -405,9 +449,8 @@ export const prepareOocScheduling = async () => {
 		if (!home || !away || pairExists(seen, season, home.tid, away.tid)) {
 			continue;
 		}
-		const siteSlug = invite.site.toLowerCase().replace(/ /g, "-");
 		const row: OocContract = {
-			seriesId: `international-${season}-${siteSlug}`,
+			seriesId: internationalSeriesId(seen, season, invite.event.id),
 			season,
 			homeTid: home.tid,
 			awayTid: away.tid,
@@ -419,21 +462,27 @@ export const prepareOocScheduling = async () => {
 			rivalry: false,
 			week: 0,
 			appearanceFee: invite.appearanceFee,
-			internationalSite: invite.site,
+			internationalSite: invite.event.city,
+			eventName: invite.event.name,
+			...(invite.offeredToUser ? { inviteResponse: "offered" as const } : {}),
 		};
 		next.push(row);
 		seen.push(row);
 		if (home.tid === g.get("userTid") || away.tid === g.get("userTid")) {
 			const opponent = home.tid === g.get("userTid") ? away : home;
 			const paycheck = (invite.appearanceFee * 1000).toLocaleString("en-US");
-			await idb.cache.messages.add({
-				read: false,
-				from: "The Commissioner",
-				year: season,
-				tid: g.get("userTid"),
-				subject: "Week 0 international invite",
-				text: `<p>${opponent.region} ${opponent.name} will meet you at a neutral site in ${invite.site} on Week 0. Both schools receive $${paycheck}.</p>`,
-			});
+			const place = `${invite.event.stadium} in ${invite.event.city}`;
+			if (invite.offeredToUser) {
+				await commissionerMessage(
+					invite.event.name,
+					`<p>${invite.event.name} invited you to play ${schoolLabel(opponent)} at ${place} on Week 0. Both schools receive $${paycheck}.</p>${schedulingPageLink()}`,
+				);
+			} else {
+				await commissionerMessage(
+					invite.event.name,
+					`<p>You accepted ${invite.event.name} against ${schoolLabel(opponent)} at ${place}. Both schools receive $${paycheck}.</p>`,
+				);
+			}
 		}
 	}
 
@@ -1068,6 +1117,267 @@ export const cancelOoc = async (input: {
 		]);
 	}
 	return { fee, payeeTid: payee };
+};
+
+const schoolLabel = (school: { region: string; name: string }) =>
+	`${school.region} ${school.name}`;
+
+const commissionerMessage = async (subject: string, text: string) => {
+	await idb.cache.messages.add({
+		read: false,
+		from: "The Commissioner",
+		year: g.get("season"),
+		tid: g.get("userTid"),
+		subject,
+		text,
+	});
+};
+
+const schedulingPageLink = () =>
+	`<p><a href="${helpers.leagueUrl(["ooc_scheduling"])}">Accept or decline on the out-of-conference page</a></p>`;
+
+const internationalSeriesId = (
+	contracts: readonly OocContract[],
+	season: number,
+	eventId: string,
+) => {
+	const base = `international-${season}-${eventId}`;
+	if (contracts.some((contract) => contract.seriesId === base)) {
+		return `${base}-b`;
+	}
+	return base;
+};
+
+const acceptedWeekZeroTids = (
+	contracts: readonly OocContract[],
+	season: number,
+) => {
+	const excluded = new Set<number>();
+	for (const contract of contracts) {
+		if (
+			contract.season === season &&
+			contract.week === 0 &&
+			contract.cancelled !== true &&
+			contract.inviteResponse !== "offered"
+		) {
+			excluded.add(contract.homeTid);
+			excluded.add(contract.awayTid);
+		}
+	}
+	return excluded;
+};
+
+const inviteSchools = (schools: readonly SchedulingSchool[]) =>
+	schools.map((school) => ({
+		tid: school.tid,
+		conference: school.conference,
+		tier: school.tier,
+		prestige: school.prestige,
+	}));
+
+const writeInternationalReplacement = async (event: InternationalEvent) => {
+	const season = g.get("season");
+	const { schools, contracts } = await loadSchedulingSchools(season);
+	const excluded = acceptedWeekZeroTids(contracts, season);
+	excluded.add(g.get("userTid"));
+	const invites = pickInternationalInvites(inviteSchools(schools), excluded, {
+		userTid: g.get("userTid"),
+		autoDecideUser: true,
+		count: 1,
+		events: [event],
+		random: makeSeededRandom((season * 7919 + 401 + event.id.length) >>> 0),
+	});
+	const invite = invites[0];
+	if (!invite) {
+		return undefined;
+	}
+	const home = schools.find((school) => school.tid === invite.homeTid);
+	const away = schools.find((school) => school.tid === invite.awayTid);
+	if (!home || !away) {
+		return undefined;
+	}
+	await addRows([
+		{
+			seriesId: internationalSeriesId(contracts, season, event.id),
+			season,
+			homeTid: home.tid,
+			awayTid: away.tid,
+			site: "neutral",
+			designatedHomeTid: home.tid,
+			guarantee: 0,
+			buyoutWithinTwoYears: 0,
+			buyoutWithinOneYear: 0,
+			rivalry: false,
+			week: 0,
+			appearanceFee: invite.appearanceFee,
+			internationalSite: event.city,
+			eventName: event.name,
+		},
+	]);
+	return { home, away };
+};
+
+const writeHawaiiReplacement = async () => {
+	const season = g.get("season");
+	const { schools, contracts } = await loadSchedulingSchools(season);
+	const hawaii = schools.find((school) => school.abbrev === HAWAII_ABBREV);
+	if (!hawaii) {
+		return undefined;
+	}
+	if (
+		contracts.some(
+			(contract) =>
+				contract.season === season &&
+				contract.week === 0 &&
+				contract.cancelled !== true &&
+				contract.inviteResponse !== "offered" &&
+				(contract.homeTid === hawaii.tid || contract.awayTid === hawaii.tid),
+		)
+	) {
+		return undefined;
+	}
+	const guarantee = guaranteeForVisit("G6", "FCS", hawaii.prestige);
+	if (hawaii.availableCash < guarantee) {
+		return undefined;
+	}
+	const excluded = acceptedWeekZeroTids(contracts, season);
+	excluded.add(hawaii.tid);
+	excluded.add(g.get("userTid"));
+	const visitor = pickHawaiiVisitor(schools, excluded);
+	if (!visitor) {
+		return undefined;
+	}
+	const fees = buyoutFees(guarantee);
+	await addRows([
+		{
+			seriesId: `hawaii-${season}`,
+			season,
+			homeTid: hawaii.tid,
+			awayTid: visitor.tid,
+			site: "campus",
+			designatedHomeTid: hawaii.tid,
+			guarantee,
+			buyoutWithinTwoYears: fees.withinTwoYears,
+			buyoutWithinOneYear: fees.withinOneYear,
+			rivalry: false,
+			week: 0,
+		},
+	]);
+	return visitor;
+};
+
+const openUserInvite = async (seriesId: string) => {
+	const season = g.get("season");
+	const userTid = g.get("userTid");
+	const rows = await idb.cache.oocContracts.getAll();
+	return rows.find(
+		(row) =>
+			row.seriesId === seriesId &&
+			row.season === season &&
+			row.cancelled !== true &&
+			row.week === 0 &&
+			row.inviteResponse === "offered" &&
+			(row.homeTid === userTid || row.awayTid === userTid),
+	);
+};
+
+export const respondToWeekZeroInvite = async (input: {
+	seriesId: string;
+	accept: boolean;
+}) => {
+	if (g.get("phase") !== PHASE.PRESEASON) {
+		throw new Error("The schedule is locked");
+	}
+	if (input.accept !== true && input.accept !== false) {
+		throw new Error("Accept or decline the invite");
+	}
+	const contract = await openUserInvite(input.seriesId);
+	if (!contract) {
+		throw new Error("That invite is no longer open");
+	}
+	const { schools } = await loadSchedulingSchools(g.get("season"));
+	const home = schools.find((school) => school.tid === contract.homeTid);
+	const away = schools.find((school) => school.tid === contract.awayTid);
+	const userTid = g.get("userTid");
+	const opponent = contract.homeTid === userTid ? away : home;
+	if (!home || !away || !opponent) {
+		throw new Error("That invite is no longer open");
+	}
+	if (input.accept) {
+		contract.inviteResponse = "accepted";
+		await idb.cache.oocContracts.put(contract);
+		const brand = brandedWeekZero(contract);
+		const title = brand?.name ?? "Week 0 at Hawaii";
+		const where = brand ? ` at ${brand.place}` : " in Hawaii";
+		await commissionerMessage(
+			title,
+			`<p>You accepted ${title}${where} against ${schoolLabel(opponent)}.</p>`,
+		);
+		return;
+	}
+	contract.cancelled = true;
+	await idb.cache.oocContracts.put(contract);
+	const event = contract.eventName
+		? internationalEventByName(contract.eventName)
+		: undefined;
+	if (event) {
+		const replacement = await writeInternationalReplacement(event);
+		await commissionerMessage(
+			event.name,
+			replacement
+				? `<p>You declined ${event.name}. ${schoolLabel(replacement.home)} will play ${schoolLabel(replacement.away)} at ${event.stadium} in ${event.city}.</p>`
+				: `<p>You declined ${event.name}. It will not be played this year.</p>`,
+		);
+		return;
+	}
+	const visitor = await writeHawaiiReplacement();
+	await commissionerMessage(
+		"Week 0 at Hawaii",
+		visitor
+			? `<p>You declined the Week 0 trip to Hawaii. ${schoolLabel(visitor)} will make the trip.</p>`
+			: `<p>You declined the Week 0 trip to Hawaii.</p>`,
+	);
+};
+
+export const settleUnansweredWeekZero = async () => {
+	if (!g.get("collegiateMode") || !isSport("football")) {
+		return;
+	}
+	const season = g.get("season");
+	const userTid = g.get("userTid");
+	const rows = await idb.cache.oocContracts.getAll();
+	const open = rows.filter(
+		(row) =>
+			row.season === season &&
+			row.cancelled !== true &&
+			row.week === 0 &&
+			row.inviteResponse === "offered" &&
+			(row.homeTid === userTid || row.awayTid === userTid),
+	);
+	for (const contract of open) {
+		contract.cancelled = true;
+		await idb.cache.oocContracts.put(contract);
+		const event = contract.eventName
+			? internationalEventByName(contract.eventName)
+			: undefined;
+		if (event) {
+			const replacement = await writeInternationalReplacement(event);
+			await commissionerMessage(
+				event.name,
+				replacement
+					? `<p>You did not answer the ${event.name} invite, so ${schoolLabel(replacement.home)} will play ${schoolLabel(replacement.away)} at ${event.stadium} in ${event.city}.</p>`
+					: `<p>You did not answer the ${event.name} invite, so it will not be played this year.</p>`,
+			);
+			continue;
+		}
+		const visitor = await writeHawaiiReplacement();
+		await commissionerMessage(
+			"Week 0 at Hawaii",
+			visitor
+				? `<p>You did not answer the Week 0 invite to Hawaii, so ${schoolLabel(visitor)} will make the trip.</p>`
+				: `<p>You did not answer the Week 0 invite to Hawaii.</p>`,
+		);
+	}
 };
 
 export const applyGameGuarantee = async (

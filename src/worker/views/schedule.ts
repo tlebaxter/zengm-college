@@ -193,14 +193,16 @@ export const getUpcoming = async ({
 		day?: number;
 		finals?: boolean;
 		forceWin?: number | "tie";
+		eventName?: string;
 		gid: number;
 		postseasonName?: string;
 		season: number;
 		teams: [ReturnType<typeof getTeam>, ReturnType<typeof getTeam>];
 	}[] = filteredSchedule.map(
-		({ awayTid, day, finals, forceWin, gid, homeTid }) => {
+		({ awayTid, day, eventName, finals, forceWin, gid, homeTid }) => {
 			return {
 				day,
+				eventName,
 				finals,
 				forceWin,
 				gid,
