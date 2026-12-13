@@ -13,12 +13,14 @@ import { getCol } from "../../common/getCol.ts";
 import { useLocal } from "../util/local.ts";
 import { getColAlignClass } from "../util/getColAlignClass.ts";
 import {
+	clinchMarkForStandingsTable,
 	everyConferenceHasOneDivision,
 	groupConferencesByTier,
 	nationalStandingsAreCapped,
 	NATIONAL_STANDINGS_TOP,
 	splitNationalColumns,
 	takeNationalStandings,
+	takePollStandings,
 } from "../../common/collegiateStandings.ts";
 import {
 	SubdivisionToggle,
@@ -57,6 +59,7 @@ export const TeamColumn = ({
 	maxRank,
 	rank,
 	season,
+	standingsTable = "conference",
 	t,
 	truncate = true,
 }: {
@@ -64,6 +67,7 @@ export const TeamColumn = ({
 	maxRank: number;
 	rank: number | null;
 	season?: number;
+	standingsTable?: "conference" | "poll";
 	t: {
 		tid: number;
 		seasonAttrs: Pick<
@@ -77,6 +81,10 @@ export const TeamColumn = ({
 	truncate?: boolean;
 }) => {
 	const rankMinWidth = 8 + 7 * (String(maxRank).length - 1);
+	const clinchMark = clinchMarkForStandingsTable(
+		t.seasonAttrs.clinchedPlayoffs,
+		standingsTable,
+	);
 
 	// Why is this one column, rather than two (one for rank, one for team) which would be simpler and avoid rankMinWidth? Because the header on the dashboard table - colspan 2 works weirdly, and colspan 1 leaves padding on the left.
 	return (
@@ -118,9 +126,7 @@ export const TeamColumn = ({
 						</span>
 						<span className="d-sm-none">{t.seasonAttrs.abbrev}</span>
 					</a>
-					{t.seasonAttrs.clinchedPlayoffs
-						? ` ${t.seasonAttrs.clinchedPlayoffs}`
-						: null}
+					{clinchMark ? ` ${clinchMark}` : null}
 				</div>
 			</div>
 		</td>
@@ -415,6 +421,18 @@ const smallRank = (
 	return playoffsByConf !== false ? t.rank.conf : t.rank.league;
 };
 
+const listedRank = (
+	t: StandingsTeam,
+	pollRanks: ReadonlyMap<number, number> | undefined,
+	source: SmallRankSource | undefined,
+	playoffsByConf: ByConf,
+): number | null => {
+	if (pollRanks) {
+		return pollRanks.get(t.tid) ?? null;
+	}
+	return smallRank(t, source, playoffsByConf);
+};
+
 const smallGamesBack = (
 	t: StandingsTeam,
 	source: SmallRankSource | undefined,
@@ -439,6 +457,7 @@ const SmallStandingsRow = ({
 	maxPlayoffSeedNoPlayIn,
 	maxRank,
 	playoffsByConf,
+	pollRanks,
 	ptsOrGBCol,
 	rankSource,
 	rowOffset,
@@ -453,6 +472,7 @@ const SmallStandingsRow = ({
 	maxPlayoffSeedNoPlayIn: number;
 	maxRank: number;
 	playoffsByConf: ByConf;
+	pollRanks?: ReadonlyMap<number, number>;
 	ptsOrGBCol: Col;
 	rankSource?: SmallRankSource;
 	rowOffset: number;
@@ -478,8 +498,9 @@ const SmallStandingsRow = ({
 		>
 			<TeamColumn
 				maxRank={maxRank}
-				rank={smallRank(t, rankSource, playoffsByConf)}
+				rank={listedRank(t, pollRanks, rankSource, playoffsByConf)}
 				season={season}
+				standingsTable={pollRanks ? "poll" : "conference"}
 				t={t}
 			/>
 			<td className={getColAlignClass(ptsOrGBCol)}>
@@ -498,6 +519,7 @@ const SmallStandings = ({
 	maxRank: maxRankOverride,
 	playoffsByConf,
 	pointsFormula,
+	pollRanks,
 	rankSource,
 	rowOffset = 0,
 	season,
@@ -515,13 +537,17 @@ const SmallStandings = ({
 > & {
 	gbSource?: SmallRankSource;
 	maxRank?: number;
+	pollRanks?: ReadonlyMap<number, number>;
 	rankSource?: SmallRankSource;
 	rowOffset?: number;
 	teams: StandingsTeam[];
 	userTid: number;
 }) => {
 	const computedMaxRank = Math.max(
-		...teams.map((t) => smallRank(t, rankSource, playoffsByConf)),
+		0,
+		...teams.map(
+			(t) => listedRank(t, pollRanks, rankSource, playoffsByConf) ?? 0,
+		),
 	);
 	const maxRank = maxRankOverride ?? computedMaxRank;
 	const ptsOrGBCol = getPtsOrGBCol({ pointsFormula, usePts });
@@ -544,6 +570,7 @@ const SmallStandings = ({
 						maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
 						maxRank={maxRank}
 						playoffsByConf={playoffsByConf}
+						pollRanks={pollRanks}
 						ptsOrGBCol={ptsOrGBCol}
 						rankSource={rankSource}
 						rowOffset={rowOffset}
@@ -591,10 +618,12 @@ const playoffPrefixSeparator = (teams: readonly StandingsTeam[]) => {
 
 const NationalStandings = ({
 	gbSource,
+	heading,
 	maxPlayoffSeed,
 	maxPlayoffSeedNoPlayIn,
 	playoffsByConf,
 	pointsFormula,
+	pollRanks,
 	rankSource,
 	season,
 	teams,
@@ -610,28 +639,42 @@ const NationalStandings = ({
 	| "usePts"
 > & {
 	gbSource?: SmallRankSource;
+	heading?: string;
+	pollRanks?: ReadonlyMap<number, number>;
 	rankSource: SmallRankSource;
 	teams: StandingsTeam[];
 	userTid: number;
 }) => {
-	const capped = teams.length > NATIONAL_STANDINGS_TOP;
-	const shown = capped
-		? takeNationalStandings(teams, userTid, (t) =>
-				smallRank(t, rankSource, playoffsByConf),
+	const ordered = pollRanks
+		? [...teams].sort(
+				(a, b) =>
+					(pollRanks.get(a.tid) ?? Number.POSITIVE_INFINITY) -
+					(pollRanks.get(b.tid) ?? Number.POSITIVE_INFINITY),
 			)
 		: teams;
+	const capped = ordered.length > NATIONAL_STANDINGS_TOP;
+	const shown = pollRanks
+		? takePollStandings(ordered, (t) => pollRanks.get(t.tid))
+		: capped
+			? takeNationalStandings(ordered, userTid, (t) =>
+					smallRank(t, rankSource, playoffsByConf),
+				)
+			: ordered;
 	const { leading, trailing } = splitNationalColumns(shown);
 	const maxRank = Math.max(
 		0,
-		...shown.map((t) => smallRank(t, rankSource, playoffsByConf)),
+		...shown.map(
+			(t) => listedRank(t, pollRanks, rankSource, playoffsByConf) ?? 0,
+		),
 	);
 	const tableProps = {
 		gbSource,
-		maxPlayoffSeed,
-		maxPlayoffSeedNoPlayIn,
+		maxPlayoffSeed: pollRanks ? 0 : maxPlayoffSeed,
+		maxPlayoffSeedNoPlayIn: pollRanks ? 0 : maxPlayoffSeedNoPlayIn,
 		maxRank,
 		playoffsByConf,
 		pointsFormula,
+		pollRanks,
 		rankSource,
 		season,
 		usePts,
@@ -641,7 +684,7 @@ const NationalStandings = ({
 	return (
 		<div className="mb-3">
 			<div className="d-flex align-items-baseline gap-3">
-				<h2 className="mb-2">{capped ? "Top 25" : "National"}</h2>
+				<h2 className="mb-2">{heading ?? (capped ? "Top 25" : "National")}</h2>
 				<a href={helpers.leagueUrl(["standings", season, "league"])}>
 					League standings
 				</a>
@@ -814,7 +857,42 @@ const CollegiateConferenceBoard = ({
 	);
 };
 
+type PollChoice = "ap" | "cfp";
+
+const PollToggle = ({
+	cfpAvailable,
+	onChange,
+	selected,
+}: {
+	cfpAvailable: boolean;
+	onChange: (poll: PollChoice) => void;
+	selected: PollChoice;
+}) => {
+	return (
+		<div className="btn-group mb-3" role="group" aria-label="Poll">
+			{(["ap", "cfp"] as const).map((poll) => {
+				const unavailable = poll === "cfp" && !cfpAvailable;
+				return (
+					<button
+						key={poll}
+						type="button"
+						className={`btn btn-sm ${selected === poll ? "btn-primary" : "btn-outline-secondary"}`}
+						disabled={unavailable}
+						title={unavailable ? "CFP rankings begin in week 10" : undefined}
+						onClick={() => {
+							onChange(poll);
+						}}
+					>
+						{poll === "ap" ? "AP" : "CFP"}
+					</button>
+				);
+			})}
+		</div>
+	);
+};
+
 const Standings = ({
+	cfpAvailable,
 	confs,
 	divs,
 	maxPlayoffSeed,
@@ -823,6 +901,7 @@ const Standings = ({
 	playIn,
 	playoffsByConf,
 	pointsFormula,
+	polls,
 	rankingGroups,
 	season,
 	showTiebreakers,
@@ -852,9 +931,37 @@ const Standings = ({
 	const standingsTypeOptions = hideDivision
 		? dropdownOptions.standingsType.filter((option) => option.key !== "div")
 		: dropdownOptions.standingsType;
+	const [pollChoice, setPollChoice] = useState<PollChoice>("ap");
+	const fbsPolls =
+		usingSubdivision && subdivision === "fbs" ? polls : undefined;
+	const selectedPoll: PollChoice =
+		fbsPolls && pollChoice === "cfp" && cfpAvailable ? "cfp" : "ap";
+	const activePoll = fbsPolls
+		? selectedPoll === "cfp"
+			? fbsPolls.cfp
+			: fbsPolls.ap
+		: undefined;
+	const pollRanks = activePoll
+		? new Map(activePoll.map((row) => [row.tid, row.rank]))
+		: undefined;
+	const pollHeading = selectedPoll === "cfp" ? "CFP Top 25" : "AP Top 25";
 	const subdivisionToggle =
 		usingSubdivision && subdivision ? (
 			<SubdivisionToggle onChange={setSubdivision} selected={subdivision} />
+		) : null;
+	const pollToggle = fbsPolls ? (
+		<PollToggle
+			cfpAvailable={cfpAvailable}
+			onChange={setPollChoice}
+			selected={selectedPoll}
+		/>
+	) : null;
+	const standingsToggles =
+		subdivisionToggle || pollToggle ? (
+			<div className="d-flex flex-wrap align-items-center gap-2">
+				{subdivisionToggle}
+				{pollToggle}
+			</div>
 		) : null;
 
 	useTitleBar({
@@ -1035,10 +1142,12 @@ const Standings = ({
 	const nationalStandings = (
 		<NationalStandings
 			gbSource={nationalRankSource}
+			heading={pollRanks ? pollHeading : undefined}
 			maxPlayoffSeed={maxPlayoffSeed}
 			maxPlayoffSeedNoPlayIn={maxPlayoffSeedNoPlayIn}
 			playoffsByConf={playoffsByConf}
 			pointsFormula={pointsFormula}
+			pollRanks={pollRanks}
 			rankSource={nationalRankSource}
 			season={season}
 			teams={scopedLeagueTeams}
@@ -1050,7 +1159,7 @@ const Standings = ({
 	if (collegiateMode && type === "conf") {
 		return (
 			<>
-				{subdivisionToggle}
+				{standingsToggles}
 				{nationalStandings}
 				<CollegiateConferenceBoard
 					conferenceSeparatorIndexes={conferenceSeparatorIndexes}
@@ -1117,7 +1226,7 @@ const Standings = ({
 	} else if (nationalStandingsAreCapped(scopedLeagueTeams.length)) {
 		allStandings = (
 			<>
-				{subdivisionToggle}
+				{standingsToggles}
 				{nationalStandings}
 				<div style={{ minWidth: 0 }}>{groupStandings}</div>
 			</>
@@ -1126,7 +1235,7 @@ const Standings = ({
 		// Show small standings for whole league
 		allStandings = (
 			<>
-				{subdivisionToggle}
+				{standingsToggles}
 				<div className="d-flex">
 					<div>{groupStandings}</div>
 					<div

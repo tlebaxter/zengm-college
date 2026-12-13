@@ -416,6 +416,8 @@ export type Game = {
 	neutralSite?: boolean;
 	/** Bowl whose logo is shown at midfield. Set for bowl games and CFP games at a bowl. */
 	bowlId?: string;
+	/** Branded Week 0 classic, such as the Aer Lingus College Football Classic. */
+	eventName?: string;
 	note?: string;
 	/** Display-only label for a bowl or playoff round. Not stored. */
 	postseasonName?: string;
@@ -618,6 +620,12 @@ export type GameAttributesLeague = {
 		| import("./collegiateFinance.ts").MediaDeal[]
 		| undefined;
 	collegiateCfpDeal: import("./collegiateFinance.ts").CfpDeal | undefined;
+	// AP ballot for the season. priorTids is the ballot that produced tids.
+	apPoll?: {
+		season: number;
+		priorTids: number[];
+		tids: number[];
+	};
 	feederEnabled: boolean;
 	feederProLid?: number;
 	// Linked spectator pro league: user can view it, not play or edit it.
@@ -941,7 +949,6 @@ export type FeederLinkLocal = {
 	collegeTeamLabel: string;
 	collegeDashboardUrl: string;
 	collegeRosterUrl: string;
-	collegeAlumniUrl: string;
 	proDashboardUrl: string;
 	proDraftUrl: string;
 };
@@ -1156,6 +1163,9 @@ export type LocalStateUI = {
 		gid: number;
 		numPeriods?: number;
 		overtimes?: number;
+		day?: number;
+		bye?: boolean;
+		byePlayed?: boolean;
 		teams: [LocalStateUIGameTeam, LocalStateUIGameTeam];
 	}[];
 	fullNames: boolean;
@@ -2353,6 +2363,7 @@ export type ScheduleGameWithoutKey = {
 	finals?: boolean; // Used for easily checking neutralSite "finals" setting
 	neutralSite?: boolean;
 	bowlId?: string;
+	eventName?: string;
 	day: number; // In the playoffs the values are kind of weird
 };
 
@@ -2680,6 +2691,7 @@ export type TeamSeasonWithoutKey = {
 		federal?: number;
 		bowl?: number;
 		guarantee?: number;
+		appearance?: number;
 		premium?: number;
 		concession?: number;
 		parking?: number;

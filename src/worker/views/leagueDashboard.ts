@@ -17,7 +17,6 @@ import { getNumericStat } from "../../common/statValue.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { validateTeam } from "../util/processInputs.ts";
 import { getTeamNilPoolLimit } from "../../common/collegiateNilPool.ts";
-import { getFeederDraftExport } from "../db/feederDraftExports.ts";
 import {
 	dashboardShowsConference,
 	LEAGUE_DASHBOARD_STANDINGS_LIMIT,
@@ -692,43 +691,6 @@ const updateNewsFeed = async ({ updateEvents }: ViewArgs) => {
 	}
 };
 
-const updateFeeder = async () => {
-	if (!g.get("feederEnabled") || g.get("feederProLid") === undefined) {
-		return;
-	}
-
-	const season = g.get("season");
-	const exportRow = await getFeederDraftExport(g.get("lid"), season);
-	const userTid = g.get("userTid");
-	let schoolCount = 0;
-	let draftedCount = 0;
-	if (exportRow) {
-		for (const exportPlayer of exportRow.players) {
-			const p = await idb.cache.players.get(exportPlayer.collegePid);
-			if (!p?.statsTids.includes(userTid)) {
-				continue;
-			}
-			schoolCount += 1;
-		}
-		for (const result of exportRow.draftResults ?? []) {
-			const p = await idb.cache.players.get(result.collegePid);
-			if (p?.statsTids.includes(userTid)) {
-				draftedCount += 1;
-			}
-		}
-	}
-
-	return {
-		feeder: {
-			exportStatus: exportRow?.status,
-			proLid: g.get("feederProLid"),
-			schoolCount,
-			draftedCount,
-			season,
-		},
-	};
-};
-
 export default defineView({
 	id: "leagueDashboard",
 	processInputs,
@@ -744,7 +706,6 @@ export default defineView({
 			{},
 			await updateTeams(args),
 			await updateNewsFeed(args),
-			await updateFeeder(),
 		);
 		const part3 = Object.assign(
 			{},

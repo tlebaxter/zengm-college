@@ -82,7 +82,7 @@ const syncFeederDraftResultsToCollege = async ({
 			type: "playerMovement",
 			text: `Linked pro draft completed for ${draftResults.length} alum${
 				draftResults.length === 1 ? "" : "ni"
-			}. <a href="${helpers.leagueUrl(["feeder_alumni"])}">View alumni board</a>.`,
+			}. <a href="${helpers.leagueUrl(["team_history"])}">View team history</a>.`,
 			showNotification: notify,
 			pids: draftResults.map((result) => result.collegePid),
 			tids: [userTid],

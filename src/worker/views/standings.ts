@@ -1,3 +1,5 @@
+import { PHASE } from "../../common/constants.ts";
+import { cfpRankingsAreAvailable } from "../../common/collegiatePolls.ts";
 import { g, helpers } from "../util/index.ts";
 import type { ByConf } from "../../common/types.ts";
 import { defineView } from "../util/defineView.ts";
@@ -18,6 +20,7 @@ import {
 	type StandingsType,
 } from "../../common/collegiateStandings.ts";
 import { loadSubdivisionByTid } from "../util/collegiateSubdivision.ts";
+import { loadCollegiatePollSnapshot } from "../core/season/loadCollegiatePolls.ts";
 
 const requestedStandingsType = (
 	type: string | undefined,
@@ -236,7 +239,26 @@ export default defineView({
 							(t) => t.seasonAttrs.clinchedPlayoffs === "w",
 						);
 
+			const polls = (await loadCollegiatePollSnapshot(inputs.season))?.polls;
+			let nextWeek: number | undefined;
+			if (
+				inputs.season === g.get("season") &&
+				(g.get("phase") === PHASE.REGULAR_SEASON ||
+					g.get("phase") === PHASE.AFTER_TRADE_DEADLINE)
+			) {
+				const upcoming = await season.getSchedule();
+				nextWeek = upcoming[0]?.day;
+			}
+			const cfpAvailable = cfpRankingsAreAvailable({
+				currentSeason: g.get("season"),
+				nextWeek,
+				phase: g.get("phase"),
+				season: inputs.season,
+			});
+
 			return {
+				cfpAvailable,
+				polls,
 				confs,
 				divs,
 				maxPlayoffSeed,

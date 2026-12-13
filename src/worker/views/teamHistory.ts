@@ -1,6 +1,9 @@
+import { getCollegiateAwardName } from "../../common/awardDisplayNames.ts";
+import { formatPlayerAwardName } from "../../common/awards.ts";
+import { officialBowlName } from "../../common/collegiateBowls2026.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
-import type { TeamSeason, Player } from "../../common/types.ts";
+import type { Player, PlayerAward, TeamSeason } from "../../common/types.ts";
 import { defineView } from "../util/defineView.ts";
 import { getBestPos } from "../core/player/checkJerseyNumberRetirement.ts";
 import { bySport, isSport } from "../../common/sportFunctions.ts";
@@ -53,6 +56,8 @@ export const getHistoryTeam = (
 		colors: [string, string, string];
 		imgURL?: string;
 		imgURLSmall?: string;
+		bowlName?: string;
+		bowlWon?: boolean;
 	}[] = [];
 
 	let totalWon = 0;
@@ -99,6 +104,8 @@ export const getHistoryTeam = (
 				teamSeason.imgURL ??
 				g.get("teamInfoCache")[teamSeason.tid]?.imgURLSmall ??
 				g.get("teamInfoCache")[teamSeason.tid]?.imgURL,
+			bowlName: teamSeason.bowlName,
+			bowlWon: teamSeason.bowlWon,
 		});
 		totalWon += teamSeason.won;
 		totalLost += teamSeason.lost;
@@ -170,6 +177,286 @@ export const getHistoryTeam = (
 		worstRecord,
 		lastChampionship,
 	};
+};
+
+export type PlayerTrophy = {
+	award: string;
+	name: string;
+	pid: number;
+	season: number;
+};
+
+type CollectedPlayerTrophy = PlayerTrophy & {
+	index: number;
+};
+
+// National individual winners only. Team honors carry numTeams, conference and
+// division awards carry a group, and runner-up votes have rank greater than 1.
+export const isNationalIndividualWinner = (award: PlayerAward) => {
+	if (award.type !== undefined) {
+		return false;
+	}
+	if (award.numTeams !== undefined) {
+		return false;
+	}
+	if (award.rank !== 1) {
+		return false;
+	}
+	if (award.group !== undefined) {
+		return false;
+	}
+	return true;
+};
+
+export const nationalTrophiesForPlayer = (
+	p: {
+		awards: PlayerAward[];
+		firstName: string;
+		lastName: string;
+		pid: number;
+	},
+	stats: { season: number }[],
+): CollectedPlayerTrophy[] => {
+	const seasons = new Set(stats.map((row) => row.season));
+	const seen = new Set<string>();
+	const trophies: CollectedPlayerTrophy[] = [];
+
+	for (const award of p.awards) {
+		if (award.type !== undefined) {
+			continue;
+		}
+		if (!seasons.has(award.season) || !isNationalIndividualWinner(award)) {
+			continue;
+		}
+
+		const name = formatPlayerAwardName(
+			g.get("collegiateMode") === true
+				? { ...award, name: getCollegiateAwardName(award.name) }
+				: award,
+		);
+		const key = `${award.season}:${name}`;
+		if (seen.has(key)) {
+			continue;
+		}
+		seen.add(key);
+		trophies.push({
+			award: name,
+			index: award.index,
+			name: `${p.firstName} ${p.lastName}`,
+			pid: p.pid,
+			season: award.season,
+		});
+	}
+
+	return trophies;
+};
+
+const INDEPENDENT_CONFERENCE = "FBS Independents";
+
+export type ConferenceChampionship = {
+	conference: string;
+	imgURL?: string;
+	season: number;
+};
+
+// Football does not play a conference championship game. The champion is the
+// regular-season leader, stored as that season's best conference record.
+export const conferenceChampionshipsForTeam = (
+	tid: number,
+	teamSeasons: { cid: number; season: number }[],
+	bestRecordConfsBySeason: ReadonlyMap<number, Record<number, number>>,
+	confsForSeason: (
+		season: number,
+	) => { cid: number; imgURL?: string; name: string }[],
+): ConferenceChampionship[] => {
+	const titles: ConferenceChampionship[] = [];
+
+	for (const teamSeason of teamSeasons) {
+		const bestTid = bestRecordConfsBySeason.get(teamSeason.season)?.[
+			teamSeason.cid
+		];
+		if (bestTid !== tid) {
+			continue;
+		}
+		const conf = confsForSeason(teamSeason.season).find(
+			(row) => row.cid === teamSeason.cid,
+		);
+		if (!conf || conf.name === INDEPENDENT_CONFERENCE) {
+			continue;
+		}
+		titles.push({
+			conference: conf.name,
+			season: teamSeason.season,
+			...(conf.imgURL ? { imgURL: conf.imgURL } : {}),
+		});
+	}
+
+	titles.sort(
+		(a, b) => b.season - a.season || a.conference.localeCompare(b.conference),
+	);
+	return titles;
+};
+
+export type CfpBerth = {
+	season: number;
+	seed: number;
+};
+
+export type CfpBowlWin = {
+	bowlId: string;
+	bowlName: string;
+	season: number;
+};
+
+type CfpSeriesSide = {
+	seed: number;
+	tid: number;
+	won: number;
+};
+
+type CfpSeriesGame = {
+	away?: CfpSeriesSide;
+	bowlId?: string;
+	home: CfpSeriesSide;
+	name?: string;
+};
+
+// The shape the trophy helpers read. PlayoffSeries satisfies it.
+export type CfpPlayoffSeries = {
+	extraSeries?: CfpSeriesGame[][];
+	season: number;
+	selection?: {
+		seeds: { seed: number; tid: number }[];
+	};
+	series: CfpSeriesGame[][];
+};
+
+const roundsOf = (row: CfpPlayoffSeries) => [
+	...row.series,
+	...(row.extraSeries ?? []),
+];
+
+const sideForTeam = (game: CfpSeriesGame, tid: number) => {
+	if (game.home.tid === tid) {
+		return { opponent: game.away, team: game.home };
+	}
+	if (game.away?.tid === tid) {
+		return { opponent: game.home, team: game.away };
+	}
+	return undefined;
+};
+
+const seedFromCfpGames = (row: CfpPlayoffSeries, tid: number) => {
+	for (const round of roundsOf(row)) {
+		for (const game of round) {
+			if (!game.name?.startsWith("CFP")) {
+				continue;
+			}
+			const side = sideForTeam(game, tid);
+			if (side) {
+				return side.team.seed;
+			}
+		}
+	}
+	return undefined;
+};
+
+export const cfpBerthsForTeam = (
+	tid: number,
+	rows: readonly CfpPlayoffSeries[],
+): CfpBerth[] => {
+	const berths: CfpBerth[] = [];
+	const seen = new Set<number>();
+
+	for (const row of rows) {
+		if (seen.has(row.season)) {
+			continue;
+		}
+
+		const listed = row.selection?.seeds.find((seed) => seed.tid === tid);
+		if (row.selection) {
+			if (!listed) {
+				continue;
+			}
+			seen.add(row.season);
+			berths.push({ season: row.season, seed: listed.seed });
+			continue;
+		}
+
+		const seed = seedFromCfpGames(row, tid);
+		if (seed === undefined) {
+			continue;
+		}
+		seen.add(row.season);
+		berths.push({ season: row.season, seed });
+	}
+
+	berths.sort((a, b) => b.season - a.season);
+	return berths;
+};
+
+const teamWonBowl = (game: CfpSeriesGame, tid: number) => {
+	if (!game.bowlId) {
+		return false;
+	}
+	const side = sideForTeam(game, tid);
+	if (!side?.opponent) {
+		return false;
+	}
+	return side.team.won >= 1 && side.opponent.won < 1;
+};
+
+export const cfpBowlWinsForTeam = (
+	tid: number,
+	rows: readonly CfpPlayoffSeries[],
+): CfpBowlWin[] => {
+	const wins: (CfpBowlWin & { order: number })[] = [];
+	const seen = new Set<string>();
+	let order = 0;
+
+	for (const row of rows) {
+		for (const round of roundsOf(row)) {
+			for (const game of round) {
+				const playOrder = order;
+				order += 1;
+				if (!teamWonBowl(game, tid) || !game.bowlId) {
+					continue;
+				}
+				const key = `${row.season}:${game.bowlId}`;
+				if (seen.has(key)) {
+					continue;
+				}
+				seen.add(key);
+				wins.push({
+					bowlId: game.bowlId,
+					bowlName: officialBowlName(game.bowlId, game.name ?? ""),
+					order: playOrder,
+					season: row.season,
+				});
+			}
+		}
+	}
+
+	wins.sort((a, b) => b.season - a.season || a.order - b.order);
+	return wins.map(({ bowlId, bowlName, season }) => ({
+		bowlId,
+		bowlName,
+		season,
+	}));
+};
+
+const sortPlayerTrophies = (
+	trophies: CollectedPlayerTrophy[],
+): PlayerTrophy[] => {
+	return trophies
+		.sort(
+			(a, b) =>
+				b.season - a.season ||
+				a.index - b.index ||
+				a.award.localeCompare(b.award) ||
+				a.pid - b.pid,
+		)
+		.map(({ award, name, pid, season }) => ({ award, name, pid, season }));
 };
 
 export const historyStats = bySport({
@@ -469,6 +756,8 @@ export default defineView({
 				retirableJerseyNumbers: Record<string, number[]>;
 			})[] = [];
 
+			const playerTrophies: CollectedPlayerTrophy[] = [];
+
 			const players = addFirstNameShort(
 				(
 					await idb.merged.players.getAll(
@@ -503,6 +792,8 @@ export default defineView({
 								const stats = careerStats.filter(
 									(row) => row.tid === inputs.tid,
 								);
+
+								playerTrophies.push(...nationalTrophiesForPlayer(pRaw, stats));
 
 								const row = processPlayer({ ...pRaw, stats });
 								if (!row) {
@@ -575,8 +866,37 @@ export default defineView({
 				? await loadProAlumniRows(proAlumniSources)
 				: [];
 
+			const bestRecordConfsBySeason = new Map<number, Record<number, number>>();
+			const seasons = [...new Set(teamSeasons.map((row) => row.season))];
+			await Promise.all(
+				seasons.map(async (season) => {
+					const awards = await idb.merged.awards.get(season);
+					if (awards) {
+						bestRecordConfsBySeason.set(season, awards.bestRecordConfs);
+					}
+				}),
+			);
+			const conferenceChampionships = conferenceChampionshipsForTeam(
+				inputs.tid,
+				teamSeasons,
+				bestRecordConfsBySeason,
+				(season) => g.get("confs", season),
+			);
+
+			let cfpBerths: CfpBerth[] = [];
+			let cfpBowlWins: CfpBowlWin[] = [];
+			if (isSport("football") && g.get("collegiateMode") === true) {
+				const playoffSeries = await idb.merged.playoffSeries.getAll();
+				cfpBerths = cfpBerthsForTeam(inputs.tid, playoffSeries);
+				cfpBowlWins = cfpBowlWinsForTeam(inputs.tid, playoffSeries);
+			}
+
 			return {
 				...teamHistory,
+				cfpBerths,
+				cfpBowlWins,
+				conferenceChampionships,
+				playerTrophies: sortPlayerTrophies(playerTrophies),
 				players,
 				proAlumni,
 				showProAlumni,

@@ -2,8 +2,10 @@ import { assert, describe, test } from "vitest";
 import {
 	averageOpponentQuality,
 	beatWinningFbsTeam,
+	rankAp,
 	rankCommittee,
 	resumeScore,
+	type ApTeam,
 	type CommitteeTeam,
 	type ResumeGame,
 	type ResumeResult,
@@ -48,6 +50,22 @@ const team = (
 
 const orderOf = (teams: CommitteeTeam[]) =>
 	rankCommittee(teams).map((row) => row.tid);
+
+const finishedAp = (
+	tid: number,
+	games: ResumeGame[],
+	overrides: Partial<ApTeam> = {},
+): ApTeam => ({
+	tid,
+	games,
+	ovr: 70,
+	gamesPlayed: 12,
+	scheduledGames: 12,
+	lastTenMargin: 0,
+	...overrides,
+});
+
+const apOrder = (teams: ApTeam[]) => rankAp(teams).map((row) => row.tid);
 
 describe("committee tiebreakers", () => {
 	test("head-to-head swaps neighbors inside the band and not across it", () => {
@@ -148,6 +166,55 @@ describe("FCS at-large gate", () => {
 				game(50, "G6", 0.5, "win"),
 			]),
 			true,
+		);
+	});
+});
+
+describe("AP ballot", () => {
+	const powerTenAndTwo = [
+		...slate(10, "win", "P4", 0.55, 300),
+		...slate(2, "loss", "P4", 0.55, 320),
+	];
+	const groupOfSix = slate(12, "win", "G6", 0.45, 1);
+
+	test("a 10-2 Power slate stays ahead of a 12-0 Group of Six slate", () => {
+		assert.deepEqual(
+			apOrder([finishedAp(1, groupOfSix), finishedAp(2, powerTenAndTwo)]),
+			[2, 1],
+		);
+	});
+
+	test("a capped margin separates resumes the committee leaves tied", () => {
+		const close = [game(10, "P4", 0.5, "win", 0)];
+		const blowout = [game(11, "P4", 0.5, "win", 30)];
+		assert.deepEqual(orderOf([team(1, close), team(2, blowout)]), [1, 2]);
+		assert.deepEqual(
+			apOrder([finishedAp(1, close), finishedAp(2, blowout)]),
+			[2, 1],
+		);
+	});
+
+	test("a previous No. 1 with a modestly worse resume stays nearby", () => {
+		const base = slate(8, "win", "P4", 0.55, 1);
+		const order = apOrder([
+			finishedAp(1, base, { previousRank: 1 }),
+			finishedAp(2, [...base, game(90, "G6", 0.3, "win")]),
+			finishedAp(3, [...base, game(91, "G6", 0.25, "win")]),
+			finishedAp(4, base),
+		]);
+		assert.ok(order.indexOf(1) <= 1);
+	});
+
+	test("a loss to an FCS opponent drops a previous No. 1", () => {
+		const base = slate(8, "win", "P4", 0.55, 1);
+		assert.deepEqual(
+			apOrder([
+				finishedAp(1, [...base, game(50, "FCS", 0.5, "loss")], {
+					previousRank: 1,
+				}),
+				finishedAp(2, [...base, game(60, "P4", 0.55, "win")]),
+			]),
+			[2, 1],
 		);
 	});
 });

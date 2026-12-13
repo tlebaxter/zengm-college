@@ -6,8 +6,10 @@ import { TeamLogoInline } from "../components/TeamLogoInline.tsx";
 import { COLLEGIATE_CONFERENCE_LOGOS } from "../../common/collegeNameAliases.ts";
 import {
 	evaluateOffer,
+	hasSignableOffer,
 	type OfferKind,
 	type OocSchool,
+	type SeasonAvailability,
 } from "../../common/oocScheduling.ts";
 
 const DEALS: {
@@ -67,6 +69,62 @@ const dollars = (thousands: number) =>
 
 type Page = Extract<View<"oocScheduling">, { enabled: true }>;
 type School = Page["schools"][number];
+
+const asSchool = (school: School): OocSchool => ({
+	tid: school.tid,
+	abbrev: school.abbrev,
+	region: school.region,
+	conference: school.conference,
+	tier: school.tier,
+	prestige: school.prestige,
+	stadiumCapacity: school.stadiumCapacity,
+	conferenceGames: school.conferenceGames,
+	neutralConference: school.neutralConference,
+	availableCash: school.availableCash,
+});
+
+const seasonAvailability = (
+	deals: Page["deals"],
+	schoolsByTid: Map<number, School>,
+	tid: number,
+	offerSeason: number,
+): SeasonAvailability => {
+	const games = deals.filter(
+		(deal) =>
+			deal.season === offerSeason &&
+			deal.week !== 0 &&
+			(deal.homeTid === tid || deal.awayTid === tid),
+	);
+	return {
+		season: offerSeason,
+		signedOoc: games.length,
+		fcsOpponents: games.filter((deal) => {
+			const other = deal.homeTid === tid ? deal.awayTid : deal.homeTid;
+			return schoolsByTid.get(other)?.tier === "FCS";
+		}).length,
+		roadOoc: games.filter(
+			(deal) => deal.awayTid === tid && deal.site === "campus",
+		).length,
+		neutralOoc: games.filter((deal) => deal.site === "neutral").length,
+		playsAtHawaii: deals.some(
+			(deal) =>
+				deal.season === offerSeason &&
+				deal.awayTid === tid &&
+				schoolsByTid.get(deal.homeTid)?.abbrev === "HAW",
+		),
+	};
+};
+
+const hiddenAvailableNote = (count: number, futureSeason: boolean) => {
+	if (futureSeason) {
+		return count === 1
+			? "1 school has no series you can sign."
+			: `${count} schools have no series you can sign.`;
+	}
+	return count === 1
+		? "1 school is booked that Saturday or has no series you can sign."
+		: `${count} schools are booked that Saturday or have no series you can sign.`;
+};
 
 const luminance = (hex: string) => {
 	const raw = hex.replace("#", "");
@@ -148,7 +206,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 	const [dealSide, setDealSide] = useState(homeSides);
 	const [query, setQuery] = useState("");
 	const [tier, setTier] = useState<"all" | "P4" | "G6" | "FCS">("all");
-	const [freeOnly, setFreeOnly] = useState(true);
+	const [availableOnly, setAvailableOnly] = useState(true);
 	const [error, setError] = useState<string | undefined>(undefined);
 	const [warning, setWarning] = useState<string | undefined>(undefined);
 	const [pending, setPending] = useState(false);
@@ -159,6 +217,39 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 		}
 		return new Map(props.schools.map((school) => [school.tid, school]));
 	}, [props]);
+
+	const signableTids = useMemo(() => {
+		if (!props.enabled) {
+			return new Set<number>();
+		}
+		const selected = props.years[year] ?? props.years[0];
+		const userSchool = props.schools.find(
+			(school) => school.tid === props.userTid,
+		);
+		if (!selected || !userSchool) {
+			return new Set<number>();
+		}
+		const userOoc = asSchool(userSchool);
+		const ids = new Set<number>();
+		for (const school of props.schools) {
+			if (school.tid === props.userTid) {
+				continue;
+			}
+			if (
+				hasSignableOffer({
+					user: userOoc,
+					opponent: asSchool(school),
+					firstSeason: selected.season,
+					currentSeason: props.season,
+					availability: (tid, offerSeason) =>
+						seasonAvailability(props.deals, byTid, tid, offerSeason),
+				})
+			) {
+				ids.add(school.tid);
+			}
+		}
+		return ids;
+	}, [byTid, props, year]);
 
 	if (!props.enabled) {
 		return (
@@ -178,45 +269,8 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 		? COLLEGIATE_CONFERENCE_LOGOS[user.conference]
 		: undefined;
 
-	const availability = (tid: number, offerSeason: number) => {
-		const games = props.deals.filter(
-			(deal) =>
-				deal.season === offerSeason &&
-				deal.week !== 0 &&
-				(deal.homeTid === tid || deal.awayTid === tid),
-		);
-		return {
-			season: offerSeason,
-			signedOoc: games.length,
-			fcsOpponents: games.filter((deal) => {
-				const other = deal.homeTid === tid ? deal.awayTid : deal.homeTid;
-				return byTid.get(other)?.tier === "FCS";
-			}).length,
-			roadOoc: games.filter(
-				(deal) => deal.awayTid === tid && deal.site === "campus",
-			).length,
-			neutralOoc: games.filter((deal) => deal.site === "neutral").length,
-			playsAtHawaii: props.deals.some(
-				(deal) =>
-					deal.season === offerSeason &&
-					deal.awayTid === tid &&
-					byTid.get(deal.homeTid)?.abbrev === "HAW",
-			),
-		};
-	};
-
-	const asSchool = (school: School): OocSchool => ({
-		tid: school.tid,
-		abbrev: school.abbrev,
-		region: school.region,
-		conference: school.conference,
-		tier: school.tier,
-		prestige: school.prestige,
-		stadiumCapacity: school.stadiumCapacity,
-		conferenceGames: school.conferenceGames,
-		neutralConference: school.neutralConference,
-		availableCash: school.availableCash,
-	});
+	const availability = (tid: number, offerSeason: number) =>
+		seasonAvailability(props.deals, byTid, tid, offerSeason);
 
 	const sign = async (
 		kind: OfferKind,
@@ -236,14 +290,39 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				firstSeason: selectedYear.season,
 				userHomeFirst,
 				designatedHomeTid,
-				week: selectedYear.season === props.season ? week : undefined,
+				week:
+					selectedYear.season === props.season &&
+					week !== undefined &&
+					week >= 1 &&
+					week <= 13
+						? week
+						: undefined,
 			});
 			setWarning(result.warning);
 			setOpponentTid(undefined);
 			setWeek(undefined);
-			setFreeOnly(true);
+			setAvailableOnly(true);
 		} catch (error_) {
 			setError(error_ instanceof Error ? error_.message : "The school said no");
+		} finally {
+			setPending(false);
+		}
+	};
+
+	const respondToInvite = async (seriesId: string, accept: boolean) => {
+		setPending(true);
+		setError(undefined);
+		try {
+			await toWorker("main", "respondToWeekZeroInvite", {
+				seriesId,
+				accept,
+			});
+		} catch (error_) {
+			setError(
+				error_ instanceof Error
+					? error_.message
+					: "The invite could not be updated",
+			);
 		} finally {
 			setPending(false);
 		}
@@ -291,9 +370,15 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 		.sort((left, right) => left.region.localeCompare(right.region));
 	const takenThatWeek = (school: School) =>
 		week !== undefined && week > 0 && school.busyWeeks.includes(week);
-	const freeCut = freeOnly && week !== undefined && week > 0;
-	const available = candidates.filter((school) => !takenThatWeek(school));
-	const listed = freeCut ? available : candidates;
+	const availableCut = availableOnly && week !== undefined;
+	const listed = availableCut
+		? candidates.filter(
+				(school) => !takenThatWeek(school) && signableTids.has(school.tid),
+			)
+		: candidates;
+	const hiddenByAvailable = availableCut
+		? candidates.length - listed.length
+		: 0;
 
 	return (
 		<div
@@ -366,8 +451,22 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				}
 				.ooc-mark-fallback { font-size: 0.68rem; font-weight: 800; }
 				.ooc-bar { display: flex; height: 4px; border-radius: 99px; overflow: hidden; width: 72px; }
-				.ooc-picker { border: 1px solid var(--bs-border-color); border-radius: 16px; padding: 16px; margin-top: 12px; }
-				.ooc-schools { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; max-height: 320px; overflow: auto; }
+				.ooc-columns {
+					display: grid;
+					grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+					gap: 16px;
+					align-items: start;
+				}
+				.ooc-picker-column {
+					position: sticky;
+					top: 12px;
+					max-height: calc(100vh - 24px);
+					overflow: auto;
+				}
+				.ooc-picker { border: 1px solid var(--bs-border-color); border-radius: 16px; padding: 16px; }
+				.ooc-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+				.ooc-filters .form-control { flex: 1 1 140px; max-width: 220px; min-width: 0; }
+				.ooc-schools { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 				.ooc-school {
 					display: flex; gap: 10px; align-items: center; text-align: left;
 					border: 1px solid var(--bs-border-color); background: var(--bs-body-bg);
@@ -381,6 +480,11 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 					border: 1px dashed var(--bs-border-color); border-radius: 12px; min-height: 72px;
 					display: flex; align-items: center; gap: 8px; padding: 8px 10px;
 					background: repeating-linear-gradient(-45deg, transparent, transparent 7px, var(--bs-tertiary-bg) 7px, var(--bs-tertiary-bg) 8px);
+				}
+				@media (max-width: 960px) {
+					.ooc-columns { grid-template-columns: 1fr; }
+					.ooc-picker-column { position: static; max-height: none; overflow: visible; }
+					.ooc-schools { max-height: 70vh; overflow: auto; }
 				}
 				@media (max-width: 640px) {
 					.ooc-week { grid-template-columns: 44px minmax(0, 1fr); }
@@ -441,10 +545,68 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 				<div className="alert alert-info mt-3 mb-0 d-flex align-items-center gap-3">
 					<Mark school={byTid.get(props.hawaii.homeTid)} size={36} />
 					<div>
-						Week 0 at Hawaii: {props.hawaii.awayAbbrev} at{" "}
-						{props.hawaii.homeAbbrev}. The extra home game belongs to the team
-						that travels to Hawaii.
+						<div>
+							Week 0 at Hawaii: {props.hawaii.awayAbbrev} at{" "}
+							{props.hawaii.homeAbbrev}. The extra home game belongs to the team
+							that travels to Hawaii.
+						</div>
+						{props.hawaii.offered && props.canEdit ? (
+							<div className="d-flex gap-2 mt-2">
+								<button
+									className="btn btn-sm btn-primary"
+									disabled={pending}
+									onClick={() => respondToInvite(props.hawaii!.seriesId, true)}
+									type="button"
+								>
+									Accept
+								</button>
+								<button
+									className="btn btn-sm btn-outline-danger"
+									disabled={pending}
+									onClick={() => respondToInvite(props.hawaii!.seriesId, false)}
+									type="button"
+								>
+									Decline
+								</button>
+							</div>
+						) : null}
 					</div>
+				</div>
+			) : null}
+			{props.international.length > 0 ? (
+				<div className="alert alert-info mt-3 mb-0">
+					{props.international.map((game) => (
+						<div className="mb-2" key={game.seriesId}>
+							<div className="fw-semibold">{game.eventName}</div>
+							<div>
+								{game.awayAbbrev} vs {game.homeAbbrev}
+								{game.place ? ` · ${game.place}` : ` in ${game.site}`}
+								{game.appearanceFee > 0
+									? `. Each school receives ${dollars(game.appearanceFee)}.`
+									: ""}
+							</div>
+							{game.offered && game.userInGame && props.canEdit ? (
+								<div className="d-flex gap-2 mt-2">
+									<button
+										className="btn btn-sm btn-primary"
+										disabled={pending}
+										onClick={() => respondToInvite(game.seriesId, true)}
+										type="button"
+									>
+										Accept
+									</button>
+									<button
+										className="btn btn-sm btn-outline-danger"
+										disabled={pending}
+										onClick={() => respondToInvite(game.seriesId, false)}
+										type="button"
+									>
+										Decline
+									</button>
+								</div>
+							) : null}
+						</div>
+					))}
 				</div>
 			) : null}
 			{!props.canEdit ? (
@@ -465,7 +627,7 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 						onClick={() => {
 							setYear(index);
 							setWeek(undefined);
-							setFreeOnly(true);
+							setAvailableOnly(true);
 							setOpponentTid(undefined);
 						}}
 						type="button"
@@ -474,417 +636,456 @@ const OocScheduling = (props: View<"oocScheduling">) => {
 					</button>
 				))}
 			</div>
-			{selectedYear && year === 0 && props.canEdit
-				? props.weeks.map((row) => {
-						const game =
-							row.kind === "bye" || row.kind === "open" ? undefined : row;
-						const home = game ? byTid.get(game.homeTid) : undefined;
-						const away = game ? byTid.get(game.awayTid) : undefined;
-						const label =
-							row.kind === "conference"
-								? "Conference"
-								: row.kind === "academy"
-									? "Locked"
-									: row.kind === "rivalry"
-										? "Rivalry"
-										: row.kind === "signed"
-											? "Signed"
-											: undefined;
-						return (
-							<div
-								className={`ooc-week${row.kind === "open" ? " is-open" : ""}${row.kind === "bye" ? " is-bye" : ""}${week === row.week ? " is-selected" : ""}`}
-								key={row.week}
-							>
-								<div className="ooc-num">
-									<small>WK</small>
-									{row.week}
-								</div>
-								<div className="ooc-match">
-									{row.kind === "bye" ? (
-										<div>
-											<div className="fw-semibold">Bye</div>
-											<div className="small text-body-secondary">
-												No game this Saturday
+			<div className={props.canEdit ? "ooc-columns" : undefined}>
+				<div className="ooc-schedule">
+					{selectedYear && year === 0 && props.canEdit
+						? props.weeks.map((row) => {
+								const game =
+									row.kind === "bye" || row.kind === "open" ? undefined : row;
+								const home = game ? byTid.get(game.homeTid) : undefined;
+								const away = game ? byTid.get(game.awayTid) : undefined;
+								const label =
+									row.kind === "conference"
+										? "Conference"
+										: row.kind === "academy"
+											? "Locked"
+											: row.kind === "rivalry"
+												? "Rivalry"
+												: row.kind === "signed"
+													? "Signed"
+													: undefined;
+								return (
+									<div
+										className={`ooc-week${row.kind === "open" ? " is-open" : ""}${row.kind === "bye" ? " is-bye" : ""}${week === row.week ? " is-selected" : ""}`}
+										key={row.week}
+									>
+										<div className="ooc-num">
+											<small>WK</small>
+											{row.week}
+										</div>
+										<div className="ooc-match">
+											{row.kind === "bye" ? (
+												<div>
+													<div className="fw-semibold">Bye</div>
+													<div className="small text-body-secondary">
+														No game this Saturday
+													</div>
+												</div>
+											) : row.kind === "open" ? (
+												<>
+													<Mark school={user} size={40} />
+													<div>
+														<div className="fw-semibold">Open Saturday</div>
+														<div className="small text-body-secondary">
+															Host a visitor or go on the road
+														</div>
+													</div>
+												</>
+											) : (
+												<>
+													<Side school={away} />
+													<div className="ooc-at">
+														{game?.neutral ? "vs" : "at"}
+													</div>
+													<Side align="end" school={home} />
+													{home && away ? (
+														<div className="ooc-bar" aria-hidden>
+															<div
+																style={{ flex: 1, background: away.colors[0] }}
+															/>
+															<div
+																style={{ flex: 1, background: home.colors[0] }}
+															/>
+														</div>
+													) : null}
+												</>
+											)}
+											{label ? (
+												<span className="badge text-bg-secondary">{label}</span>
+											) : null}
+											{game?.guarantee ? (
+												<span className="badge text-bg-warning">
+													{dollars(game.guarantee)}
+												</span>
+											) : null}
+										</div>
+										<div className="ooc-week-action">
+											{row.kind === "open" ? (
+												<button
+													className="btn btn-sm btn-primary"
+													onClick={() => {
+														setWeek(week === row.week ? undefined : row.week);
+														setAvailableOnly(true);
+														setOpponentTid(undefined);
+													}}
+													type="button"
+												>
+													Fill date
+												</button>
+											) : null}
+											{game?.contractId !== undefined && game.seriesId ? (
+												<button
+													className="btn btn-sm btn-outline-danger"
+													disabled={pending}
+													onClick={() =>
+														buyOut(game.contractId, game.seriesId!)
+													}
+													type="button"
+												>
+													Buy out
+												</button>
+											) : null}
+										</div>
+									</div>
+								);
+							})
+						: null}
+					{selectedYear && (year > 0 || !props.canEdit) ? (
+						<div>
+							<p>
+								Conference homes forecast{" "}
+								{selectedYear.summary?.conferenceHomes}. Open non-conference
+								dates {selectedYear.summary?.openDates}. Opponents for the
+								hatched dates are drawn when that season opens.
+							</p>
+							<div className="ooc-future">
+								{Array.from(
+									{ length: user?.conferenceGames ?? 0 },
+									(_, index) => (
+										<div className="ooc-conf" key={index}>
+											{conferenceLogo ? (
+												<img
+													alt=""
+													src={conferenceLogo}
+													style={{ height: 28 }}
+												/>
+											) : null}
+											<div>
+												<div className="fw-semibold">Conference</div>
+												<div className="small text-body-secondary">
+													Date locked later
+												</div>
 											</div>
 										</div>
-									) : row.kind === "open" ? (
-										<>
-											<Mark school={user} size={40} />
-											<div>
-												<div className="fw-semibold">Open Saturday</div>
-												<div className="small text-body-secondary">
-													Host a visitor or go on the road
-												</div>
-											</div>
-										</>
-									) : (
-										<>
-											<Side school={away} />
-											<div className="ooc-at">
-												{game?.neutral ? "vs" : "at"}
-											</div>
-											<Side align="end" school={home} />
-											{home && away ? (
-												<div className="ooc-bar" aria-hidden>
-													<div
-														style={{ flex: 1, background: away.colors[0] }}
-													/>
-													<div
-														style={{ flex: 1, background: home.colors[0] }}
-													/>
-												</div>
-											) : null}
-										</>
-									)}
-									{label ? (
-										<span className="badge text-bg-secondary">{label}</span>
-									) : null}
-									{game?.guarantee ? (
-										<span className="badge text-bg-warning">
-											{dollars(game.guarantee)}
-										</span>
-									) : null}
-								</div>
-								<div className="ooc-week-action">
-									{row.kind === "open" ? (
-										<button
-											className="btn btn-sm btn-primary"
-											onClick={() => {
-												setWeek(week === row.week ? undefined : row.week);
-												setFreeOnly(true);
-												setOpponentTid(undefined);
-											}}
-											type="button"
-										>
-											Fill date
-										</button>
-									) : null}
-									{game?.contractId !== undefined && game.seriesId ? (
-										<button
-											className="btn btn-sm btn-outline-danger"
-											disabled={pending}
-											onClick={() => buyOut(game.contractId, game.seriesId!)}
-											type="button"
-										>
-											Buy out
-										</button>
-									) : null}
-								</div>
-							</div>
-						);
-					})
-				: null}
-			{selectedYear && (year > 0 || !props.canEdit) ? (
-				<div>
-					<p>
-						Conference homes forecast {selectedYear.summary?.conferenceHomes}.
-						Open non-conference dates {selectedYear.summary?.openDates}.
-						Opponents for the hatched dates are drawn when that season opens.
-					</p>
-					<div className="ooc-future">
-						{Array.from({ length: user?.conferenceGames ?? 0 }, (_, index) => (
-							<div className="ooc-conf" key={index}>
-								{conferenceLogo ? (
-									<img alt="" src={conferenceLogo} style={{ height: 28 }} />
-								) : null}
-								<div>
-									<div className="fw-semibold">Conference</div>
-									<div className="small text-body-secondary">
-										Date locked later
-									</div>
-								</div>
-							</div>
-						))}
-						{selectedYear.games.map((game) => (
-							<div
-								className="ooc-week"
-								key={`${game.seriesId}-${game.homeTid}`}
-								style={{ gridTemplateColumns: "1fr" }}
-							>
-								<div className="ooc-match">
-									<Side school={byTid.get(game.awayTid)} />
-									<div className="ooc-at">
-										{game.site === "neutral" ? "vs" : "at"}
-									</div>
-									<Side align="end" school={byTid.get(game.homeTid)} />
-									{game.rivalry ? (
-										<span className="badge text-bg-danger">Rivalry</span>
-									) : null}
-									{game.guarantee ? (
-										<span className="badge text-bg-warning">
-											{dollars(game.guarantee)}
-										</span>
-									) : null}
-								</div>
-								{props.canEdit ? (
-									<button
-										className="btn btn-sm btn-outline-danger"
-										disabled={pending}
-										onClick={() => buyOut(game.id, game.seriesId)}
-										type="button"
+									),
+								)}
+								{selectedYear.games.map((game) => (
+									<div
+										className="ooc-week"
+										key={`${game.seriesId}-${game.homeTid}`}
+										style={{ gridTemplateColumns: "1fr" }}
 									>
-										Buy out {dollars(game.buyout)}
-									</button>
-								) : null}
+										<div className="ooc-match">
+											<Side school={byTid.get(game.awayTid)} />
+											<div className="ooc-at">
+												{game.site === "neutral" ? "vs" : "at"}
+											</div>
+											<Side align="end" school={byTid.get(game.homeTid)} />
+											{game.rivalry ? (
+												<span className="badge text-bg-danger">Rivalry</span>
+											) : null}
+											{game.eventName ? (
+												<span className="badge text-bg-info">
+													{game.eventName}
+												</span>
+											) : game.internationalSite ? (
+												<span className="badge text-bg-info">
+													Week 0 · {game.internationalSite}
+												</span>
+											) : null}
+											{game.appearanceFee ? (
+												<span className="badge text-bg-warning">
+													{dollars(game.appearanceFee)} each
+												</span>
+											) : null}
+											{game.guarantee ? (
+												<span className="badge text-bg-warning">
+													{dollars(game.guarantee)}
+												</span>
+											) : null}
+										</div>
+										{props.canEdit && !game.internationalSite ? (
+											<button
+												className="btn btn-sm btn-outline-danger"
+												disabled={pending}
+												onClick={() => buyOut(game.id, game.seriesId)}
+												type="button"
+											>
+												Buy out {dollars(game.buyout)}
+											</button>
+										) : null}
+									</div>
+								))}
 							</div>
-						))}
-					</div>
-					{props.canEdit ? (
-						<button
-							className="btn btn-primary mt-3"
-							onClick={() => {
-								setWeek(0);
-								setFreeOnly(true);
-							}}
-							type="button"
-						>
-							Add a future game
-						</button>
-					) : null}
-				</div>
-			) : null}
-			{props.canEdit && week !== undefined && user && selectedYear ? (
-				<div className="ooc-picker">
-					<div className="d-flex justify-content-between align-items-baseline gap-3">
-						<h3 className="mb-1">
-							{week === 0
-								? `Open dates in ${selectedYear.season}`
-								: `Week ${week}`}
-						</h3>
-						<button
-							className="btn btn-sm btn-link"
-							onClick={() => {
-								setWeek(undefined);
-								setFreeOnly(true);
-								setOpponentTid(undefined);
-							}}
-							type="button"
-						>
-							Close
-						</button>
-					</div>
-					<div className="d-flex flex-wrap gap-2 my-2">
-						<input
-							className="form-control"
-							onChange={(event) => setQuery(event.target.value)}
-							placeholder="Search schools"
-							style={{ maxWidth: 280 }}
-							value={query}
-						/>
-						{(["all", "P4", "G6", "FCS"] as const).map((choice) => (
-							<button
-								className={`btn btn-sm ${tier === choice ? "btn-primary" : "btn-outline-secondary"}`}
-								key={choice}
-								onClick={() => setTier(choice)}
-								type="button"
-							>
-								{choice === "all" ? "All" : choice}
-							</button>
-						))}
-						{week > 0 ? (
-							<button
-								className={`btn btn-sm ${freeOnly ? "btn-primary" : "btn-outline-secondary"}`}
-								onClick={() => setFreeOnly((on) => !on)}
-								type="button"
-							>
-								Free
-							</button>
-						) : null}
-					</div>
-					<div className="ooc-schools">
-						{listed.slice(0, 48).map((school) => {
-							const taken = takenThatWeek(school);
-							return (
+							{props.canEdit ? (
 								<button
-									className={`ooc-school${opponentTid === school.tid ? " is-selected" : ""}`}
-									disabled={taken}
-									key={school.tid}
+									className="btn btn-primary mt-3"
 									onClick={() => {
-										setOpponentTid(school.tid);
-										setDealSide(homeSides());
+										setWeek(0);
+										setAvailableOnly(true);
 									}}
 									type="button"
 								>
-									<Mark school={school} size={36} />
-									<span>
-										<span className="fw-semibold d-block">{school.region}</span>
-										<span className="small text-body-secondary">
-											{taken
-												? "Already playing that Saturday"
-												: `${school.abbrev} · ${school.conference} · ${school.tier}`}
-										</span>
-									</span>
+									Add a future game
 								</button>
-							);
-						})}
-					</div>
-					{freeCut && candidates.length > available.length ? (
-						<p className="small text-body-secondary mt-2 mb-0">
-							{candidates.length - available.length} schools already play that
-							Saturday.
-						</p>
-					) : null}
-					{listed.length > 48 ? (
-						<p className="small text-body-secondary mt-2 mb-0">
-							Showing 48 of {listed.length}. Search to narrow the list.
-						</p>
-					) : null}
-					{opponent && takenThatWeek(opponent) ? (
-						<p className="mt-3 mb-0">
-							{opponent.abbrev} already has a game that Saturday.
-						</p>
-					) : null}
-					{opponent && !takenThatWeek(opponent) ? (
-						<div className="mt-3">
-							<div className="ooc-match mb-3">
-								<Side school={user} />
-								<div className="ooc-at">vs</div>
-								<Side align="end" school={opponent} />
-							</div>
-							<div className="ooc-offers">
-								{DEALS.map((deal) => {
-									const quotes = deal.sides.map((side) => {
-										const designated =
-											side.neutralHome === "opponent" ? opponent.tid : user.tid;
-										return {
-											side,
-											designated,
-											result: evaluateOffer({
-												user: asSchool(user),
-												opponent: asSchool(opponent),
-												kind: deal.kind,
-												firstSeason: selectedYear.season,
-												currentSeason: props.season,
-												userHomeFirst: side.userHomeFirst,
-												designatedHomeTid: designated,
-												cpu: false,
-												availability,
-											}),
-										};
-									});
-									const picked = quotes[dealSide[deal.kind]] ?? quotes[0];
-									if (!picked) {
-										return null;
-									}
-									const price = picked.result.ok
-										? picked.result.legs.reduce(
-												(sum, leg) => sum + leg.guarantee,
-												0,
-											)
-										: 0;
-									return (
-										<div className="ooc-offer" key={deal.kind}>
-											<div className="d-flex justify-content-between gap-2">
-												<div className="fw-semibold">{deal.label}</div>
-												<div className="small text-body-secondary">
-													{deal.years} {deal.years === 1 ? "year" : "years"}
-												</div>
-											</div>
-											{quotes.length > 1 ? (
-												<div className="d-flex flex-wrap gap-2 my-2">
-													{quotes.map((quote, index) => (
-														<button
-															className={`btn btn-sm ${dealSide[deal.kind] === index ? "btn-primary" : "btn-outline-secondary"}`}
-															key={quote.side.label}
-															onClick={() =>
-																setDealSide((current) => ({
-																	...current,
-																	[deal.kind]: index,
-																}))
-															}
-															type="button"
-														>
-															{quote.side.label}
-															{" · "}
-															{quote.result.ok
-																? dollars(
-																		quote.result.legs.reduce(
-																			(sum, leg) => sum + leg.guarantee,
-																			0,
-																		),
-																	)
-																: "Unavailable"}
-														</button>
-													))}
-												</div>
-											) : null}
-											{picked.result.ok ? (
-												<>
-													<div className="d-flex gap-2 mb-2">
-														{picked.result.legs.map((leg) => (
-															<div
-																className="text-center"
-																key={`${leg.season}-${leg.home.tid}`}
-															>
-																<Mark
-																	school={byTid.get(leg.home.tid)}
-																	size={28}
-																/>
-																<div className="small">{leg.season}</div>
-																<div className="small">
-																	{dollars(leg.guarantee)}
-																</div>
-															</div>
-														))}
-													</div>
-													<button
-														className="btn btn-sm btn-success"
-														disabled={pending}
-														onClick={() =>
-															sign(
-																deal.kind,
-																picked.side.userHomeFirst,
-																deal.kind === "neutral"
-																	? picked.designated
-																	: undefined,
-															)
-														}
-														type="button"
-													>
-														Sign · {dollars(price)}
-													</button>
-												</>
-											) : (
-												<p className="small text-body-secondary mb-0 mt-2">
-													{picked.result.reason}
-												</p>
-											)}
-										</div>
-									);
-								})}
-							</div>
-							{props.deals
-								.filter(
-									(deal) =>
-										deal.season >= props.season &&
-										(deal.homeTid === opponent.tid ||
-											deal.awayTid === opponent.tid) &&
-										deal.homeTid !== props.userTid &&
-										deal.awayTid !== props.userTid,
-								)
-								.slice(0, 6)
-								.map((deal) => (
-									<p key={`${deal.seriesId}-${deal.season}`}>
-										<Mark school={byTid.get(deal.awayTid)} size={24} />{" "}
-										{deal.awayAbbrev} at{" "}
-										<Mark school={byTid.get(deal.homeTid)} size={24} />{" "}
-										{deal.homeAbbrev} in {deal.season} is already signed.
-										<button
-											className="btn btn-sm btn-outline-danger ms-2"
-											disabled={pending}
-											onClick={() =>
-												buyOut(undefined, deal.seriesId, opponent.tid)
-											}
-											type="button"
-										>
-											Buy out the series for {dollars(deal.buyout)}
-										</button>
-									</p>
-								))}
+							) : null}
 						</div>
 					) : null}
 				</div>
-			) : null}
+				{props.canEdit ? (
+					<div className="ooc-picker-column">
+						{week !== undefined && user && selectedYear ? (
+							<div className="ooc-picker">
+								<div className="d-flex justify-content-between align-items-baseline gap-3">
+									<h3 className="mb-1">
+										{week === 0
+											? `Open dates in ${selectedYear.season}`
+											: `Week ${week}`}
+									</h3>
+									<button
+										className="btn btn-sm btn-link"
+										onClick={() => {
+											setWeek(undefined);
+											setAvailableOnly(true);
+											setOpponentTid(undefined);
+										}}
+										type="button"
+									>
+										Close
+									</button>
+								</div>
+								<div className="ooc-filters">
+									<input
+										className="form-control"
+										onChange={(event) => setQuery(event.target.value)}
+										placeholder="Search schools"
+										value={query}
+									/>
+									{(["all", "P4", "G6", "FCS"] as const).map((choice) => (
+										<button
+											className={`btn btn-sm ${tier === choice ? "btn-primary" : "btn-outline-secondary"}`}
+											key={choice}
+											onClick={() => setTier(choice)}
+											type="button"
+										>
+											{choice === "all" ? "All" : choice}
+										</button>
+									))}
+									<button
+										className={`btn btn-sm ${availableOnly ? "btn-primary" : "btn-outline-secondary"}`}
+										onClick={() => setAvailableOnly((on) => !on)}
+										type="button"
+									>
+										Available
+									</button>
+								</div>
+								<div className="ooc-schools">
+									{listed.slice(0, 48).map((school) => {
+										const taken = takenThatWeek(school);
+										return (
+											<button
+												className={`ooc-school${opponentTid === school.tid ? " is-selected" : ""}`}
+												disabled={taken}
+												key={school.tid}
+												onClick={() => {
+													setOpponentTid(school.tid);
+													setDealSide(homeSides());
+												}}
+												type="button"
+											>
+												<Mark school={school} size={36} />
+												<span>
+													<span className="fw-semibold d-block">
+														{school.region}
+													</span>
+													<span className="small text-body-secondary">
+														{taken
+															? "Already playing that Saturday"
+															: `${school.abbrev} · ${school.conference} · ${school.tier}`}
+													</span>
+												</span>
+											</button>
+										);
+									})}
+								</div>
+								{hiddenByAvailable > 0 ? (
+									<p className="small text-body-secondary mt-2 mb-0">
+										{hiddenAvailableNote(hiddenByAvailable, week === 0)}
+									</p>
+								) : null}
+								{listed.length > 48 ? (
+									<p className="small text-body-secondary mt-2 mb-0">
+										Showing 48 of {listed.length}. Search to narrow the list.
+									</p>
+								) : null}
+								{opponent && !availableCut && takenThatWeek(opponent) ? (
+									<p className="mt-3 mb-0">
+										{opponent.abbrev} already has a game that Saturday.
+									</p>
+								) : null}
+								{opponent &&
+								!takenThatWeek(opponent) &&
+								(!availableCut || signableTids.has(opponent.tid)) ? (
+									<div className="mt-3">
+										<div className="ooc-match mb-3">
+											<Side school={user} />
+											<div className="ooc-at">vs</div>
+											<Side align="end" school={opponent} />
+										</div>
+										<div className="ooc-offers">
+											{DEALS.map((deal) => {
+												const quotes = deal.sides.map((side) => {
+													const designated =
+														side.neutralHome === "opponent"
+															? opponent.tid
+															: user.tid;
+													return {
+														side,
+														designated,
+														result: evaluateOffer({
+															user: asSchool(user),
+															opponent: asSchool(opponent),
+															kind: deal.kind,
+															firstSeason: selectedYear.season,
+															currentSeason: props.season,
+															userHomeFirst: side.userHomeFirst,
+															designatedHomeTid: designated,
+															cpu: false,
+															availability,
+														}),
+													};
+												});
+												const picked = quotes[dealSide[deal.kind]] ?? quotes[0];
+												if (!picked) {
+													return null;
+												}
+												const price = picked.result.ok
+													? picked.result.legs.reduce(
+															(sum, leg) => sum + leg.guarantee,
+															0,
+														)
+													: 0;
+												return (
+													<div className="ooc-offer" key={deal.kind}>
+														<div className="d-flex justify-content-between gap-2">
+															<div className="fw-semibold">{deal.label}</div>
+															<div className="small text-body-secondary">
+																{deal.years}{" "}
+																{deal.years === 1 ? "year" : "years"}
+															</div>
+														</div>
+														{quotes.length > 1 ? (
+															<div className="d-flex flex-wrap gap-2 my-2">
+																{quotes.map((quote, index) => (
+																	<button
+																		className={`btn btn-sm ${dealSide[deal.kind] === index ? "btn-primary" : "btn-outline-secondary"}`}
+																		key={quote.side.label}
+																		onClick={() =>
+																			setDealSide((current) => ({
+																				...current,
+																				[deal.kind]: index,
+																			}))
+																		}
+																		type="button"
+																	>
+																		{quote.side.label}
+																		{" · "}
+																		{quote.result.ok
+																			? dollars(
+																					quote.result.legs.reduce(
+																						(sum, leg) => sum + leg.guarantee,
+																						0,
+																					),
+																				)
+																			: "Unavailable"}
+																	</button>
+																))}
+															</div>
+														) : null}
+														{picked.result.ok ? (
+															<>
+																<div className="d-flex gap-2 mb-2">
+																	{picked.result.legs.map((leg) => (
+																		<div
+																			className="text-center"
+																			key={`${leg.season}-${leg.home.tid}`}
+																		>
+																			<Mark
+																				school={byTid.get(leg.home.tid)}
+																				size={28}
+																			/>
+																			<div className="small">{leg.season}</div>
+																			<div className="small">
+																				{dollars(leg.guarantee)}
+																			</div>
+																		</div>
+																	))}
+																</div>
+																<button
+																	className="btn btn-sm btn-success"
+																	disabled={pending}
+																	onClick={() =>
+																		sign(
+																			deal.kind,
+																			picked.side.userHomeFirst,
+																			deal.kind === "neutral"
+																				? picked.designated
+																				: undefined,
+																		)
+																	}
+																	type="button"
+																>
+																	Sign · {dollars(price)}
+																</button>
+															</>
+														) : (
+															<p className="small text-body-secondary mb-0 mt-2">
+																{picked.result.reason}
+															</p>
+														)}
+													</div>
+												);
+											})}
+										</div>
+										{props.deals
+											.filter(
+												(deal) =>
+													deal.season >= props.season &&
+													(deal.homeTid === opponent.tid ||
+														deal.awayTid === opponent.tid) &&
+													deal.homeTid !== props.userTid &&
+													deal.awayTid !== props.userTid,
+											)
+											.slice(0, 6)
+											.map((deal) => (
+												<p key={`${deal.seriesId}-${deal.season}`}>
+													<Mark school={byTid.get(deal.awayTid)} size={24} />{" "}
+													{deal.awayAbbrev} at{" "}
+													<Mark school={byTid.get(deal.homeTid)} size={24} />{" "}
+													{deal.homeAbbrev} in {deal.season} is already signed.
+													<button
+														className="btn btn-sm btn-outline-danger ms-2"
+														disabled={pending}
+														onClick={() =>
+															buyOut(undefined, deal.seriesId, opponent.tid)
+														}
+														type="button"
+													>
+														Buy out the series for {dollars(deal.buyout)}
+													</button>
+												</p>
+											))}
+									</div>
+								) : null}
+							</div>
+						) : (
+							<div className="ooc-picker">
+								<p className="mb-0">Choose an open Saturday.</p>
+							</div>
+						)}
+					</div>
+				) : null}
+			</div>
 		</div>
 	);
 };

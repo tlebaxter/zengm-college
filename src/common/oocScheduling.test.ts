@@ -1,4 +1,5 @@
 import { assert, describe, test } from "vitest";
+import { makeSeededRandom } from "./random.ts";
 import {
 	assignCollegiateHomes,
 	assignWeeks,
@@ -6,12 +7,19 @@ import {
 	buyoutFees,
 	campusConferenceHomes,
 	countableBowlWins,
+	appearanceFeeForInvite,
+	brandedWeekZero,
 	evaluateOffer,
+	hasSignableOffer,
 	fiveConferenceHomeYear,
 	guaranteeForVisit,
+	pickHawaiiVisitor,
+	pickInternationalInvites,
 	postGuarantee,
 	roadOocAllowed,
+	schoolAcceptsWeekZero,
 	twoForOneGuarantee,
+	weekZeroContractAllowed,
 	type OocSchool,
 	type SeasonAvailability,
 } from "./oocScheduling.ts";
@@ -535,6 +543,213 @@ describe("oocScheduling", () => {
 		assert.strictEqual(
 			placed?.find((game) => game.homeTid === 1 && game.awayTid === 2)?.week,
 			13,
+		);
+	});
+
+	test("appearance fee stays in the large-guarantee band", () => {
+		assert.strictEqual(appearanceFeeForInvite(40, 40), 800);
+		assert.strictEqual(appearanceFeeForInvite(90, 90), 2100);
+		const mid = appearanceFeeForInvite(70, 60);
+		assert.ok(mid >= 800 && mid <= 2100);
+		assert.strictEqual(mid % 50, 0);
+	});
+
+	test("week 0 allows Hawaii at home and a neutral international invite", () => {
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "campus",
+					buyoutWithinOneYear: 1000,
+					buyoutWithinTwoYears: 500,
+				},
+				"HAW",
+			),
+			true,
+		);
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "campus",
+					buyoutWithinOneYear: 0,
+					buyoutWithinTwoYears: 0,
+				},
+				"OSU",
+			),
+			false,
+		);
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "neutral",
+					internationalSite: "Dublin",
+					appearanceFee: 1500,
+					buyoutWithinOneYear: 0,
+					buyoutWithinTwoYears: 0,
+				},
+				"OSU",
+			),
+			true,
+		);
+		assert.strictEqual(
+			weekZeroContractAllowed(
+				{
+					week: 0,
+					site: "neutral",
+					buyoutWithinOneYear: 0,
+					buyoutWithinTwoYears: 0,
+				},
+				"OSU",
+			),
+			false,
+		);
+	});
+
+	test("a school can pass on a week 0 invite", () => {
+		assert.strictEqual(
+			schoolAcceptsWeekZero(90, () => 0),
+			true,
+		);
+		assert.strictEqual(
+			schoolAcceptsWeekZero(40, () => 0.99),
+			false,
+		);
+	});
+
+	test("dublin and london keep the current classic names", () => {
+		assert.deepStrictEqual(brandedWeekZero({ internationalSite: "Dublin" }), {
+			name: "Aer Lingus College Football Classic",
+			place: "Aviva Stadium, Dublin",
+		});
+		assert.deepStrictEqual(
+			brandedWeekZero({ eventName: "Union Jack Classic" }),
+			{
+				name: "Union Jack Classic",
+				place: "Wembley Stadium, London",
+			},
+		);
+	});
+
+	test("the hawaii visitor is the first school that did not pass", () => {
+		const schools = [
+			{
+				tid: 1,
+				abbrev: "YALE",
+				conference: "Ivy League",
+				tier: "FCS" as const,
+			},
+			{ tid: 2, abbrev: "NDSU", conference: "MVFC", tier: "FCS" as const },
+			{ tid: 3, abbrev: "MONT", conference: "Big Sky", tier: "FCS" as const },
+		];
+		assert.strictEqual(pickHawaiiVisitor(schools, new Set())?.abbrev, "MONT");
+		assert.strictEqual(
+			pickHawaiiVisitor(schools, new Set([3]))?.abbrev,
+			"NDSU",
+		);
+	});
+
+	test("international invites are branded classics the user can still answer", () => {
+		const schools = [
+			{ tid: 1, conference: "SEC", tier: "P4" as const, prestige: 90 },
+			{ tid: 2, conference: "Big Ten", tier: "P4" as const, prestige: 85 },
+			{ tid: 3, conference: "MAC", tier: "G6" as const, prestige: 50 },
+			{ tid: 4, conference: "MAC", tier: "G6" as const, prestige: 48 },
+			{ tid: 5, conference: "CAA", tier: "FCS" as const, prestige: 20 },
+			{ tid: 6, conference: "Big 12", tier: "P4" as const, prestige: 80 },
+		];
+		const excluded = new Set([4]);
+		const options = {
+			userTid: 2,
+			autoDecideUser: false,
+			random: makeSeededRandom(2026),
+		};
+		const first = pickInternationalInvites(schools, excluded, options);
+		const again = pickInternationalInvites(schools, excluded, {
+			...options,
+			random: makeSeededRandom(2026),
+		});
+		assert.deepStrictEqual(first, again);
+		assert.ok(first.length === 1 || first.length === 2);
+		const used = new Set<number>();
+		const events = new Set<string>();
+		for (const invite of first) {
+			assert.ok(!excluded.has(invite.homeTid));
+			assert.ok(!excluded.has(invite.awayTid));
+			assert.notStrictEqual(invite.homeTid, 5);
+			assert.notStrictEqual(invite.awayTid, 5);
+			assert.ok(!used.has(invite.homeTid));
+			assert.ok(!used.has(invite.awayTid));
+			used.add(invite.homeTid);
+			used.add(invite.awayTid);
+			const home = schools.find((school) => school.tid === invite.homeTid);
+			const away = schools.find((school) => school.tid === invite.awayTid);
+			assert.notStrictEqual(home?.conference, away?.conference);
+			assert.ok(
+				invite.event.name === "Aer Lingus College Football Classic" ||
+					invite.event.name === "Union Jack Classic",
+			);
+			assert.ok(!events.has(invite.event.id));
+			events.add(invite.event.id);
+			assert.ok(invite.appearanceFee >= 800 && invite.appearanceFee <= 2100);
+			if (invite.homeTid === 2 || invite.awayTid === 2) {
+				assert.strictEqual(invite.offeredToUser, true);
+			}
+		}
+		const passed = pickInternationalInvites(schools, excluded, {
+			autoDecideUser: true,
+			random: () => 0.99,
+		});
+		assert.deepStrictEqual(passed, []);
+		const locked = pickInternationalInvites(
+			[
+				{ tid: 1, conference: "SEC", tier: "P4" as const, prestige: 90 },
+				{ tid: 2, conference: "Big Ten", tier: "P4" as const, prestige: 85 },
+				{ tid: 3, conference: "Big 12", tier: "P4" as const, prestige: 80 },
+				{ tid: 4, conference: "MAC", tier: "G6" as const, prestige: 40 },
+			],
+			new Set(),
+			{
+				userTid: 2,
+				autoDecideUser: false,
+				random: () => 0,
+			},
+		);
+		assert.strictEqual(locked.length, 2);
+		assert.strictEqual(locked[0]?.event.id, "aer-lingus");
+		assert.strictEqual(locked[0]?.homeTid, 1);
+		assert.strictEqual(locked[0]?.awayTid, 2);
+		assert.strictEqual(locked[0]?.offeredToUser, true);
+		assert.strictEqual(locked[1]?.event.id, "union-jack");
+		assert.strictEqual(locked[1]?.offeredToUser, false);
+	});
+
+	test("available opponents are schools with a series you can sign", () => {
+		const user = school({ tid: 1, abbrev: "TOL", tier: "G6" });
+		const open = school({ tid: 2, abbrev: "USU", tier: "G6" });
+		const full = school({ tid: 3, abbrev: "UTEP", tier: "G6" });
+		const availability = (tid: number, season: number) =>
+			openYear(season, tid === full.tid ? { signedOoc: 4 } : {});
+		assert.strictEqual(
+			hasSignableOffer({
+				user,
+				opponent: open,
+				firstSeason: 2028,
+				currentSeason: 2028,
+				availability,
+			}),
+			true,
+		);
+		assert.strictEqual(
+			hasSignableOffer({
+				user,
+				opponent: full,
+				firstSeason: 2028,
+				currentSeason: 2028,
+				availability,
+			}),
+			false,
 		);
 	});
 });

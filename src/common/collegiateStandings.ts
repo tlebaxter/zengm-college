@@ -78,6 +78,16 @@ export const takeNationalStandings = <T extends { tid: number }>(
 	return taken.map((row) => row.team);
 };
 
+// A poll is the ranked 25. An unranked team does not take the last spot.
+export const takePollStandings = <T extends { tid: number }>(
+	teams: readonly T[],
+	rankOf: (team: T) => number | undefined,
+): T[] =>
+	teams.filter((team) => {
+		const rank = rankOf(team);
+		return rank !== undefined && rank <= NATIONAL_STANDINGS_TOP;
+	});
+
 export const splitNationalColumns = <T>(teams: readonly T[]) => ({
 	leading: teams.slice(0, NATIONAL_STANDINGS_COLUMN_SIZE),
 	trailing: teams.slice(NATIONAL_STANDINGS_COLUMN_SIZE),
@@ -183,6 +193,12 @@ export const groupConferencesByTier = <T extends ConferenceForTier>(
 		];
 	});
 };
+
+// "o" is out of contention. Conference tables show it. The CFP and AP polls do not.
+export const clinchMarkForStandingsTable = (
+	mark: "w" | "x" | "y" | "z" | "o" | undefined,
+	table: "conference" | "poll",
+) => (table === "poll" && mark === "o" ? undefined : mark);
 
 // Matches helpers.gb: games behind the first team in this ordered group.
 export const gamesBehind = (

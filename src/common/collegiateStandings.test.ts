@@ -6,6 +6,8 @@ import {
 	groupConferencesByTier,
 	nationalStandingsAreCapped,
 	NATIONAL_STANDINGS_FULL_MAX,
+	clinchMarkForStandingsTable,
+	takePollStandings,
 	resolveStandingsType,
 	takeNationalStandings,
 } from "./collegiateStandings.ts";
@@ -206,6 +208,25 @@ test("Top 25 keeps 25 teams when the selected team is not in the list", () => {
 	);
 });
 
+test("a poll keeps ranks 1 through 25 and leaves an unranked team out", () => {
+	const teams = Array.from({ length: 30 }, (_, index) => ({
+		tid: index + 1,
+		rank: index + 1,
+	}));
+	const unranked = { tid: 99, rank: undefined };
+	const taken = takePollStandings([...teams, unranked], (team) => team.rank);
+
+	assert.strictEqual(taken.length, 25);
+	assert.deepStrictEqual(
+		taken.map((team) => team.rank),
+		Array.from({ length: 25 }, (_, index) => index + 1),
+	);
+	assert.strictEqual(
+		taken.some((team) => team.tid === unranked.tid),
+		false,
+	);
+});
+
 test("subdivision rank and games back are computed inside FBS and inside FCS", () => {
 	const teams: SubdivisionStandingsTeam[] = [
 		{
@@ -291,4 +312,12 @@ test("points standings leave subdivision games back at zero", () => {
 		teams.map((team) => team.rank.subdivision),
 		[1, 2],
 	);
+});
+
+test("out of contention shows on a conference table and not on the CFP poll", () => {
+	assert.equal(clinchMarkForStandingsTable("o", "conference"), "o");
+	assert.equal(clinchMarkForStandingsTable("o", "poll"), undefined);
+	assert.equal(clinchMarkForStandingsTable("x", "poll"), "x");
+	assert.equal(clinchMarkForStandingsTable("x", "conference"), "x");
+	assert.equal(clinchMarkForStandingsTable(undefined, "poll"), undefined);
 });

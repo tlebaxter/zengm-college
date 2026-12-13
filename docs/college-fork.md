@@ -422,7 +422,7 @@ play only your college team.
   one pick at a time. Play, trades, roster moves, settings, and god mode are
   rejected there. The college league is where you control a team. You can watch
   the pro draft before college re-sign, or skip and let it sim.
-- **Alumni board** — Available from the college league and sidebar quick links.
+- **Pro alumni** — Listed on Team History for the college program.
 
 Feeder code lives under [`src/worker/core/feeder/`](../src/worker/core/feeder/).
 

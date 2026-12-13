@@ -1,4 +1,4 @@
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { player } from "../index.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, sim } from "../../util/index.ts";
@@ -20,6 +20,10 @@ const create = async (
 	resigning: boolean,
 	tid: number = g.get("userTid"),
 ) => {
+	if (!resigning && g.get("phase") === PHASE.PLAYOFFS) {
+		return "You're not allowed to sign free agents now.";
+	}
+
 	if (
 		!resigning &&
 		!canSignFreeAgentsInPhase(g.get("phase")) &&

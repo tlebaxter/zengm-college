@@ -7,17 +7,21 @@ import { useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { range } from "../../common/utils.ts";
 import { PlayoffMatchup } from "../components/PlayoffMatchup.tsx";
+import BowlBidCards, { type BowlBidSlot } from "../components/BowlBidCards.tsx";
 import BowlSelectionShow from "../components/BowlSelectionShow.tsx";
 import CfpRevealBoard from "../components/CfpRevealBoard.tsx";
 import { BowlLogo } from "../components/BowlLogo.tsx";
+import { COLLEGIATE_CONFERENCE_LOGOS } from "../../common/collegeNameAliases.ts";
 import { COLLEGIATE_LOGO_MAP } from "../../common/collegeTeamLogos.ts";
 import { useLocal } from "../util/local.ts";
 
 type TeamToEdit = View<"playoffs">["teamsToEdit"][number];
+type BowlTeam = NonNullable<View<"playoffs">["bowls"]>[number]["home"];
 
 const Playoffs = ({
 	canEdit,
 	confNames,
+	conferences,
 	finalMatchups,
 	matchups,
 	numGamesPlayoffSeries,
@@ -178,7 +182,54 @@ const Playoffs = ({
 	const mainLabel = mainSubdivision === "fcs" ? "FCS Playoffs" : "FBS Playoffs";
 	const extraLabel =
 		mainSubdivision === "fcs" ? "FBS Playoffs" : "FCS Playoffs";
-	const fbsRevealDone = !selectionShow || selectionShow.done;
+	const fbsBoardVisible = activeShow?.subdivision === "fbs";
+	const fbsRevealInProgress = Boolean(selectionShow && !selectionShow.done);
+	const fallbackBowlSlots: BowlBidSlot[] | undefined =
+		collegiateMode &&
+		bowls &&
+		bowls.length > 0 &&
+		!fbsBoardVisible &&
+		!fbsRevealInProgress
+			? bowls.map((bowl) => {
+					const chipTeam = (
+						team: BowlTeam,
+					): NonNullable<BowlBidSlot["home"]> => {
+						const conference =
+							conferences.find((conf) => conf.cid === team.cid)?.name ?? "";
+						const conferenceLogo = COLLEGIATE_CONFERENCE_LOGOS[conference];
+						const imgURL =
+							team.imgURLSmall ||
+							team.imgURL ||
+							(team.region ? COLLEGIATE_LOGO_MAP[team.region] : undefined);
+						return {
+							region: team.region,
+							color: team.colors[0] ?? "#0C2340",
+							won: team.regularSeason.won,
+							lost: team.regularSeason.lost,
+							tied: team.regularSeason.tied ?? 0,
+							conference,
+							userTeam: team.tid === userTid,
+							...(imgURL ? { imgURL } : {}),
+							...(conferenceLogo ? { conferenceLogo } : {}),
+						};
+					};
+					const homeScore = bowl.homeScore;
+					const awayScore = bowl.awayScore;
+					const finished =
+						bowl.done === true &&
+						typeof homeScore === "number" &&
+						typeof awayScore === "number";
+					return {
+						...(bowl.bowlId ? { bowlId: bowl.bowlId } : {}),
+						name: bowl.name,
+						...(bowl.city ? { city: bowl.city } : {}),
+						...(bowl.dateLabel ? { dateLabel: bowl.dateLabel } : {}),
+						...(finished ? { done: true, homeScore, awayScore } : {}),
+						away: chipTeam(bowl.away),
+						home: chipTeam(bowl.home),
+					};
+				})
+			: undefined;
 
 	return (
 		<div style={{ maxWidth }}>
@@ -478,238 +529,11 @@ const Playoffs = ({
 				</>
 			) : null}
 
-			{collegiateMode && bowls && bowls.length > 0 && fbsRevealDone && (
+			{fallbackBowlSlots ? (
 				<div className="mt-5 mb-5">
-					<style
-						dangerouslySetInnerHTML={{
-							__html: `
-						.bowl-grid {
-							display: grid;
-							grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-							gap: 1.5rem;
-						}
-						.bowl-card {
-							background: rgba(255, 255, 255, 0.04);
-							border: 1px solid rgba(255, 255, 255, 0.08);
-							backdrop-filter: blur(12px);
-							-webkit-backdrop-filter: blur(12px);
-							transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease, border-color 0.3s ease;
-							box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-							border-radius: 14px;
-							padding: 1.25rem;
-						}
-						.bowl-card:hover {
-							transform: translateY(-4px);
-							border-color: rgba(255, 255, 255, 0.2);
-							box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-						}
-						.theme-light .bowl-card {
-							background: rgba(0, 0, 0, 0.03);
-							border: 1px solid rgba(0, 0, 0, 0.08);
-							box-shadow: 0 4px 30px rgba(0, 0, 0, 0.05);
-						}
-						.theme-light .bowl-card:hover {
-							border-color: rgba(0, 0, 0, 0.15);
-							box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-						}
-						.champ-badge {
-							background: linear-gradient(135deg, #ffd700, #ffa500);
-							color: #000 !important;
-							font-weight: 800;
-							font-size: 0.65rem;
-							padding: 0.15rem 0.45rem;
-							border-radius: 4px;
-							text-transform: uppercase;
-							letter-spacing: 0.05em;
-							display: inline-flex;
-							align-items: center;
-							margin-left: 0.5rem;
-							vertical-align: middle;
-							box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
-						}
-					`,
-						}}
-					/>
-					<h2
-						className="mb-4"
-						style={{ fontWeight: 800, letterSpacing: "-0.02em" }}
-					>
-						Postseason Bowl Games
-					</h2>
-					<div className="bowl-grid">
-						{bowls.map((bowl, idx) => {
-							const homeWinner =
-								bowl.done === true &&
-								(bowl.homeScore ?? 0) > (bowl.awayScore ?? 0);
-							const awayWinner =
-								bowl.done === true &&
-								(bowl.awayScore ?? 0) > (bowl.homeScore ?? 0);
-
-							const formatRecord = (team: {
-								regularSeason?: {
-									won: number;
-									lost: number;
-									tied?: number;
-								};
-							}) => {
-								if (!team.regularSeason) {
-									return "";
-								}
-								const { won, lost, tied } = team.regularSeason;
-								return `${won}-${lost}${tied ? `-${tied}` : ""}`;
-							};
-							const teamLogo = (team: {
-								imgURLSmall?: string;
-								region?: string;
-							}) =>
-								team.imgURLSmall ||
-								(team.region ? COLLEGIATE_LOGO_MAP[team.region] : undefined);
-
-							return (
-								<div
-									key={idx}
-									className="bowl-card d-flex flex-column justify-content-between"
-								>
-									<div>
-										<div className="d-flex justify-content-between align-items-center mb-3">
-											<div className="d-flex align-items-center gap-2">
-												<BowlLogo
-													bowlId={bowl.bowlId}
-													name={bowl.name}
-													size={40}
-												/>
-												<div>
-													<span
-														style={{
-															fontSize: "0.8rem",
-															fontWeight: 700,
-															opacity: 0.6,
-															letterSpacing: "0.05em",
-															textTransform: "uppercase",
-														}}
-													>
-														{bowl.name}
-													</span>
-													<div className="small fw-normal">
-														{[bowl.city, bowl.dateLabel]
-															.filter(Boolean)
-															.join(" · ")}
-														{bowl.tieIn ? <div>{bowl.tieIn}</div> : null}
-														{typeof bowl.payout === "number" ? (
-															<div>
-																{helpers.formatCurrency(
-																	bowl.payout / 1000,
-																	"M",
-																)}{" "}
-																per team
-															</div>
-														) : null}
-													</div>
-												</div>
-											</div>
-											{bowl.done ? (
-												<span
-													className="badge bg-success"
-													style={{ fontSize: "0.7rem", fontWeight: 600 }}
-												>
-													FINAL
-												</span>
-											) : (
-												<span
-													className="badge bg-secondary"
-													style={{ fontSize: "0.7rem", fontWeight: 600 }}
-												>
-													SCHEDULED
-												</span>
-											)}
-										</div>
-
-										{/* Away Team */}
-										<div className="d-flex align-items-center justify-content-between mb-2">
-											<div className="d-flex align-items-center">
-												{teamLogo(bowl.away) ? (
-													<img
-														src={teamLogo(bowl.away)}
-														alt={bowl.away.region}
-														style={{
-															width: 28,
-															height: 28,
-															marginRight: "0.75rem",
-															objectFit: "contain",
-														}}
-													/>
-												) : null}
-												<div>
-													<span style={{ fontWeight: awayWinner ? 800 : 500 }}>
-														{bowl.away.region} {bowl.away.name}
-													</span>
-													<span
-														className="ms-2"
-														style={{ fontSize: "0.8rem", opacity: 0.6 }}
-													>
-														({formatRecord(bowl.away)})
-													</span>
-													{awayWinner && (
-														<span className="champ-badge">CHAMP</span>
-													)}
-												</div>
-											</div>
-											<div
-												style={{
-													fontSize: "1.1rem",
-													fontWeight: awayWinner ? 800 : 500,
-												}}
-											>
-												{bowl.done ? bowl.awayScore : ""}
-											</div>
-										</div>
-
-										{/* Home Team */}
-										<div className="d-flex align-items-center justify-content-between">
-											<div className="d-flex align-items-center">
-												{teamLogo(bowl.home) ? (
-													<img
-														src={teamLogo(bowl.home)}
-														alt={bowl.home.region}
-														style={{
-															width: 28,
-															height: 28,
-															marginRight: "0.75rem",
-															objectFit: "contain",
-														}}
-													/>
-												) : null}
-												<div>
-													<span style={{ fontWeight: homeWinner ? 800 : 500 }}>
-														{bowl.home.region} {bowl.home.name}
-													</span>
-													<span
-														className="ms-2"
-														style={{ fontSize: "0.8rem", opacity: 0.6 }}
-													>
-														({formatRecord(bowl.home)})
-													</span>
-													{homeWinner && (
-														<span className="champ-badge">CHAMP</span>
-													)}
-												</div>
-											</div>
-											<div
-												style={{
-													fontSize: "1.1rem",
-													fontWeight: homeWinner ? 800 : 500,
-												}}
-											>
-												{bowl.done ? bowl.homeScore : ""}
-											</div>
-										</div>
-									</div>
-								</div>
-							);
-						})}
-					</div>
+					<BowlBidCards slots={fallbackBowlSlots} />
 				</div>
-			)}
+			) : null}
 		</div>
 	);
 };

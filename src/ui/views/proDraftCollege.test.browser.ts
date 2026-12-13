@@ -14,7 +14,6 @@ const OTHER_COLLEGE = "Tech Owls";
 const feederLink: FeederLinkLocal = {
 	activeRole: "pro",
 	awaitingCollegeResign: false,
-	collegeAlumniUrl: "/l/1/feeder_alumni",
 	collegeDashboardUrl: "/l/1",
 	collegeLeagueName: "Test College",
 	collegeLid: 1,

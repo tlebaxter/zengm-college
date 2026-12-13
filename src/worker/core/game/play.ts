@@ -1,4 +1,6 @@
 import { ALL_STAR_GAME_ONLY, PHASE } from "../../../common/constants.ts";
+import { PENDING_BOWL_SCOREBOX_GID } from "../../../common/revealedUserBowl.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import {
 	allStar,
 	freeAgents,
@@ -37,10 +39,28 @@ import {
 } from "../../util/index.ts";
 import type { SimRun } from "../../util/sim.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
+import { syncCollegiateByeMarkers } from "../../util/collegiateByeWeeks.ts";
+
+const copyScheduleLabels = (
+	result: object,
+	game: { bowlId?: string; eventName?: string } | undefined,
+) => {
+	if (!game) {
+		return;
+	}
+	const labeled = result as { bowlId?: string; eventName?: string };
+	if (game.bowlId) {
+		labeled.bowlId = game.bowlId;
+	}
+	if (game.eventName) {
+		labeled.eventName = game.eventName;
+	}
+};
 import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
 import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { updateCollegiateHype } from "../finances/updateCollegiateHype.ts";
+import { updateApPoll } from "../season/loadCollegiatePolls.ts";
 import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
 	Conditions,
@@ -322,6 +342,7 @@ const playDays = async (
 				await enforceNilPoolHardCap(g.get("season"));
 				if (phase === PHASE.REGULAR_SEASON) {
 					await updateCollegiateHype();
+					await updateApPoll();
 				}
 			}
 			if (
@@ -330,6 +351,11 @@ const playDays = async (
 				(g.get("collegiateMode") && phase === PHASE.PLAYOFFS)
 			) {
 				await freeAgents.decreaseDemands();
+			}
+			if (
+				phase === PHASE.REGULAR_SEASON ||
+				phase === PHASE.AFTER_TRADE_DEADLINE
+			) {
 				await freeAgents.autoSign();
 			}
 			if (phase === PHASE.REGULAR_SEASON) {
@@ -348,11 +374,16 @@ const playDays = async (
 				gamesToUi.push(upcomingGame);
 			}
 
+			// A revealed bowl uses a placeholder id until it is scheduled. Remove it before the real result, or the bar stops on the unscored placeholder.
+			if (g.get("collegiateMode") && isSport("football")) {
+				await toUI("deleteGames", [[PENDING_BOWL_SCOREBOX_GID]]);
+			}
 			await toUI("mergeGames", [gamesToUi]);
 		} else {
 			// This loads next game and calls mergeGames internally
 			await recomputeLocalUITeamOvrs();
 		}
+		await syncCollegiateByeMarkers();
 
 		await advStats();
 
@@ -497,9 +528,7 @@ const playDays = async (
 				(!forceTie && wonTid === forced)
 			) {
 				(result as { forceWin?: number; bowlId?: string }).forceWin = i + 1;
-				if (game.bowlId) {
-					(result as { bowlId?: string }).bowlId = game.bowlId;
-				}
+				copyScheduleLabels(result, game);
 				return result;
 			}
 		}
@@ -555,9 +584,7 @@ const playDays = async (
 			neutralSite: neutralSiteFor(game),
 			homeCourtFactor: await homeCourtFor(game),
 		});
-		if (game.bowlId) {
-			(result as { bowlId?: string }).bowlId = game.bowlId;
-		}
+		copyScheduleLabels(result, game);
 		return result;
 	};
 
@@ -630,10 +657,7 @@ const playDays = async (
 				const resultsByIndex = new Map<number, GameResults>();
 				for (const [i, game] of parallelGames.entries()) {
 					const result = parallelResults[i] as GameResults;
-					const bowlId = schedule[game.index]?.bowlId;
-					if (bowlId) {
-						(result as { bowlId?: string }).bowlId = bowlId;
-					}
+					copyScheduleLabels(result, schedule[game.index]);
 					resultsByIndex.set(game.index, result);
 				}
 				for (const [index, game] of schedule.entries()) {
