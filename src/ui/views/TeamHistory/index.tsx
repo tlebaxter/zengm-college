@@ -1,5 +1,6 @@
 import useTitleBar from "../../hooks/useTitleBar.tsx";
 import type { View } from "../../../common/types.ts";
+import { isSport } from "../../../common/sportFunctions.ts";
 import Overall from "./Overall.tsx";
 import Players from "./Players.tsx";
 import RetiredJerseyNumbers from "./RetiredJerseyNumbers.tsx";
@@ -9,14 +10,17 @@ import HideableSection from "../../components/HideableSection.tsx";
 import { useLocal } from "../../util/local.ts";
 import { Championships } from "./Championships.tsx";
 import ProAlumni from "./ProAlumni.tsx";
+import { Trophies } from "./Trophies.tsx";
 import useLocalStorageState from "use-local-storage-state";
 import clsx from "clsx";
 
 const TeamHistory = ({
 	bestRecord,
 	championships,
+	conferenceChampionships,
 	finalsAppearances,
 	history,
+	playerTrophies,
 	players,
 	playoffAppearances,
 	proAlumni,
@@ -41,7 +45,8 @@ const TeamHistory = ({
 			view: "teamHistory",
 		},
 	});
-	const { godMode, season, userTid } = useLocal([
+	const { collegiateMode, godMode, season, userTid } = useLocal([
+		"collegiateMode",
 		"godMode",
 		"season",
 		"userTid",
@@ -55,6 +60,7 @@ const TeamHistory = ({
 	);
 	const userOnly = userTotals !== undefined && userOnlyState;
 
+	const showTrophies = collegiateMode && isSport("football");
 	const userSeasonsSet = new Set(userSeasons);
 	const seasonsHistory = userOnly
 		? history.filter((h) => userSeasonsSet.has(h.season))
@@ -129,6 +135,13 @@ const TeamHistory = ({
 						userTid={userTid}
 					/>
 					<Championships history={seasonsHistory} />
+					{showTrophies ? (
+						<Trophies
+							conferenceChampionships={conferenceChampionships}
+							history={seasonsHistory}
+							playerTrophies={playerTrophies}
+						/>
+					) : null}
 					{showProAlumni ? (
 						<HideableSection title="Pro alumni" className="mb-3">
 							<ProAlumni proAlumni={proAlumni ?? []} />

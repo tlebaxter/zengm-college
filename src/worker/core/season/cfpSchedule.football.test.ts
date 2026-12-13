@@ -4,7 +4,12 @@ import {
 	BOWL_WEEK_ORDER,
 	postseasonOrder,
 } from "../../../common/collegiateBowls2026.ts";
-import type { PlayoffSeries } from "../../../common/types.ts";
+import {
+	PENDING_BOWL_SCOREBOX_GID,
+	revealedUserBowl,
+} from "../../../common/revealedUserBowl.ts";
+import type { BowlMatchup, PlayoffSeries } from "../../../common/types.ts";
+import { userBowlScoreboxGame } from "../../util/userBowlScoreboxGame.ts";
 import { mockIDBLeague, resetCache, resetG } from "../../../test/helpers.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
@@ -406,5 +411,98 @@ describe("2027 CFP schedule and selection payouts", () => {
 			quarterfinals.map((game) => game.dateLabel).join(", "),
 		);
 		assert.ok(scheduled.every((game) => game.neutralSite === true));
+	});
+});
+
+const bowlTeam = (tid: number) => ({
+	cid: 0,
+	seed: tid,
+	tid,
+	won: 0,
+});
+
+const revealBowl = (
+	overrides: {
+		cursor?: number;
+		done?: boolean;
+		userTid?: number;
+		finished?: boolean;
+		bowlCount?: number;
+	} = {},
+) => {
+	const bowlCount = overrides.bowlCount ?? 1;
+	const bowls: BowlMatchup[] = Array.from(
+		{ length: bowlCount },
+		(_, index) => ({
+			name: `Bowl ${index + 1}`,
+			home: bowlTeam(24 + index * 2),
+			away: bowlTeam(25 + index * 2),
+			...(overrides.finished && index === 0 ? { done: true } : {}),
+		}),
+	);
+	return revealedUserBowl(
+		{
+			bowls,
+			selection: {
+				cursor: overrides.cursor ?? 0,
+				done: overrides.done ?? false,
+				seeds: [{ seed: 1 }],
+				leftOutTids: [],
+			},
+		},
+		overrides.userTid ?? 24,
+	);
+};
+
+describe("revealed user bowl for the scorebar", () => {
+	test("your bowl stays hidden until its card is revealed", () => {
+		// One seed, one path, then the bowl. Cursor 2 is still on the bowl card.
+		assert.strictEqual(revealBowl({ cursor: 2 }), undefined);
+		const revealed = revealBowl({ cursor: 3 });
+		assert.strictEqual(revealed?.home.tid, 24);
+		assert.strictEqual(revealed?.away.tid, 25);
+	});
+
+	test("skipping or finishing the show reveals your bowl", () => {
+		const revealed = revealBowl({ cursor: 0, done: true });
+		assert.strictEqual(revealed?.name, "Bowl 1");
+	});
+
+	test("a team without a bid and a finished bowl return nothing", () => {
+		assert.strictEqual(revealBowl({ cursor: 3, userTid: 0 }), undefined);
+		assert.strictEqual(revealBowl({ done: true, finished: true }), undefined);
+	});
+
+	test("a later bowl stays hidden while an earlier bid is announced", () => {
+		assert.strictEqual(
+			revealBowl({ cursor: 3, bowlCount: 2, userTid: 26 }),
+			undefined,
+		);
+		const revealed = revealBowl({ cursor: 4, bowlCount: 2, userTid: 26 });
+		assert.strictEqual(revealed?.home.tid, 26);
+		assert.strictEqual(revealed?.away.tid, 27);
+	});
+
+	test("a revealed bid is the upcoming scorebar game, with ratings", async () => {
+		g.setWithoutSavingToDB("userTid", 24);
+		const hidden = await userBowlScoreboxGame([]);
+		assert.strictEqual(hidden, undefined);
+
+		const stored = await idb.cache.playoffSeries.get(season);
+		if (!stored?.selection) {
+			throw new Error("missing selection");
+		}
+		stored.selection.done = true;
+		await idb.cache.playoffSeries.put(stored);
+
+		const game = await userBowlScoreboxGame([]);
+		assert.strictEqual(game?.gid, PENDING_BOWL_SCOREBOX_GID);
+		assert.deepStrictEqual(
+			game?.teams.map((team) => team.tid),
+			[24, 25],
+		);
+		assert.strictEqual(typeof game?.teams[0].ovr, "number");
+		assert.strictEqual(typeof game?.teams[1].ovr, "number");
+		assert.strictEqual(game?.teams[0].pts, undefined);
 	});
 });

@@ -4,6 +4,7 @@ import { toUI } from "./toUI.ts";
 import type { LocalStateUI } from "../../common/types.ts";
 import { getOneUpcomingGame } from "./recomputeLocalUITeamOvrs.ts";
 import { collegiateByeMarkers } from "./collegiateByeWeeks.ts";
+import { userBowlScoreboxGame } from "./userBowlScoreboxGame.ts";
 
 export const initUILocalGames = async () => {
 	const userTid = g.get("userTid");
@@ -40,10 +41,16 @@ export const initUILocalGames = async () => {
 	}));
 	games.reverse();
 
-	// Add one upcoming game - that's all that's ever shown in the UI
+	// Add one upcoming game - that's all that's ever shown in the UI.
+	// A revealed bowl bid stands in until that game is actually scheduled.
 	const upcomingGame = await getOneUpcomingGame();
 	if (upcomingGame) {
 		games.push(upcomingGame);
+	} else {
+		const bowlGame = await userBowlScoreboxGame(games);
+		if (bowlGame) {
+			games.push(bowlGame);
+		}
 	}
 	games.push(...(await collegiateByeMarkers()));
 	games.sort(

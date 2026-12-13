@@ -304,3 +304,80 @@ export const ghostSlots = (input: {
 	}
 	return slots;
 };
+
+const GHOST_FONT = 11;
+const GHOST_PLATE_HEIGHT = 16;
+const GHOST_CHAR_WIDTH = 0.62;
+const GHOST_PLATE_PAD = 14;
+
+export type GhostBadge = {
+	x: number;
+	y: number;
+	plateX: number;
+	plateY: number;
+	plateWidth: number;
+	plateHeight: number;
+};
+
+const boxesOverlap = (
+	left: { x: number; y: number; w: number; h: number },
+	right: { x: number; y: number; w: number; h: number },
+) => {
+	return (
+		left.x < right.x + right.w &&
+		left.x + left.w > right.x &&
+		left.y < right.y + right.h &&
+		left.y + left.h > right.y
+	);
+};
+
+const inwardStep = (side: StadiumPlace) => {
+	if (side === "south") {
+		return { x: 0, y: -4 };
+	}
+	if (side === "east") {
+		return { x: -4, y: 0 };
+	}
+	if (side === "west") {
+		return { x: 4, y: 0 };
+	}
+	return { x: 0, y: 4 };
+};
+
+export const ghostBadgePlace = (
+	slot: Pick<GhostSlot, "label" | "lx" | "ly" | "side">,
+	obstacles: readonly {
+		kind: string;
+		bounds: { x: number; y: number; w: number; h: number };
+	}[],
+): GhostBadge => {
+	const plateWidth =
+		slot.label.length * GHOST_FONT * GHOST_CHAR_WIDTH + GHOST_PLATE_PAD;
+	const plateHeight = GHOST_PLATE_HEIGHT;
+	let x = slot.lx;
+	let y = slot.ly;
+	const videos = obstacles.filter((sector) => sector.kind === "videoBoard");
+	const step = inwardStep(slot.side);
+	for (let attempt = 0; attempt < 80; attempt += 1) {
+		const plate = {
+			x: x - plateWidth / 2,
+			y: y - plateHeight / 2,
+			w: plateWidth,
+			h: plateHeight,
+		};
+		const blocked = videos.some((sector) => boxesOverlap(plate, sector.bounds));
+		if (!blocked) {
+			break;
+		}
+		x += step.x;
+		y += step.y;
+	}
+	return {
+		x,
+		y,
+		plateX: x - plateWidth / 2,
+		plateY: y - plateHeight / 2,
+		plateWidth,
+		plateHeight,
+	};
+};
