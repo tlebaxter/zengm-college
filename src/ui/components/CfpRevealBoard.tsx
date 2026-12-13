@@ -80,7 +80,10 @@ const Join = ({
 		className={`cfp-join cfp-join-${kind}${flip ? " cfp-join-flip" : ""}`}
 		style={style}
 		aria-hidden="true"
-	/>
+	>
+		<span className="cfp-join-stem cfp-join-stem-a" />
+		<span className="cfp-join-stem cfp-join-stem-b" />
+	</div>
 );
 
 const Region = ({
@@ -422,7 +425,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 	return (
 		<div className="cfp-board mb-3">
 			<style>{`
-				.cfp-board { --cfp-chip: 32px; --cfp-gap: 4px; --cfp-col: 196px; --cfp-join-w: 40px; --cfp-row-gap: 12px; --cfp-region-h: calc(var(--cfp-chip) * 2 + var(--cfp-gap)); --cfp-line: rgba(255,255,255,.75); --cfp-stub: 6px; --cfp-champ-gap: 28px; --cfp-champ-pad: 10px; --cfp-champ-stub: calc(var(--cfp-champ-gap) + var(--cfp-champ-pad) + var(--cfp-stub)); --cfp-head-space: 128px; background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
+				.cfp-board { --cfp-chip: 32px; --cfp-gap: 4px; --cfp-col: 196px; --cfp-lead: 16px; --cfp-join-w: calc(40px + var(--cfp-lead) * 2); --cfp-row-gap: 12px; --cfp-region-h: calc(var(--cfp-chip) * 2 + var(--cfp-gap)); --cfp-line: rgba(255,255,255,.75); --cfp-champ-gap: 28px; --cfp-champ-pad: 10px; --cfp-champ-reach: calc(var(--cfp-champ-gap) + var(--cfp-champ-pad) + 1px); --cfp-head-space: 128px; background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
 				.cfp-kicker { letter-spacing: .14em; font-size: 12px; font-weight: 700; opacity: .7; }
 				.cfp-title { font-weight: 800; letter-spacing: -.02em; margin: 0; }
 				.cfp-stage { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
@@ -448,16 +451,20 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 				.cfp-card-head { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; text-align: center; }
 				.cfp-card-head img, .cfp-card-head svg { max-width: 100%; height: auto; }
 				.cfp-fr { display: flex; flex-direction: column; gap: var(--cfp-gap); min-width: 0; max-width: 100%; }
-				.cfp-join { position: relative; width: var(--cfp-join-w); align-self: stretch; z-index: 2; pointer-events: none; }
-				.cfp-join::before { content: ""; position: absolute; top: calc(var(--cfp-chip) / 2); bottom: calc(var(--cfp-chip) / 2); left: 0; right: 0; border: 2px solid var(--cfp-line); border-left: 0; border-radius: 0 8px 8px 0; }
-				.cfp-join::after { content: ""; position: absolute; top: 50%; right: calc(var(--cfp-stub) * -1); width: var(--cfp-stub); border-top: 2px solid var(--cfp-line); transform: translateY(-1px); }
+				.cfp-join { --cfp-arm: calc(var(--cfp-chip) / 2 - 1px); position: relative; width: var(--cfp-join-w); align-self: stretch; z-index: 2; pointer-events: none; }
+				.cfp-join-stem { position: absolute; left: 0; width: var(--cfp-lead); height: 0; border-top: 2px solid var(--cfp-line); }
+				.cfp-join-stem-a { top: var(--cfp-arm); }
+				.cfp-join-stem-b { bottom: var(--cfp-arm); }
+				.cfp-join-flip .cfp-join-stem { left: auto; right: 0; }
+				.cfp-join::before { content: ""; position: absolute; top: var(--cfp-arm); bottom: var(--cfp-arm); left: var(--cfp-lead); right: var(--cfp-lead); border: 2px solid var(--cfp-line); border-left: 0; border-radius: 0 8px 8px 0; }
+				.cfp-join::after { content: ""; position: absolute; top: 50%; right: 0; width: var(--cfp-lead); border-top: 2px solid var(--cfp-line); transform: translateY(-1px); }
 				.cfp-join-flip::before { border-right: 0; border-left: 2px solid var(--cfp-line); border-radius: 8px 0 0 8px; }
-				.cfp-join-flip::after { right: auto; left: calc(var(--cfp-stub) * -1); }
-				.cfp-join-sf::before { top: calc(var(--cfp-region-h) / 2); bottom: calc(var(--cfp-region-h) / 2); }
-				.cfp-join-champ::before { top: calc((var(--cfp-region-h) * 2 + var(--cfp-row-gap)) / 2); bottom: calc((var(--cfp-region-h) * 2 + var(--cfp-row-gap)) / 2); }
-				.cfp-join-champ::after { width: var(--cfp-champ-stub); right: calc(var(--cfp-champ-stub) * -1); top: calc(50% - (var(--cfp-chip) + var(--cfp-gap)) / 2); }
+				.cfp-join-flip::after { right: auto; left: 0; }
+				.cfp-join-sf { --cfp-arm: calc(var(--cfp-region-h) / 2 - 1px); }
+				.cfp-join-champ { --cfp-arm: calc((var(--cfp-region-h) * 2 + var(--cfp-row-gap)) / 2 - 1px); }
+				.cfp-join-champ::after { width: calc(var(--cfp-champ-reach) + var(--cfp-lead)); right: calc(var(--cfp-champ-reach) * -1); top: calc(50% - (var(--cfp-chip) + var(--cfp-gap)) / 2); }
 				.cfp-side-right .cfp-join-champ::after { top: calc(50% + (var(--cfp-chip) + var(--cfp-gap)) / 2); }
-				.cfp-join-flip.cfp-join-champ::after { right: auto; left: calc(var(--cfp-champ-stub) * -1); }
+				.cfp-join-flip.cfp-join-champ::after { right: auto; left: calc(var(--cfp-champ-reach) * -1); }
 				.cfp-champ { border-color: rgba(245,197,24,.45); background: rgba(245,197,24,.08); }
 				.cfp-round-card.cfp-champ { position: relative; z-index: 0; overflow: visible; display: block; height: auto; align-self: stretch; padding: var(--cfp-champ-pad); }
 				.cfp-finalists { position: absolute; top: 50%; left: var(--cfp-champ-pad); right: var(--cfp-champ-pad); transform: translateY(-50%); display: flex; flex-direction: column; gap: var(--cfp-gap); }
