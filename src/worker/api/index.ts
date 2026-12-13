@@ -6028,8 +6028,10 @@ const api = {
 			await toUI("realtimeUpdate", [["leagueFinances"]]);
 			return res;
 		},
-		realignmentGoIndependent: async () => {
-			const res = await goIndependent();
+		realignmentGoIndependent: async (args?: {
+			postseasonDistribution?: "equal" | "hybrid" | "performance";
+		}) => {
+			const res = await goIndependent(args);
 			await toUI("realtimeUpdate", [["leagueFinances"]]);
 			return res;
 		},
@@ -6043,6 +6045,7 @@ const api = {
 			abbrev: string;
 			inviteTids: number[];
 			revenueSplit?: "equal" | "performance" | "brand";
+			postseasonDistribution?: "equal" | "hybrid" | "performance";
 		}) => {
 			const res = await charterNewConference(args);
 			await toUI("realtimeUpdate", [["leagueFinances"]]);

@@ -17,6 +17,7 @@ import {
 	conferenceMediaPerSchool,
 	effectivePop,
 	mediaForSchool,
+	NOTRE_DAME_CFP_BASE,
 	otherSportsExpense,
 	projectedTicketRevenue,
 	scholarshipExpense,
@@ -424,7 +425,7 @@ export default defineView({
 					const cfpShare = posted
 						? (seasonRow.revenues.cfp ?? 0)
 						: school.region === "Notre Dame"
-							? 18_000
+							? NOTRE_DAME_CFP_BASE
 							: school.region === "UConn"
 								? 1_000
 								: cfpPerSchoolAmount(

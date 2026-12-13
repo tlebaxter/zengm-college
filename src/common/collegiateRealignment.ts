@@ -10,6 +10,7 @@ import {
 	type ConferenceMarketValuation,
 	type MediaDeal,
 	type MediaRevenueSplit,
+	type PostseasonDistribution,
 } from "./collegiateFinance.ts";
 import { haversineMiles } from "./haversine.ts";
 import { isServiceAcademy } from "./collegiateServiceAcademy.ts";
@@ -31,6 +32,8 @@ export type CollegiateRealignmentPendingMove = {
 	newConferenceAbbrev?: string;
 	newConferenceTier?: CollegiateTier;
 	subdivisionChange?: "fcsToFbs" | "fbsToFcs";
+	/** P4 independent's chosen CFP distribution. Ignored for Group of 6 and FCS. */
+	postseasonDistribution?: PostseasonDistribution;
 };
 
 export type CollegiateRealignmentHistoryEntry = {
@@ -55,6 +58,8 @@ export type CollegiateConferencePolicy = {
 	minimumPowerGames: number;
 	revenueSplit: MediaRevenueSplit;
 	useDivisions: boolean;
+	/** Missing values fall back to the conference name: SEC hybrid, ACC performance, everyone else equal. */
+	postseasonDistribution?: PostseasonDistribution;
 };
 
 export type CollegiateRealignmentUserOffer = {

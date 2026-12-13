@@ -1,15 +1,18 @@
 import {
 	applyProRataExpansion,
 	computeExitBuyout,
+	defaultCharterDistribution,
 	estimateConferenceMarketValue,
 	estimateIndependentCfpShare,
 	estimateIndependentMediaValue,
 	generateMediaContractOffers,
+	postseasonDistributionForConference,
 	schoolDealId,
 	type CollegiateTier,
 	type MediaDeal,
 	type MediaRevenueSplit,
 	type MemberShareOverride,
+	type PostseasonDistribution,
 } from "../../../common/collegiateFinance.ts";
 import {
 	evaluateCharterConference,
@@ -70,6 +73,7 @@ export const defaultPolicyForConf = (
 		minimumPowerGames: spec.minimumPowerGames ?? 0,
 		revenueSplit: "equal",
 		useDivisions: Boolean(spec.pods && spec.pods.length > 0),
+		postseasonDistribution: postseasonDistributionForConference(conf.name),
 	};
 };
 
@@ -556,7 +560,9 @@ export const proposeConferenceExpansion = async ({
 	};
 };
 
-export const goIndependent = async () => {
+export const goIndependent = async (args?: {
+	postseasonDistribution?: PostseasonDistribution;
+}) => {
 	const season = g.get("season");
 	const userTid = g.get("userTid");
 	const snapshot = await loadRealignmentSnapshot(season);
@@ -597,6 +603,9 @@ export const goIndependent = async () => {
 		reason: "Departed to become an FBS Independent (full 12-game OOC schedule)",
 		buyout,
 		subdivisionChange: userSchool.tier === "FCS" ? "fcsToFbs" : undefined,
+		...(userSchool.tier === "P4" && args?.postseasonDistribution
+			? { postseasonDistribution: args.postseasonDistribution }
+			: {}),
 	};
 	const pending = [
 		...(g.get("collegiateRealignmentPending") ?? []).filter(
@@ -668,11 +677,13 @@ export const charterNewConference = async ({
 	abbrev,
 	inviteTids,
 	revenueSplit = "equal",
+	postseasonDistribution,
 }: {
 	name: string;
 	abbrev: string;
 	inviteTids: number[];
 	revenueSplit?: MediaRevenueSplit;
+	postseasonDistribution?: PostseasonDistribution;
 }) => {
 	const trimmedName = name.trim();
 	const trimmedAbbrev = abbrev.trim().toUpperCase().slice(0, 10);
@@ -747,6 +758,10 @@ export const charterNewConference = async ({
 		});
 	}
 
+	const chosenDistribution = defaultCharterDistribution(newTier, avgPrestige)
+		? (postseasonDistribution ??
+			defaultCharterDistribution(newTier, avgPrestige))
+		: undefined;
 	const policies = {
 		...(g.get("collegiateConferencePolicies") ?? {}),
 		[nextCid]: {
@@ -756,6 +771,9 @@ export const charterNewConference = async ({
 			minimumPowerGames: newTier === "P4" ? 10 : 0,
 			revenueSplit,
 			useDivisions: false,
+			...(chosenDistribution
+				? { postseasonDistribution: chosenDistribution }
+				: {}),
 		} satisfies CollegiateConferencePolicy,
 	};
 	await saveAttr("collegiateConferencePolicies", policies);
@@ -874,10 +892,15 @@ export const proposeConferencePolicy = async (
 	const members = snapshot.schools.filter((s) => s.cid === proposed.cid);
 	const current =
 		snapshot.policies[proposed.cid] ?? defaultPolicyForConf(userConf);
+	const proposedPolicy: CollegiateConferencePolicy = {
+		...proposed,
+		postseasonDistribution:
+			proposed.postseasonDistribution ?? current.postseasonDistribution,
+	};
 	const vote = evaluatePolicyVote({
 		members,
 		currentPolicy: current,
-		proposedPolicy: proposed,
+		proposedPolicy,
 		userTid,
 	});
 	if (!vote.approved) {
@@ -890,7 +913,7 @@ export const proposeConferencePolicy = async (
 
 	const nextPolicies = {
 		...snapshot.policies,
-		[proposed.cid]: proposed,
+		[proposed.cid]: proposedPolicy,
 	};
 	await saveAttr("collegiateConferencePolicies", nextPolicies);
 
@@ -1082,14 +1105,24 @@ export const executePendingRealignment = async (newSeason: number) => {
 				},
 			];
 			if (cfp) {
+				const tier = t.collegiateTier ?? "G6";
 				const soloCfp = estimateIndependentCfpShare({
 					region: t.region,
 					prestige: prevTs?.prestige ?? t.initialPrestige ?? 50,
-					tier: t.collegiateTier ?? "G6",
+					tier,
 				});
+				const distribution =
+					tier === "P4"
+						? (move.postseasonDistribution ??
+							(t.region === "Notre Dame" ? "performance" : "equal"))
+						: undefined;
 				cfp.shares = [
 					...cfp.shares.filter((s) => s.id !== sId),
-					{ id: sId, annualPayout: soloCfp },
+					{
+						id: sId,
+						annualPayout: soloCfp,
+						...(distribution ? { distribution } : {}),
+					},
 				];
 			}
 		} else {

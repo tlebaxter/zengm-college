@@ -1,9 +1,4 @@
 import {
-	CFP_CHAMPIONSHIP_PAYOUT,
-	CFP_QUARTERFINAL_PAYOUT,
-	CFP_SEMIFINAL_PAYOUT,
-} from "../../../common/collegiateBowls2026.ts";
-import {
 	buildChampionship,
 	buildFcsChampionship,
 	buildFcsQuarterfinals,
@@ -27,6 +22,11 @@ import type {
 } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
+import {
+	alreadySettled,
+	markSettled,
+	settleParticipation,
+} from "./postseasonMoney.ts";
 import setSchedule from "./setSchedule.ts";
 
 const seriesWinner = (
@@ -179,29 +179,42 @@ const nextFcsRound = (
 	return [];
 };
 
-const payAdvancement = (
+const payAdvancement = async (
 	playoffSeries: PlayoffSeries,
 	round: number,
-	_games: BracketGame[],
+	games: BracketGame[],
+	firstRoundTids: ReadonlySet<number>,
 ) => {
 	const selection = playoffSeries.selection;
 	if (!selection) {
 		return;
 	}
-	const amount =
+	const event =
 		round === 2
-			? CFP_QUARTERFINAL_PAYOUT
+			? ("quarterfinal" as const)
 			: round === 3
-				? CFP_SEMIFINAL_PAYOUT
+				? ("semifinal" as const)
 				: round === 4
-					? CFP_CHAMPIONSHIP_PAYOUT
-					: 0;
-	const alreadyPaid =
-		(round === 2 && selection.paidQuarterfinal) ||
-		(round === 3 && selection.paidSemifinal) ||
-		(round === 4 && selection.paidChampionship);
-	if (amount === 0 || alreadyPaid) {
+					? ("championship" as const)
+					: undefined;
+	if (!event) {
 		return;
+	}
+	const tids = games.flatMap((game) => [game.home.tid, game.away.tid]);
+	for (const tid of tids) {
+		if (
+			event === "quarterfinal" &&
+			!firstRoundTids.has(tid) &&
+			!alreadySettled(selection, tid, "first")
+		) {
+			await settleParticipation(tid, "first");
+			markSettled(selection, tid, "first");
+		}
+		if (alreadySettled(selection, tid, event)) {
+			continue;
+		}
+		await settleParticipation(tid, event);
+		markSettled(selection, tid, event);
 	}
 	if (round === 2) {
 		selection.paidQuarterfinal = true;
@@ -328,7 +341,17 @@ const scheduleCfpDay = async (playoffSeries: PlayoffSeries) => {
 		if (extraRound && roundComplete(extraRound)) {
 			await creditSeriesWinners(extraRound, currentRound + 1);
 		}
-		await payAdvancement(playoffSeries, currentRound + 1, games);
+		const firstRoundTids = new Set(
+			(fbs[0] ?? []).flatMap((game) => [game.home.tid, game.away?.tid]),
+		);
+		await payAdvancement(
+			playoffSeries,
+			currentRound + 1,
+			games,
+			new Set(
+				[...firstRoundTids].filter((tid): tid is number => tid !== undefined),
+			),
+		);
 		fbs[currentRound + 1] = games.map(toStored);
 		if (fcs && playoffSeries.fcsSelection) {
 			const fcsRound = fcs[currentRound];
