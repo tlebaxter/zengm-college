@@ -148,3 +148,67 @@ test("a new deal is cut to the NIL room instead of putting the team over", async
 	);
 	assert.strictEqual(await getPayroll(0, g.get("season")), 1000);
 });
+
+test("a non-finite NIL budget uses the season pool instead of a NaN contract", async () => {
+	resetG();
+	g.setWithoutSavingToDB("collegiateMode", true);
+	g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);
+	g.setWithoutSavingToDB("minContract", 0);
+	g.setWithoutSavingToDB("maxContract", 12000);
+	g.setWithoutSavingToDB("userTid", 0);
+	g.setWithoutSavingToDB("season", 2027);
+
+	const rostered = giveContract(800);
+	const incoming = player.generate(
+		-1,
+		19,
+		g.get("season"),
+		true,
+		DEFAULT_LEVEL,
+	);
+	incoming.tid = -1;
+	incoming.highSchoolClassYear = g.get("season");
+	incoming.contractDemand = { amount: 500, exp: g.get("season") };
+
+	const raw = helpers.getTeamsDefault()[0]!;
+	const school = team.generate(raw);
+	school.tid = 0;
+	school.region = "Texas State";
+	school.name = "Bobcats";
+	school.collegiateTier = "G6";
+	school.budget.nil = Number.NaN;
+	g.setWithoutSavingToDB("teamInfoCache", [
+		{
+			abbrev: school.abbrev,
+			disabled: false,
+			imgURL: school.imgURL,
+			imgURLSmall: school.imgURLSmall,
+			name: school.name,
+			region: school.region,
+		},
+	]);
+
+	await resetCache({
+		players: [rostered, incoming],
+		teams: [school],
+		teamSeasons: [
+			{
+				...genSeasonRow(school),
+				season: 2027,
+				nilPoolLimit: 1000,
+			},
+		],
+	});
+
+	await sign(
+		incoming,
+		0,
+		{ amount: 500, exp: g.get("season") },
+		PHASE.REGULAR_SEASON,
+	);
+
+	assert.strictEqual(
+		getContractAmount(getCurrentContract(incoming)!, g.get("season")),
+		200,
+	);
+});

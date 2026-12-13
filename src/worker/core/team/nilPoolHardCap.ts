@@ -17,7 +17,9 @@ export const getNilSigningCap = async (tid: number, season: number) => {
 		return 0;
 	}
 
-	if (typeof t.budget.nil === "number") {
+	// A missing or non-finite budget falls through to the season row. NaN is a
+	// number, and using it as the cap turns every paid signing into NaN.
+	if (typeof t.budget.nil === "number" && Number.isFinite(t.budget.nil)) {
 		return t.budget.nil;
 	}
 
