@@ -10,7 +10,8 @@ import {
 	projectScope,
 	scopeTimeline,
 } from "./project.ts";
-import { ghostSlots, stagedZoneIds } from "./slots.ts";
+import { ghostBadgePlace, ghostSlots, stagedZoneIds } from "./slots.ts";
+import { fitSectorLabel } from "./labels.ts";
 import { visitorFill } from "./gameday.ts";
 import { synthesizeStadium } from "./synthesize.ts";
 import { isCollegeFootballStadiumLeague } from "./gate.ts";
@@ -665,6 +666,97 @@ describe("stadium planner", () => {
 				enabled: false,
 			}),
 			[],
+		);
+	});
+});
+
+describe("stadium labels", () => {
+	const overlaps = (
+		left: { x: number; y: number; w: number; h: number },
+		right: { x: number; y: number; w: number; h: number },
+	) => {
+		return (
+			left.x < right.x + right.w &&
+			left.x + left.w > right.x &&
+			left.y < right.y + right.h &&
+			left.y + left.h > right.y
+		);
+	};
+
+	test("a narrow west label stays on one line inside the strip", () => {
+		const tall = fitSectorLabel({
+			label: "STADIUM CLUB",
+			count: "125",
+			rotate: -90,
+			kind: "stand",
+			bounds: { w: 42, h: 320 },
+		});
+		assert.strictEqual(tall.lines.length, 1);
+		assert.strictEqual(tall.lines[0], "STADIUM CLUB 125");
+		assert.ok(tall.plateH <= 42);
+		assert.ok(tall.plateW <= 320);
+
+		const tight = fitSectorLabel({
+			label: "STADIUM CLUB",
+			count: "125",
+			rotate: -90,
+			kind: "stand",
+			bounds: { w: 42, h: 80 },
+		});
+		assert.deepStrictEqual(tight.lines, ["CLUB 125"]);
+		assert.ok(tight.plateH <= 42);
+		assert.ok(tight.plateW <= 80);
+	});
+
+	test("a wide horizontal bench label keeps the name and the count", () => {
+		const fitted = fitSectorLabel({
+			label: "BENCH SEATING",
+			count: "4.1k",
+			rotate: 0,
+			kind: "stand",
+			bounds: { w: 320, h: 140 },
+		});
+		assert.deepStrictEqual(fitted.lines, ["BENCH SEATING", "4.1k"]);
+	});
+
+	test("a north deck ghost badge clears the north video board", () => {
+		const stadium = synthesizeStadium({
+			region: "SMU",
+			capacity: 32000,
+			season: 2026,
+		});
+		const plan = layoutBlueprint({
+			zones: stadium.zones,
+			track: stadium.track,
+			region: "SMU",
+			nickname: "Mustangs",
+		});
+		assert.strictEqual(plan.silhouette, "horseshoe");
+		const slots = ghostSlots({
+			zones: stadium.zones,
+			track: stadium.track,
+			region: "SMU",
+			nickname: "Mustangs",
+			enabled: true,
+		});
+		const slot = slots.find(
+			(entry) => entry.tool === "addUpper" && entry.side === "north",
+		);
+		const video = plan.sectors.find((sector) => sector.label === "NORTH VIDEO");
+		assert.ok(slot);
+		assert.ok(video);
+		const place = ghostBadgePlace(slot, plan.sectors);
+		assert.strictEqual(
+			overlaps(
+				{
+					x: place.plateX,
+					y: place.plateY,
+					w: place.plateWidth,
+					h: place.plateHeight,
+				},
+				video.bounds,
+			),
+			false,
 		);
 	});
 });

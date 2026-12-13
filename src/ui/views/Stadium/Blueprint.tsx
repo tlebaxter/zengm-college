@@ -6,7 +6,11 @@ import {
 	type Blueprint,
 	type BlueprintSector,
 } from "../../../common/stadium/blueprint.ts";
-import type { GhostSlot } from "../../../common/stadium/slots.ts";
+import { fitSectorLabel } from "../../../common/stadium/labels.ts";
+import {
+	ghostBadgePlace,
+	type GhostSlot,
+} from "../../../common/stadium/slots.ts";
 
 export type SheetCamera = {
 	x: number;
@@ -154,11 +158,9 @@ const SectorShape = ({
 	const proposed = staged && !selected;
 	return (
 		<g opacity={sector.closed ? 0.4 : 1}>
-			{sector.rows !== "none" ? (
-				<clipPath id={`clip-${sector.key}`}>
-					<path d={sector.d} />
-				</clipPath>
-			) : null}
+			<clipPath id={`clip-${sector.key}`}>
+				<path d={sector.d} />
+			</clipPath>
 			<path
 				d={sector.d}
 				fill={sector.fill}
@@ -294,62 +296,45 @@ const SectorLabel = ({
 	if (!sector.label || sector.kind === "lane" || sector.kind === "concourse") {
 		return null;
 	}
-	const parts = sector.label.split(" (");
-	const title = parts[0] ?? sector.label;
-	const detail = parts[1];
-	const longSide = Math.max(sector.bounds.w, sector.bounds.h);
-	const fontSize = longSide < 80 ? 9 : 12;
-	const lines = [title];
-	if (detail) {
-		lines.push(`(${detail}`);
-	}
-	if (sector.count) {
-		lines.push(sector.count);
-	}
-	const plated =
-		sector.kind !== "bench" && sector.kind !== "field" && longSide >= 48;
-	const plateW =
-		lines.reduce((widest, line) => Math.max(widest, line.length), 0) *
-			fontSize *
-			0.62 +
-		14;
-	const lineGap = fontSize + 2;
-	const plateH = lines.length * lineGap + 8;
+	const fitted = fitSectorLabel(sector);
 	return (
-		<g
-			transform={`rotate(${sector.rotate} ${sector.lx} ${sector.ly})`}
-			pointerEvents="none"
-		>
-			{plated ? (
-				<rect
-					x={sector.lx - plateW / 2}
-					y={sector.ly - plateH / 2}
-					width={plateW}
-					height={plateH}
-					rx={3}
-					fill="#0f172a"
-					fillOpacity={0.62}
-				/>
-			) : null}
-			<text
-				x={sector.lx}
-				y={sector.ly}
-				textAnchor="middle"
-				dominantBaseline="middle"
-				fill={plated || sector.ink === "white" ? "#f8fafc" : "#1f2937"}
-				fontSize={fontSize}
-				fontWeight={700}
-			>
-				{lines.map((line, index) => (
-					<tspan
-						key={`${line}-${index}`}
-						x={sector.lx}
-						dy={index === 0 ? -((lines.length - 1) * lineGap) / 2 : lineGap}
-					>
-						{line}
-					</tspan>
-				))}
-			</text>
+		<g clipPath={`url(#clip-${sector.key})`} pointerEvents="none">
+			<g transform={`rotate(${sector.rotate} ${sector.lx} ${sector.ly})`}>
+				{fitted.plated ? (
+					<rect
+						x={sector.lx - fitted.plateW / 2}
+						y={sector.ly - fitted.plateH / 2}
+						width={fitted.plateW}
+						height={fitted.plateH}
+						rx={3}
+						fill="#0f172a"
+						fillOpacity={0.62}
+					/>
+				) : null}
+				<text
+					x={sector.lx}
+					y={sector.ly}
+					textAnchor="middle"
+					dominantBaseline="middle"
+					fill={fitted.plated || sector.ink === "white" ? "#f8fafc" : "#1f2937"}
+					fontSize={fitted.fontSize}
+					fontWeight={700}
+				>
+					{fitted.lines.map((line, index) => (
+						<tspan
+							key={`${line}-${index}`}
+							x={sector.lx}
+							dy={
+								index === 0
+									? -((fitted.lines.length - 1) * fitted.lineGap) / 2
+									: fitted.lineGap
+							}
+						>
+							{line}
+						</tspan>
+					))}
+				</text>
+			</g>
 		</g>
 	);
 };
@@ -566,34 +551,7 @@ export const BlueprintSvg = ({
 				/>
 			))}
 			{ghosts.map((slot) => {
-				const { x, y, w, h } = slot.bounds;
-				const place =
-					slot.side === "west"
-						? { x: Math.max(x - 6, 36), y: y + h / 2, anchor: "end" as const }
-						: slot.side === "east"
-							? {
-									x: Math.min(x + w + 6, BLUEPRINT_WIDTH - 36),
-									y: y + h / 2,
-									anchor: "start" as const,
-								}
-							: slot.side === "north"
-								? {
-										x: x + w / 2,
-										y: Math.max(36, y + 14),
-										anchor: "middle" as const,
-									}
-								: {
-										x: x + w / 2,
-										y: Math.min(y + h + 14, BLUEPRINT_HEIGHT - 36),
-										anchor: "middle" as const,
-									};
-				const plateWidth = slot.label.length * 8 + 10;
-				const plateX =
-					place.anchor === "end"
-						? place.x - plateWidth
-						: place.anchor === "start"
-							? place.x
-							: place.x - plateWidth / 2;
+				const place = ghostBadgePlace(slot, plan.sectors);
 				return (
 					<g key={slot.id}>
 						<path
@@ -610,25 +568,19 @@ export const BlueprintSvg = ({
 							}}
 						/>
 						<rect
-							x={plateX}
-							y={place.y - 9}
-							width={plateWidth}
-							height={16}
+							x={place.plateX}
+							y={place.plateY}
+							width={place.plateWidth}
+							height={place.plateHeight}
 							rx={3}
 							fill="var(--stadium-ghost-fill)"
 							stroke="#b45309"
 							pointerEvents="none"
 						/>
 						<text
-							x={
-								place.anchor === "end"
-									? place.x - 5
-									: place.anchor === "start"
-										? place.x + 5
-										: place.x
-							}
+							x={place.x}
 							y={place.y}
-							textAnchor={place.anchor}
+							textAnchor="middle"
 							dominantBaseline="middle"
 							fill="var(--stadium-ghost-ink)"
 							fontSize="11"
