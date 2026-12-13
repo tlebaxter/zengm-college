@@ -41,6 +41,7 @@ import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
 import { markCollegiateSeniorBowlComplete } from "../season/scheduleCollegiateSeniorBowl.ts";
 import { enforceNilPoolHardCap } from "../team/nilPoolHardCap.ts";
 import { updateCollegiateHype } from "../finances/updateCollegiateHype.ts";
+import { updateApPoll } from "../season/loadCollegiatePolls.ts";
 import { simulateConferenceChampionships } from "../phase/newPhasePlayoffs.ts";
 import type {
 	Conditions,
@@ -322,6 +323,7 @@ const playDays = async (
 				await enforceNilPoolHardCap(g.get("season"));
 				if (phase === PHASE.REGULAR_SEASON) {
 					await updateCollegiateHype();
+					await updateApPoll();
 				}
 			}
 			if (

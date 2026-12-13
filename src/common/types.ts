@@ -618,6 +618,12 @@ export type GameAttributesLeague = {
 		| import("./collegiateFinance.ts").MediaDeal[]
 		| undefined;
 	collegiateCfpDeal: import("./collegiateFinance.ts").CfpDeal | undefined;
+	// AP ballot for the season. priorTids is the ballot that produced tids.
+	apPoll?: {
+		season: number;
+		priorTids: number[];
+		tids: number[];
+	};
 	feederEnabled: boolean;
 	feederProLid?: number;
 	// Linked spectator pro league: user can view it, not play or edit it.
