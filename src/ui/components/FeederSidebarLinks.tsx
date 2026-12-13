@@ -27,10 +27,6 @@ const FeederSidebarLinks = ({
 						href: feederLink.collegeRosterUrl,
 						text: "Your Program Roster",
 					},
-					{
-						href: feederLink.collegeAlumniUrl,
-						text: "Alumni Board",
-					},
 				]
 			: [
 					...(feederLink.awaitingCollegeResign
@@ -44,10 +40,6 @@ const FeederSidebarLinks = ({
 					{
 						href: feederLink.proDashboardUrl,
 						text: "Pro League",
-					},
-					{
-						href: feederLink.collegeAlumniUrl,
-						text: "Alumni Board",
 					},
 				];
 

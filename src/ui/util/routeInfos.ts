@@ -56,7 +56,6 @@ export const routeInfos = {
 	"/l/:lid/saved_trades": "savedTrades",
 	"/l/:lid/edit_award_winners": "editAwardWinners",
 	"/l/:lid/edit_award_winners/:season": "editAwardWinners",
-	"/l/:lid/feeder_alumni": "feederAlumni",
 	"/l/:lid/draft": "draft",
 	"/l/:lid/draft_history": "draftHistory",
 	"/l/:lid/draft_history/:season": "draftHistory",
