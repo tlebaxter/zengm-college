@@ -33,7 +33,10 @@ import {
 	useNegotiationModal,
 } from "../components/NegotiationModal.tsx";
 import { wrappedTeamAbbrevLink } from "../components/TeamAbbrevLink.tsx";
-import { canSignFreeAgentsInPhase } from "../../common/transactionPhases.ts";
+import {
+	canSignFreeAgentsInPhase,
+	getCollegiatePlayoffSignBlockReason,
+} from "../../common/transactionPhases.ts";
 
 const useSeasonsFreeAgents = () => {
 	const { phase, season, startingSeason } = useLocal([
@@ -270,9 +273,15 @@ const FreeAgents = ({
 	const classDisplaySeason =
 		season === "current" ? currentSeason : freeAgencySeason;
 
+	const playoffSignBlocked =
+		collegiateMode && season === "current"
+			? getCollegiatePlayoffSignBlockReason(phase)
+			: undefined;
+
 	const rows: DataTableRow<"player">[] = players.map((p) => {
 		const collegiateSignBlocked =
 			p.freeAgentType === "available" ? p.collegiateSignBlocked : undefined;
+		const signBlocked = playoffSignBlocked ?? collegiateSignBlocked;
 
 		return {
 			key: p.pid,
@@ -321,8 +330,8 @@ const FreeAgents = ({
 					? spectator
 						? null
 						: {
-								value: collegiateSignBlocked ? (
-									<span className="text-danger">{collegiateSignBlocked}</span>
+								value: signBlocked ? (
+									<span className="text-danger">{signBlocked}</span>
 								) : (
 									<NegotiateButtons
 										canGoOverCap={salaryCapType === "none" && !collegiateMode}
@@ -338,13 +347,13 @@ const FreeAgents = ({
 									/>
 								),
 								classNames: "d-flex align-items-center gap-2",
-								searchValue: collegiateSignBlocked
-									? collegiateSignBlocked
+								searchValue: signBlocked
+									? signBlocked
 									: p.mood.user.willing
 										? "Negotiate Sign"
 										: "Refuses!",
-								sortValue: collegiateSignBlocked
-									? collegiateSignBlocked
+								sortValue: signBlocked
+									? signBlocked
 									: p.mood.user.willing
 										? "Negotiate Sign"
 										: "Refuses!",
