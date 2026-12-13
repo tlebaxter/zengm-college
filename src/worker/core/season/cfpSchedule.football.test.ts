@@ -264,6 +264,34 @@ describe("2027 CFP schedule and selection payouts", () => {
 		assert.strictEqual((await idb.cache.schedule.getAll()).length, 0);
 	});
 
+	test("bowl slots stay empty until the bowl is revealed", async () => {
+		const stored = await idb.cache.playoffSeries.get(season);
+		if (!stored?.selection || !stored.bowls?.[0]) {
+			throw new Error("missing selection");
+		}
+		stored.bowls[0].done = true;
+		stored.bowls[0].homeScore = 41;
+		stored.bowls[0].awayScore = 38;
+		const hidden = await getSelectionShow(stored);
+		assert.strictEqual(hidden?.bowlSlots.length, 1);
+		assert.strictEqual(hidden?.bowlSlots[0]?.name, "ReliaQuest Bowl");
+		assert.strictEqual(hidden?.bowlSlots[0]?.city, "Tampa");
+		assert.strictEqual(hidden?.bowlSlots[0]?.home, undefined);
+		assert.strictEqual(hidden?.bowlSlots[0]?.away, undefined);
+		assert.strictEqual(hidden?.bowlSlots[0]?.done, undefined);
+		assert.strictEqual(hidden?.bowlSlots[0]?.homeScore, undefined);
+
+		stored.selection.cursor = 100;
+		const shown = await getSelectionShow(stored);
+		assert.strictEqual(shown?.bowlSlots[0]?.done, true);
+		assert.strictEqual(shown?.bowlSlots[0]?.homeScore, 41);
+		assert.strictEqual(shown?.bowlSlots[0]?.awayScore, 38);
+		assert.strictEqual(shown?.bowlSlots[0]?.home?.tid, 24);
+		assert.strictEqual(shown?.bowlSlots[0]?.away?.tid, 25);
+		assert.ok(shown?.bowlSlots[0]?.home?.region);
+		assert.ok(shown?.bowlSlots[0]?.away?.region);
+	});
+
 	test("a finished bracket still exposes every seed and the champion", async () => {
 		const stored = await idb.cache.playoffSeries.get(season);
 		if (!stored?.selection) {

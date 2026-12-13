@@ -7,6 +7,7 @@ import {
 	SEMIFINAL_PAIRS,
 } from "../../common/collegiateCfp.ts";
 import type { View } from "../../common/types.ts";
+import BowlBidCards from "./BowlBidCards.tsx";
 import { BowlLogo } from "./BowlLogo.tsx";
 
 type Show =
@@ -401,9 +402,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 	const paths = show.steps.flatMap((step) =>
 		step.kind === "path" ? [step] : [],
 	);
-	const bowls = show.steps.flatMap((step) =>
-		step.kind === "bowl" ? [step] : [],
-	);
+	const bowlSlots = show.subdivision === "fbs" ? show.bowlSlots : [];
 	const leftOut = show.steps.find((step) => step.kind === "leftOut");
 	const latest = show.steps.at(-1);
 	const liveSeed = latest?.kind === "seed" ? latest.team.seed : undefined;
@@ -477,12 +476,6 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 				.cfp-round-card { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; min-height: 72px; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; text-align: center; padding: 12px; gap: 8px; background: rgba(255,255,255,.04); }
 				.cfp-round-card strong, .cfp-card-head .small { max-width: 100%; overflow-wrap: break-word; }
 				.cfp-round-card strong { font-size: 12px; line-height: 1.25; font-weight: 700; }
-				.cfp-bowls { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 14px; }
-				.cfp-bowl { display: flex; gap: 8px; align-items: flex-start; background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px; min-width: 0; }
-				.cfp-bowl > div { min-width: 0; flex: 1; }
-				.cfp-bowl .fw-bold { line-height: 1.25; }
-				.cfp-bowl-teams { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; min-width: 0; }
-				.cfp-bowl-teams span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 				.cfp-spotlight { display: flex; gap: 12px; align-items: center; margin: 12px 0; min-height: 72px; }
 				.cfp-spotlight img.cfp-spot-logo { width: 64px; height: 64px; object-fit: contain; }
 				@media (max-width: 900px) { .cfp-stage { grid-template-columns: 1fr; } }
@@ -645,34 +638,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 					</div>
 				</div>
 			</div>
-			{bowls.length > 0 ? (
-				<div className="cfp-bowls">
-					{bowls.map((bowl) => (
-						<div className="cfp-bowl" key={`${bowl.name}-${bowl.home.tid}`}>
-							<BowlLogo bowlId={bowl.bowlId} name={bowl.name} size={42} />
-							<div>
-								<div className="fw-bold">{bowl.name}</div>
-								<div className="cfp-bowl-teams">
-									{bowl.away.imgURL ? (
-										<img src={bowl.away.imgURL} alt="" width={20} height={20} />
-									) : null}
-									<span>{bowl.away.region}</span>
-								</div>
-								<div className="cfp-bowl-teams">
-									<span className="opacity-50">vs</span>
-									{bowl.home.imgURL ? (
-										<img src={bowl.home.imgURL} alt="" width={20} height={20} />
-									) : null}
-									<span>{bowl.home.region}</span>
-								</div>
-								<div className="small opacity-75">
-									{[bowl.city, bowl.dateLabel].filter(Boolean).join(" · ")}
-								</div>
-							</div>
-						</div>
-					))}
-				</div>
-			) : null}
+			<BowlBidCards slots={bowlSlots} onDarkBoard />
 			{leftOut?.kind === "leftOut" && leftOut.teams.length > 0 ? (
 				<div className="small mt-3 opacity-75">
 					No bowl bid: {leftOut.teams.map((team) => team.region).join(", ")}

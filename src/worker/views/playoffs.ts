@@ -38,6 +38,7 @@ export default defineView({
 		| {
 				canEdit: boolean;
 				confNames: string[];
+				conferences: { cid: number; name: string }[];
 				finalMatchups: boolean;
 				matchups: {
 					matchup: [number, number];
@@ -203,7 +204,12 @@ export default defineView({
 				}
 			}
 
-			const confNames = g.get("confs", inputs.season).map((conf) => conf.name); // Display the current or archived playoffs
+			const seasonConfs = g.get("confs", inputs.season);
+			const confNames = seasonConfs.map((conf) => conf.name); // Display the current or archived playoffs
+			const conferences = seasonConfs.map((conf) => ({
+				cid: conf.cid,
+				name: conf.name,
+			}));
 
 			const numGamesPlayoffSeries = g.get(
 				"numGamesPlayoffSeries",
@@ -287,6 +293,7 @@ export default defineView({
 			return {
 				canEdit,
 				confNames,
+				conferences,
 				finalMatchups,
 				matchups,
 				numGamesPlayoffSeries,
