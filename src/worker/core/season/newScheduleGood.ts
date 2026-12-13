@@ -1560,58 +1560,74 @@ const newSchedule = (
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
 		const random = Math.random;
-		Math.random = makeSeededRandom(
-			(g.get("season") * 9973 + teams.length * 17) >>> 0,
-		);
 		try {
-			const fcsCids = getFcsCids(g.get("confs"));
-			const generated = generateCollegiateSchedule(teams, fcsCids, locked);
-			let tids = generated.matchups;
-			if (isSport("football")) {
-				const fcsTids = new Set(
-					teams
-						.filter((team) => fcsCids.has(team.seasonAttrs.cid))
-						.map((team) => team.tid),
+			let lastError: unknown;
+			// The first draw keeps the historical seed. Later draws exist so one
+			// opponent list that cannot be placed on 13 Saturdays does not stop the phase.
+			for (let attempt = 0; attempt < 6; attempt++) {
+				Math.random = makeSeededRandom(
+					(g.get("season") * 9973 + teams.length * 17 + attempt * 104729) >>> 0,
 				);
-				const rivalryPairs = new Set<string>();
-				const seenCids = new Set<number>();
-				for (const team of teams) {
-					const cid = team.seasonAttrs.cid;
-					if (seenCids.has(cid)) {
-						continue;
-					}
-					seenCids.add(cid);
-					const abbrevToTid = new Map<string, number>();
-					for (const mate of teams) {
-						if (mate.seasonAttrs.cid !== cid) {
-							continue;
-						}
-						const abbrev = abbrevOf(mate);
-						if (abbrev !== undefined) {
-							abbrevToTid.set(abbrev, mate.tid);
-						}
-					}
-					const spec = getCollegiateConferenceScheduleSpec(
-						resolveCollegiateConf(cid)?.name,
-					);
-					for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
-						const home = abbrevToTid.get(left);
-						const away = abbrevToTid.get(right);
-						if (home === undefined || away === undefined) {
-							continue;
-						}
-						rivalryPairs.add(
-							home < away ? `${home}-${away}` : `${away}-${home}`,
+				try {
+					const fcsCids = getFcsCids(g.get("confs"));
+					const generated = generateCollegiateSchedule(teams, fcsCids, locked);
+					let tids = generated.matchups;
+					if (isSport("football")) {
+						const fcsTids = new Set(
+							teams
+								.filter((team) => fcsCids.has(team.seasonAttrs.cid))
+								.map((team) => team.tid),
 						);
+						const rivalryPairs = new Set<string>();
+						const seenCids = new Set<number>();
+						for (const team of teams) {
+							const cid = team.seasonAttrs.cid;
+							if (seenCids.has(cid)) {
+								continue;
+							}
+							seenCids.add(cid);
+							const abbrevToTid = new Map<string, number>();
+							for (const mate of teams) {
+								if (mate.seasonAttrs.cid !== cid) {
+									continue;
+								}
+								const abbrev = abbrevOf(mate);
+								if (abbrev !== undefined) {
+									abbrevToTid.set(abbrev, mate.tid);
+								}
+							}
+							const spec = getCollegiateConferenceScheduleSpec(
+								resolveCollegiateConf(cid)?.name,
+							);
+							for (const [left, right] of rivalryWeekAbbrevPairs(spec)) {
+								const home = abbrevToTid.get(left);
+								const away = abbrevToTid.get(right);
+								if (home === undefined || away === undefined) {
+									continue;
+								}
+								rivalryPairs.add(
+									home < away ? `${home}-${away}` : `${away}-${home}`,
+								);
+							}
+						}
+						tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
+					}
+
+					return {
+						tids,
+						warning: undefined,
+					};
+				} catch (error) {
+					lastError = error;
+					const layoutMiss =
+						error instanceof Error &&
+						error.message.startsWith("Could not lay out");
+					if (!layoutMiss || attempt === 5) {
+						throw error;
 					}
 				}
-				tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
 			}
-
-			return {
-				tids,
-				warning: undefined,
-			};
+			throw lastError;
 		} finally {
 			Math.random = random;
 		}
