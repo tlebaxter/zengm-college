@@ -423,7 +423,7 @@ const CfpRevealBoard = ({ show }: { show: Show }) => {
 	return (
 		<div className="cfp-board mb-3">
 			<style>{`
-				.cfp-board { --cfp-chip: 32px; --cfp-gap: 4px; --cfp-col: 196px; --cfp-join-w: 16px; --cfp-row-gap: 12px; --cfp-region-h: calc(var(--cfp-chip) * 2 + var(--cfp-gap)); --cfp-line: rgba(255,255,255,.75); --cfp-stub: 6px; --cfp-champ-gap: 12px; --cfp-champ-pad: 10px; --cfp-champ-stub: calc(var(--cfp-champ-gap) + var(--cfp-champ-pad) + var(--cfp-stub)); --cfp-head-space: 128px; background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
+				.cfp-board { --cfp-chip: 32px; --cfp-gap: 4px; --cfp-col: 196px; --cfp-join-w: 40px; --cfp-row-gap: 12px; --cfp-region-h: calc(var(--cfp-chip) * 2 + var(--cfp-gap)); --cfp-line: rgba(255,255,255,.75); --cfp-stub: 6px; --cfp-champ-gap: 28px; --cfp-champ-pad: 10px; --cfp-champ-stub: calc(var(--cfp-champ-gap) + var(--cfp-champ-pad) + var(--cfp-stub)); --cfp-head-space: 128px; background: linear-gradient(180deg, #10243f 0%, #0b1728 100%); color: #f4f7fb; border-radius: 16px; padding: 16px; overflow: hidden; }
 				.cfp-kicker { letter-spacing: .14em; font-size: 12px; font-weight: 700; opacity: .7; }
 				.cfp-title { font-weight: 800; letter-spacing: -.02em; margin: 0; }
 				.cfp-stage { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
