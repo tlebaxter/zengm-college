@@ -414,6 +414,8 @@ export type Game = {
 		sPts?: number;
 	};
 	neutralSite?: boolean;
+	/** Pac-12 Week 13 rematch. It is a real game and does not count in the conference standings. */
+	flex?: boolean;
 	/** Bowl whose logo is shown at midfield. Set for bowl games and CFP games at a bowl. */
 	bowlId?: string;
 	/** Branded Week 0 classic, such as the Aer Lingus College Football Classic. */
@@ -2369,6 +2371,8 @@ export type ScheduleGameWithoutKey = {
 	neutralSite?: boolean;
 	bowlId?: string;
 	eventName?: string;
+	/** Pac-12 Week 13 rematch. It does not count in the conference standings. */
+	flex?: boolean;
 	day: number; // In the playoffs the values are kind of weird
 };
 

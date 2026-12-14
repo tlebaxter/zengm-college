@@ -1261,10 +1261,11 @@ export const assignCollegiateHomes = (
 		awayTid: number;
 		neutral: boolean;
 	}[] = [],
+	initialCampus: ReadonlyMap<number, number> = new Map(),
 ): DirectedGame[] => {
 	const byTid = new Map(schools.map((school) => [school.tid, school]));
 	const campus = new Map<number, number>(
-		schools.map((school) => [school.tid, 0]),
+		schools.map((school) => [school.tid, initialCampus.get(school.tid) ?? 0]),
 	);
 	const neutrals = new Map<number, number>(
 		schools.map((school) => [school.tid, 0]),

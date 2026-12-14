@@ -131,3 +131,14 @@ test("an eight-team conference plays a round robin", () => {
 		7,
 	);
 });
+
+test("a round robin that no longer fits 13 Saturdays uses 8 or 9 games", () => {
+	const pac12 = getCollegiateConferenceScheduleSpec("Pac-12");
+	assert.strictEqual(conferenceGameTarget(pac12, 13), 12);
+	assert.strictEqual(conferenceGameTarget(pac12, 14), 8);
+	assert.strictEqual(conferenceGameTarget(pac12, 16), 8);
+	const powerRoundRobin = getCollegiateConferenceScheduleSpec("SEC", {
+		conferenceGames: "roundRobin",
+	});
+	assert.strictEqual(conferenceGameTarget(powerRoundRobin, 16), 9);
+});

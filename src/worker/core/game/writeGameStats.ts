@@ -273,6 +273,9 @@ export const gameSimToBoxScore = async (results: GameResults, att: number) => {
 	if (typeof results.eventName === "string" && results.eventName !== "") {
 		gameStats.eventName = results.eventName;
 	}
+	if (results.flex === true) {
+		gameStats.flex = true;
+	}
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
 	if (playoffs) {
 		gameStats.playoffs = true;

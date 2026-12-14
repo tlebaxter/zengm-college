@@ -373,11 +373,37 @@ const orderWeeksForDays = (weeks: Matchup[][]): Matchup[] => {
 	return flat;
 };
 
+const hideEdges = (
+	graph: Map<number, Set<number>>,
+	tids: ReadonlySet<number>,
+): [number, number][] => {
+	const hidden: [number, number][] = [];
+	for (const tid of tids) {
+		for (const opponent of [...(graph.get(tid) ?? [])]) {
+			hidden.push([tid, opponent]);
+			graph.get(tid)!.delete(opponent);
+			graph.get(opponent)!.delete(tid);
+		}
+	}
+	return hidden;
+};
+
+const restoreEdges = (
+	graph: Map<number, Set<number>>,
+	edges: readonly (readonly [number, number])[],
+) => {
+	for (const [left, right] of edges) {
+		graph.get(left)!.add(right);
+		graph.get(right)!.add(left);
+	}
+};
+
 const tryLayout = (
 	directed: Map<string, Matchup>,
 	teams: number[],
 	fcsTids: ReadonlySet<number>,
 	rivalryPairs: ReadonlySet<string>,
+	pinnedLastWeek: readonly Matchup[] = [],
 ): { weeks: Matchup[][] } | { reason: string } => {
 	const parity = teams.length % 2;
 	const graph = new Map<number, Set<number>>();
@@ -394,14 +420,20 @@ const tryLayout = (
 		degree.set(tid, graph.get(tid)!.size);
 	}
 
+	// Flex games are the last Saturday. Those teams stay out of the rivalry
+	// matching so they are not given a second game that week.
+	const pinnedTeams = new Set(pinnedLastWeek.flat());
+	const hidden = hideEdges(graph, pinnedTeams);
+	const rivalryPool = teams.filter((tid) => !pinnedTeams.has(tid));
 	const rivalryMatched = scheduleWeekRetry(
 		graph,
-		teams,
+		rivalryPool,
 		new Set(),
-		parity,
+		rivalryPool.length % 2,
 		rivalryPairs,
 		true,
 	);
+	restoreEdges(graph, hidden);
 	if (!rivalryMatched) {
 		return { reason: "rivalry week" };
 	}
@@ -416,7 +448,9 @@ const tryLayout = (
 			return { reason: `rivalry pair ${key} was not kept` };
 		}
 	}
-	const rivalryBye = new Set(teams.filter((tid) => !rivalryMatched.has(tid)));
+	const rivalryBye = new Set(
+		rivalryPool.filter((tid) => !rivalryMatched.has(tid)),
+	);
 
 	const fcsKeys = new Set<string>();
 	for (const [home, away] of directed.values()) {
@@ -467,10 +501,13 @@ const tryLayout = (
 	const byeRemaining = new Map<number, number>();
 	for (const tid of teams) {
 		let byes = COLLEGIATE_SEASON_WEEKS - (degree.get(tid) ?? 0);
+		if (pinnedTeams.has(tid)) {
+			byes -= 1;
+		}
 		if (!openerMatched.has(tid)) {
 			byes -= 1;
 		}
-		if (!rivalryMatched.has(tid)) {
+		if (!rivalryMatched.has(tid) && !pinnedTeams.has(tid)) {
 			byes -= 1;
 		}
 		if (byes < 0) {
@@ -612,6 +649,7 @@ const tryLayout = (
 		}
 	}
 
+	weeks[COLLEGIATE_SEASON_WEEKS - 1]!.push(...pinnedLastWeek);
 	return { weeks };
 };
 
@@ -861,11 +899,38 @@ const scheduleWeekRetry = (
 	return undefined;
 };
 
+const hasAdjacentBye = (
+	weeks: readonly Matchup[][],
+	teamIds: readonly number[],
+) => {
+	const byeWeeks = new Map<number, number[]>();
+	for (const [index, week] of weeks.entries()) {
+		const playing = new Set(week.flat());
+		for (const tid of teamIds) {
+			if (playing.has(tid)) {
+				continue;
+			}
+			const list = byeWeeks.get(tid) ?? [];
+			list.push(index);
+			byeWeeks.set(tid, list);
+		}
+	}
+	for (const indexes of byeWeeks.values()) {
+		for (let index = 1; index < indexes.length; index++) {
+			if ((indexes[index] ?? 0) - (indexes[index - 1] ?? 0) === 1) {
+				return true;
+			}
+		}
+	}
+	return false;
+};
+
 // 13 Saturdays: FCS-heavy openers, one midseason bye, rivalry games on the last Saturday.
 const groupCollegiateFootballWeeks = (
 	matchups: Matchup[],
 	fcsTids: ReadonlySet<number>,
 	rivalryPairs: ReadonlySet<string>,
+	pinnedLastWeek: readonly Matchup[] = [],
 ): Matchup[] => {
 	if (matchups.length === 0) {
 		return [];
@@ -878,18 +943,32 @@ const groupCollegiateFootballWeeks = (
 	const teams = Array.from(new Set(matchups.flat()));
 
 	const reasons = new Map<string, number>();
+	let relaxed: Matchup[] | undefined;
 	for (let attempt = 0; attempt < 20; attempt++) {
-		const layout = tryLayout(directed, teams, fcsTids, rivalryPairs);
+		const layout = tryLayout(
+			directed,
+			teams,
+			fcsTids,
+			rivalryPairs,
+			pinnedLastWeek,
+		);
 		if ("reason" in layout) {
 			reasons.set(layout.reason, (reasons.get(layout.reason) ?? 0) + 1);
 			continue;
 		}
 		try {
-			return orderWeeksForDays(layout.weeks);
+			const flat = orderWeeksForDays(layout.weeks);
+			if (!hasAdjacentBye(layout.weeks, teams)) {
+				return flat;
+			}
+			relaxed ??= flat;
 		} catch (error) {
 			const message = error instanceof Error ? error.message : "bridge";
 			reasons.set(message, (reasons.get(message) ?? 0) + 1);
 		}
+	}
+	if (relaxed) {
+		return relaxed;
 	}
 
 	throw new Error(

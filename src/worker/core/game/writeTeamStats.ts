@@ -22,6 +22,7 @@ import { bySport, isSport } from "../../../common/sportFunctions.ts";
 import getWinner from "../../../common/getWinner.ts";
 import { getAdjustedTicketPrice } from "../../../common/getAdjustedTicketPrice.ts";
 import { isAllStarGame } from "../../../common/specialGames.ts";
+import { countsTowardConferenceRecord } from "../../../common/pac12Flex.ts";
 import { isCollegeFootballStadiumLeague } from "../../../common/stadium/gate.ts";
 import {
 	milesBetween,
@@ -535,7 +536,12 @@ const writeTeamStats = async (results: GameResults) => {
 				teamSeason.wonDiv += 1;
 			}
 
-			if (results.team[0].cid === results.team[1].cid) {
+			if (
+				countsTowardConferenceRecord(
+					results.team[0].cid === results.team[1].cid,
+					results.flex === true,
+				)
+			) {
 				teamSeason.wonConf += 1;
 			}
 
@@ -562,7 +568,12 @@ const writeTeamStats = async (results: GameResults) => {
 				teamSeason[`${lostOrOtl}Div` as const] += 1;
 			}
 
-			if (results.team[0].cid === results.team[1].cid) {
+			if (
+				countsTowardConferenceRecord(
+					results.team[0].cid === results.team[1].cid,
+					results.flex === true,
+				)
+			) {
 				teamSeason[`${lostOrOtl}Conf` as const] += 1;
 			}
 
@@ -590,7 +601,12 @@ const writeTeamStats = async (results: GameResults) => {
 				teamSeason.tiedDiv += 1;
 			}
 
-			if (results.team[0].cid === results.team[1].cid) {
+			if (
+				countsTowardConferenceRecord(
+					results.team[0].cid === results.team[1].cid,
+					results.flex === true,
+				)
+			) {
 				teamSeason.tiedConf += 1;
 			}
 

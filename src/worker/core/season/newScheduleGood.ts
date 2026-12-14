@@ -33,6 +33,10 @@ import {
 	STANDING_RIVALRIES,
 	type OocContract,
 } from "../../../common/oocScheduling.ts";
+import {
+	isPac12FlexSlate,
+	seedPac12FlexGames,
+} from "../../../common/pac12Flex.ts";
 
 type MyTeam = {
 	abbrev?: string;
@@ -906,9 +910,11 @@ const generateCollegiateSchedule = (
 	teams: MyTeam[],
 	fcsCids: Set<number>,
 	locked: readonly OocContract[] = [],
+	recentMeetings?: ReadonlyMap<string, number>,
 ): {
 	matchups: [number, number][];
 	protectedPairs: Set<string>;
+	flexMatchups: [number, number][];
 } => {
 	const fbsTeams = teams.filter((t) => !fcsCids.has(t.seasonAttrs.cid));
 	const fcsTeams = teams.filter((t) => fcsCids.has(t.seasonAttrs.cid));
@@ -963,6 +969,54 @@ const generateCollegiateSchedule = (
 	}
 
 	const season = g.get("season");
+	// Three seasons of results are enough for a 2-year cycle when the open
+	// dates cover the league, and a 3-year cycle when they do not. A slate
+	// that still cannot cover everyone, such as Sun Belt cross-division,
+	// just keeps taking the longest gap.
+	const meetingGap = (left: number, right: number) => {
+		if (!recentMeetings) {
+			return 0;
+		}
+		const key = left < right ? `${left}-${right}` : `${right}-${left}`;
+		const last = recentMeetings.get(key);
+		if (last === undefined) {
+			return 99;
+		}
+		return Math.max(0, season - last);
+	};
+
+	const flexMatchups: [number, number][] = [];
+	const flexTids = new Set<number>();
+	const teamsByCid = Map.groupBy(teams, (team) => team.seasonAttrs.cid);
+	if (isSport("football")) {
+		for (const [cid, confTeams] of teamsByCid) {
+			const conf = confByCid.get(cid);
+			const policy = Object.hasOwn(g, "collegiateConferencePolicies")
+				? g.get("collegiateConferencePolicies")?.[cid]
+				: undefined;
+			const spec = getCollegiateConferenceScheduleSpec(conf?.name, policy);
+			if (!isPac12FlexSlate(conf?.name, confTeams.length, spec.games)) {
+				continue;
+			}
+			const abbrevToTid = new Map<string, number>();
+			for (const team of confTeams) {
+				const abbrev = abbrevOf(team);
+				if (abbrev !== undefined) {
+					abbrevToTid.set(abbrev, team.tid);
+				}
+			}
+			const seeded = seedPac12FlexGames(abbrevToTid);
+			if (seeded === undefined) {
+				continue;
+			}
+			flexMatchups.push(...seeded);
+			for (const tid of seeded.flat()) {
+				flexTids.add(tid);
+			}
+		}
+	}
+	const gameCap = (tid: number) =>
+		COLLEGIATE_REGULAR_SEASON_GAMES - (flexTids.has(tid) ? 1 : 0);
 
 	for (const cid of allConfs) {
 		const confTeams = teams.filter((t) => t.seasonAttrs.cid === cid);
@@ -1024,11 +1078,35 @@ const generateCollegiateSchedule = (
 
 			let failed = false;
 			while (true) {
+				let bestGap = -1;
 				let maxDeg = 0;
 				let uT: MyTeam | undefined;
 				for (const t of confTeams) {
 					const deg = remaining(t.tid, tempAdj);
-					if (deg > maxDeg) {
+					if (deg <= 0) {
+						continue;
+					}
+					let gap = 0;
+					for (const other of confTeams) {
+						if (other.tid === t.tid) {
+							continue;
+						}
+						if (remaining(other.tid, tempAdj) <= 0) {
+							continue;
+						}
+						if (
+							adj.get(t.tid)!.has(other.tid) ||
+							tempAdj.get(t.tid)!.has(other.tid)
+						) {
+							continue;
+						}
+						if (isArmyNavy(t, other)) {
+							continue;
+						}
+						gap = Math.max(gap, meetingGap(t.tid, other.tid));
+					}
+					if (gap > bestGap || (gap === bestGap && deg > maxDeg)) {
+						bestGap = gap;
 						maxDeg = deg;
 						uT = t;
 					}
@@ -1062,9 +1140,13 @@ const generateCollegiateSchedule = (
 				}
 
 				shuffle(candidates);
-				candidates.sort(
-					(a, b) => remaining(b.tid, tempAdj) - remaining(a.tid, tempAdj),
-				);
+				candidates.sort((a, b) => {
+					const gap = meetingGap(u, b.tid) - meetingGap(u, a.tid);
+					if (gap !== 0) {
+						return gap;
+					}
+					return remaining(b.tid, tempAdj) - remaining(a.tid, tempAdj);
+				});
 				const v = candidates[0]!.tid;
 				tempAdj.get(u)!.add(v);
 				tempAdj.get(v)!.add(u);
@@ -1084,25 +1166,34 @@ const generateCollegiateSchedule = (
 		}
 
 		if (!success) {
-			for (let i = 0; i < confTeams.length; i++) {
-				for (let j = i + 1; j < confTeams.length; j++) {
-					const uTeam = confTeams[i]!;
-					const vTeam = confTeams[j]!;
-					if (isArmyNavy(uTeam, vTeam)) {
+			let guard = 0;
+			while (guard < confTeams.length * confTeams.length) {
+				guard += 1;
+				let best: { left: number; right: number; gap: number } | undefined;
+				for (const left of confTeams) {
+					if (adj.get(left.tid)!.size >= (targets.get(left.tid) ?? 0)) {
 						continue;
 					}
-					const u = uTeam.tid;
-					const v = vTeam.tid;
-					if (adj.get(u)!.has(v)) {
-						continue;
-					}
-					if (
-						adj.get(u)!.size < (targets.get(u) ?? 0) &&
-						adj.get(v)!.size < (targets.get(v) ?? 0)
-					) {
-						addMatch(u, v);
+					for (const right of confTeams) {
+						if (right.tid <= left.tid) {
+							continue;
+						}
+						if (adj.get(right.tid)!.size >= (targets.get(right.tid) ?? 0)) {
+							continue;
+						}
+						if (adj.get(left.tid)!.has(right.tid) || isArmyNavy(left, right)) {
+							continue;
+						}
+						const gap = meetingGap(left.tid, right.tid);
+						if (best === undefined || gap > best.gap) {
+							best = { left: left.tid, right: right.tid, gap };
+						}
 					}
 				}
+				if (best === undefined) {
+					break;
+				}
+				addMatch(best.left, best.right);
 			}
 		}
 	}
@@ -1131,8 +1222,8 @@ const generateCollegiateSchedule = (
 		}
 		if (
 			!force &&
-			(adj.get(left.tid)!.size >= COLLEGIATE_REGULAR_SEASON_GAMES ||
-				adj.get(right.tid)!.size >= COLLEGIATE_REGULAR_SEASON_GAMES)
+			(adj.get(left.tid)!.size >= gameCap(left.tid) ||
+				adj.get(right.tid)!.size >= gameCap(right.tid))
 		) {
 			return;
 		}
@@ -1206,9 +1297,7 @@ const generateCollegiateSchedule = (
 
 	if (powerNeed.size > 0) {
 		const openSlots = (tid: number, extra: Map<number, Set<number>>) =>
-			COLLEGIATE_REGULAR_SEASON_GAMES -
-			adj.get(tid)!.size -
-			(extra.get(tid)?.size ?? 0);
+			gameCap(tid) - adj.get(tid)!.size - (extra.get(tid)?.size ?? 0);
 
 		let scheduled: [number, number][] = [];
 		let bestUnmet = Infinity;
@@ -1324,15 +1413,11 @@ const generateCollegiateSchedule = (
 		return false;
 	};
 	const shuffledFbs = [...fbsTeams].filter(
-		(t) =>
-			adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES &&
-			!alreadyPlaysFcs(t.tid),
+		(t) => adj.get(t.tid)!.size < gameCap(t.tid) && !alreadyPlaysFcs(t.tid),
 	);
 	shuffle(shuffledFbs);
 	const shuffledFcs = [...fcsTeams].filter(
-		(t) =>
-			adj.get(t.tid)!.size < COLLEGIATE_REGULAR_SEASON_GAMES &&
-			!alreadyPlaysFcs(t.tid),
+		(t) => adj.get(t.tid)!.size < gameCap(t.tid) && !alreadyPlaysFcs(t.tid),
 	);
 	shuffle(shuffledFcs);
 	const maxPairs = Math.min(shuffledFbs.length, shuffledFcs.length);
@@ -1362,7 +1447,7 @@ const generateCollegiateSchedule = (
 			const degRemaining = new Map<number, number>();
 			for (const t of subTeams) {
 				const confGames = adj.get(t.tid)!.size;
-				degRemaining.set(t.tid, COLLEGIATE_REGULAR_SEASON_GAMES - confGames);
+				degRemaining.set(t.tid, gameCap(t.tid) - confGames);
 			}
 
 			let failed = false;
@@ -1446,8 +1531,8 @@ const generateCollegiateSchedule = (
 					const uTotal = adj.get(u)!.size;
 					const vTotal = adj.get(v)!.size;
 					if (
-						uTotal < COLLEGIATE_REGULAR_SEASON_GAMES &&
-						vTotal < COLLEGIATE_REGULAR_SEASON_GAMES &&
+						uTotal < gameCap(u) &&
+						vTotal < gameCap(v) &&
 						!adj.get(u)!.has(v) &&
 						!playingWeekZero(u, v)
 					) {
@@ -1523,6 +1608,10 @@ const generateCollegiateSchedule = (
 			neutralSchools.add(b.tid);
 		}
 	}
+	const flexHomes = new Map<number, number>();
+	for (const [homeTid] of flexMatchups) {
+		flexHomes.set(homeTid, (flexHomes.get(homeTid) ?? 0) + 1);
+	}
 	const directed = assignCollegiateHomes(
 		finalMatches.map(([a, b]) => ({ a, b })),
 		teams.map((team) => ({
@@ -1543,6 +1632,7 @@ const generateCollegiateSchedule = (
 				})),
 			...academyLocked,
 		],
+		flexHomes,
 	);
 
 	return {
@@ -1550,6 +1640,7 @@ const generateCollegiateSchedule = (
 			(game) => [game.homeTid, game.awayTid] as [number, number],
 		),
 		protectedPairs,
+		flexMatchups,
 	};
 };
 
@@ -1557,6 +1648,7 @@ const newSchedule = (
 	teams: MyTeam[],
 	settingsInput?: NewScheduleGoodSettings,
 	locked: readonly OocContract[] = [],
+	recentMeetings?: ReadonlyMap<string, number>,
 ) => {
 	if (Object.hasOwn(g, "collegiateMode") && g.get("collegiateMode")) {
 		const random = Math.random;
@@ -1570,7 +1662,12 @@ const newSchedule = (
 				);
 				try {
 					const fcsCids = getFcsCids(g.get("confs"));
-					const generated = generateCollegiateSchedule(teams, fcsCids, locked);
+					const generated = generateCollegiateSchedule(
+						teams,
+						fcsCids,
+						locked,
+						recentMeetings,
+					);
 					let tids = generated.matchups;
 					if (isSport("football")) {
 						const fcsTids = new Set(
@@ -1610,12 +1707,20 @@ const newSchedule = (
 								);
 							}
 						}
-						tids = groupCollegiateFootballWeeks(tids, fcsTids, rivalryPairs);
+						tids = groupCollegiateFootballWeeks(
+							tids,
+							fcsTids,
+							rivalryPairs,
+							generated.flexMatchups,
+						);
 					}
 
 					return {
 						tids,
 						warning: undefined,
+						flexKeys: generated.flexMatchups.map(([home, away]) =>
+							home < away ? `${home}-${away}` : `${away}-${home}`,
+						),
 					};
 				} catch (error) {
 					lastError = error;
@@ -1709,6 +1814,7 @@ const newSchedule = (
 	return {
 		tids,
 		warning,
+		flexKeys: [] as string[],
 	};
 };
 

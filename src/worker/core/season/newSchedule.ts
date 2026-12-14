@@ -4,6 +4,14 @@ import { g, helpers, logEvent } from "../../util/index.ts";
 import type { OocContract } from "../../../common/oocScheduling.ts";
 import { getRealSchedule } from "./getRealSchedule.football.ts";
 import newScheduleGood from "./newScheduleGood.ts";
+
+const flexBySchedule = new WeakMap<
+	readonly [number, number][],
+	ReadonlySet<string>
+>();
+
+export const flexKeysFor = (tids: readonly [number, number][]) =>
+	flexBySchedule.get(tids) ?? new Set<string>();
 import {
 	ALL_STAR_GAME_TIDS,
 	TRADE_DEADLINE_TIDS,
@@ -43,6 +51,7 @@ const addSpecialGames = (tids: [number, number][]) => {
 export const genSchedule = (
 	teams: ScheduleTeam[],
 	locked: readonly OocContract[] = [],
+	recentMeetings?: ReadonlyMap<string, number>,
 ): { tids: [number, number][]; warning?: string } => {
 	if (__SPORT === "football") {
 		// Already includes special games, placed between days
@@ -52,7 +61,15 @@ export const genSchedule = (
 		}
 	}
 
-	const { tids, warning } = newScheduleGood(teams, undefined, locked);
+	const { tids, warning, flexKeys } = newScheduleGood(
+		teams,
+		undefined,
+		locked,
+		recentMeetings,
+	);
+	if (flexKeys.length > 0) {
+		flexBySchedule.set(tids, new Set(flexKeys));
+	}
 	addSpecialGames(tids);
 	return { tids, warning };
 };
@@ -61,8 +78,9 @@ const newSchedule = (
 	teams: ScheduleTeam[],
 	conditions?: Conditions,
 	locked: readonly OocContract[] = [],
+	recentMeetings?: ReadonlyMap<string, number>,
 ) => {
-	const { tids, warning } = genSchedule(teams, locked);
+	const { tids, warning } = genSchedule(teams, locked, recentMeetings);
 
 	if (warning !== undefined) {
 		// console.log(g.get("season"), warning);
