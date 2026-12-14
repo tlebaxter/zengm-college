@@ -3,6 +3,7 @@ import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { getCollegiateSeasonsUsed } from "../../../common/collegiateEligibility.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import { resetCache, resetG } from "../../../test/helpers.ts";
+import api from "../../api/index.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { player, team } from "../index.ts";
@@ -107,6 +108,38 @@ test("a just-drafted post-draft release uses next season", async () => {
 	assert.strictEqual(p.stats[0]!.tid, 1);
 	assert.strictEqual(p.stats[0]!.gp, 0);
 	assert.strictEqual(p.stats[0]!.playoffs, false);
+});
+
+test("releases a rostered player who has no contract before cutting anyone else", async () => {
+	const broken = await cachePlayer(PHASE.REGULAR_SEASON, true);
+	g.setWithoutSavingToDB("userTid", broken.tid);
+	broken.contracts = [];
+	delete broken.contractDemand;
+	await idb.cache.players.put(broken);
+
+	const healthy = player.generate(
+		broken.tid,
+		20,
+		g.get("season") - 1,
+		true,
+		DEFAULT_LEVEL,
+	);
+	healthy.tid = broken.tid;
+	healthy.stats = [];
+	healthy.statsTids = [];
+	await idb.cache.players.add(healthy);
+
+	const undoKey = await api.main.releasePlayer({
+		pids: [broken.pid, healthy.pid],
+	});
+
+	assert.strictEqual(typeof undoKey, "number");
+	const releasedBroken = await idb.cache.players.get(broken.pid);
+	const releasedHealthy = await idb.cache.players.get(healthy.pid);
+	assert.ok(releasedBroken);
+	assert.ok(releasedHealthy);
+	assert.strictEqual(releasedBroken.tid, PLAYER.FREE_AGENT);
+	assert.strictEqual(releasedHealthy.tid, PLAYER.FREE_AGENT);
 });
 
 test("a zero-game cut does not spend a college season", async () => {

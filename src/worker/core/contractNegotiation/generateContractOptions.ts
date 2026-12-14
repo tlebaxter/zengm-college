@@ -1,4 +1,4 @@
-import { PHASE } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import type { Negotiation, FlatContractInfo } from "../../../common/types.ts";
 import { last, range } from "../../../common/utils.ts";
 import {
@@ -32,11 +32,18 @@ export const generateContractOptions = async (
 	let minExp: number | undefined;
 	let maxExp: number | undefined;
 	let chartThousands = 0;
+	let portalWalkOnDemand = false;
 	if (g.get("collegiateMode")) {
 		const p = await idb.cache.players.get(negotiation.pid);
 		if (!p) {
 			return [];
 		}
+
+		portalWalkOnDemand =
+			g.get("phase") === PHASE.FREE_AGENCY &&
+			!negotiation.resigning &&
+			p.tid === PLAYER.FREE_AGENT &&
+			p.contractDemand?.amount === 0;
 
 		minExp = getCollegiateContractStartSeason(g.get("season"), g.get("phase"));
 		maxExp = getCollegiatePortalMaxContractExp(
@@ -61,10 +68,14 @@ export const generateContractOptions = async (
 			});
 		}
 	}
+	// A stored $0 portal ask is only the one-year walk-on. The chart price is not
+	// offered beside it.
+	const askAmount = portalWalkOnDemand ? 0 : contract.amount;
 	const paidWalkOnMenu =
 		__SPORT === "football" &&
 		g.get("collegiateMode") &&
-		contract.amount === 0 &&
+		!portalWalkOnDemand &&
+		askAmount === 0 &&
 		chartThousands > 0;
 
 	const allowedLengths = range(
@@ -77,7 +88,7 @@ export const generateContractOptions = async (
 			(maxExp === undefined || contractExp <= maxExp) &&
 			!(
 				g.get("collegiateMode") &&
-				contract.amount === 0 &&
+				askAmount === 0 &&
 				contractLength > 1 &&
 				!paidWalkOnMenu
 			)
@@ -125,14 +136,14 @@ export const generateContractOptions = async (
 	}
 
 	if (found === undefined) {
-		contractOptions[0]!.amount = contract.amount;
+		contractOptions[0]!.amount = askAmount;
 		contractOptions[0]!.smallestAmount = true;
 		found = 0;
 	} else if (g.get("collegiateMode")) {
 		for (const contractOption of contractOptions) {
 			contractOption.smallestAmount = false;
 		}
-		contractOptions[found]!.amount = contract.amount;
+		contractOptions[found]!.amount = askAmount;
 		contractOptions[found]!.smallestAmount = true;
 	}
 

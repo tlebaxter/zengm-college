@@ -204,7 +204,7 @@ import { randomizeContracts as randomizeContractsCore } from "../core/contract/r
 import {
 	addContract,
 	createContract,
-	getContractSummaryOrThrow,
+	getContractSummary,
 	endContract,
 	isReleasedContractOwed,
 	updateOwedByTids,
@@ -3562,14 +3562,26 @@ const releasePlayer = async ({ pids }: { pids: number[] }) => {
 		return "You're not allowed to release players now.";
 	}
 
-	const undoFunctions: (() => Promise<boolean>)[] = [];
-	for (const p of players) {
-		const justDrafted = helpers.justDrafted(
-			{ draft: p.draft, contract: getContractSummaryOrThrow(p) },
-			g.get("phase"),
-			g.get("season"),
-		);
+	const phase = g.get("phase");
+	const season = g.get("season");
+	// Resolve every contract before releasing anyone. A missing summary used to throw
+	// after earlier players in the same request were already cut.
+	const releases = players.map((p) => {
+		const summary = getContractSummary(p);
+		return {
+			p,
+			justDrafted: summary
+				? helpers.justDrafted(
+						{ draft: p.draft, contract: summary },
+						phase,
+						season,
+					)
+				: false,
+		};
+	});
 
+	const undoFunctions: (() => Promise<boolean>)[] = [];
+	for (const { p, justDrafted } of releases) {
 		undoFunctions.push(await player.release(p, justDrafted));
 	}
 

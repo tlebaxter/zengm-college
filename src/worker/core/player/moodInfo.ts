@@ -121,8 +121,19 @@ const moodInfo = async (
 	let contractAmount = overrides.contractAmount ?? contract.amount;
 	const minDemand = g.get("collegiateMode") ? 0 : g.get("minContract");
 
+	// A portal ask that has fallen to $0 is a walk-on for the next season. Do not
+	// put the chart or a drop-down add-on back on top of it.
+	const portalWalkOnDemand =
+		g.get("collegiateMode") &&
+		phase === PHASE.FREE_AGENCY &&
+		!resigning &&
+		p.tid === PLAYER.FREE_AGENT &&
+		p.contractDemand?.amount === 0;
+
 	let oneYearWalkOn = false;
-	if (g.get("collegiateMode") && __SPORT === "football") {
+	if (portalWalkOnDemand) {
+		contractAmount = 0;
+	} else if (g.get("collegiateMode") && __SPORT === "football") {
 		const decision = await getCollegiateWalkOnDecision(p, tid);
 		oneYearWalkOn = decision.oneYearWalkOn;
 		// A demand saved while he was buried is not what a school that would
@@ -164,7 +175,7 @@ const moodInfo = async (
 		}
 	}
 
-	if (g.get("collegiateMode")) {
+	if (g.get("collegiateMode") && !portalWalkOnDemand) {
 		const staying =
 			p.tid === tid ||
 			(resigning &&
