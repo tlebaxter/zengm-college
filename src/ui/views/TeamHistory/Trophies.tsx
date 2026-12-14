@@ -25,21 +25,23 @@ const TrophyMark = () => (
 	</svg>
 );
 
+// Dark wordmark plus a gold football, on a transparent field. The light plate
+// keeps both visible on the dark history page and in the light theme.
 const CfpMark = () => (
-	<svg width={56} height={56} viewBox="0 0 64 64" aria-hidden="true">
-		<rect width="64" height="64" rx="12" fill="#0B1F3A" />
-		<text
-			x="32"
-			y="40"
-			textAnchor="middle"
-			fill="#F5C518"
-			fontSize="18"
-			fontWeight="700"
-			fontFamily="sans-serif"
-		>
-			CFP
-		</text>
-	</svg>
+	<img
+		src="/img/bowl-logos/cfp.svg"
+		width={56}
+		height={56}
+		alt=""
+		style={{
+			flex: "0 0 auto",
+			objectFit: "contain",
+			background: "#fff",
+			borderRadius: 12,
+			padding: 4,
+			boxSizing: "border-box",
+		}}
+	/>
 );
 
 const ConferenceMark = ({ imgURL }: { imgURL?: string }) => {
