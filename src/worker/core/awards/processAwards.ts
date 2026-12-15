@@ -45,6 +45,7 @@ import {
 	footballAwardOpenToBothSubdivisions,
 	getCollegiateAwardName,
 } from "../../../common/awardDisplayNames.ts";
+import { playoffRoundForStatRange } from "../../../common/collegiatePostseason.ts";
 import {
 	collegiatePlayoffBrackets,
 	splitAwardDefinitions,
@@ -687,7 +688,7 @@ export const processAwards = async ({
 			if (typeof award.statRange !== "number" || !bracket) {
 				continue;
 			}
-			for (const game of bracket.at(award.statRange) ?? []) {
+			for (const game of playoffRoundForStatRange(bracket, award.statRange)) {
 				seriesTids.add(game.home.tid);
 				if (game.away) {
 					seriesTids.add(game.away.tid);
@@ -826,9 +827,10 @@ export const processAwards = async ({
 				if (typeof baseAward.statRange === "number") {
 					let roundSeries;
 					if (awardSubdivision) {
-						roundSeries =
-							playoffBrackets?.[awardSubdivision]?.at(baseAward.statRange) ??
-							[];
+						roundSeries = playoffRoundForStatRange(
+							playoffBrackets?.[awardSubdivision],
+							baseAward.statRange,
+						);
 					} else {
 						const playoffSeries = await idb.merged.playoffSeries.get(season);
 						const brackets = [playoffSeries?.series ?? []];
@@ -836,8 +838,11 @@ export const processAwards = async ({
 							brackets.push(playoffSeries.extraSeries);
 						}
 						roundSeries = brackets
-							.flatMap(
-								(bracket) => bracket.at(baseAward.statRange as number) ?? [],
+							.flatMap((bracket) =>
+								playoffRoundForStatRange(
+									bracket,
+									baseAward.statRange as number,
+								),
 							)
 							.filter((series) =>
 								allowedTids ? allowedTids.has(series.home.tid) : true,

@@ -248,6 +248,11 @@ const numGamesToWinRound = (
 		numGamesPlayoffSeries === undefined ||
 		Number.isNaN(numGamesPlayoffSeries)
 	) {
+		// The CFP is five single games. The league setting is still four, so
+		// the championship round is not in that list.
+		if (g.get("collegiateMode") && isSport("football")) {
+			return 1;
+		}
 		return 4;
 	}
 

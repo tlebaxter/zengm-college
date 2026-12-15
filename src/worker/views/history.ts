@@ -19,8 +19,11 @@ import type { RouteParams } from "../../ui/router/types.ts";
 import { getSeasonState, validateSeason } from "../util/processInputs.ts";
 import { isCurrentSeasonComplete } from "../../common/seasons.ts";
 import { player, team } from "../core/index.ts";
-import { getCollegiateBracketChampionTids } from "../../common/collegiatePostseason.ts";
-import { teamSubdivision } from "../../common/collegiateSubdivision.ts";
+import { getBracketChampionTid } from "../../common/collegiatePostseason.ts";
+import {
+	collegiatePlayoffBrackets,
+	teamSubdivision,
+} from "../../common/collegiateSubdivision.ts";
 import { getHonorsSplit } from "../util/collegiateSubdivision.ts";
 
 const processInputs = (params: RouteParams<"history">) => {
@@ -299,16 +302,31 @@ export default defineView({
 			let champFcs: typeof champ;
 			if (getHonorsSplit()) {
 				const playoffSeries = await idb.merged.playoffSeries.get(season);
-				const championTids = getCollegiateBracketChampionTids(
-					playoffSeries,
-					numGamesPlayoffSeries,
-				);
-				const champs = championTids
-					.map((tid) => teamsByTid[tid])
-					.filter((t) => t !== undefined);
-				if (champs.length > 0) {
-					champ = champs.find((t) => teamSubdivision(t) === "fbs");
-					champFcs = champs.find((t) => teamSubdivision(t) === "fcs");
+				if (playoffSeries) {
+					// The CFP is the FBS national championship even when the user
+					// plays an FCS team and that bracket is stored on extraSeries.
+					const brackets = collegiatePlayoffBrackets({
+						series: playoffSeries.series,
+						extraSeries: playoffSeries.extraSeries,
+						cfpSeedTids: new Set(
+							playoffSeries.selection?.seeds.map((seed) => seed.tid) ?? [],
+						),
+						subdivisionOfTid: (tid) => teamSubdivision(teamsByTid[tid] ?? {}),
+					});
+					const fbsTid = getBracketChampionTid(
+						brackets.fbs,
+						numGamesPlayoffSeries,
+					);
+					const fcsTid = getBracketChampionTid(
+						brackets.fcs,
+						numGamesPlayoffSeries,
+					);
+					if (fbsTid !== undefined) {
+						champ = teamsByTid[fbsTid];
+					}
+					if (fcsTid !== undefined) {
+						champFcs = teamsByTid[fcsTid];
+					}
 				}
 			}
 

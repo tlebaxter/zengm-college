@@ -5,7 +5,10 @@ import {
 	getCollegiateGameSides,
 	getCollegiatePlayoffLastRoundIndex,
 	isCollegiatePostseasonComplete,
+	isPlayoffMatchup,
+	playoffRoundForStatRange,
 } from "./collegiatePostseason.ts";
+import { collegiatePlayoffBrackets } from "./collegiateSubdivision.ts";
 import type { PlayoffSeries } from "./types.ts";
 
 const makeGameSide = (id: number, pts: number, sPts?: number) => ({
@@ -247,6 +250,107 @@ describe("isCollegiatePostseasonComplete", () => {
 		assert.strictEqual(
 			isCollegiatePostseasonComplete(playoffSeries, [1]),
 			true,
+		);
+	});
+});
+
+const final = (homeTid: number, awayTid: number, homeWon = 1, awayWon = 0) => ({
+	home: makeTeam(homeTid, homeWon),
+	away: makeTeam(awayTid, awayWon),
+});
+
+describe("FBS championship when the user plays an FCS team", () => {
+	test("a one-game CFP final past the four-round setting still has a champion", () => {
+		const bracket = [
+			[final(1, 2)],
+			[final(1, 3)],
+			[final(1, 4)],
+			[final(1, 5)],
+			[final(1, 6)],
+		];
+
+		assert.strictEqual(getBracketChampionTid(bracket, [1, 1, 1, 1]), 1);
+		assert.strictEqual(getBracketChampionTid(bracket, [1, 1, 1, 1, 1]), 1);
+	});
+
+	test("the CFP final is the FBS championship when it is stored on extraSeries", () => {
+		const fcsFinal = final(20, 21);
+		const cfpFinal = final(10, 11);
+		const series = [[final(20, 22)], [], [], [], [fcsFinal]];
+		const extraSeries = [[final(10, 12)], [], [], [], [cfpFinal], []];
+		const playoffSeries: PlayoffSeries = {
+			byConf: false,
+			currentRound: 4,
+			season: 2026,
+			series,
+			extraSeries,
+		};
+
+		assert.deepStrictEqual(
+			getCollegiateBracketChampionTids(playoffSeries, [1, 1, 1, 1]).sort(
+				(a, b) => a - b,
+			),
+			[10, 20],
+		);
+
+		const brackets = collegiatePlayoffBrackets({
+			series,
+			extraSeries,
+			cfpSeedTids: new Set([10, 11, 12]),
+			subdivisionOfTid: (tid: number) => (tid >= 20 ? "fcs" : "fbs"),
+		});
+		assert.deepStrictEqual(playoffRoundForStatRange(brackets.fbs, -1), [
+			cfpFinal,
+		]);
+		assert.deepStrictEqual(playoffRoundForStatRange(brackets.fcs, -1), [
+			fcsFinal,
+		]);
+		assert.strictEqual(getBracketChampionTid(brackets.fbs, [1, 1, 1, 1]), 10);
+		assert.strictEqual(getBracketChampionTid(brackets.fcs, [1, 1, 1, 1]), 20);
+	});
+
+	test("a tied final has no champion", () => {
+		assert.strictEqual(
+			getBracketChampionTid([[final(1, 2, 0, 0)]], [1]),
+			undefined,
+		);
+	});
+});
+
+describe("playoffRoundForStatRange", () => {
+	test("a negative range uses the last round that has a game", () => {
+		const championship = [final(1, 2)];
+		const bracket = [[final(1, 3)], championship, []];
+
+		assert.deepStrictEqual(playoffRoundForStatRange(bracket, -1), championship);
+		assert.strictEqual(playoffRoundForStatRange(bracket, 0)[0]?.home.tid, 1);
+		assert.deepStrictEqual(playoffRoundForStatRange(undefined, -1), []);
+	});
+});
+
+describe("isPlayoffMatchup", () => {
+	test("matches a playoff game between the two finalists in either order", () => {
+		const playoff = {
+			playoffs: true,
+			teams: [{ tid: 11 }, { tid: 10 }],
+		};
+		assert.strictEqual(isPlayoffMatchup(playoff, 10, 11), true);
+
+		assert.strictEqual(
+			isPlayoffMatchup(
+				{ playoffs: false, teams: [{ tid: 10 }, { tid: 11 }] },
+				10,
+				11,
+			),
+			false,
+		);
+		assert.strictEqual(
+			isPlayoffMatchup(
+				{ playoffs: true, teams: [{ tid: 10 }, { tid: 12 }] },
+				10,
+				11,
+			),
+			false,
 		);
 	});
 });
