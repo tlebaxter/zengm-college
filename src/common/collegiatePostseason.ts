@@ -38,11 +38,39 @@ const winsNeeded = (
 	round: number,
 ) => {
 	const numGames = numGamesPlayoffSeries[round];
+	// The CFP is five rounds. The league setting is still four. That last
+	// game is one game, the same as every configured college round.
 	if (numGames === undefined || Number.isNaN(numGames)) {
-		return 4;
+		return 1;
 	}
 	return Math.ceil(numGames / 2);
 };
+
+// A negative stat range counts from the last round that actually has a game.
+// Empty slots reserved for a later round are not the championship.
+export const playoffRoundForStatRange = <T>(
+	bracket: readonly (readonly T[])[] | undefined,
+	statRange: number,
+): readonly T[] => {
+	if (!bracket) {
+		return [];
+	}
+	if (statRange >= 0) {
+		return bracket[statRange] ?? [];
+	}
+	const filled = bracket.filter((round) => round.length > 0);
+	return filled.at(statRange) ?? [];
+};
+
+export const isPlayoffMatchup = (
+	game: { playoffs?: boolean; teams: readonly { tid: number }[] },
+	homeTid: number,
+	awayTid: number,
+) =>
+	game.playoffs === true &&
+	game.teams.length >= 2 &&
+	((game.teams[0]!.tid === homeTid && game.teams[1]!.tid === awayTid) ||
+		(game.teams[0]!.tid === awayTid && game.teams[1]!.tid === homeTid));
 
 export const getBracketChampionTid = (
 	bracket: PlayoffSeries["series"] | undefined,
@@ -52,13 +80,17 @@ export const getBracketChampionTid = (
 		return undefined;
 	}
 
-	const lastRound = bracket.at(-1);
+	const filledIndex = bracket.findLastIndex((round) => round.length > 0);
+	if (filledIndex < 0) {
+		return undefined;
+	}
+	const lastRound = bracket[filledIndex];
 	const final = lastRound?.length === 1 ? lastRound[0] : undefined;
 	if (!final) {
 		return undefined;
 	}
 
-	const numGamesToWin = winsNeeded(numGamesPlayoffSeries, bracket.length - 1);
+	const numGamesToWin = winsNeeded(numGamesPlayoffSeries, filledIndex);
 	if (!seriesHasWinner(final.home, final.away, numGamesToWin)) {
 		return undefined;
 	}

@@ -1,6 +1,7 @@
 import type {
 	AwardInfoIndividual,
 	AwardPlayer,
+	Game,
 	NonEmptyArray,
 	Player,
 	PlayerAward,
@@ -26,6 +27,10 @@ import {
 	derivedPlayerStatKeys,
 	processPlayerStats,
 } from "../../util/processPlayerStats.ts";
+import {
+	isPlayoffMatchup,
+	playoffRoundForStatRange,
+} from "../../../common/collegiatePostseason.ts";
 import type { FormulaEvaluators } from "./processAwards.ts";
 
 // tid gets added from root of AwardPlayer2 - that is the only tid we need to pass in to processPlayers, because otherwise we assume we have the actual stats available
@@ -235,7 +240,7 @@ const getProcessedPlayers = async (
 
 const getRoundSeriesStats = async (
 	season: number,
-	roundSeries: {
+	roundSeries: readonly {
 		home: { tid: number; won: number };
 		away?: { tid: number; won: number };
 		gids?: number[];
@@ -260,32 +265,63 @@ const getRoundSeriesStats = async (
 
 	const rowsByPid: Record<number, StatsRow> = {};
 
-	const games = await idb.merged.games.getAll({ gids });
+	const linkedGames =
+		gids.length > 0 ? await idb.merged.games.getAll({ gids }) : [];
+	const linkedByGid = new Map(linkedGames.map((game) => [game.gid, game]));
 
-	// Some games couldn't be found, so instead see if statOverridesByMatchup has the info we need (from saved awards, like on Award Races)
-	if (games.length !== gids.length) {
-		if (statOverridesByMatchup) {
-			for (const [matchupKey, statOverrides] of Object.entries(
-				statOverridesByMatchup,
-			)) {
-				const [homeTid, awayTid] = JSON.parse(matchupKey) as [number, number];
-				for (const series of roundSeries) {
-					if (series.away?.tid === awayTid && series.home.tid === homeTid) {
-						for (const [pidString, info] of Object.entries(statOverrides)) {
-							const pid = Number.parseInt(pidString);
-							rowsByPid[pid] = {
-								...info,
-								abbrev: abbrevsByTid.get(info.tid) ?? "???",
-								jerseyNumber: "", // Would be nice to get this from player stats, but whatever
-								season,
-								playoffs: "playoffSeries",
-							};
-						}
+	// Saved award races keep the box score on the award after the game row is gone.
+	if (
+		statOverridesByMatchup &&
+		gids.length > 0 &&
+		linkedGames.length !== gids.length
+	) {
+		for (const [matchupKey, statOverrides] of Object.entries(
+			statOverridesByMatchup,
+		)) {
+			const [homeTid, awayTid] = JSON.parse(matchupKey) as [number, number];
+			for (const series of roundSeries) {
+				if (series.away?.tid === awayTid && series.home.tid === homeTid) {
+					for (const [pidString, info] of Object.entries(statOverrides)) {
+						const pid = Number.parseInt(pidString);
+						rowsByPid[pid] = {
+							...info,
+							abbrev: abbrevsByTid.get(info.tid) ?? "???",
+							jerseyNumber: "", // Would be nice to get this from player stats, but whatever
+							season,
+							playoffs: "playoffSeries",
+						};
 					}
 				}
 			}
 		}
 		return rowsByPid;
+	}
+
+	// The CFP final is on extraSeries when the user plays an FCS team. If that
+	// game was played without a gid on the series, find it by the two schools
+	// so the FBS national championship MVP still has a box score.
+	const games: Game[] = [];
+	let seasonGames: Game[] | undefined;
+	for (const series of roundSeries) {
+		const ids = series.gids ?? [];
+		const linked = ids.flatMap((gid) => {
+			const game = linkedByGid.get(gid);
+			return game ? [game] : [];
+		});
+		if (ids.length > 0 && linked.length === ids.length) {
+			games.push(...linked);
+			continue;
+		}
+		if (!series.away) {
+			continue;
+		}
+		const awayTid = series.away.tid;
+		seasonGames ??= await idb.merged.games.getAll({ season });
+		games.push(
+			...seasonGames.filter((game) =>
+				isPlayoffMatchup(game, series.home.tid, awayTid),
+			),
+		);
 	}
 
 	const tempRowsByPid: Map<
@@ -350,8 +386,8 @@ const getPlayoffSeriesStats = async (
 	// brackets so the FBS national championship MVP still has a box score.
 	const rounds = [playoffSeries.series, playoffSeries.extraSeries].flatMap(
 		(bracket) => {
-			const round = bracket?.at(seriesIndex);
-			return round && round.length > 0 ? [round] : [];
+			const round = playoffRoundForStatRange(bracket, seriesIndex);
+			return round.length > 0 ? [round] : [];
 		},
 	);
 	if (rounds.length === 0) {

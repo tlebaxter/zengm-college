@@ -67,10 +67,11 @@ import {
 	logCollegiateGraduationList,
 } from "../player/graduateIneligibleCollegiatePlayer.ts";
 import {
+	getBracketChampionTid,
 	getCollegiateBracketChampionTids,
 	getCollegiateChampionshipRounds,
 } from "../../../common/collegiatePostseason.ts";
-import { championshipAwardTargets } from "../../../common/collegiateSubdivision.ts";
+import { collegiatePlayoffBrackets } from "../../../common/collegiateSubdivision.ts";
 import {
 	getHonorsSplit,
 	loadSubdivisionByTid,
@@ -558,15 +559,29 @@ const newPhaseBeforeDraft = async (
 	const fallback = teams.find(
 		(t2) => t2.seasonAttrs.playoffRoundsWon === numPlayoffRounds,
 	);
-	const champions = championshipAwardTargets({
-		split: subdivisionByTid !== undefined,
-		bracketWinnerTids: getCollegiateBracketChampionTids(
-			playoffSeries,
-			g.get("numGamesPlayoffSeries", "current"),
-		),
-		subdivisionOfTid: (tid) => subdivisionByTid?.get(tid) ?? "fbs",
-		fallbackTid: fallback?.tid,
-	});
+	const champions: { tid: number; subdivision?: "fbs" | "fcs" }[] = [];
+	if (subdivisionByTid && playoffSeries) {
+		const numGamesPlayoffSeries = g.get("numGamesPlayoffSeries", "current");
+		const brackets = collegiatePlayoffBrackets({
+			series: playoffSeries.series,
+			extraSeries: playoffSeries.extraSeries,
+			cfpSeedTids: new Set(
+				playoffSeries.selection?.seeds.map((seed) => seed.tid) ?? [],
+			),
+			subdivisionOfTid: (tid) => subdivisionByTid.get(tid) ?? "fbs",
+		});
+		const fbsTid = getBracketChampionTid(brackets.fbs, numGamesPlayoffSeries);
+		const fcsTid = getBracketChampionTid(brackets.fcs, numGamesPlayoffSeries);
+		if (fbsTid !== undefined) {
+			champions.push({ tid: fbsTid, subdivision: "fbs" });
+		}
+		if (fcsTid !== undefined) {
+			champions.push({ tid: fcsTid, subdivision: "fcs" });
+		}
+	}
+	if (champions.length === 0 && fallback) {
+		champions.push({ tid: fallback.tid });
+	}
 
 	for (const champion of champions) {
 		const players = await idb.cache.players.indexGetAll(

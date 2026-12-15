@@ -137,11 +137,30 @@ export const findSeries = (
 		}
 	}
 
-	if (g.get("collegiateMode") && (playoffSeries as any).extraSeries) {
-		const extraRoundSeries = (playoffSeries as any).extraSeries[
-			playoffSeries.currentRound
-		];
-		const extraSeries = extraRoundSeries?.find(isValidSeries);
+	// The CFP lives on extraSeries when the user plays an FCS team, and that
+	// game can be on the schedule while currentRound still points at the
+	// user's bracket. Search the whole bracket so the title game keeps its
+	// box score and can name a national championship MVP.
+	const seriesInBracket = (
+		bracket: PlayoffSeries["series"] | PlayoffSeries["extraSeries"] | undefined,
+	) => {
+		if (!bracket) {
+			return;
+		}
+		const current = bracket[playoffSeries.currentRound]?.find(isValidSeries);
+		if (current) {
+			return current;
+		}
+		for (let index = bracket.length - 1; index >= 0; index--) {
+			const found = bracket[index]?.find(isValidSeries);
+			if (found) {
+				return found;
+			}
+		}
+	};
+
+	if (g.get("collegiateMode") && playoffSeries.extraSeries) {
+		const extraSeries = seriesInBracket(playoffSeries.extraSeries);
 		if (extraSeries) {
 			return extraSeries;
 		}
@@ -155,11 +174,9 @@ export const findSeries = (
 				return series;
 			}
 		}
-	} else {
-		// Regular playoffs
-		const roundSeries = playoffSeries.series[playoffSeries.currentRound];
-		return roundSeries?.find(isValidSeries);
 	}
+
+	return seriesInBracket(playoffSeries.series);
 };
 
 const getPlayoffInfos = async (game: Game) => {
