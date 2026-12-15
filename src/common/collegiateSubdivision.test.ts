@@ -12,6 +12,7 @@ import {
 } from "./awardDisplayNames.ts";
 import {
 	championshipAwardTargets,
+	collegiatePlayoffBrackets,
 	splitAwardDefinitions,
 	tagAwards,
 	tidInSubdivision,
@@ -251,6 +252,76 @@ test("each conference gets its own all-conference team from the all-league roste
 		).length,
 		1,
 	);
+});
+
+const game = (home: number, away: number) => ({
+	home: { tid: home },
+	away: { tid: away },
+});
+
+test("an FCS team in the CFP still plays for the FBS national championship", () => {
+	const cfp = [[game(10, 11), game(12, 2)], [game(2, 10)]];
+	const fcsPlayoff = [[game(20, 21)], [game(20, 22)]];
+	const seeds = new Set([10, 11, 12, 2]);
+	const subdivisionOfTid = (tid: number) =>
+		tid === 2 || tid >= 20 ? ("fcs" as const) : ("fbs" as const);
+
+	const userPlaysFcs = collegiatePlayoffBrackets({
+		series: fcsPlayoff,
+		extraSeries: cfp,
+		cfpSeedTids: seeds,
+		subdivisionOfTid,
+	});
+	assert.equal(userPlaysFcs.fbs, cfp);
+	assert.equal(userPlaysFcs.fcs, fcsPlayoff);
+	assert.equal(userPlaysFcs.fbs.at(-1)?.[0]?.home.tid, 2);
+
+	const userPlaysFbs = collegiatePlayoffBrackets({
+		series: cfp,
+		extraSeries: fcsPlayoff,
+		cfpSeedTids: seeds,
+		subdivisionOfTid,
+	});
+	assert.equal(userPlaysFbs.fbs, cfp);
+	assert.equal(userPlaysFbs.fcs, fcsPlayoff);
+});
+
+test("a CFP field made up of FCS teams is still the FBS championship", () => {
+	const cfp = [[game(2, 3)], [game(2, 4)]];
+	const fcsPlayoff = [[game(20, 21)]];
+	const brackets = collegiatePlayoffBrackets({
+		series: cfp,
+		extraSeries: fcsPlayoff,
+		cfpSeedTids: new Set([2, 3, 4]),
+		subdivisionOfTid: () => "fcs",
+	});
+	assert.equal(brackets.fbs, cfp);
+	assert.equal(brackets.fcs, fcsPlayoff);
+});
+
+test("without CFP seeds, the bracket that is not mostly FCS is the FBS playoff", () => {
+	const fcsPlayoff = [[game(20, 21)], [game(20, 22)]];
+	const cfp = [[game(10, 11)], [game(10, 2)]];
+	const subdivisionOfTid = (tid: number) =>
+		tid === 2 || tid >= 20 ? ("fcs" as const) : ("fbs" as const);
+
+	const userPlaysFcs = collegiatePlayoffBrackets({
+		series: fcsPlayoff,
+		extraSeries: cfp,
+		cfpSeedTids: new Set(),
+		subdivisionOfTid,
+	});
+	assert.equal(userPlaysFcs.fbs, cfp);
+	assert.equal(userPlaysFcs.fcs, fcsPlayoff);
+
+	const userPlaysFbs = collegiatePlayoffBrackets({
+		series: cfp,
+		extraSeries: fcsPlayoff,
+		cfpSeedTids: new Set(),
+		subdivisionOfTid,
+	});
+	assert.equal(userPlaysFbs.fbs, cfp);
+	assert.equal(userPlaysFbs.fcs, fcsPlayoff);
 });
 
 test("national awards are tagged once per subdivision and conference awards stay untagged", () => {

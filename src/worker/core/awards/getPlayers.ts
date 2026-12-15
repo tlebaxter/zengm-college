@@ -233,23 +233,17 @@ const getProcessedPlayers = async (
 	return players;
 };
 
-const getPlayoffSeriesStats = async (
+const getRoundSeriesStats = async (
 	season: number,
-	seriesIndex: number,
+	roundSeries: {
+		home: { tid: number; won: number };
+		away?: { tid: number; won: number };
+		gids?: number[];
+	}[],
 	abbrevsByTid: Map<number, string>,
 	statOverridesByMatchup: StatOverridesByMatchup | undefined,
 	variables: Set<string> | undefined,
 ) => {
-	const playoffSeries = await idb.merged.playoffSeries.get(season);
-	if (!playoffSeries) {
-		return;
-	}
-
-	const roundSeries = playoffSeries.series.at(seriesIndex);
-	if (!roundSeries) {
-		return;
-	}
-
 	const gids = [];
 
 	const winningTids = new Set();
@@ -335,6 +329,45 @@ const getPlayoffSeriesStats = async (
 			...processPlayerStats(rawStats, statsForProcessPlayerStats, "perGame"),
 			won: winningTids.has(info.tid) ? 1 : 0,
 		};
+	}
+
+	return rowsByPid;
+};
+
+const getPlayoffSeriesStats = async (
+	season: number,
+	seriesIndex: number,
+	abbrevsByTid: Map<number, string>,
+	statOverridesByMatchup: StatOverridesByMatchup | undefined,
+	variables: Set<string> | undefined,
+) => {
+	const playoffSeries = await idb.merged.playoffSeries.get(season);
+	if (!playoffSeries) {
+		return;
+	}
+
+	// The CFP is on extraSeries when the user plays an FCS team. Load both
+	// brackets so the FBS national championship MVP still has a box score.
+	const rounds = [playoffSeries.series, playoffSeries.extraSeries].flatMap(
+		(bracket) => {
+			const round = bracket?.at(seriesIndex);
+			return round && round.length > 0 ? [round] : [];
+		},
+	);
+	if (rounds.length === 0) {
+		return;
+	}
+
+	const rowsByPid: Record<number, StatsRow> = {};
+	for (const roundSeries of rounds) {
+		const rows = await getRoundSeriesStats(
+			season,
+			roundSeries,
+			abbrevsByTid,
+			statOverridesByMatchup,
+			variables,
+		);
+		Object.assign(rowsByPid, rows);
 	}
 
 	return rowsByPid;
