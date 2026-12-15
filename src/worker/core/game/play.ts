@@ -40,20 +40,28 @@ import {
 import type { SimRun } from "../../util/sim.ts";
 import { hasLinkedProAttributes } from "../feeder/hasLinkedProLeague.ts";
 import { syncCollegiateByeMarkers } from "../../util/collegiateByeWeeks.ts";
+import { reselectPac12FlexIfReady } from "../season/reselectPac12Flex.ts";
 
 const copyScheduleLabels = (
 	result: object,
-	game: { bowlId?: string; eventName?: string } | undefined,
+	game: { bowlId?: string; eventName?: string; flex?: boolean } | undefined,
 ) => {
 	if (!game) {
 		return;
 	}
-	const labeled = result as { bowlId?: string; eventName?: string };
+	const labeled = result as {
+		bowlId?: string;
+		eventName?: string;
+		flex?: boolean;
+	};
 	if (game.bowlId) {
 		labeled.bowlId = game.bowlId;
 	}
 	if (game.eventName) {
 		labeled.eventName = game.eventName;
+	}
+	if (game.flex) {
+		labeled.flex = true;
 	}
 };
 import { prepareArmyNavyWeek } from "../season/serviceAcademySchedule.ts";
@@ -189,6 +197,7 @@ const playDays = async (
 		for (const { gid } of results) {
 			await idb.cache.schedule.delete(gid);
 		}
+		await reselectPac12FlexIfReady();
 
 		// Invalidate leaders cache, if it exists
 		local.seasonLeaders = undefined;

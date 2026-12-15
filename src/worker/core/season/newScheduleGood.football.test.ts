@@ -277,8 +277,9 @@ const POWER_CONFERENCES = new Set(["SEC", "Big Ten", "ACC", "Big 12"]);
 const assertConferenceConventions = (season: number, includeFcs: boolean) => {
 	setCollegeScheduleSettings(season);
 	const teams = collegeScheduleTeams(includeFcs);
-	const { tids, warning } = newScheduleGood(teams);
+	const { tids, warning, flexKeys } = newScheduleGood(teams);
 	assert.strictEqual(warning, undefined);
+	const flex = new Set(flexKeys);
 
 	const teamByTid = new Map(teams.map((t) => [t.tid, t]));
 	const confName = (cid: number) =>
@@ -312,8 +313,15 @@ const assertConferenceConventions = (season: number, includeFcs: boolean) => {
 		}
 	}
 
-	for (const count of pairCounts.values()) {
-		assert.strictEqual(count, 1);
+	for (const [key, count] of pairCounts) {
+		assert.strictEqual(count, flex.has(key) ? 2 : 1);
+	}
+	for (const key of flex) {
+		const [leftText, rightText] = key.split("-");
+		const left = Number(leftText);
+		const right = Number(rightText);
+		confGames.set(left, (confGames.get(left) ?? 0) - 1);
+		confGames.set(right, (confGames.get(right) ?? 0) - 1);
 	}
 	for (const [tid, count] of games) {
 		const region = COLLEGIATE_TEAMS.find((team) => team.tid === tid)?.region;
@@ -910,10 +918,161 @@ test("a round robin that fits the 13-week calendar keeps non-adjacent byes", () 
 	}
 });
 
-test("a round robin longer than 13 games cannot be laid out", () => {
+test("a round robin that no longer fits plays 8 conference games", () => {
 	setCollegeScheduleSettings(2026);
-	assert.throws(
-		() => newScheduleGood(roundRobinTeams(16)),
-		/bookend bye overlap/,
+	const teams = roundRobinTeams(16);
+	const { tids, warning } = newScheduleGood(teams);
+	assert.strictEqual(warning, undefined);
+	assertEverySaturday(
+		teams.map((team) => team.tid),
+		tids,
+		8,
 	);
+	for (const team of teams) {
+		const conferenceGames = tids.filter(
+			([home, away]) => home === team.tid || away === team.tid,
+		).length;
+		assert.strictEqual(conferenceGames, 8);
+	}
+});
+
+const pairOf = (left: number, right: number) =>
+	left < right ? `${left}-${right}` : `${right}-${left}`;
+
+const macTeams = (count: number) =>
+	Array.from({ length: count }, (_, tid) => ({
+		tid,
+		abbrev: `M${tid}`,
+		region: "Rotation",
+		seasonAttrs: {
+			cid: 8,
+			did: 8,
+			abbrev: `M${tid}`,
+		},
+	}));
+
+test("an 8-game league plays the opponent it missed last year", () => {
+	const season = 2030;
+	setCollegeScheduleSettings(season);
+	const teams = macTeams(10);
+	const missed = [
+		[0, 1],
+		[2, 3],
+		[4, 5],
+		[6, 7],
+		[8, 9],
+	] as const;
+	const missedKeys = new Set(
+		missed.map(([left, right]) => pairOf(left, right)),
+	);
+	const meetings = new Map<string, number>();
+	for (let left = 0; left < teams.length; left++) {
+		for (let right = left + 1; right < teams.length; right++) {
+			const key = pairOf(left, right);
+			if (!missedKeys.has(key)) {
+				meetings.set(key, season - 1);
+			}
+		}
+	}
+	const { tids } = newScheduleGood(teams, undefined, [], meetings);
+	const played = new Set(tids.map(([home, away]) => pairOf(home, away)));
+	for (const key of missedKeys) {
+		assert.ok(played.has(key), key);
+	}
+});
+
+test("a pod rivalry is scheduled even when those schools played last year", () => {
+	const season = 2030;
+	setCollegeScheduleSettings(season);
+	const abbrevs = [
+		"APP",
+		"CCU",
+		"GASO",
+		"GSU",
+		"JMU",
+		"HERD",
+		"ODU",
+		"ARST",
+		"LA",
+		"ULM",
+	];
+	const teams = abbrevs.map((abbrev, tid) => ({
+		tid,
+		abbrev,
+		region: "Sun Belt",
+		seasonAttrs: { cid: 9, did: 9, abbrev },
+	}));
+	const meetings = new Map<string, number>();
+	for (let left = 0; left < teams.length; left++) {
+		for (let right = left + 1; right < teams.length; right++) {
+			meetings.set(pairOf(left, right), season - 1);
+		}
+	}
+	const { tids } = newScheduleGood(teams, undefined, [], meetings);
+	const played = new Set(tids.map(([home, away]) => pairOf(home, away)));
+	assert.ok(played.has(pairOf(0, 1)), "APP vs CCU");
+});
+
+test("an opponent missed for two years is scheduled ahead of last year's opponent", () => {
+	const season = 2030;
+	setCollegeScheduleSettings(season);
+	const teams = macTeams(20);
+	const meetings = new Map<string, number>();
+	for (let left = 0; left < teams.length; left++) {
+		for (let right = left + 1; right < teams.length; right++) {
+			const missedTwoYears = left === 0 && right <= 8;
+			meetings.set(
+				pairOf(left, right),
+				missedTwoYears ? season - 2 : season - 1,
+			);
+		}
+	}
+	const { tids } = newScheduleGood(teams, undefined, [], meetings);
+	const opponents = tids
+		.filter(([home, away]) => home === 0 || away === 0)
+		.map(([home, away]) => (home === 0 ? away : home))
+		.sort((left, right) => left - right);
+	assert.deepStrictEqual(opponents, [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test("the eight-team Pac-12 keeps a flex rematch on the last Saturday", () => {
+	setCollegeScheduleSettings(2026);
+	const teams = collegeScheduleTeams(true);
+	const { tids, flexKeys } = newScheduleGood(teams);
+	assert.strictEqual(flexKeys.length, 4);
+	const tidByAbbrev = new Map(
+		teams
+			.filter((team) => team.seasonAttrs.cid === 5)
+			.map((team) => [team.abbrev, team.tid]),
+	);
+	const homeOf = (abbrev: string) => {
+		const tid = tidByAbbrev.get(abbrev);
+		assert.ok(tid !== undefined);
+		return tid;
+	};
+	const schedule = addDaysToSchedule(
+		tids.map(([homeTid, awayTid]) => ({ homeTid, awayTid })),
+	);
+	const flex = new Set(flexKeys);
+	const lastSaturday = schedule.filter((game) => {
+		const key = pairOf(game.homeTid, game.awayTid);
+		return game.day === COLLEGIATE_SEASON_WEEKS && flex.has(key);
+	});
+	const byHome = (left: readonly number[], right: readonly number[]) =>
+		(left[0] ?? 0) - (right[0] ?? 0);
+	assert.deepStrictEqual(
+		lastSaturday.map((game) => [game.homeTid, game.awayTid]).sort(byHome),
+		[
+			[homeOf("USU"), homeOf("BOISE")],
+			[homeOf("CSU"), homeOf("TXST")],
+			[homeOf("FRES"), homeOf("SDSU")],
+			[homeOf("WSU"), homeOf("ORST")],
+		].sort(byHome),
+	);
+	for (const key of flexKeys) {
+		const count = tids.filter(
+			([home, away]) => pairOf(home, away) === key,
+		).length;
+		assert.strictEqual(count, 2, key);
+	}
 });

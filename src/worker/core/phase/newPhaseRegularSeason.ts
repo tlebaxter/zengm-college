@@ -23,6 +23,8 @@ import {
 	isNeutralConferencePair,
 	pairKey,
 } from "../../../common/oocScheduling.ts";
+import { loadRecentConferenceMeetings } from "../season/recentConferenceMeetings.ts";
+import { flexKeysFor } from "../season/newSchedule.ts";
 
 class GameHasYourTeamCache {
 	cache: Record<number, boolean> = {};
@@ -265,23 +267,29 @@ const newPhaseRegularSeason = async (
 		const slate = locked.filter((contract) =>
 			contract.seriesId.startsWith("slate-"),
 		);
-		const dated =
-			slate.length > 0
-				? fillShortfalls(
-						placedSlate(locked),
-						teams.map((row) => row.tid),
-					)
-				: season.addDaysToSchedule(
-						season
-							.newSchedule(
-								teams,
-								undefined,
-								locked.filter(
-									(contract) => !contract.seriesId.startsWith("slate-"),
-								),
-							)
-							.map(([homeTid, awayTid]) => ({ homeTid, awayTid })),
-					);
+		const dated = await (async () => {
+			if (slate.length > 0) {
+				return fillShortfalls(
+					placedSlate(locked),
+					teams.map((row) => row.tid),
+				);
+			}
+			const meetings = await loadRecentConferenceMeetings(g.get("season"));
+			const matchups = season.newSchedule(
+				teams,
+				undefined,
+				locked.filter((contract) => !contract.seriesId.startsWith("slate-")),
+				meetings,
+			);
+			const flexKeys = flexKeysFor(matchups);
+			return season.addDaysToSchedule(
+				matchups.map(([homeTid, awayTid]) => ({
+					homeTid,
+					awayTid,
+					...(flexKeys.has(pairKey(homeTid, awayTid)) ? { flex: true } : {}),
+				})),
+			);
+		})();
 		const pins = new Map(
 			locked.flatMap((contract) =>
 				contract.week !== undefined && contract.week >= 1 && contract.week <= 13
@@ -355,6 +363,7 @@ const newPhaseRegularSeason = async (
 						abbrev.get(game.homeTid) ?? "",
 						abbrev.get(game.awayTid) ?? "",
 					),
+				...("flex" in game && game.flex ? { flex: true } : {}),
 			})),
 		]);
 	} else {

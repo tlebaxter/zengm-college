@@ -28,6 +28,7 @@ const setSchedule = async (
 				neutralSite?: boolean;
 				bowlId?: string;
 				eventName?: string;
+				flex?: boolean;
 				day?: number;
 		  }
 	)[],
@@ -38,6 +39,7 @@ const setSchedule = async (
 		neutralSite: boolean;
 		bowlId?: string;
 		eventName?: string;
+		flex?: boolean;
 		day?: number;
 	}[] = tids.map((row) =>
 		Array.isArray(row)
@@ -48,6 +50,7 @@ const setSchedule = async (
 					neutralSite: row.neutralSite === true,
 					...(row.bowlId ? { bowlId: row.bowlId } : {}),
 					...(row.eventName ? { eventName: row.eventName } : {}),
+					...(row.flex ? { flex: true } : {}),
 					...(row.day !== undefined ? { day: row.day } : {}),
 				},
 	);
@@ -80,6 +83,7 @@ const setSchedule = async (
 		...(source.neutralSite ? { neutralSite: true } : {}),
 		...(source.bowlId ? { bowlId: source.bowlId } : {}),
 		...(source.eventName ? { eventName: source.eventName } : {}),
+		...(source.flex ? { flex: true } : {}),
 	});
 	let schedule: ScheduleGameWithoutKey[];
 	if (preset) {
@@ -121,6 +125,9 @@ const setSchedule = async (
 		}
 		if (!preset && source?.eventName) {
 			game.eventName = source.eventName;
+		}
+		if (!preset && source?.flex) {
+			game.flex = true;
 		}
 		if (playoffs) {
 			const key = makePlayoffsKey(game);

@@ -1,8 +1,9 @@
 // 2026 college football scheduling conventions.
 //
 // Game counts, round robins, Sun Belt divisions, and permanent rivals are fixed.
-// The rotating part of a conference slate is a new balanced draw each season, not
-// the published multi-year opponent list. Signed out-of-conference contracts are
+// The rotating part of a conference slate prefers the opponents a team has gone
+// longest without. Two years covers the league when the open dates are enough;
+// otherwise the cycle is three years. Signed out-of-conference contracts are
 // applied by the scheduler before the remaining dates are filled.
 
 export const COLLEGIATE_REGULAR_SEASON_GAMES = 12;
@@ -195,7 +196,18 @@ export const conferenceGameTarget = (
 		return 0;
 	}
 	if (spec.games === "roundRobin") {
-		return teamCount - 1;
+		const everyone = teamCount - 1;
+		// 13 schools play 12 games, which still fits on 13 Saturdays. A larger
+		// round robin does not. Power conferences keep a 9-game slate; everyone
+		// else uses the 8-game standard.
+		if (everyone <= COLLEGIATE_REGULAR_SEASON_GAMES) {
+			return everyone;
+		}
+		const capped =
+			spec.minimumPowerGames !== undefined && spec.minimumPowerGames > 0
+				? 9
+				: DEFAULT_CONFERENCE_GAMES;
+		return Math.min(capped, everyone);
 	}
 	if (spec.games === "default") {
 		return Math.min(DEFAULT_CONFERENCE_GAMES, teamCount - 1);

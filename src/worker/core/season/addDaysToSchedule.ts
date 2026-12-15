@@ -9,6 +9,7 @@ const addDaysToSchedule = (
 	games: {
 		homeTid: number;
 		awayTid: number;
+		flex?: boolean;
 	}[],
 	existingGames?: Game[],
 ): ScheduleGameWithoutKey[] => {

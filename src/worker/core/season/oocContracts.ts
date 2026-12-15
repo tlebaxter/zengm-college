@@ -33,9 +33,11 @@ import {
 	type OocSchool,
 } from "../../../common/oocScheduling.ts";
 import {
+	conferenceGameTarget,
 	getCollegiateConferenceScheduleSpec,
 	rivalryWeekAbbrevPairs,
 } from "../../../common/collegiateScheduleConventions.ts";
+import { isPac12FlexSlate } from "../../../common/pac12Flex.ts";
 import {
 	cfpForSchool,
 	donationRevenue,
@@ -88,15 +90,14 @@ const tierOf = (team: Team, cid: number): CollegiateTier => {
 	return "FCS";
 };
 
-const specGames = (name: string, memberCount: number) => {
-	const spec = getCollegiateConferenceScheduleSpec(name);
-	if (spec.games === "roundRobin") {
-		return Math.max(0, memberCount - 1);
-	}
-	if (typeof spec.games === "number") {
-		return spec.games;
-	}
-	return 8;
+const specGames = (name: string, memberCount: number, cid: number) => {
+	const policies = Object.hasOwn(g, "collegiateConferencePolicies")
+		? g.get("collegiateConferencePolicies")
+		: undefined;
+	const spec = getCollegiateConferenceScheduleSpec(name, policies?.[cid]);
+	const target = conferenceGameTarget(spec, memberCount);
+	// The Pac-12 flex game is one of the 12 dates and is not a conference game.
+	return target + (isPac12FlexSlate(name, memberCount, spec.games) ? 1 : 0);
 };
 
 export type SchedulingSchool = OocSchool & {
@@ -176,7 +177,7 @@ export const loadSchedulingSchools = async (season: number) => {
 					contract.homeTid === row.tid,
 			)
 			.reduce((sum, contract) => sum + contract.guarantee, 0);
-		const games = specGames(name, members);
+		const games = specGames(name, members, row.cid);
 		const abbrev = teamSeason?.abbrev ?? row.abbrev;
 		schools.push({
 			tid: row.tid,

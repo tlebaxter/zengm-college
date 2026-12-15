@@ -166,6 +166,8 @@ import {
 	formatPlayerRelativesList,
 } from "../views/customizePlayer.ts";
 import { TOO_MANY_TEAMS_TOO_SLOW } from "../core/season/getInitialNumGamesConfDivSettings.ts";
+import { flexKeysFor } from "../core/season/newSchedule.ts";
+import { loadRecentConferenceMeetings } from "../core/season/recentConferenceMeetings.ts";
 import { advancedPlayerSearch } from "./advancedPlayerSearch.ts";
 import * as exhibitionGame from "./exhibitionGame.ts";
 import { statTypes } from "../views/playerGraphs.ts";
@@ -3473,12 +3475,19 @@ const regenerateSchedule = async (param: unknown, conditions: Conditions) => {
 		active: true,
 	});
 
-	const tids = season.newSchedule(teams, conditions);
+	const meetings = await loadRecentConferenceMeetings(g.get("season"));
+	const tids = season.newSchedule(teams, conditions, [], meetings);
+	const flexKeys = flexKeysFor(tids);
 
 	const schedule = season.addDaysToSchedule(
 		tids.map(([homeTid, awayTid]) => ({
 			homeTid,
 			awayTid,
+			...(flexKeys.has(
+				homeTid < awayTid ? `${homeTid}-${awayTid}` : `${awayTid}-${homeTid}`,
+			)
+				? { flex: true }
+				: {}),
 		})),
 	);
 
