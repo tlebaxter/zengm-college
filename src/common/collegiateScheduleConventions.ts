@@ -197,10 +197,11 @@ export const conferenceGameTarget = (
 	}
 	if (spec.games === "roundRobin") {
 		const everyone = teamCount - 1;
-		// 13 schools play 12 games, which still fits on 13 Saturdays. A larger
-		// round robin does not. Power conferences keep a 9-game slate; everyone
-		// else uses the 8-game standard.
-		if (everyone <= COLLEGIATE_REGULAR_SEASON_GAMES) {
+		// The season is 12 games. Conference games are at most 9, which is the
+		// Power Four slate, so at least 3 dates stay non-conference. A league
+		// plays everyone once only while that is 9 games or fewer. Past that,
+		// a power conference stays at 9 and everyone else uses 8.
+		if (everyone <= 9) {
 			return everyone;
 		}
 		const capped =
@@ -212,7 +213,7 @@ export const conferenceGameTarget = (
 	if (spec.games === "default") {
 		return Math.min(DEFAULT_CONFERENCE_GAMES, teamCount - 1);
 	}
-	return Math.min(spec.games, teamCount - 1);
+	return Math.min(spec.games, 9, teamCount - 1);
 };
 
 // A conference can give every team the same number of games only when
