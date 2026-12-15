@@ -20,6 +20,7 @@ import type {
 	Awards,
 	DistributiveOmit,
 	GameAttributesLeague,
+	PlayoffSeries,
 } from "../../../common/types.ts";
 import {
 	AWARD_STATS_ALL,
@@ -45,8 +46,10 @@ import {
 	getCollegiateAwardName,
 } from "../../../common/awardDisplayNames.ts";
 import {
+	collegiatePlayoffBrackets,
 	splitAwardDefinitions,
 	tagAwards,
+	type CollegiateSubdivision,
 } from "../../../common/collegiateSubdivision.ts";
 import {
 	getHonorsSplit,
@@ -503,6 +506,7 @@ export const processAwards = async ({
 	allowedTids,
 	includeExtraSeries,
 	subdivisionPass,
+	awardSubdivision,
 }: {
 	awards: GameAttributesLeague["awards"];
 	extraStatRanges: (
@@ -516,6 +520,7 @@ export const processAwards = async ({
 	allowedTids?: ReadonlySet<number>;
 	includeExtraSeries?: boolean;
 	subdivisionPass?: boolean;
+	awardSubdivision?: CollegiateSubdivision;
 }): Promise<AwardPassResult> => {
 	const leagueAwards =
 		!subdivisionPass &&
@@ -574,6 +579,7 @@ export const processAwards = async ({
 					allowedTids: tids,
 					includeExtraSeries: true,
 					subdivisionPass: true,
+					awardSubdivision: subdivision,
 				});
 				parts.push({
 					...part,
@@ -661,103 +667,151 @@ export const processAwards = async ({
 		formulaEvaluators.variables,
 	);
 	const teamInfos = loaded.teamInfos;
-	let players = loaded.players;
-	if (allowedTids) {
-		players = players.filter((player) =>
-			playerInSubdivision(player, allowedTids),
-		);
-	}
-
-	for (const p of players) {
+	let playoffBrackets:
+		| ReturnType<typeof collegiatePlayoffBrackets<PlayoffSeries["series"]>>
+		| undefined;
+	const seriesTids = new Set<number>();
+	if (awardSubdivision) {
+		const playoffSeries = await idb.merged.playoffSeries.get(season);
+		const subdivisionByTid = await loadSubdivisionByTid();
+		playoffBrackets = collegiatePlayoffBrackets({
+			series: playoffSeries?.series ?? [],
+			extraSeries: playoffSeries?.extraSeries,
+			cfpSeedTids: new Set(
+				playoffSeries?.selection?.seeds.map((seed) => seed.tid) ?? [],
+			),
+			subdivisionOfTid: (tid) => subdivisionByTid?.get(tid) ?? "fbs",
+		});
+		const bracket = playoffBrackets[awardSubdivision];
 		for (const award of awards) {
-			const formula = award.formulaByPos?.[p.pos] ?? award.formula;
-
-			// Used to skip based on award.formula or some hash of stuff that affects score (formula+statRange+mip) but I think it's not worth the complexity and as more features are added it'll just be a source of bugs. So now just assume shortName can be used to uniquely identify a score.
-
-			const evaluate = formulaEvaluators.getFormulaEvaluator(formula, award);
-			const currentStats = p.currentStats[award.statRange ?? "regularSeason"];
-
-			if (currentStats) {
-				const currentScore = evaluate(currentStats);
-
-				// For MIP, compare score to last season and max of all previous seasons
-				if (award.mip) {
-					const statRange = award.statRange ?? "regularSeason";
-					if (typeof statRange === "number") {
-						throw new Error("mip not supported for playoff series award");
-					}
-
-					// Use minCutoff only for regularSeason or combined, otherwise there's just going to be very few stats regardless
-					const careAboutMinCutoff =
-						statRange === "regularSeason" || statRange === "combined";
-					const minCutoff =
-						ROUGH_MPG_NEEDED_FOR_MIP !== undefined && careAboutMinCutoff
-							? ROUGH_MPG_NEEDED_FOR_MIP * getMipFactor(season)
-							: undefined;
-					const oldSeasonScores = p.stats
-						.filter((ps) => {
-							if (ps.season >= season) {
-								return false;
-							}
-
-							if (statRange === "regularSeason" && ps.playoffs !== false) {
-								return false;
-							}
-							if (statRange === "playoffs" && ps.playoffs !== true) {
-								return false;
-							}
-							if (statRange === "combined" && ps.playoffs !== "combined") {
-								return false;
-							}
-
-							if (minCutoff === undefined) {
-								if (careAboutMinCutoff) {
-									const tid = p.currentStats[statRange]?.tid ?? -1;
-									const gp = teamInfos[tid]?.gp ?? 0;
-
-									// Must have played in half of team's games last year
-									return ps.gp / gp >= GP_FRACTION_NEEDED_FOR_MIP;
-								} else {
-									return true;
-								}
-							}
-
-							return ps.min * ps.gp >= minCutoff / 2;
-						})
-						.map((ps) => {
-							// This is needed for numWon and some other things that are on currentStats but not raw stats rows - hacky and kind of incorrect, but probably nobody wants to be doing it anyway, so just don't error at least
-							const mergedStats = { ...currentStats, ...ps };
-
-							return evaluate(mergedStats);
-						});
-					const prevScore = oldSeasonScores.at(-1)!;
-
-					// Include prevSeasonScore because minCutoff could result in that not being included in oldSeasonScores
-					const maxScore = Math.max(...oldSeasonScores);
-
-					// Could be slightly more efficient by also reading/storing currentScore from p.scores for MIP, but in practice it'd probably be quite rare for that to matter.
-					p.scores[award.shortName] = 2 * currentScore - prevScore - maxScore;
-				} else {
-					p.scores[award.shortName] = currentScore;
-				}
+			if (typeof award.statRange !== "number" || !bracket) {
+				continue;
 			}
-
-			if (
-				p.scores[award.shortName] === undefined ||
-				Number.isNaN(p.scores[award.shortName])
-			) {
-				p.scores[award.shortName] = -Infinity;
+			for (const game of bracket.at(award.statRange) ?? []) {
+				seriesTids.add(game.home.tid);
+				if (game.away) {
+					seriesTids.add(game.away.tid);
+				}
 			}
 		}
 	}
+
+	// Season awards stay inside the subdivision. A playoff-series award follows
+	// the bracket, so an FCS player in the CFP can win the FBS championship MVP.
+	const players: typeof loaded.players = [];
+	const crossSubdivisionSeriesPlayers: typeof loaded.players = [];
+	for (const player of loaded.players) {
+		if (!allowedTids || playerInSubdivision(player, allowedTids)) {
+			players.push(player);
+		} else if (seriesTids.size > 0 && playerInSubdivision(player, seriesTids)) {
+			crossSubdivisionSeriesPlayers.push(player);
+		}
+	}
+
+	const scoreAwards = (
+		awardPlayers: typeof players,
+		awardList: typeof awards,
+	) => {
+		for (const p of awardPlayers) {
+			for (const award of awardList) {
+				const formula = award.formulaByPos?.[p.pos] ?? award.formula;
+
+				// Used to skip based on award.formula or some hash of stuff that affects score (formula+statRange+mip) but I think it's not worth the complexity and as more features are added it'll just be a source of bugs. So now just assume shortName can be used to uniquely identify a score.
+
+				const evaluate = formulaEvaluators.getFormulaEvaluator(formula, award);
+				const currentStats = p.currentStats[award.statRange ?? "regularSeason"];
+
+				if (currentStats) {
+					const currentScore = evaluate(currentStats);
+
+					// For MIP, compare score to last season and max of all previous seasons
+					if (award.mip) {
+						const statRange = award.statRange ?? "regularSeason";
+						if (typeof statRange === "number") {
+							throw new Error("mip not supported for playoff series award");
+						}
+
+						// Use minCutoff only for regularSeason or combined, otherwise there's just going to be very few stats regardless
+						const careAboutMinCutoff =
+							statRange === "regularSeason" || statRange === "combined";
+						const minCutoff =
+							ROUGH_MPG_NEEDED_FOR_MIP !== undefined && careAboutMinCutoff
+								? ROUGH_MPG_NEEDED_FOR_MIP * getMipFactor(season)
+								: undefined;
+						const oldSeasonScores = p.stats
+							.filter((ps) => {
+								if (ps.season >= season) {
+									return false;
+								}
+
+								if (statRange === "regularSeason" && ps.playoffs !== false) {
+									return false;
+								}
+								if (statRange === "playoffs" && ps.playoffs !== true) {
+									return false;
+								}
+								if (statRange === "combined" && ps.playoffs !== "combined") {
+									return false;
+								}
+
+								if (minCutoff === undefined) {
+									if (careAboutMinCutoff) {
+										const tid = p.currentStats[statRange]?.tid ?? -1;
+										const gp = teamInfos[tid]?.gp ?? 0;
+
+										// Must have played in half of team's games last year
+										return ps.gp / gp >= GP_FRACTION_NEEDED_FOR_MIP;
+									} else {
+										return true;
+									}
+								}
+
+								return ps.min * ps.gp >= minCutoff / 2;
+							})
+							.map((ps) => {
+								// This is needed for numWon and some other things that are on currentStats but not raw stats rows - hacky and kind of incorrect, but probably nobody wants to be doing it anyway, so just don't error at least
+								const mergedStats = { ...currentStats, ...ps };
+
+								return evaluate(mergedStats);
+							});
+						const prevScore = oldSeasonScores.at(-1)!;
+
+						// Include prevSeasonScore because minCutoff could result in that not being included in oldSeasonScores
+						const maxScore = Math.max(...oldSeasonScores);
+
+						// Could be slightly more efficient by also reading/storing currentScore from p.scores for MIP, but in practice it'd probably be quite rare for that to matter.
+						p.scores[award.shortName] = 2 * currentScore - prevScore - maxScore;
+					} else {
+						p.scores[award.shortName] = currentScore;
+					}
+				}
+
+				if (
+					p.scores[award.shortName] === undefined ||
+					Number.isNaN(p.scores[award.shortName])
+				) {
+					p.scores[award.shortName] = -Infinity;
+				}
+			}
+		}
+	};
+	scoreAwards(players, awards);
+	scoreAwards(
+		crossSubdivisionSeriesPlayers,
+		awards.filter((award) => typeof award.statRange === "number"),
+	);
 
 	let hasOpoy: boolean = false;
 
 	const realizedAwards: Award[][] = (
 		await Promise.all(
 			awards.map(async (baseAward) => {
+				const awardPlayers =
+					typeof baseAward.statRange === "number"
+						? [...players, ...crossSubdivisionSeriesPlayers]
+						: players;
 				const baseFilteredPlayers = filterPlayersForAward(
-					players,
+					awardPlayers,
 					baseAward,
 					season,
 					teamInfos,
@@ -770,18 +824,26 @@ export const processAwards = async ({
 				>[];
 				// Check playoff series first, since conf/div grouping is ignored for playoff series awards
 				if (typeof baseAward.statRange === "number") {
-					const playoffSeries = await idb.merged.playoffSeries.get(season);
-					const brackets = [playoffSeries?.series ?? []];
-					if (includeExtraSeries && playoffSeries?.extraSeries) {
-						brackets.push(playoffSeries.extraSeries);
+					let roundSeries;
+					if (awardSubdivision) {
+						roundSeries =
+							playoffBrackets?.[awardSubdivision]?.at(baseAward.statRange) ??
+							[];
+					} else {
+						const playoffSeries = await idb.merged.playoffSeries.get(season);
+						const brackets = [playoffSeries?.series ?? []];
+						if (includeExtraSeries && playoffSeries?.extraSeries) {
+							brackets.push(playoffSeries.extraSeries);
+						}
+						roundSeries = brackets
+							.flatMap(
+								(bracket) => bracket.at(baseAward.statRange as number) ?? [],
+							)
+							.filter((series) =>
+								allowedTids ? allowedTids.has(series.home.tid) : true,
+							);
 					}
-					const roundSeries = brackets.flatMap(
-						(bracket) => bracket.at(baseAward.statRange as number) ?? [],
-					);
 					expandedAwards = roundSeries
-						.filter((series) =>
-							allowedTids ? allowedTids.has(series.home.tid) : true,
-						)
 						.map((series, i) => {
 							if (!series.away) {
 								return;
@@ -1146,7 +1208,7 @@ export const processAwards = async ({
 
 	return {
 		errorMessages: formulaEvaluators.errorMessages ?? [],
-		players,
+		players: [...players, ...crossSubdivisionSeriesPlayers],
 		realizedAwards,
 	};
 };
