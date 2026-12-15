@@ -906,6 +906,77 @@ const newScheduleGood = (
 	return tids;
 };
 
+const pairKeyOf = (left: number, right: number) =>
+	left < right ? `${left}-${right}` : `${right}-${left}`;
+
+// The week layout cannot place a team that already has 13 or more games.
+// Drop the extra games, protected games last, so the phase change can finish.
+const trimToSeasonLength = (
+	matchups: readonly [number, number][],
+	capFor: (tid: number) => number,
+	keep: ReadonlySet<string>,
+): [number, number][] => {
+	const games: [number, number][] = [];
+	const seen = new Set<string>();
+	for (const [home, away] of matchups) {
+		if (home === away) {
+			continue;
+		}
+		const key = pairKeyOf(home, away);
+		if (seen.has(key)) {
+			continue;
+		}
+		seen.add(key);
+		games.push([home, away]);
+	}
+	const opponents = new Map<number, Set<number>>();
+	const link = (left: number, right: number) => {
+		const mates = opponents.get(left) ?? new Set<number>();
+		mates.add(right);
+		opponents.set(left, mates);
+	};
+	for (const [home, away] of games) {
+		link(home, away);
+		link(away, home);
+	}
+	const over = (tid: number) => (opponents.get(tid)?.size ?? 0) > capFor(tid);
+	let guard = games.length;
+	while (guard > 0) {
+		guard -= 1;
+		let index = -1;
+		let protectedIndex = -1;
+		for (let i = games.length - 1; i >= 0; i--) {
+			const game = games[i];
+			if (game === undefined) {
+				continue;
+			}
+			const [home, away] = game;
+			if (!over(home) && !over(away)) {
+				continue;
+			}
+			if (keep.has(pairKeyOf(home, away))) {
+				protectedIndex = i;
+				continue;
+			}
+			index = i;
+			if (over(home) && over(away)) {
+				break;
+			}
+		}
+		const removeAt = index >= 0 ? index : protectedIndex;
+		if (removeAt < 0) {
+			break;
+		}
+		const removed = games.splice(removeAt, 1)[0];
+		if (removed === undefined) {
+			break;
+		}
+		opponents.get(removed[0])?.delete(removed[1]);
+		opponents.get(removed[1])?.delete(removed[0]);
+	}
+	return games;
+};
+
 const generateCollegiateSchedule = (
 	teams: MyTeam[],
 	fcsCids: Set<number>,
@@ -1560,9 +1631,14 @@ const generateCollegiateSchedule = (
 				protectedPairs,
 			)
 		: matches;
+	const cappedMatches = trimToSeasonLength(
+		finalMatches,
+		gameCap,
+		protectedPairs,
+	);
 
 	const conferenceGames = new Map<number, number>();
-	for (const [left, right] of finalMatches) {
+	for (const [left, right] of cappedMatches) {
 		const a = teamByTid.get(left);
 		const b = teamByTid.get(right);
 		if (a && b && a.seasonAttrs.cid === b.seasonAttrs.cid) {
@@ -1576,7 +1652,7 @@ const generateCollegiateSchedule = (
 		awayTid: number;
 		neutral: boolean;
 	}[] = [];
-	for (const [left, right] of finalMatches) {
+	for (const [left, right] of cappedMatches) {
 		const a = teamByTid.get(left);
 		const b = teamByTid.get(right);
 		if (!a || !b) {
@@ -1613,7 +1689,7 @@ const generateCollegiateSchedule = (
 		flexHomes.set(homeTid, (flexHomes.get(homeTid) ?? 0) + 1);
 	}
 	const directed = assignCollegiateHomes(
-		finalMatches.map(([a, b]) => ({ a, b })),
+		cappedMatches.map(([a, b]) => ({ a, b })),
 		teams.map((team) => ({
 			tid: team.tid,
 			abbrev: abbrevOf(team) ?? "",

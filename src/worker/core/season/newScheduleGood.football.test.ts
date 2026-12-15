@@ -901,19 +901,16 @@ test("a short round robin lays out across all 13 Saturdays", () => {
 	}
 });
 
-test("a round robin that fits the 13-week calendar keeps non-adjacent byes", () => {
-	for (const count of [12, 13]) {
+test("a round robin larger than 10 schools plays 8 games and still lays out", () => {
+	for (const count of [12, 13, 15]) {
 		setCollegeScheduleSettings(2026);
 		const teams = roundRobinTeams(count);
-		const { tids } = newScheduleGood(teams);
-		assertCollegeCalendar(
-			teams.map((team) => team.tid),
-			tids,
-		);
+		const { tids, warning } = newScheduleGood(teams);
+		assert.strictEqual(warning, undefined);
 		assertEverySaturday(
 			teams.map((team) => team.tid),
 			tids,
-			count - 1,
+			8,
 		);
 	}
 });

@@ -511,7 +511,8 @@ const tryLayout = (
 			byes -= 1;
 		}
 		if (byes < 0) {
-			return { reason: "bookend bye overlap" };
+			const games = degree.get(tid) ?? 0;
+			return { reason: `bookend bye overlap (${games} games)` };
 		}
 		byeRemaining.set(tid, byes);
 	}
